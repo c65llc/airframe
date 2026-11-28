@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
+import { startColor } from "../../src/edit/ColorPicker.tsx";
 import { changedSet, componentFields, diffLines, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
@@ -54,6 +55,25 @@ describe("tokenFields", () => {
     expect(f.find((x) => x.key === "modes.density:compact")).toMatchObject({ initial: "", group: "density" });
     // The base value is $value itself: no field for it.
     expect(f.find((x) => x.key === "modes.density:standard")).toBeUndefined();
+  });
+});
+
+describe("the colour picker's fields", () => {
+  it("offers the picker on a colour token's value fields alone, starting from its resolved value", () => {
+    const resolved = { ...surface, values: [{ value: "oklch(98% 0.004 250)", hex: "#f8fafc" }] };
+    const f = tokenFields(resolved, axes);
+    expect(f.filter((x) => x.color).map((x) => x.key)).toEqual(["$value", "modes.density:compact", "modes.appearance:dark"]);
+    expect(f.find((x) => x.key === "$value")?.resolved).toBe("oklch(98% 0.004 250)");
+    const space = tokenFields({ ...surface, type: "dimension", set: { $value: "{space.2}" } }, axes);
+    expect(space.some((x) => x.color)).toBe(false);
+  });
+
+  it("starts from the field's OKLCH literal, else the resolved value, else a default; it converts nothing itself", () => {
+    const literal = '{"colorSpace":"oklch","components":[0.7,0.35,30]}';
+    expect(startColor(literal, "oklch(10% 0 0)")).toEqual({ colorSpace: "oklch", components: [0.7, 0.35, 30] });
+    expect(startColor('"{gray.50}"', "oklch(98% 0.004 250)")).toBe("oklch(98% 0.004 250)");
+    expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
+    expect(startColor("{not json", undefined)).toBe("oklch(60% 0.1 250)");
   });
 });
 

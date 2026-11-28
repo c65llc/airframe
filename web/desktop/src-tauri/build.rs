@@ -16,6 +16,9 @@ fn main() {
             "write",
             "refresh",
             "set_scope",
+            "git_refs",
+            "git_list",
+            "git_read",
         ]),
     ))
     .expect("failed to run tauri-build");

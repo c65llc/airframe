@@ -137,6 +137,27 @@
   gap: var(--space-3);
 }
 
+/* The desktop app's "Compare git refs": a base, a head and Compare, in a row that wraps. */
+.diff__refs {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.diff__refs legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.diff__refs-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
 .diff__arrow {
   margin: 0 var(--space-2);
   color: var(--color-secondary);
@@ -151,4 +172,105 @@
 
 .edit__findings--resolved {
   color: var(--color-secondary);
+}
+
+/* The colour picker under a colour token's value field (ColorPicker.tsx). */
+.edit__pick {
+  align-self: flex-start;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.picker__title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.picker__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.picker__swatch {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.picker__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picker__oklch {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.picker__system {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.picker__channel {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) 6rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.picker__channel input[type="number"] {
+  min-height: 32px;
+}
+
+.picker__status {
+  margin: 0;
+}
+
+.picker__warn {
+  color: var(--color-warn);
+}
+
+.picker__rows {
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.picker__rows th,
+.picker__rows td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.picker__rows code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.picker__row--clipped td:last-child {
+  background: var(--color-warn-bg);
+}
+
+.picker__scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }

@@ -8,7 +8,7 @@
 // outside editor would, which sends files-changed as Rust's watcher does
 // (in scope only). So the PWA runs its desktop path in a plain browser: the
 // real DesktopHost, its guards and the follow-changes path, with only the
-// file I/O stood in for.
+// file I/O stood in for. Its git is a map of refs to files.
 
 import type { Bridge } from "./host/desktop.ts";
 
@@ -19,11 +19,15 @@ export class StubDesktop {
   private clock = 1;
   private scope: { dirs: string[]; files: string[] } | null = null;
   private readonly name: string;
+  /** The repository's branches and tags, by full name, and each one's files. */
+  private readonly refs: Record<string, Record<string, string>>;
+  private readonly commits = new Map<string, string>();
   /** Every command the page sent, in order, with its arguments. */
   readonly calls: [string, Record<string, unknown>][] = [];
 
-  constructor(files: Record<string, string>, name: string) {
+  constructor(files: Record<string, string>, name: string, refs: Record<string, Record<string, string>> = {}) {
     this.name = name;
+    this.refs = refs;
     for (const [path, text] of Object.entries(files)) this.put(path, text);
   }
 
@@ -94,6 +98,31 @@ export class StubDesktop {
       case "set_scope":
         this.scope = { dirs: a["dirs"] as string[], files: a["files"] as string[] };
         return Promise.resolve(null);
+      case "git_refs": {
+        const list = (kind: string) =>
+          Object.keys(this.refs)
+            .filter((n) => n.startsWith(`refs/${kind}/`))
+            .sort()
+            .map((name) => ({ name, short: name.slice(`refs/${kind}/`.length) }));
+        return Promise.resolve({ branches: list("heads"), tags: list("tags"), current: "refs/heads/main" in this.refs ? "refs/heads/main" : null });
+      }
+      case "git_list": {
+        const name = String(a["name"]);
+        const files = this.refs[name];
+        if (!files) return Promise.reject({ name: "RefError", message: `ref ${JSON.stringify(name)}: is not one of this repository's branches or tags` });
+        const commit = (Object.keys(this.refs).indexOf(name) + 1).toString(16).padStart(40, "0");
+        this.commits.set(commit, name);
+        return Promise.resolve({ commit, files: Object.entries(files).map(([p, t]) => ({ path: p, size: new TextEncoder().encode(t).length })) });
+      }
+      case "git_read": {
+        const files = this.refs[this.commits.get(String(a["commit"])) ?? ""];
+        if (!files) return Promise.reject({ name: "RefError", message: "not a commit this project resolved" });
+        const paths = a["paths"] as string[];
+        return Promise.resolve({
+          files: Object.fromEntries(paths.filter((p) => p in files).map((p) => [p, files[p]])),
+          missing: paths.filter((p) => !(p in files)),
+        });
+      }
       default:
         return Promise.reject({ name: "UnknownCommand", message: `the stand-in has no command ${cmd}` });
     }

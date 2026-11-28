@@ -115,6 +115,45 @@ describe("DesktopHost writes", () => {
   });
 });
 
+describe("reading a git ref, for Compare git refs", () => {
+  it("lists the branches and tags, and reads a ref as scope reaches it, one git_read per round", async () => {
+    const desk = new FakeDesktop(project());
+    desk.refs = {
+      "refs/heads/main": project(),
+      "refs/tags/v1": { "airframe.yaml": "version: 1\ncontent: ds\n", [TOKENS]: '{"old": 1}\n', "notes/todo.txt": "x\n" },
+    };
+    const h = host(desk);
+    const refs = await h.gitRefs();
+    expect(refs.branches.map((r) => r.short)).toEqual(["main"]);
+    expect(refs.tags).toEqual([{ name: "refs/tags/v1", short: "v1" }]);
+    expect(refs.current).toBe("refs/heads/main");
+    const files = await h.readRef("refs/tags/v1");
+    expect(files).toEqual({ "airframe.yaml": "version: 1\ncontent: ds\n", [TOKENS]: '{"old": 1}\n' });
+    // airframe.yaml, then each round's reads together.
+    expect(desk.called("git_read").length).toBeLessThanOrEqual(3);
+    expect(desk.called("git_read").flatMap((a) => a["paths"] as string[])).not.toContain("notes/todo.txt");
+    // Nothing of the working tree was read for it.
+    expect(desk.called("read_text")).toEqual([]);
+  });
+
+  it("gives no files for a ref from before the project had airframe.yaml", async () => {
+    const desk = new FakeDesktop(project());
+    desk.refs = { "refs/tags/v0": { "README.md": "x\n" } };
+    expect(await host(desk).readRef("refs/tags/v0")).toEqual({});
+    expect(desk.called("git_read")).toEqual([]);
+  });
+
+  it("never sends a ref that is not a branch's or tag's full name, and passes Rust's refusal on", async () => {
+    const desk = new FakeDesktop(project());
+    const h = host(desk);
+    for (const bad of ["--output=x", "HEAD", "main", "HEAD:ds", "refs/heads/a..b", "refs/heads/x^{tree}", "refs/remotes/origin/main"]) {
+      await expect(h.readRef(bad), bad).rejects.toMatchObject({ name: "InvalidArgument" });
+    }
+    expect(desk.called("git_list")).toEqual([]);
+    await expect(h.readRef("refs/heads/nope")).rejects.toMatchObject({ name: "RefError" });
+  });
+});
+
 describe("opening a folder and the recent checkouts", () => {
   it("opens through the dialog, or gives null when it is cancelled", async () => {
     const desk = new FakeDesktop(project());

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The colour picker in a colour token's edit form, in the PWA and the
+// desktop app alike. The user sets OKLCH's lightness, chroma, hue and
+// alpha, or picks an sRGB colour from the system picker; every colour
+// question is the core's gamut function (the sRGB pick's conversion, the
+// canonical OKLCH, whether it fits sRGB and Display P3, and what each of
+// the project's platforms writes for it). Nothing here converts a colour.
+// "Use this colour" writes the core's DTCG $value, OKLCH, into the field,
+// and a row for each platform warns where the colour had to be mapped
+// into gamut, with the value written and its ΔE.
+
+import { useEffect, useState } from "preact/hooks";
+import type { ColorInput, Files, GamutResult } from "@c65llc/airframe-core";
+
+import { getCore } from "../core.ts";
+
+/** The OKLCH the sliders hold: lightness 0–1, chroma 0–0.4, hue 0–360, alpha 0–1. */
+interface Lcha {
+  l: number;
+  c: number;
+  h: number;
+  a: number;
+}
+
+/** The colour the picker starts from when the field holds none it can read. */
+const FALLBACK = "oklch(60% 0.1 250)";
+
+/** startColor is what the field's text gives the picker to start from: a DTCG colour literal, else the token's resolved value, else FALLBACK. */
+export function startColor(text: string, resolved: string | undefined): ColorInput {
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (typeof v === "object" && v !== null && !Array.isArray(v) && (v as Record<string, unknown>)["colorSpace"] === "oklch") {
+      return v as ColorInput;
+    }
+  } catch {
+    // not JSON yet: the user is typing
+  }
+  return resolved ?? FALLBACK;
+}
+
+function lcha(r: GamutResult): Lcha {
+  const [l, c, h] = r.value.components;
+  return { l, c, h, a: r.value.alpha ?? 1 };
+}
+
+/** asInput is the sliders' colour as gamut takes it: a DTCG OKLCH object, no conversion. */
+function asInput(v: Lcha): ColorInput {
+  return { colorSpace: "oklch", components: [v.l, v.c, v.h], ...(v.a === 1 ? {} : { alpha: v.a }) };
+}
+
+function Slider({ id, label, min, max, step, value, set }: { id: string; label: string; min: number; max: number; step: number; value: number; set(v: number): void }) {
+  return (
+    <div class="picker__channel">
+      <label for={id}>{label}</label>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onInput={(e) => set(Number(e.currentTarget.value))} />
+      <input
+        type="number"
+        aria-label={`${label}, exactly`}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => {
+          const n = Number(e.currentTarget.value);
+          if (Number.isFinite(n)) set(Math.min(max, Math.max(min, n)));
+        }}
+      />
+    </div>
+  );
+}
+
+/** Rows is the per-platform table: what each format writes, and a warning where it had to map the colour. */
+function Rows({ result }: { result: GamutResult }) {
+  if (result.platforms.length === 0) return <p class="view__note">No platform of this project writes colours.</p>;
+  return (
+    <div class="picker__scroll">
+      <table class="picker__rows">
+        <caption class="visually-hidden">What each platform writes for this colour</caption>
+        <thead>
+          <tr>
+            <th scope="col">Platform</th>
+            <th scope="col">Format</th>
+            <th scope="col">Gamut</th>
+            <th scope="col">Written</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.platforms.map((r) => (
+            <tr key={`${r.platform}.${r.format}`} class={r.clipped ? "picker__row--clipped" : undefined}>
+              <th scope="row">{r.platform}</th>
+              <td>{r.format}</td>
+              <td>{r.gamut === "" ? "the browser's" : <code>{r.gamut}</code>}</td>
+              <td>
+                <code>{r.written}</code>
+              </td>
+              <td>
+                {r.clipped ? (
+                  <span class="picker__warn">
+                    <span aria-hidden="true">⚠ </span>Out of gamut: mapped, ΔE {r.deltaE?.toFixed(4)}
+                  </span>
+                ) : (
+                  "In gamut"
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ColorPicker({ id, text, resolved, files, use }: { id: string; text: string; resolved: string | undefined; files: Files; use(text: string): void }) {
+  const [color, setColor] = useState<ColorInput>(() => startColor(text, resolved));
+  const [result, setResult] = useState<GamutResult | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    getCore()
+      .gamut(files, color)
+      .then(
+        (r) => {
+          if (!live) return;
+          setResult(r);
+          setProblem(null);
+        },
+        (err: unknown) => live && setProblem(err instanceof Error ? err.message : String(err)),
+      );
+    return () => {
+      live = false;
+    };
+  }, [files, color]);
+
+  const v = result ? lcha(result) : null;
+  const set = (patch: Partial<Lcha>) => v && setColor(asInput({ ...v, ...patch }));
+  const clipped = result?.platforms.filter((r) => r.clipped) ?? [];
+  return (
+    <div class="picker" role="group" aria-labelledby={`${id}-title`}>
+      <p id={`${id}-title`} class="picker__title">
+        Colour picker
+      </p>
+      {problem ? (
+        <p class="alert" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      {result && v ? (
+        <>
+          <div class="picker__top">
+            {/* The swatch is set through the CSSOM (Preact's style object), which style-src 'self' allows. */}
+            <span class="picker__swatch" aria-hidden="true" style={{ backgroundColor: result.oklch }} />
+            <div class="picker__summary">
+              <code class="picker__oklch">{result.oklch}</code>
+              <span>
+                {result.inSRGB ? "In sRGB" : result.inP3 ? "Outside sRGB, in Display P3" : "Outside sRGB and Display P3"}
+              </span>
+              <label class="picker__system">
+                From the system picker (sRGB){" "}
+                <input type="color" onChange={(e) => setColor(e.currentTarget.value)} />
+              </label>
+            </div>
+          </div>
+          <Slider id={`${id}-l`} label="Lightness" min={0} max={1} step={0.001} value={v.l} set={(l) => set({ l })} />
+          <Slider id={`${id}-c`} label="Chroma" min={0} max={0.4} step={0.001} value={v.c} set={(c) => set({ c })} />
+          <Slider id={`${id}-h`} label="Hue" min={0} max={360} step={0.1} value={v.h} set={(h) => set({ h })} />
+          <Slider id={`${id}-a`} label="Alpha" min={0} max={1} step={0.01} value={v.a} set={(a) => set({ a })} />
+          <p role="status" class={clipped.length > 0 ? "picker__status picker__warn" : "picker__status"}>
+            {clipped.length === 0
+              ? "Every platform writes this colour as it is."
+              : `Out of gamut on ${clipped.map((r) => `${r.platform} (${r.format})`).join(", ")}: mapped into gamut there.`}
+          </p>
+          <Rows result={result} />
+          <button type="button" class="button button--small" onClick={() => use(JSON.stringify(result.value))}>
+            Use this colour
+          </button>
+        </>
+      ) : !problem ? (
+        <p class="view__note">Reading the colour…</p>
+      ) : null}
+    </div>
+  );
+}

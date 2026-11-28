@@ -14,6 +14,10 @@ export class FakeDesktop {
   clock = 1;
   picked = true;
   recents = [{ path: "/home/someone/proj", name: "proj", openedAt: 5 }];
+  /** The repository's refs, by full name, and each one's project files. */
+  refs: Record<string, Record<string, string>> = {};
+  /** The commits git_list resolved, as Rust notes them, by SHA: the ref each is. */
+  commits = new Map<string, string>();
   /** A refusal the next write answers with, as Rust would. */
   refuseWrite: { name: string; message: string } | undefined;
 
@@ -84,6 +88,32 @@ export class FakeDesktop {
         return Promise.resolve(null);
       case "set_scope":
         return Promise.resolve(null);
+      case "git_refs": {
+        const list = (kind: string) =>
+          Object.keys(this.refs)
+            .filter((n) => n.startsWith(`refs/${kind}/`))
+            .sort()
+            .map((name) => ({ name, short: name.slice(`refs/${kind}/`.length) }));
+        return Promise.resolve({ branches: list("heads"), tags: list("tags"), current: "refs/heads/main" in this.refs ? "refs/heads/main" : null });
+      }
+      case "git_list": {
+        const name = args["name"] as string;
+        const files = this.refs[name];
+        if (!files) return refuse("RefError", `ref "${name}": is not one of this repository's branches or tags`);
+        const sha = (Object.keys(this.refs).indexOf(name) + 1).toString(16).padStart(40, "0");
+        this.commits.set(sha, name);
+        return Promise.resolve({ commit: sha, files: Object.entries(files).map(([path, t]) => ({ path, size: new TextEncoder().encode(t).length })) });
+      }
+      case "git_read": {
+        const name = this.commits.get(args["commit"] as string);
+        if (!name) return refuse("RefError", "not a commit this project resolved");
+        const files = this.refs[name] ?? {};
+        const paths = args["paths"] as string[];
+        return Promise.resolve({
+          files: Object.fromEntries(paths.filter((p) => p in files).map((p) => [p, files[p]])),
+          missing: paths.filter((p) => !(p in files)),
+        });
+      }
     }
     return refuse("UnknownCommand", `no command ${cmd}`);
   }

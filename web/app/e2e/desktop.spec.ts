@@ -4,9 +4,9 @@
 // The desktop app's path, in a plain browser (ported from Gantry's desktop
 // spec): the real desktop host and its guards over a stand-in for the Rust
 // side (src/e2e-desktop.ts). A project opens through it, an edit saves
-// through its write, and an outside edit in the project's scope is checked
-// and linted again as soon as the watcher reports it; one outside the
-// scope is not.
+// through its write, an outside edit in the project's scope is checked and
+// linted again as soon as the watcher reports it (one outside the scope is
+// not), and Diff compares two git refs, or a ref and the working tree.
 
 import type { Page } from "@playwright/test";
 
@@ -16,7 +16,7 @@ import { expect, test } from "./test.ts";
 type Files = Record<string, string>;
 
 interface DesktopHook {
-  desktopOpen(files: Files, name: string): Promise<void>;
+  desktopOpen(files: Files, name: string, refs?: Record<string, Files>): Promise<void>;
   desktopChange(path: string, text: string): void;
   desktopText(path: string): string | null;
   desktopCalls(): string[];
@@ -24,11 +24,14 @@ interface DesktopHook {
 
 const hook = (page: Page) => page.waitForFunction(() => "__airframeE2E" in globalThis);
 
-async function desktopOpen(page: Page): Promise<void> {
+async function desktopOpen(page: Page, refs: Record<string, Files> = {}): Promise<void> {
   await page.goto("./");
   await hook(page);
   const files = readTestdata("consumers");
-  await page.evaluate((f) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(f, "consumers"), files);
+  await page.evaluate(
+    ([f, r]) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(f, "consumers", r),
+    [files, refs] as const,
+  );
   await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
 }
 
@@ -83,5 +86,43 @@ test.describe("The desktop app's path", () => {
       location.hash = "#/tokens/extra";
     });
     await expect(page.getByRole("main")).toContainText("extra");
+  });
+});
+
+test.describe("Compare git refs", () => {
+  test("diffs two refs, and a ref against the working tree, read through Rust's git", async ({ page }) => {
+    const main = readTestdata("consumers");
+    const v1 = { ...main, [SEMANTIC]: (main[SEMANTIC] ?? "").replace('"{blue.500}"', '"{gray.900}"') };
+    await desktopOpen(page, { "refs/heads/main": main, "refs/tags/v1": v1 });
+    await page.evaluate(() => {
+      location.hash = "#/diff";
+    });
+    const form = page.getByRole("form", { name: "Compare git refs" });
+    await expect(form.getByLabel("Base")).toHaveValue("refs/heads/main");
+    await form.getByLabel("Head").selectOption({ label: "v1" });
+    await form.getByRole("button", { name: "Compare" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "From main to v1:" })).toContainText("2 changed");
+    // accent, and button-bg, its alias.
+    await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
+    // A ref against the working tree, which follows the project.
+    await form.getByLabel("Base").selectOption({ label: "v1" });
+    await form.getByLabel("Head").selectOption({ label: "Working tree" });
+    await form.getByRole("button", { name: "Compare" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "From v1 to the working tree:" })).toContainText("2 changed");
+    const sent = await calls(page);
+    expect(sent).toContain("git_refs");
+    expect(sent).toContain("git_list");
+    expect(sent).toContain("git_read");
+  });
+
+  test("the PWA says comparing refs is the CLI's or the desktop app's", async ({ page }) => {
+    await page.goto("./");
+    await page.getByRole("button", { name: "Explore the example" }).click();
+    await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      location.hash = "#/diff";
+    });
+    await expect(page.getByRole("form", { name: "Compare git refs" })).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText("or the desktop app's");
   });
 });

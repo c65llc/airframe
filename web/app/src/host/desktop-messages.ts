@@ -39,6 +39,31 @@ export interface StampValue {
   size: number;
 }
 
+/** A branch or tag: its full name (refs/heads/…, refs/tags/…), which the page sends back, and its short name, shown. */
+export interface GitRef {
+  name: string;
+  short: string;
+}
+
+/** The repository's branches and tags, and the branch checked out (null on a detached HEAD). */
+export interface GitRefs {
+  branches: GitRef[];
+  tags: GitRef[];
+  current: string | null;
+}
+
+/** A ref's tree under the project: the commit it resolved to, and each file's path and size. */
+export interface GitTree {
+  commit: string;
+  files: { path: string; size: number }[];
+}
+
+/** Some files at a commit: each one's text, and which of those asked for the commit does not have. */
+export interface GitBlobs {
+  files: Record<string, string>;
+  missing: string[];
+}
+
 /** files-changed's payload: the root, the paths in scope that changed (none for refresh), and whether there were more. */
 export interface FilesChanged {
   rootId: number;
@@ -60,6 +85,11 @@ export interface Args {
   refresh: { rootId: number };
   /** What of the root the page reads (host.ts Watched): the watcher sends changes to these alone. */
   set_scope: { rootId: number; dirs: string[]; files: string[] };
+  git_refs: { rootId: number };
+  /** name: a branch or tag git_refs listed, by its full name. */
+  git_list: { rootId: number; name: string };
+  /** commit: one git_list resolved for this root. */
+  git_read: { rootId: number; commit: string; paths: string[] };
 }
 
 /** What each command answers. */
@@ -73,11 +103,44 @@ export interface Results {
   write: string[];
   refresh: null;
   set_scope: null;
+  git_refs: GitRefs;
+  git_list: GitTree;
+  git_read: GitBlobs;
 }
 
 export type Command = keyof Args;
 
-export const COMMANDS: readonly Command[] = ["open_dialog", "open_recent", "recents", "walk", "read_text", "stat", "write", "refresh", "set_scope"];
+export const COMMANDS: readonly Command[] = [
+  "open_dialog",
+  "open_recent",
+  "recents",
+  "walk",
+  "read_text",
+  "stat",
+  "write",
+  "refresh",
+  "set_scope",
+  "git_refs",
+  "git_list",
+  "git_read",
+];
+
+/** isRefName reports whether v is a branch's or tag's full name, as git_refs lists one: never an option, a tree-ish or a revision expression. */
+export function isRefName(v: unknown): v is string {
+  return (
+    typeof v === "string" &&
+    /^refs\/(heads|tags)\/[^\0\s:^~?*[\\]+$/.test(v) &&
+    !v.includes("..") &&
+    !v.includes("@{") &&
+    !v.endsWith("/") &&
+    !v.endsWith(".lock")
+  );
+}
+
+/** isCommit reports whether v is a full SHA-1 or SHA-256 commit name. */
+export function isCommit(v: unknown): v is string {
+  return typeof v === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(v);
+}
 
 /** The most folders and files one set_scope names: Rust's MAX_SCOPE. */
 export const MAX_SCOPE = 100_000;
@@ -172,12 +235,29 @@ export function checkArgs<C extends Command>(cmd: C, args: unknown): Checked<Arg
       return shape(["rootId", "changes"], checkWriteArgs(a));
     case "set_scope":
       return shape(["rootId", "dirs", "files"], checkScopeArgs(a));
+    case "git_refs":
+      return shape(["rootId"]);
+    case "git_list":
+      return shape(["rootId", "name"], isRefName(a["name"]) ? undefined : `${JSON.stringify(a["name"])} is not a branch or tag`);
+    case "git_read": {
+      const paths = a["paths"];
+      const bad = !isCommit(a["commit"])
+        ? "commit is not a commit's full name"
+        : !Array.isArray(paths) || !paths.every(isPath) || paths.length > MAX_SCOPE
+          ? "paths are paths inside the project"
+          : undefined;
+      return shape(["rootId", "commit", "paths"], bad);
+    }
   }
   return refuse(`no command ${JSON.stringify(cmd)}`);
 }
 
 function isOpened(v: unknown): v is Opened {
   return isObject(v) && isRootId(v["rootId"]) && typeof v["name"] === "string";
+}
+
+function isGitRef(v: unknown): v is GitRef {
+  return isObject(v) && isRefName(v["name"]) && typeof v["short"] === "string";
 }
 
 function isRecent(v: unknown): v is RecentCheckout {
@@ -217,6 +297,33 @@ export function checkResult<C extends Command>(cmd: C, value: unknown): Checked<
     case "refresh":
     case "set_scope":
       return ok(value === null || value === undefined, "nothing", null);
+    case "git_refs":
+      return ok(
+        isObject(value) &&
+          Array.isArray(value["branches"]) &&
+          value["branches"].every(isGitRef) &&
+          Array.isArray(value["tags"]) &&
+          value["tags"].every(isGitRef) &&
+          (value["current"] === null || isRefName(value["current"])),
+        "the branches and tags",
+      );
+    case "git_list":
+      return ok(
+        isObject(value) &&
+          isCommit(value["commit"]) &&
+          Array.isArray(value["files"]) &&
+          value["files"].every((f) => isObject(f) && isPath(f["path"]) && typeof f["size"] === "number" && Number.isSafeInteger(f["size"]) && f["size"] >= 0),
+        "a commit's files",
+      );
+    case "git_read":
+      return ok(
+        isObject(value) &&
+          isObject(value["files"]) &&
+          Object.entries(value["files"]).every(([p, t]) => isPath(p) && typeof t === "string") &&
+          Array.isArray(value["missing"]) &&
+          value["missing"].every(isPath),
+        "files at a commit",
+      );
   }
   return refuse(`no command ${JSON.stringify(cmd)}`);
 }

@@ -25,8 +25,8 @@ export interface E2EHook {
   files(): Promise<Files | null>;
   format(files: Files): Promise<Files>;
   put(path: string, text: string): Promise<void>;
-  /** Opens files in the desktop app's host, over a stand-in for Rust. */
-  desktopOpen(files: Files, name: string): Promise<void>;
+  /** Opens files in the desktop app's host, over a stand-in for Rust whose git holds refs (each ref's files, by its full name). */
+  desktopOpen(files: Files, name: string, refs?: Record<string, Files>): Promise<void>;
   /** Changes a file under the desktop stand-in, as an outside editor would. */
   desktopChange(path: string, text: string): void;
   /** A file's text under the desktop stand-in. */
@@ -51,8 +51,8 @@ export function install(): void {
       host.put(path, text);
       return Promise.resolve();
     },
-    desktopOpen: (files, name) => {
-      desktop = new StubDesktop(files, name);
+    desktopOpen: (files, name, refs) => {
+      desktop = new StubDesktop(files, name, refs);
       return openDesktopOn(desktop.bridge());
     },
     desktopChange: (path, text) => desktop?.change(path, text),

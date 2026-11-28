@@ -20,7 +20,7 @@ import { checkFailedNotice } from "../state.ts";
 import { checkChanges, checkPath, CONFIG_FILE, NoProjectError, selectFiles } from "./host.ts";
 import type { Files, Host, ScopeFn, Stamp } from "./host.ts";
 import { checkArgs, checkFilesChanged, checkRefusal, checkResult, FILES_CHANGED } from "./desktop-messages.ts";
-import type { Args, Command, FilesChanged, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
+import type { Args, Command, FilesChanged, GitRefs, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
 
 /** The two ends of Tauri the host needs: a command call, and an event to listen to. */
 export interface Bridge {
@@ -136,6 +136,53 @@ export class DesktopHost implements Host {
     checkChanges(changes);
     if (Object.keys(changes).length === 0) return;
     await this.call("write", { changes: changes as Record<string, string> });
+  }
+
+  /** gitRefs is the branches and tags of the project's repository. */
+  gitRefs(): Promise<GitRefs> {
+    return this.call("git_refs", {});
+  }
+
+  /**
+   * readRef reads the project as it is at name, a branch or tag gitRefs
+   * listed, as readAll reads it from the folder: what core.scope reaches,
+   * through selectFiles, over the ref's tree. Rust resolves the ref and
+   * reads the blobs with git's read-only plumbing; each round of reads is
+   * one git_read. Nothing is checked out. A ref from before the project
+   * had airframe.yaml gives no files, which core.diff takes as an empty
+   * token set.
+   */
+  async readRef(name: string): Promise<Files> {
+    const tree = await this.call("git_list", { name });
+    const sizes = new Map(tree.files.map((f) => [f.path, f.size]));
+    if (!sizes.has(CONFIG_FILE)) return {};
+    const paths = [...sizes.keys()];
+    // The reads selectFiles makes together go to Rust as one git_read.
+    let batch: { paths: string[]; done: Promise<Record<string, string>> } | null = null;
+    const read = (path: string): Promise<string> => {
+      if (!batch) {
+        const b: { paths: string[]; done: Promise<Record<string, string>> } = { paths: [], done: Promise.resolve({}) };
+        b.done = Promise.resolve().then(async () => {
+          batch = null;
+          return (await this.call("git_read", { commit: tree.commit, paths: b.paths })).files;
+        });
+        batch = b;
+      }
+      batch.paths.push(path);
+      return batch.done.then((files) => {
+        return files[path] ?? "";
+      });
+    };
+    const { files } = await selectFiles(
+      {
+        walk: (dir) => Promise.resolve(paths.filter((p) => dir === "." || p.startsWith(`${dir}/`))),
+        isFile: (path) => Promise.resolve(sizes.has(path)),
+        size: (path) => Promise.resolve(sizes.get(path) ?? 0),
+        read,
+      },
+      this.scope,
+    );
+    return files;
   }
 
   /** refresh asks Rust for files-changed, which runs the app's check of the files on disk. */

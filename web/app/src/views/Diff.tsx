@@ -7,7 +7,9 @@
 // by the core's diff; or an `airframe diff --format json` file the CLI
 // wrote, shown as it is. Added, removed, possibly renamed and changed
 // tokens, each changed value with its before and after swatch in its
-// context. A browser cannot read git: comparing with a ref is the CLI's.
+// context. A browser cannot read git: comparing with a ref is the CLI's,
+// and the desktop app's, whose Rust side reads a branch or tag's files
+// (scoped by core.scope, as any read is) for core.diff: "Compare git refs".
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { DiffChange, DiffReport, DiffToken } from "@c65llc/airframe-core";
@@ -15,6 +17,8 @@ import type { DiffChange, DiffReport, DiffToken } from "@c65llc/airframe-core";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { contextLabel, parseImported, sideLabel } from "../diff/report.ts";
+import type { DesktopHost } from "../host/desktop.ts";
+import type { GitRefs } from "../host/desktop-messages.ts";
 import { fromDirectoryInput } from "../host/readonly.ts";
 import { hrefFor } from "../router.ts";
 import { app } from "../store.ts";
@@ -26,7 +30,16 @@ import "./tier-browser.css";
 const DIRECTORY = { webkitdirectory: true } as Record<string, unknown>;
 
 /** Where the shown report came from. */
-type Source = { kind: "folder"; name: string } | { kind: "import"; name: string };
+type Source = { kind: "folder"; name: string } | { kind: "import"; name: string } | { kind: "refs"; base: string; head: string };
+
+/** The working tree, as a side of "Compare git refs": the project as the app has it. */
+const WORKING_TREE = "";
+
+/** sideName is a side of "Compare git refs" as shown: a ref's short name, or the working tree. */
+function sideName(refs: GitRefs, name: string): string {
+  if (name === WORKING_TREE) return "the working tree";
+  return [...refs.branches, ...refs.tags].find((r) => r.name === name)?.short ?? name;
+}
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -105,6 +118,10 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
           <>
             From the folder <code>{source.name}</code> to this project:
           </>
+        ) : source.kind === "refs" ? (
+          <>
+            From <code>{source.base}</code> to <code>{source.head}</code>:
+          </>
         ) : (
           <>
             Imported <code>{source.name}</code>: from {sideLabel(report.from)} to {sideLabel(report.to)}:
@@ -171,13 +188,131 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
   );
 }
 
+/** A select of the sides "Compare git refs" offers: the working tree, the branches and the tags. */
+function RefSelect({ id, label, refs, value, set }: { id: string; label: string; refs: GitRefs; value: string; set(v: string): void }) {
+  return (
+    <div class="field">
+      <label for={id}>{label}</label>
+      <select id={id} value={value} onChange={(e) => set(e.currentTarget.value)}>
+        <option value={WORKING_TREE}>Working tree</option>
+        {refs.branches.length > 0 ? (
+          <optgroup label="Branches">
+            {refs.branches.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.short}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
+        {refs.tags.length > 0 ? (
+          <optgroup label="Tags">
+            {refs.tags.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.short}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * GitRefs is the desktop app's "Compare git refs": a base and a head, each
+ * a branch, a tag or the working tree. compare reads each ref's files
+ * through Rust (null for the working tree, which follows the project).
+ */
+function CompareRefs({ host, busy, compare }: { host: DesktopHost; busy: boolean; compare(base: string, head: string, refs: GitRefs): void }) {
+  const [refs, setRefs] = useState<GitRefs | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [base, setBaseRef] = useState<string>(WORKING_TREE);
+  const [head, setHeadRef] = useState<string>(WORKING_TREE);
+  useEffect(() => {
+    let live = true;
+    host.gitRefs().then(
+      (got) => {
+        if (!live) return;
+        setRefs(got);
+        setBaseRef(got.current ?? got.branches[0]?.name ?? got.tags[0]?.name ?? WORKING_TREE);
+      },
+      (err: unknown) => live && setProblem(message(err)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [host]);
+  return (
+    <fieldset class="diff__refs">
+      <legend>Compare git refs</legend>
+      {problem ? (
+        <p class="view__note">{problem}</p>
+      ) : !refs ? (
+        <p class="view__note">Reading the branches and tags…</p>
+      ) : (
+        <form
+          class="diff__refs-form"
+          aria-label="Compare git refs"
+          onSubmit={(e) => {
+            e.preventDefault();
+            compare(base, head, refs);
+          }}
+        >
+          <RefSelect id="diff-base" label="Base" refs={refs} value={base} set={setBaseRef} />
+          <RefSelect id="diff-head" label="Head" refs={refs} value={head} set={setHeadRef} />
+          <button type="submit" class="button" disabled={busy || base === head}>
+            Compare
+          </button>
+        </form>
+      )}
+    </fieldset>
+  );
+}
+
 export function Diff() {
   const files = app.files.value;
+  const host = app.host.value;
+  const [pair, setPair] = useState<{ base: Record<string, string> | null; head: Record<string, string> | null; source: Source } | null>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const [base, setBase] = useState<{ name: string; files: Record<string, string> } | null>(null);
   const [shown, setShown] = useState<{ report: DiffReport; source: Source } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // A refs comparison's working-tree side follows the project as it changes.
+  useEffect(() => {
+    if (!pair) return;
+    let live = true;
+    setBusy(true);
+    getCore()
+      .diff(pair.base ?? files, pair.head ?? files)
+      .then(
+        (report) => {
+          if (!live) return;
+          setShown({ report, source: pair.source });
+          setError(null);
+        },
+        (err: unknown) => live && setError(message(err)),
+      )
+      .finally(() => live && setBusy(false));
+    return () => {
+      live = false;
+    };
+  }, [pair, files]);
+
+  async function compareRefs(h: DesktopHost, base: string, head: string, refs: GitRefs) {
+    setError(null);
+    setBase(null);
+    setBusy(true);
+    try {
+      const read = (name: string) => (name === WORKING_TREE ? Promise.resolve(null) : h.readRef(name));
+      const [b, hd] = await Promise.all([read(base), read(head)]);
+      setPair({ base: b, head: hd, source: { kind: "refs", base: sideName(refs, base), head: sideName(refs, head) } });
+    } catch (err) {
+      setError(message(err));
+      setBusy(false);
+    }
+  }
 
   // A folder's diff follows the project as it changes.
   useEffect(() => {
@@ -202,6 +337,7 @@ export function Diff() {
 
   async function openFolder(list: FileList) {
     setError(null);
+    setPair(null);
     try {
       const host = await fromDirectoryInput(list, { scope: (f) => getCore().scope(f) });
       setBase({ name: host.name, files: await host.readAll() });
@@ -213,6 +349,7 @@ export function Diff() {
   async function importReport(file: File) {
     setError(null);
     setBase(null);
+    setPair(null);
     const got = parseImported(await file.text());
     if ("problem" in got) {
       setShown(null);
@@ -225,11 +362,25 @@ export function Diff() {
   return (
     <main id="main" class="view inventory" aria-labelledby="diff-title">
       <h1 id="diff-title">Diff</h1>
-      <p class="view__note">
-        Compare this project with another version of it: open a second folder (a checkout of another branch or tag), read
-        view-only, or import what <code>airframe diff --format json</code> printed. A browser cannot read git, so comparing
-        with a git ref is the CLI's: <code>airframe diff main</code>.
-      </p>
+      {host?.kind === "desktop" ? (
+        <>
+          <p class="view__note">
+            Compare two versions of this project: any two of its branches, tags and the working tree, read from git without
+            checking either out. Or open a second folder, or import what <code>airframe diff --format json</code> printed.
+          </p>
+          <CompareRefs
+            host={host as DesktopHost}
+            busy={busy}
+            compare={(b, h, refs) => void compareRefs(host as DesktopHost, b, h, refs)}
+          />
+        </>
+      ) : (
+        <p class="view__note">
+          Compare this project with another version of it: open a second folder (a checkout of another branch or tag), read
+          view-only, or import what <code>airframe diff --format json</code> printed. A browser cannot read git, so comparing
+          with a git ref is the CLI's, or the desktop app's: <code>airframe diff main</code>.
+        </p>
+      )}
       <div class="diff__sources">
         <button type="button" class="button" disabled={busy} onClick={() => folderInput.current?.click()}>
           Compare with a folder…

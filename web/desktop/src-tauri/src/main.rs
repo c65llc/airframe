@@ -18,6 +18,7 @@
 
 mod confine;
 mod fsops;
+mod git;
 mod recents;
 mod watch;
 
@@ -103,11 +104,13 @@ pub struct Opened {
     pub name: String,
 }
 
-/// One opened root: its canonical path, and the scope the watcher filters
-/// its changes by (set_scope).
+/// One opened root: its canonical path, the scope the watcher filters its
+/// changes by (set_scope), and the commits its repository resolved for the
+/// page (git_list), the only ones git_read reads.
 struct Root {
     path: PathBuf,
     scope: SharedScope,
+    commits: git::Commits,
 }
 
 /// The roots the user opened this session; a root_id is an index. The
@@ -123,6 +126,7 @@ impl Roots {
         self.0.push(Root {
             path,
             scope: Arc::new(Mutex::new(None)),
+            commits: git::Commits::default(),
         });
         (self.0.len() - 1) as u32
     }
@@ -130,6 +134,12 @@ impl Roots {
     fn get(&self, id: u32) -> Result<&Root, Refusal> {
         self.0
             .get(id as usize)
+            .ok_or_else(|| Refusal::unknown_root(id))
+    }
+
+    fn get_mut(&mut self, id: u32) -> Result<&mut Root, Refusal> {
+        self.0
+            .get_mut(id as usize)
             .ok_or_else(|| Refusal::unknown_root(id))
     }
 }
@@ -279,6 +289,36 @@ impl Desktop {
         fsops::write(&root, changes)
     }
 
+    /// git_refs lists the branches and tags of root id's repository.
+    fn git_refs(&self, id: u32) -> Result<git::Refs, Refusal> {
+        git::Repo::open(&self.root(id)?)?.refs()
+    }
+
+    /// git_list resolves name, one of git_refs' branches or tags, and lists
+    /// the project's files at that commit, which it notes as one the page may read.
+    fn git_list(&self, id: u32, name: &str) -> Result<git::Tree, Refusal> {
+        let repo = git::Repo::open(&self.root(id)?)?;
+        let commit = repo.resolve(name)?;
+        let files = repo
+            .tree(&commit)?
+            .into_iter()
+            .map(|(path, (_, size))| git::TreeFile { path, size })
+            .collect();
+        self.lock().get_mut(id)?.commits.note(&commit);
+        Ok(git::Tree { commit, files })
+    }
+
+    /// git_read reads paths at commit, one git_list resolved for root id.
+    fn git_read(&self, id: u32, commit: &str, paths: &[String]) -> Result<git::Blobs, Refusal> {
+        let root = {
+            let roots = self.lock();
+            let r = roots.get(id)?;
+            r.commits.check(commit)?;
+            r.path.clone()
+        };
+        git::read(&git::Repo::open(&root)?, commit, paths)
+    }
+
     /// set_scope keeps what of root id the page reads, which the watcher
     /// filters its changes by: each a clean project-relative path (`.`, a
     /// folder, for the whole root).
@@ -400,6 +440,30 @@ async fn set_scope(
     files: Vec<String>,
 ) -> Reply<()> {
     desktop.set_scope(root_id, dirs, files)
+}
+
+#[tauri::command]
+async fn git_refs(desktop: tauri::State<'_, Desktop>, root_id: u32) -> Reply<git::Refs> {
+    desktop.git_refs(root_id)
+}
+
+#[tauri::command]
+async fn git_list(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    name: String,
+) -> Reply<git::Tree> {
+    desktop.git_list(root_id, &name)
+}
+
+#[tauri::command]
+async fn git_read(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    commit: String,
+    paths: Vec<String>,
+) -> Reply<git::Blobs> {
+    desktop.git_read(root_id, &commit, &paths)
 }
 
 /// refresh asks for the check of the files on disk: it emits files-changed for root_id, naming no path.
@@ -531,7 +595,10 @@ fn main() {
             stat,
             write,
             refresh,
-            set_scope
+            set_scope,
+            git_refs,
+            git_list,
+            git_read
         ])
         .run(context)
         .expect("error while running Airframe");
@@ -884,20 +951,91 @@ mod tests {
     fn the_embedded_pwa_has_its_page_and_core_and_no_source_maps() {
         let context = context();
         let assets = context.assets();
-        let page = assets.get(&AssetKey::from("/app/index.html")).expect("the page");
+        let page = assets
+            .get(&AssetKey::from("/app/index.html"))
+            .expect("the page");
         let page = String::from_utf8_lossy(&page);
         assert!(page.contains("<div id=\"app\">"), "{page}");
         assert!(!page.contains("Content-Security-Policy"), "{page}");
         for core in ["/app/core/airframe.wasm", "/app/core/wasm_exec.js"] {
-            assert!(assets.get(&AssetKey::from(core)).is_some_and(|b| !b.is_empty()), "{core}");
+            assert!(
+                assets
+                    .get(&AssetKey::from(core))
+                    .is_some_and(|b| !b.is_empty()),
+                "{core}"
+            );
         }
         let keys: Vec<String> = assets.iter().map(|(k, _)| k.to_string()).collect();
-        assert!(keys.iter().any(|k| k.starts_with("/assets/") && k.ends_with(".js")), "{keys:?}");
+        assert!(
+            keys.iter()
+                .any(|k| k.starts_with("/assets/") && k.ends_with(".js")),
+            "{keys:?}"
+        );
         for k in &keys {
             assert!(!k.ends_with(".map"), "a source map is embedded: {k}");
-            assert!(!k.starts_with("/.vite/"), "a build manifest is embedded: {k}");
-            assert!(!k.ends_with("sw.js") && !k.contains("workbox"), "a service worker is embedded: {k}");
+            assert!(
+                !k.starts_with("/.vite/"),
+                "a build manifest is embedded: {k}"
+            );
+            assert!(
+                !k.ends_with("sw.js") && !k.contains("workbox"),
+                "a service worker is embedded: {k}"
+            );
         }
+    }
+
+    /// Review focus: git reads only a branch or tag the repository lists,
+    /// and only a commit it resolved for this root, and writes nothing.
+    #[test]
+    fn git_reads_only_listed_refs_and_resolved_commits() {
+        let d = TestDir::new();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(d.path())
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", d.path().join("no-gitconfig"))
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@example.com")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@example.com")
+                .output();
+            out.is_ok_and(|o| o.status.success())
+        };
+        if !git(&["-c", "init.defaultBranch=main", "init", "-q"]) {
+            return; // no git here
+        }
+        d.write("airframe.yaml", "version: 1\n");
+        d.write("ds/a.tokens.json", "{}\n");
+        assert!(
+            git(&["add", "-A"])
+                && git(&["-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"])
+        );
+        let desk = Desktop::new(None);
+        let id = desk.open(d.path()).unwrap().root_id;
+        let refs = desk.git_refs(id).unwrap();
+        assert_eq!(refs.branches[0].name, "refs/heads/main");
+        assert_eq!(
+            desk.git_list(id, "--output=x").unwrap_err().name,
+            "RefError"
+        );
+        assert_eq!(desk.git_list(id, "HEAD:ds").unwrap_err().name, "RefError");
+        let tree = desk.git_list(id, "refs/heads/main").unwrap();
+        assert_eq!(
+            tree.files
+                .iter()
+                .map(|f| f.path.as_str())
+                .collect::<Vec<_>>(),
+            ["airframe.yaml", "ds/a.tokens.json"]
+        );
+        let other = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(desk.git_read(id, other, &[]).unwrap_err().name, "RefError");
+        let got = desk
+            .git_read(id, &tree.commit, &["ds/a.tokens.json".into()])
+            .unwrap();
+        assert_eq!(got.files["ds/a.tokens.json"], "{}\n");
+        assert!(desk.git_read(id, &tree.commit, &["../x".into()]).is_err());
+        assert!(desk.git_read(9, &tree.commit, &[]).is_err());
     }
 
     #[test]

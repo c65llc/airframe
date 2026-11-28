@@ -17,6 +17,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
+import { ColorPicker } from "./ColorPicker.tsx";
 import { changedSet, diffLines } from "./form.ts";
 import type { Field } from "./form.ts";
 import "../views/lint-panel.css";
@@ -36,8 +37,9 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function FieldInput({ field, value, set }: { field: Field; value: string; set(v: string): void }) {
+function FieldInput({ field, value, set, files }: { field: Field; value: string; set(v: string): void; files: Files }) {
   const id = `field-${field.key}`;
+  const [picking, setPicking] = useState(false);
   const hint = field.hint ? `${id}-hint` : undefined;
   if (field.kind === "bool") {
     return (
@@ -70,6 +72,25 @@ function FieldInput({ field, value, set }: { field: Field; value: string; set(v:
         <small id={hint} class="field__hint">
           {field.hint}
         </small>
+      ) : null}
+      {field.color ? (
+        <>
+          <button type="button" class="button button--small edit__pick" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+            {picking ? "Close the colour picker" : `Pick a colour for ${field.label}`}
+          </button>
+          {picking ? (
+            <ColorPicker
+              id={`${id}-picker`}
+              text={value}
+              resolved={field.resolved}
+              files={files}
+              use={(text) => {
+                set(text);
+                setPicking(false);
+              }}
+            />
+          ) : null}
+        </>
       ) : null}
     </div>
   );
@@ -266,7 +287,7 @@ export function EditPage({ what, fields, source, run }: Props) {
             <fieldset key={g.id} class="edit__group">
               <legend>{g.title}</legend>
               {list.map((f) => (
-                <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} />
+                <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files} />
               ))}
             </fieldset>
           );
