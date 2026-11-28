@@ -300,6 +300,18 @@ jobs:
           sha256sum Airframe_* > airframe-desktop.sha256
           sha256sum -c airframe-desktop.sha256
 
+      # GoReleaser refuses a dirty tree (ErrDirty) and would abort the
+      # whole release: what the steps above downloaded and wrote is
+      # gitignored, and this says plainly which path is not.
+      - name: The tree is clean for GoReleaser
+        run: |
+          set -euo pipefail
+          if ! test -z "$(git status --porcelain)"; then
+            echo "::error::the tree is dirty before GoReleaser, which would refuse to release; gitignore or remove these paths:"
+            git status --porcelain >&2
+            exit 1
+          fi
+
       - name: GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

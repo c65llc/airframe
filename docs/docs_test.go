@@ -337,3 +337,22 @@ func TestDesktopGuideMatchesTheApp(t *testing.T) {
 	}
 	assert.Contains(t, guide, "**The bundles are unsigned.**")
 }
+
+// The release leaves the tree clean for GoReleaser, which refuses a dirty
+// one (ErrDirty): the bundles and their SHA-256 that the release job
+// downloads into web/desktop/bundles/ are ignored, and the job checks the
+// tree is clean, naming what is not, before GoReleaser runs.
+func TestReleaseLeavesTheTreeClean(t *testing.T) {
+	ignore, err := os.ReadFile("../.gitignore")
+	require.NoError(t, err)
+	assert.Contains(t, string(ignore), "\n/web/desktop/bundles/\n")
+	b, err := os.ReadFile("../.github/workflows/release.yml")
+	require.NoError(t, err)
+	release := string(b)
+	check := strings.Index(release, `test -z "$(git status --porcelain)"`)
+	goreleaser := strings.Index(release, "- name: GoReleaser")
+	require.Positive(t, check, "the release job checks the tree is clean")
+	require.Positive(t, goreleaser)
+	assert.Less(t, check, goreleaser, "the check runs before GoReleaser")
+	assert.Contains(t, release[:goreleaser], "git status --porcelain >&2", "the check names the dirty paths")
+}
