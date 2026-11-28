@@ -14,15 +14,18 @@ import { app } from "./store.ts";
 import { LintPanel } from "./views/LintPanel.tsx";
 import { ComingSoon, NotFound } from "./views/NotFound.tsx";
 import { Open } from "./views/Open.tsx";
+import { Specimen } from "./views/Specimen.tsx";
+import { Tokens } from "./views/Tokens.tsx";
 
-/** The view for each route inside a project. The later views (plan 8a, Tasks 4–6) are placeholders until they land. */
+/** The view for each route inside a project. The later views (plan 8a, Tasks 5–6) are placeholders until they land. */
 const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>> = {
-  tokens: ComingSoon,
+  tokens: Tokens,
+  tokenEdit: ComingSoon,
   contrast: ComingSoon,
   components: ComingSoon,
   usages: ComingSoon,
   diff: ComingSoon,
-  specimen: ComingSoon,
+  specimen: Specimen,
   lint: LintPanel,
   notFound: NotFound,
 };

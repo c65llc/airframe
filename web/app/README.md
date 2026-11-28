@@ -33,8 +33,13 @@ The app chooses by feature detection, never by user agent.
 - `src/state.ts`: signals for the open project. Every change goes edit →
   `files` → `host.write`, and each write is preceded by a `stat`: a file
   changed on disk is reloaded, never overwritten.
-- `src/router.ts`: hash routes (`#/tokens`, `#/contrast`, `#/components`,
-  `#/usages/<token>`, `#/diff`, `#/lint`, `#/specimen`).
+- `src/router.ts`: hash routes (`#/tokens`, `#/tokens/<name>/edit`,
+  `#/contrast`, `#/components`, `#/usages/<token>`, `#/diff`, `#/lint`,
+  `#/specimen`).
+- `src/views/Tokens.tsx`: the tier browser. Every value in it comes from
+  the core's `values` call; `src/tokens/browse.ts` only lays the answers
+  out. `src/views/Specimen.tsx` shows the core's SVG, sanitised by
+  `src/specimen/svg.ts`.
 
 ## Running
 

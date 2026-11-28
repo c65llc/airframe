@@ -21,12 +21,14 @@ describe("parseRoute", () => {
       ["#/lint", { name: "lint" }],
       ["#/specimen", { name: "specimen" }],
       ["#/tokens/", { name: "tokens" }],
+      ["#/tokens/surface/edit", { name: "tokenEdit", token: "surface" }],
+      ["#/tokens/accent.bg/edit", { name: "tokenEdit", token: "accent.bg" }],
     ];
     for (const [hash, want] of cases) expect(parseRoute(hash), hash).toEqual(want);
   });
 
   it("an unknown or malformed route is not found", () => {
-    for (const hash of ["#/nope", "#/tokens/x", "#/usages", "#/usages/", "#/components/a/b", "#/lint?x=1", "#/components/%E0%A4%A"]) {
+    for (const hash of ["#/nope", "#/tokens/x", "#/tokens/x/view", "#/tokens//edit", "#/tokens/x/edit/y", "#/usages", "#/usages/", "#/components/a/b", "#/lint?x=1", "#/components/%E0%A4%A"]) {
       expect(parseRoute(hash), hash).toEqual({ name: "notFound" });
     }
   });
@@ -44,12 +46,19 @@ describe("hrefFor", () => {
       { name: "diff" },
       { name: "lint" },
       { name: "specimen" },
+      { name: "tokenEdit", token: "accent-bg" },
     ];
     for (const r of routes) expect(parseRoute(hrefFor(r))).toEqual(r);
   });
 
   it("round-trips a name with ? / # and a space", () => {
     const r: Route = { name: "usages", token: "a?b/c#d e" };
+    expect(parseRoute(hrefFor(r))).toEqual(r);
+  });
+
+  it("round-trips a token edit whose name has a slash", () => {
+    const r: Route = { name: "tokenEdit", token: "a/b" };
+    expect(hrefFor(r)).toBe("#/tokens/a%2Fb/edit");
     expect(parseRoute(hrefFor(r))).toEqual(r);
   });
 

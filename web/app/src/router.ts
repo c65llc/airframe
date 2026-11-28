@@ -5,6 +5,7 @@
 // host and offline:
 //   #/                   Open a project
 //   #/tokens             The tier browser
+//   #/tokens/<name>/edit Edit one token
 //   #/contrast           The contrast matrix
 //   #/components[/<id>]  The component inventory, or one component
 //   #/usages/<token>     A token's usages
@@ -17,6 +18,7 @@ import { signal } from "@preact/signals";
 export type Route =
   | { name: "open" }
   | { name: "tokens" }
+  | { name: "tokenEdit"; token: string }
   | { name: "contrast" }
   | { name: "components"; component?: string }
   | { name: "usages"; token: string }
@@ -41,6 +43,9 @@ export function parseRoute(hash: string): Route {
     return { name: "notFound" };
   }
   const [head, id, ...rest] = parts;
+  if (head === "tokens" && id !== undefined && id !== "" && rest.length === 1 && rest[0] === "edit") {
+    return { name: "tokenEdit", token: id };
+  }
   if (rest.length > 0) return { name: "notFound" };
   if (head === undefined) return { name: "open" };
   if ((plain as readonly string[]).includes(head)) {
@@ -62,6 +67,8 @@ export function hrefFor(route: Route): string {
       return route.component === undefined ? "#/components" : `#/components/${e(route.component)}`;
     case "usages":
       return `#/usages/${e(route.token)}`;
+    case "tokenEdit":
+      return `#/tokens/${e(route.token)}/edit`;
     default:
       return `#/${route.name}`;
   }

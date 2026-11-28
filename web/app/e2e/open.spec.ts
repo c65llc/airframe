@@ -108,6 +108,7 @@ test.describe("Open a project", () => {
       ["#/usages/surface", "Usages"],
       ["#/diff", "Diff"],
       ["#/specimen", "Specimen"],
+      ["#/tokens/surface/edit", "Edit token"],
       ["#/nope", "Not found"],
     ] as const) {
       // In-page, as a link would: a goto to the address already shown

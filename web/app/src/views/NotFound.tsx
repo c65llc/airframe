@@ -21,6 +21,7 @@ export function NotFound() {
 /** Each later view's title. */
 const titles: Partial<Record<Route["name"], string>> = {
   tokens: "Tokens",
+  tokenEdit: "Edit token",
   contrast: "Contrast",
   components: "Components",
   usages: "Usages",
