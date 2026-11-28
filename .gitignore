@@ -6,3 +6,5 @@
 
 # @c65llc/airframe-core build output (make wasm)
 /web/core/dist/
+/bin/
+node_modules/

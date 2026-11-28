@@ -5,11 +5,14 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help wasm-vet wasm
+.PHONY: help build wasm-vet wasm web-install web-test
 
 help: ## Show this help message
 	@echo "Available targets:"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+build: ## Build the CLI to bin/airframe
+	go build -o bin/airframe ./cmd/airframe
 
 # The js/wasm entry point builds only for GOOS=js, so the plain `go vet`
 # never sees it.
@@ -24,3 +27,16 @@ wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
+
+# pnpm runs from inside web/: corepack picks the pnpm version from the
+# packageManager field of the package.json nearest the working directory,
+# and `pnpm -C web` from the root would run whatever pnpm is the default.
+web-install: ## Install web/ dependencies from the committed lockfile
+	cd web && pnpm install --frozen-lockfile
+
+# The core tests compare the bundle against the CLI, so they need
+# bin/airframe as well as the bundle.
+web-test: build wasm web-install ## Lint, build and test the web/ workspace
+	cd web && pnpm lint
+	cd web && pnpm build
+	cd web && pnpm test

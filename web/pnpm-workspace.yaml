@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 C65 LLC
+#
+# The web workspace, ported from Starboard's: core (@c65llc/airframe-core,
+# the WebAssembly bundle and its TypeScript client). The app
+# (@c65llc/airframe-app, the PWA) joins it in the next step of plan 8a,
+# with the workbox-build override Starboard's app needs.
+packages:
+  - core
+
+# The dependency age rule: pnpm resolves no version, direct or transitive,
+# published less than 3 days (4320 minutes) ago.
+minimumReleaseAge: 4320

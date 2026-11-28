@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The values the bridge returns, field for field as the Go packages marshal
+// them: internal/diag, internal/report, internal/find, internal/lint,
+// internal/tokendiff, internal/mcp and internal/wasmbridge. Their JSON tags
+// are the source of truth; keep this file in step with them (test/keys.ts
+// and the drift test in core.test.ts catch a field one side lacks). Lists
+// and maps are never null; a field Go tags omitempty is optional here.
+
+/** A project: file contents keyed by slash path from the project root. */
+export type Files = Record<string, string>;
+
+/** diag.Severity. "off" never appears in results. */
+export type Severity = "error" | "warn" | "off";
+
+/** diag.Edit: one line a fix replaces. */
+export interface Edit {
+  file: string;
+  line: number;
+  old: string;
+  new: string;
+}
+
+/** diag.Fix: how to clear a finding. */
+export interface Fix {
+  description: string;
+  edits?: Edit[];
+}
+
+/** diag.Diagnostic: one finding. */
+export interface Diagnostic {
+  rule: string;
+  severity: Severity;
+  file: string;
+  /** Where in the file, such as a token's JSON path, or "". */
+  path: string;
+  /** 1-based; absent when the finding is about the whole file. */
+  line?: number;
+  col?: number;
+  message: string;
+  fix?: Fix;
+  /** The rule's page, https://airframe.c65llc.com/rules/<rule>/; absent on some build findings. */
+  docs?: string;
+}
+
+/** The report `airframe lint --json` prints (diag.WriteJSON). */
+export interface LintReport {
+  version: 1;
+  errors: Diagnostic[];
+  warnings: Diagnostic[];
+}
+
+/** format: the files `airframe fmt` would rewrite, formatted; errors, when any did not parse, says why. */
+export interface FormatResult {
+  files: Files;
+  errors?: Record<string, string>;
+}
+
+/** build: the outputs `airframe build` would write (those that differ), and its findings. */
+export interface BuildResult {
+  files: Files;
+  diagnostics: LintReport;
+}
+
+/** report.Value: one of a token's values, per mode key ("default" for $value). */
+export interface ShownValue {
+  key: string;
+  /** The value in CSS spelling. */
+  value: string;
+  /** The alias chain, from the token to the literal. */
+  chain: string[];
+  resolved?: string;
+  /** Why the chain stops short. */
+  problem?: string;
+}
+
+/** report.Token: a token as `airframe show --json` prints it. */
+export interface ShownToken {
+  name: string;
+  tier: string;
+  component: string;
+  type: string;
+  description: string;
+  values: ShownValue[];
+}
+
+/** report.Ruling: a component's ruling and its status. */
+export interface Ruling {
+  ref: string;
+  status: string;
+  supersededBy?: string;
+}
+
+/** report.ComponentToken: a token a component owns. */
+export interface ComponentToken {
+  name: string;
+  tier: string;
+}
+
+/** report.ConsumerFile: a consumer file that reads a component's tokens. */
+export interface ConsumerFile {
+  file: string;
+  references: number;
+}
+
+/** report.Component: a component as `airframe show --component --json` prints it. */
+export interface Component {
+  id: string;
+  noun: string;
+  ruling: Ruling;
+  shared: boolean;
+  hostedBy: string;
+  hosts: string[];
+  tokens: ComponentToken[];
+  owners: string[];
+  /** Platform to implementation file, or "n/a: reason". */
+  implementations: Record<string, string>;
+  /** Platform to the files that read the component's tokens. */
+  consumers: Record<string, ConsumerFile[]>;
+}
+
+/** show's result, as MCP's airframe_show: the record, then its recordVersion. */
+export type Shown = (ShownToken | Component) & { recordVersion: string };
+
+/** find.Hit: one ranked token. */
+export interface Hit {
+  name: string;
+  tier: string;
+  type: string;
+  value: string;
+  description: string;
+  score: number;
+  /** With file: why the file may read it. */
+  why?: string;
+}
+
+/** report.UsageRef: one consumer read of a token. */
+export interface UsageRef {
+  platform: string;
+  file: string;
+  line: number;
+  col: number;
+  raw: string;
+  via: string;
+  /** For a component token that is not shared: whether file is one of its owners. */
+  owner?: boolean;
+  /** For a shared component's token. */
+  shared?: boolean;
+}
+
+/** report.UsageAlias: a token whose value aliases this one directly. */
+export interface UsageAlias {
+  name: string;
+  key: string;
+  file: string;
+  line: number;
+}
+
+/** report.Usages: `airframe usages --json`. */
+export interface Usages {
+  name: string;
+  tier: string;
+  component: string;
+  references: UsageRef[];
+  aliasedBy: UsageAlias[];
+}
+
+/** canRead: whether a consumer file may read a token, and why. */
+export interface CanReadResult {
+  allowed: boolean;
+  why: string;
+}
+
+/** lint.ContrastCell: one declared contrast pair in one context. */
+export interface ContrastCell {
+  invariant: string;
+  fg: string;
+  bg: string;
+  /** The mode key of the invariant's forEach axes, such as "appearance:dark"; "" for none. */
+  context: string;
+  ratio: number;
+  min: number;
+  pass: boolean;
+}
+
+/** tokendiff.Side: a git ref, or (always, from the bridge) a working tree. */
+export type DiffSide = { workingTree: true } | { ref: string; commit: string; missing?: boolean };
+
+/** tokendiff.Value: a token's resolved value in one context, or why it has none. */
+export interface DiffValue {
+  value?: string;
+  /** A colour's sRGB hex. */
+  hex?: string;
+  error?: string;
+}
+
+/** tokendiff.Token: an added or removed token with its base value. */
+export interface DiffToken {
+  name: string;
+  type: string;
+  tier?: string;
+  component?: string;
+  value: DiffValue;
+}
+
+/** tokendiff.Rename: a guess that a removed token became an added one. */
+export interface DiffRename {
+  from: string;
+  to: string;
+}
+
+/** tokendiff.Change as it marshals: by kind. */
+export type DiffChange =
+  | { kind: "value"; context: string; before: DiffValue; after: DiffValue }
+  | { kind: "retired"; before: boolean; after: boolean }
+  | { kind: "type" | "tier" | "component" | "description"; before: string; after: string };
+
+/** tokendiff.Changed: a token both sides have, with its changes. */
+export interface DiffChanged {
+  name: string;
+  changes: DiffChange[];
+}
+
+/** tokendiff.Report: `airframe diff --format json`. */
+export interface DiffReport {
+  version: 1;
+  from: DiffSide;
+  to: DiffSide;
+  added: DiffToken[];
+  removed: DiffToken[];
+  renamed: DiffRename[];
+  changed: DiffChanged[];
+}
+
+/** A specimen sheet. */
+export type Sheet = "colors" | "type" | "spacing";
+
+/**
+ * tokenSet's and componentSet's result: what the edit would write, never
+ * written. files are the changed sources and generated the outputs build
+ * would regenerate, each whole; lint is the report of the project they
+ * leave; refused says why a write would be refused (generated is then
+ * empty).
+ */
+export interface EditResult {
+  files: Files;
+  generated: Files;
+  lint: LintReport;
+  refused?: string;
+}
+
+/** A token edit, as airframe_token_set takes it without preview, format and baseVersion. */
+export interface TokenSetArgs {
+  /** The token name, with - or the DTCG path's . */
+  name: string;
+  /** Each key to its new value; null removes it ($value, $type, $description, tier, component, emit, retired, density.<v>, modes.<key>, names.<format>). */
+  set: Record<string, unknown>;
+  create?: boolean;
+  /** With create: the DTCG path, dotted. */
+  path?: string;
+  /** With create: the base token file. */
+  file?: string;
+}
+
+/** A component edit, as airframe_component_set takes it without preview, format and baseVersion. */
+export interface ComponentSetArgs {
+  id: string;
+  /** Each key to its new value; null removes it (noun, ruling, tokens, owners, implementations[.<platform>], hostedBy, shared). */
+  set: Record<string, unknown>;
+  create?: boolean;
+}
+
+/** find's options, as airframe_find takes them. */
+export interface FindOptions {
+  /** A consumer file, from the project root: keep only the tokens it may read. */
+  file?: string;
+  type?: string;
+  limit?: number;
+  retired?: boolean;
+}

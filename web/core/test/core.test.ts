@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The real airframe.wasm, run in a worker thread through the same client
+// the browser uses, against the CLI built from the same source (ported
+// from Starboard's). Each function runs on testdata/consumers read as a
+// files map. Needs `make build wasm` (web/core/dist/ and bin/airframe).
+
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { brotliCompressSync } from "node:zlib";
+import type { Worker } from "node:worker_threads";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { AirframeCrashError, AirframeError, createClient } from "../src/client.ts";
+import type { AirframeCore } from "../src/client.ts";
+import type { Component, Files, ShownToken } from "../src/types.ts";
+import {
+  BUILD,
+  CAN_READ,
+  COMPONENT,
+  COMPONENT_TOKEN,
+  CONSUMER_FILE,
+  CONTRAST_CELL,
+  DIAGNOSTIC,
+  DIFF,
+  DIFF_CHANGED,
+  DIFF_RENAME,
+  DIFF_TOKEN,
+  DIFF_VALUE,
+  EDIT,
+  FORMAT,
+  HIT,
+  keysMatch,
+  LINT,
+  RULING,
+  SHOWN_TOKEN,
+  SHOWN_VALUE,
+  USAGE_ALIAS,
+  USAGE_REF,
+  USAGES,
+} from "./keys.ts";
+import { dist, nodeTransport } from "./node-transport.ts";
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+const cli = join(repo, "bin", "airframe");
+const wasm = fileURLToPath(new URL("airframe.wasm", dist));
+const consumersDir = join(repo, "testdata", "consumers");
+const minimalDir = join(repo, "testdata", "minimal");
+
+beforeAll(() => {
+  for (const [path, how] of [
+    [wasm, "make wasm"],
+    [cli, "make build"],
+  ] as const) {
+    if (!existsSync(path)) throw new Error(`${path} is missing: run ${how} first`);
+  }
+});
+
+/** at is xs[i], failing the test when there is none. */
+function at<T>(xs: T[], i: number): T {
+  const x = xs[i];
+  if (x === undefined) throw new Error(`no element ${i} of ${xs.length}`);
+  return x;
+}
+
+/** read loads every file under dir as Files, keyed by slash path. */
+function read(dir: string): Files {
+  const out: Files = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) {
+      const abs = join(entry.parentPath, entry.name);
+      out[relative(dir, abs).split(sep).join("/")] = readFileSync(abs, "utf8");
+    }
+  }
+  return out;
+}
+
+/** run runs `airframe --root dir …args` and returns its stdout; exit 1 (findings) counts as a run. */
+function run(dir: string, ...args: string[]): string {
+  try {
+    return execFileSync(cli, ["--root", dir, ...args], { encoding: "utf8" });
+  } catch (err) {
+    const { status, stdout } = err as { status: number; stdout: string };
+    if (status !== 1) throw err;
+    return stdout;
+  }
+}
+
+/** json is the --json document `airframe --root dir …args` prints. */
+function json(dir: string, ...args: string[]): unknown {
+  return JSON.parse(run(dir, ...args)) as unknown;
+}
+
+/** copy is dir copied to a new temporary directory, for a command that writes. */
+const copies: string[] = [];
+function copy(dir: string): string {
+  const out = mkdtempSync(join(tmpdir(), "airframe-core-"));
+  cpSync(dir, out, { recursive: true });
+  copies.push(out);
+  return out;
+}
+afterAll(() => {
+  for (const dir of copies) rmSync(dir, { recursive: true, force: true });
+});
+
+/** withoutVersion is a shown record without the recordVersion show adds. */
+function withoutVersion<T extends { recordVersion: string }>(shown: T): Omit<T, "recordVersion"> {
+  const { recordVersion, ...rest } = shown;
+  expect(recordVersion).toMatch(/\S/);
+  return rest;
+}
+
+const none = { unknown: [], missing: [] };
+
+describe("airframe.wasm", () => {
+  let core: AirframeCore;
+  const files = read(consumersDir);
+
+  beforeAll(() => {
+    core = createClient(nodeTransport());
+  });
+  afterAll(() => core.close());
+
+  for (const strict of [false, true]) {
+    it(`lint is the CLI's lint --json (strict: ${strict})`, async () => {
+      const report = await core.lint(files, strict);
+      expect(report).toEqual(json(consumersDir, "lint", "--json", ...(strict ? ["--strict"] : [])));
+      expect(report.errors.length).toBeGreaterThan(0); // the comparison is not vacuous
+      expect(keysMatch(report, LINT)).toEqual(none);
+      for (const d of [...report.errors, ...report.warnings]) expect(keysMatch(d, DIAGNOSTIC)).toEqual(none);
+    });
+  }
+
+  it("format is what airframe fmt writes", async () => {
+    const dir = copy(consumersDir);
+    const listed = run(dir, "fmt").split("\n").filter(Boolean).sort();
+    const res = await core.format(files);
+    expect(keysMatch(res, FORMAT)).toEqual(none);
+    expect(Object.keys(res.files).sort()).toEqual(listed);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const name of listed) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
+  });
+
+  it("build is what airframe build writes", async () => {
+    const dir = copy(consumersDir);
+    const wrote = run(dir, "build")
+      .split("\n")
+      .filter((l) => l.startsWith("wrote "))
+      .map((l) => l.slice("wrote ".length))
+      .sort();
+    const res = await core.build(files);
+    expect(keysMatch(res, BUILD)).toEqual(none);
+    expect(keysMatch(res.diagnostics, LINT)).toEqual(none);
+    expect(res.diagnostics.errors).toEqual([]);
+    expect(Object.keys(res.files).sort()).toEqual(wrote);
+    expect(wrote.length).toBeGreaterThan(0);
+    for (const name of wrote) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
+  });
+
+  it("show is the CLI's show --json, with a recordVersion", async () => {
+    for (const name of ["surface", "accent", "gap", "button-bg"]) {
+      const shown = await core.show(files, name);
+      expect(keysMatch(shown, SHOWN_TOKEN), name).toEqual(none);
+      for (const v of (shown as ShownToken).values) expect(keysMatch(v, SHOWN_VALUE)).toEqual(none);
+      expect(withoutVersion(shown)).toEqual(json(consumersDir, "show", "--json", name));
+    }
+    const button = await core.show(files, "button", { component: true });
+    expect(withoutVersion(button)).toEqual(json(consumersDir, "show", "--json", "--component", "button"));
+  });
+
+  it("find is the CLI's find --json; file is from the project root", async () => {
+    const hits = await core.find(files, "surface");
+    expect(hits).toEqual(json(consumersDir, "find", "--json", "surface"));
+    expect(at(hits, 0).name).toBe("surface");
+    for (const h of hits) expect(keysMatch(h, HIT)).toEqual(none);
+
+    const file = "web/src/button/Button.tsx";
+    const scoped = await core.find(files, "button", { file, limit: 3, type: "color" });
+    expect(scoped).toEqual(
+      json(consumersDir, "find", "--json", `--file=${join(consumersDir, file)}`, "--limit=3", "--type=color", "button"),
+    );
+    expect(scoped.every((h) => typeof h.why === "string")).toBe(true);
+  });
+
+  it("usages is the CLI's usages --json", async () => {
+    const all = await core.usages(files, "button-bg");
+    expect(all).toEqual(json(consumersDir, "usages", "--json", "button-bg"));
+    expect(all.references.length).toBeGreaterThan(0);
+    expect(keysMatch(all, USAGES)).toEqual(none);
+    for (const r of all.references) expect(keysMatch(r, USAGE_REF)).toEqual(none);
+    const web = await core.usages(files, "surface", "web");
+    expect(web).toEqual(json(consumersDir, "usages", "--json", "--platform=web", "surface"));
+    expect(web.references.every((r) => r.platform === "web")).toBe(true);
+    const aliased = await core.usages(files, "gray-50");
+    expect(aliased.aliasedBy.length).toBeGreaterThan(0);
+    for (const a of aliased.aliasedBy) expect(keysMatch(a, USAGE_ALIAS)).toEqual(none);
+  });
+
+  it("canRead says whether a file may read a token, with find --file's why", async () => {
+    const owner = await core.canRead(files, "web/src/button/Button.tsx", "button-bg");
+    expect(keysMatch(owner, CAN_READ)).toEqual(none);
+    expect(owner.allowed).toBe(true);
+    const hits = json(consumersDir, "find", "--json", "--limit=50", `--file=${join(consumersDir, "web/src/button/Button.tsx")}`, "button-bg") as {
+      name: string;
+      why: string;
+    }[];
+    expect(hits.find((h) => h.name === "button-bg")?.why).toContain(owner.why);
+    const stranger = await core.canRead(files, "web/src/page.tsx", "button-bg");
+    expect(stranger.allowed).toBe(false);
+    expect(stranger.why).not.toBe("");
+  });
+
+  it("matrix is every declared contrast pair per context, with lint's ratios", async () => {
+    const minimal = read(minimalDir);
+    const cells = await core.matrix(minimal);
+    expect(cells.map((c) => [c.invariant, c.fg, c.bg, c.context, c.min, c.pass])).toEqual([
+      ["ink-on-surface", "ink", "surface", "appearance:light", 4.5, true],
+      ["ink-on-surface", "ink", "surface", "appearance:dark", 4.5, true],
+    ]);
+    for (const c of cells) expect(keysMatch(c, CONTRAST_CELL)).toEqual(none);
+
+    // A failing pair is lint's contrast-below finding, at the same ratio.
+    const failing = read(join(repo, "internal", "selftest", "fixtures", "flag", "contrast-below"));
+    const bad = (await core.matrix(failing)).filter((c) => !c.pass);
+    expect(bad.length).toBeGreaterThan(0);
+    const messages = (await core.lint(failing)).errors.filter((d) => d.rule === "contrast-below").map((d) => d.message);
+    for (const c of bad) {
+      expect(messages.some((m) => m.startsWith(`${c.invariant}: ${c.fg} on ${c.bg} is ${c.ratio.toFixed(2)}:1`))).toBe(true);
+    }
+    expect(await core.matrix(files)).toEqual([]); // no invariants declared
+  });
+
+  it("components is show --component --json for each component", async () => {
+    const all = await core.components(files);
+    expect(all.map((c) => c.id)).toEqual(["button"]);
+    const button: Component = at(all, 0);
+    expect(button).toEqual(json(consumersDir, "show", "--json", "--component", "button"));
+    expect(keysMatch(button, COMPONENT)).toEqual(none);
+    expect(keysMatch(button.ruling, RULING)).toEqual(none);
+    for (const t of button.tokens) expect(keysMatch(t, COMPONENT_TOKEN)).toEqual(none);
+    for (const f of Object.values(button.consumers).flat()) expect(keysMatch(f, CONSUMER_FILE)).toEqual(none);
+  });
+
+  it("diff is diff --format json's report between two files maps", async () => {
+    const name = "design-system/tokens/semantic.tokens.json";
+    const head: Files = {
+      ...files,
+      [name]: (files[name] ?? "").replace('"{blue.500}"', '"{gray.900}"').replace('"hairline"', '"rule"'),
+    };
+    const report = await core.diff(files, head);
+    expect(keysMatch(report, DIFF)).toEqual(none);
+    expect(report.version).toBe(1);
+    expect(report.from).toEqual({ workingTree: true });
+    expect(report.changed.map((c) => c.name)).toContain("accent");
+    expect(report.renamed).toEqual([{ from: "hairline", to: "rule" }]);
+    for (const c of report.changed) expect(keysMatch(c, DIFF_CHANGED)).toEqual(none);
+    for (const r of report.renamed) expect(keysMatch(r, DIFF_RENAME)).toEqual(none);
+    for (const t of [...report.added, ...report.removed]) {
+      expect(keysMatch(t, DIFF_TOKEN)).toEqual(none);
+      expect(keysMatch(t.value, DIFF_VALUE)).toEqual(none);
+    }
+    const change = at(at(report.changed, 0).changes, 0);
+    expect(change).toEqual({
+      kind: "value",
+      context: "base",
+      before: { value: "oklch(55% 0.2 260)", hex: "#1c69e3" },
+      after: { value: "oklch(20% 0.01 250)", hex: "#13161a" },
+    });
+  });
+
+  it("specimen is the SVG airframe specimen writes", async () => {
+    const dir = copy(consumersDir);
+    run(dir, "specimen", "--out=sheets");
+    for (const sheet of ["colors", "type", "spacing"] as const) {
+      expect(await core.specimen(files, sheet)).toBe(readFileSync(join(dir, "sheets", `${sheet}.svg`), "utf8"));
+    }
+  });
+
+  it("tokenSet returns what the edit would write, and writes nothing", async () => {
+    const before = { ...files };
+    const res = await core.tokenSet(files, { name: "accent", set: { $description: "The accent." } });
+    expect(keysMatch(res, EDIT)).toEqual(none);
+    expect(Object.keys(res.files)).toEqual(["design-system/tokens/semantic.tokens.json"]);
+    expect(res.files["design-system/tokens/semantic.tokens.json"]).toContain('"$description": "The accent."');
+    expect(Object.keys(res.generated)).toContain("web/src/generated/tokens.css");
+    expect(keysMatch(res.lint, LINT)).toEqual(none);
+    expect(files).toEqual(before);
+
+    // The edited project shows the edit.
+    const shown = (await core.show({ ...files, ...res.files }, "accent")) as ShownToken;
+    expect(shown.description).toBe("The accent.");
+
+    const refused = await core.tokenSet(files, { name: "accent", set: { $value: "{nope}" } });
+    expect(refused.refused).toMatch(/^refused: /);
+    expect(refused.generated).toEqual({});
+  });
+
+  it("componentSet returns what the edit would write", async () => {
+    const res = await core.componentSet(files, { id: "button", set: { noun: "Button" } });
+    expect(keysMatch(res, EDIT)).toEqual(none);
+    expect(res.files["design-system/components/button.yaml"]).toContain("noun: Button");
+    const made = await core.componentSet(files, { id: "chip", set: { noun: "Chip" }, create: true });
+    expect(made.files["design-system/components/chip.yaml"]).toBe("id: chip\nnoun: Chip\n");
+  });
+
+  it("an error is a rejected promise, and the worker carries on", async () => {
+    const p = core.show(files, "nope");
+    await expect(p).rejects.toBeInstanceOf(AirframeError);
+    await expect(p).rejects.toThrow('show: unknown token or component "nope"; find finds tokens');
+    await expect(core.show({}, "surface")).rejects.toThrow("show: no airframe.yaml");
+    await expect(core.matrix({ "airframe.yaml": "version: 2\n" })).rejects.toThrow(
+      "matrix: the project does not load; run lint for details",
+    );
+    expect((await core.lint(files)).version).toBe(1);
+  });
+});
+
+describe("a crashed worker", () => {
+  it("rejects what was in flight and is restarted for the next call", async () => {
+    const workers: Worker[] = [];
+    const core = createClient(nodeTransport((w) => workers.push(w)));
+    try {
+      const files = read(consumersDir);
+      expect(await core.components(files)).toHaveLength(1);
+      const inFlight = core.lint(files);
+      await at(workers, 0).terminate();
+      await expect(inFlight).rejects.toBeInstanceOf(AirframeCrashError);
+      expect(await core.components(files)).toHaveLength(1);
+      expect(workers).toHaveLength(2);
+    } finally {
+      core.close();
+    }
+  });
+});
+
+describe("size budget", () => {
+  // Go 1.27's js/wasm output for Airframe's core is 11.4 MB raw and 2.16 MB
+  // with brotli (2026-11-28). Starboard's gates are 8 MB and 2 MB; these
+  // leave Airframe the same headroom over its own size.
+  it("airframe.wasm is at most 12 MiB raw and 2.5 MB with brotli", () => {
+    const bytes = readFileSync(wasm);
+    expect(bytes.length).toBeLessThanOrEqual(12 * 1024 * 1024);
+    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_500_000);
+  }, 180_000); // brotli at its default quality 11 takes about a minute on this size
+});
