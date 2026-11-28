@@ -24,6 +24,8 @@ import type {
   DiffValue,
   EditResult,
   FormatResult,
+  GamutResult,
+  GamutRow,
   Hit,
   LintDelta,
   LintReport,
@@ -211,6 +213,10 @@ export const EDIT: Fields<EditResult> = {
   lintDelta: true,
   refused: false,
 };
+
+export const GAMUT: Fields<GamutResult> = { oklch: true, value: true, inSRGB: true, inP3: true, platforms: true };
+
+export const GAMUT_ROW: Fields<GamutRow> = { platform: true, format: true, gamut: true, written: true, clipped: true, deltaE: false };
 
 export const LINT_DELTA: Fields<LintDelta> = { added: true, removed: true };
 

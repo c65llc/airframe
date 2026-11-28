@@ -120,6 +120,21 @@ func keys(n *ojson.Node, path string, allowed ...string) *shapeErr {
 	return nil
 }
 
+// ParseColor reads data, one DTCG colour $value literal (an oklch colour
+// object), as the parser reads a colour token's value: the same keys,
+// ranges and messages. An alias is not a literal, so it is refused.
+func ParseColor(data []byte) (color.OKLCH, error) {
+	n, err := ojson.Parse(data)
+	if err != nil {
+		return color.OKLCH{}, err
+	}
+	c, e := parseColor(n, "$value")
+	if e != nil {
+		return color.OKLCH{}, fmt.Errorf("%s: %s", e.path, e.msg)
+	}
+	return c, nil
+}
+
 func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
 	if n.Kind != ojson.Object {
 		if n.Kind == ojson.String {

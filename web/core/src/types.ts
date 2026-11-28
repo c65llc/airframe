@@ -438,3 +438,38 @@ export interface Literal {
   hex?: string;
   readable: CanReadResult;
 }
+
+/**
+ * gamut: what one format of one platform writes for a colour. written is
+ * exactly what lands in the output (oklch() for css; the P3 components for
+ * colorsets, as "red … green … blue … alpha …"; Color(…) for kotlin;
+ * #AARRGGBB for xaml). gamut is the gamut option that maps it ("" for css,
+ * where the browser maps it). clipped is true when the colour lies outside
+ * the space the format writes, so it had to be mapped; deltaE is then the
+ * OKLab difference (deltaEOK) between the colour and what is written.
+ */
+export interface GamutRow {
+  platform: string;
+  format: string;
+  gamut: string;
+  written: string;
+  clipped: boolean;
+  deltaE?: number;
+}
+
+/**
+ * gamut: one colour, rounded as the emitters write it: its OKLCH spelling
+ * (as the CSS emitter writes it), its DTCG $value (an oklch colour object,
+ * what a token holding it has), whether it lies in sRGB and in Display P3,
+ * and each platform's row.
+ */
+export interface GamutResult {
+  oklch: string;
+  value: { colorSpace: "oklch"; components: [number, number, number]; alpha?: number };
+  inSRGB: boolean;
+  inP3: boolean;
+  platforms: GamutRow[];
+}
+
+/** A colour gamut reads: a DTCG colour $value object, or a CSS colour string (hex, rgb(), hsl(), oklch() …). */
+export type ColorInput = string | { colorSpace: string; components: number[]; alpha?: number; hex?: string };
