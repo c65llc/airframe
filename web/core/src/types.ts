@@ -330,12 +330,14 @@ export interface ValuesToken {
 }
 
 /**
- * values: every token resolved in each requested context, with the axes,
+ * values: every token resolved in each requested context, with the axes, the platforms,
  * the specimen sheet sets (the variant specimen takes; "" when the project
  * does not fan out) and, for a file, whether it may read each token.
  */
 export interface ValuesResult {
   axes: ValuesAxis[];
+  /** The configured platforms, in config order. */
+  platforms: string[];
   sheets: string[];
   tokens: ValuesToken[];
 }

@@ -318,6 +318,7 @@ describe("airframe.wasm", () => {
     expect(keysMatch(res, VALUES)).toEqual(none);
     for (const a of res.axes) expect(keysMatch(a, VALUES_AXIS)).toEqual(none);
     expect(res.sheets).toEqual([""]);
+    expect(res.platforms).toEqual(["web", "apple", "android", "windows"]);
     const surface = res.tokens.find((t) => t.name === "surface");
     if (!surface) throw new Error("no surface");
     expect(keysMatch(surface, VALUES_TOKEN)).toEqual(none);

@@ -147,7 +147,7 @@ export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
 
 export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
 
-export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
+export const VALUES: Fields<ValuesResult> = { axes: true, platforms: true, sheets: true, tokens: true };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
   name: true,

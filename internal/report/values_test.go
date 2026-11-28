@@ -84,6 +84,9 @@ func TestValuesResolvesEachContext(t *testing.T) {
 	assert.Equal(t, ValuesAxis{Name: "appearance", Values: []string{"light", "dark"}, Base: "light", Binding: "runtime"}, v.Axes[0])
 	assert.Equal(t, "standard", v.Axes[1].Base)
 
+	// The platforms, in config order, as the coverage table needs them.
+	assert.Equal(t, []string{"web", "apple", "android", "windows"}, v.Platforms)
+
 	// One specimen set, unnamed, for a project that does not fan out.
 	assert.Equal(t, []string{""}, v.Sheets)
 
