@@ -139,9 +139,11 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
 - It **writes only when you save**, and **never deletes a file**.
 - It **runs git only to compare refs**, and then only git's read-only
   commands (`for-each-ref`, `symbolic-ref`, `rev-parse`, `ls-tree`,
-  `cat-file`), with no shell, `core.fsmonitor` off, optional locks off and
-  the variables that could point git at another repository or config
-  removed. It takes only a branch or tag the repository lists, so a ref
+  `cat-file`), with no shell, `core.fsmonitor` off, optional locks off,
+  lazy fetching off, every transport refused (`GIT_ALLOW_PROTOCOL=none`,
+  so a partial clone's missing file never makes git fetch it through the
+  repository's own `core.sshCommand`, whatever the git version), and the
+  variables that could point git at another repository or config removed. It takes only a branch or tag the repository lists, so a ref
   such as `--output=x`, a path inside a tree, or a ref that does not exist
   never reaches git. It writes nothing to `.git`. Opening a project runs
   nothing.

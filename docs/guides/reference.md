@@ -505,6 +505,16 @@ not load exits 1, with or without the flag.
   and after. Variables that would point git at another repository or
   inject config are removed from its environment; git still reads its
   usual system, user and repository config.
+- **`diff` reaches no network and runs no transport.** In a partial
+  clone, a file whose blob was never fetched would make git fetch it from
+  the promisor remote, through the repository's own transport settings
+  (a `core.sshCommand`, say): a repository you did not write could run a
+  program of its choosing. Lazy fetching is off (`GIT_NO_LAZY_FETCH=1`,
+  which git learned in 2.44), and every transport is refused
+  (`GIT_ALLOW_PROTOCOL=none`), which an older git also obeys and no
+  repository setting overrides. Such a file is reported unreadable
+  instead. (Up to v0.12.0, `airframe diff` made that fetch when run with
+  a git older than 2.44.)
 
 ### In CI: a job summary on every pull request
 

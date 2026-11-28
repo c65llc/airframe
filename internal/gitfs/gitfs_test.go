@@ -6,6 +6,7 @@ package gitfs
 import (
 	"errors"
 	"io/fs"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -179,4 +180,47 @@ func TestEnvScrubs(t *testing.T) {
 		}, name)
 	}
 	assert.Contains(t, got, "AIRFRAME_KEPT=1")
+}
+
+// A partial clone's missing blob makes git fetch it from the promisor
+// remote, through the repository's own core.sshCommand, unless lazy
+// fetching is off, and git before 2.44 does not know GIT_NO_LAZY_FETCH.
+// With that variable left out, as such a git would ignore it, reading the
+// blob runs nothing and fails cleanly.
+func TestAHostilePromisorRemoteRunsNothingOnAGitWithoutNoLazyFetch(t *testing.T) {
+	r := gittest.New(t)
+	r.Write(map[string]string{"airframe.yaml": "version: 1\n"})
+	r.Commit("one")
+	r.Git("config", "uploadpack.allowFilter", "true")
+	parent := t.TempDir()
+	url := "file://" + filepath.ToSlash(r.Dir)
+	if !strings.HasPrefix(filepath.ToSlash(r.Dir), "/") {
+		url = "file:///" + filepath.ToSlash(r.Dir)
+	}
+	clone := exec.Command("git", "clone", "-q", "--no-checkout", "--filter=blob:none", url, "b")
+	clone.Dir = parent
+	clone.Env = gittest.Env(parent)
+	out, err := clone.CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	b := filepath.Join(parent, "b")
+	for _, kv := range [][]string{{"remote.origin.url", "ssh://localhost/x"}, {"core.sshCommand", "touch PWNED"}} {
+		cfg := exec.Command("git", "-C", b, "config", kv[0], kv[1])
+		cfg.Env = gittest.Env(parent)
+		out, err := cfg.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+	}
+
+	saved := unset
+	unset = []string{"GIT_NO_LAZY_FETCH"}
+	t.Cleanup(func() { unset = saved })
+	repo, err := Open(b)
+	require.NoError(t, err)
+	sha, err := repo.Resolve("HEAD")
+	require.NoError(t, err)
+	if fsys, err := repo.FS(sha); err == nil {
+		t.Cleanup(func() { _ = fsys.Close() })
+		_, err = fs.ReadFile(fsys, "airframe.yaml")
+		assert.Error(t, err, "the missing blob is not read")
+	}
+	assert.NoFileExists(t, filepath.Join(b, "PWNED"), "git ran the repository's core.sshCommand")
 }

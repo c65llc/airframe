@@ -8,10 +8,12 @@
 //
 // Every git command runs with an argument list (never a shell), with
 // GIT_TERMINAL_PROMPT=0, GIT_PAGER=cat, --no-pager, core.fsmonitor off,
-// optional locks off, lazy fetching off, replace objects off and literal
-// pathspecs, and with the variables that would point git at another
-// repository, at another config file or inject config removed, so the
-// repository is always the one holding the directory Open was given. git
+// optional locks off, lazy fetching off, every transport refused
+// (GIT_ALLOW_PROTOCOL=none, which also stops a lazy fetch on a git too old
+// for GIT_NO_LAZY_FETCH), replace objects off and literal pathspecs, and
+// with the variables that would point git at another repository, at
+// another config file or inject config removed, so the repository is
+// always the one holding the directory Open was given. git
 // still reads its default config files (system, user and repository).
 package gitfs
 
@@ -67,6 +69,10 @@ var scrubbed = []string{
 	"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG",
 }
 
+// unset are fixed variables left out of env, so a test can run git as one
+// too old to know them; empty but in tests.
+var unset []string
+
 // env is the environment every git command runs in.
 func env() []string {
 	var out []string
@@ -76,7 +82,7 @@ func env() []string {
 			out = append(out, kv)
 		}
 	}
-	return append(out,
+	fixed := []string{
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_PAGER=cat",
 		"PAGER=cat",
@@ -84,7 +90,20 @@ func env() []string {
 		"GIT_NO_LAZY_FETCH=1",
 		"GIT_LITERAL_PATHSPECS=1",
 		"GIT_NO_REPLACE_OBJECTS=1",
-	)
+		// Every transport refused: a lazy fetch from a partial clone's
+		// promisor remote never runs, not even through the repository's
+		// own core.sshCommand on a git before 2.44, which ignores
+		// GIT_NO_LAZY_FETCH. A repository's protocol.<name>.allow would
+		// override -c protocol.allow=never; this variable it cannot.
+		"GIT_ALLOW_PROTOCOL=none",
+	}
+	for _, kv := range fixed {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(unset, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // command is git with the fixed leading options, running in dir.

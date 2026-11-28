@@ -11,8 +11,9 @@
 //!
 //! Every git command runs with an argument list (never a shell), with
 //! GIT_TERMINAL_PROMPT=0, GIT_PAGER=cat, --no-pager, core.fsmonitor off,
-//! optional locks off, lazy fetching off, replace objects off and literal
-//! pathspecs, and with the variables that would point git at another
+//! optional locks off, lazy fetching off, every transport refused
+//! (GIT_ALLOW_PROTOCOL=none, which also stops a lazy fetch on a git too
+//! old for GIT_NO_LAZY_FETCH), replace objects off and literal pathspecs, and with the variables that would point git at another
 //! repository, at another config file or inject config removed (gitfs's
 //! scrubbed list), so the repository is always the one holding the opened
 //! root. A ref is refused unless it is one for-each-ref listed (a branch or
@@ -50,7 +51,12 @@ const SCRUBBED: [&str; 13] = [
 ];
 
 /// The variables every git command runs with, as gitfs sets them.
-const FIXED: [(&str, &str); 7] = [
+/// GIT_ALLOW_PROTOCOL=none refuses every transport, so a lazy fetch from
+/// a partial clone's promisor remote can never run, not even through a
+/// repository's own core.sshCommand on a git before 2.44, which ignores
+/// GIT_NO_LAZY_FETCH (a repository's protocol.<name>.allow would override
+/// `-c protocol.allow=never`; the variable it cannot).
+const FIXED: [(&str, &str); 8] = [
     ("GIT_TERMINAL_PROMPT", "0"),
     ("GIT_PAGER", "cat"),
     ("PAGER", "cat"),
@@ -58,6 +64,7 @@ const FIXED: [(&str, &str); 7] = [
     ("GIT_NO_LAZY_FETCH", "1"),
     ("GIT_LITERAL_PATHSPECS", "1"),
     ("GIT_NO_REPLACE_OBJECTS", "1"),
+    ("GIT_ALLOW_PROTOCOL", "none"),
 ];
 
 /// The largest blob read: fsops' MAX_FILE_BYTES.
@@ -144,6 +151,9 @@ pub struct Repo {
     bin: PathBuf,
     /// Whether rev-parse understands --end-of-options (git 2.30).
     end_of_options: bool,
+    /// Fixed variables left out, so a test can run git as one too old to
+    /// know them (GIT_NO_LAZY_FETCH came in git 2.44); empty but in tests.
+    unset: &'static [&'static str],
 }
 
 fn no_git() -> Refusal {
@@ -198,7 +208,11 @@ impl Repo {
             .arg(&self.dir)
             .args(args)
             .env_clear()
-            .envs(env(std::env::vars_os()))
+            .envs(
+                env(std::env::vars_os())
+                    .into_iter()
+                    .filter(|(k, _)| !self.unset.iter().any(|u| k == u)),
+            )
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -223,6 +237,7 @@ impl Repo {
             dir: plain(root),
             bin,
             end_of_options: false,
+            unset: &[],
         };
         let inside = r
             .run(&["rev-parse", "--is-inside-work-tree"])
@@ -744,10 +759,83 @@ mod tests {
             ("GIT_NO_LAZY_FETCH", "1"),
             ("GIT_LITERAL_PATHSPECS", "1"),
             ("GIT_NO_REPLACE_OBJECTS", "1"),
+            ("GIT_ALLOW_PROTOCOL", "none"),
         ]
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .into();
         assert_eq!(got, want);
+    }
+
+    /// Review fix: a partial clone whose blob is missing makes git fetch
+    /// it from the promisor remote, through the repository's own
+    /// core.sshCommand, unless lazy fetching is off; git before 2.44 does
+    /// not know GIT_NO_LAZY_FETCH. With it left out, as such a git would
+    /// ignore it, the read still runs nothing (GIT_ALLOW_PROTOCOL=none
+    /// refuses every transport) and fails cleanly.
+    #[test]
+    fn a_hostile_promisor_remote_runs_nothing_even_on_a_git_without_no_lazy_fetch() {
+        let Some(r) = TestRepo::new() else { return };
+        r.d.write("src/airframe.yaml", "version: 1\n");
+        let a = r.d.path().join("src");
+        let git = |dir: &Path, args: &[&str]| {
+            let out = Command::new(find_git().unwrap())
+                .args(args)
+                .current_dir(dir)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", r.d.path().join("no-gitconfig"))
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@example.com")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@example.com")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        git(&a, &["-c", "init.defaultBranch=main", "init", "-q"]);
+        git(&a, &["add", "-A"]);
+        git(
+            &a,
+            &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"],
+        );
+        git(&a, &["config", "uploadpack.allowFilter", "true"]);
+        // file:// (a local path clones every blob); on Windows file:///C:/….
+        let slashed = a.display().to_string().replace('\\', "/");
+        let url = if slashed.starts_with('/') {
+            format!("file://{slashed}")
+        } else {
+            format!("file:///{slashed}")
+        };
+        git(
+            r.d.path(),
+            &[
+                "clone",
+                "-q",
+                "--no-checkout",
+                "--filter=blob:none",
+                &url,
+                "b",
+            ],
+        );
+        let b = r.d.path().join("b");
+        git(&b, &["config", "remote.origin.url", "ssh://localhost/x"]);
+        git(&b, &["config", "core.sshCommand", "touch PWNED"]);
+        let oid = git(&b, &["rev-parse", "HEAD:airframe.yaml"]);
+        let commit = git(&b, &["rev-parse", "HEAD"]);
+
+        let mut repo = Repo::open(&std::fs::canonicalize(&b).unwrap()).unwrap();
+        repo.unset = &["GIT_NO_LAZY_FETCH"];
+        assert!(repo.cat(&[oid]).is_err(), "the missing blob is not read");
+        let _ = repo.tree(&commit); // ls-tree -l wants the size: it may fail, and runs nothing
+        assert!(read(&repo, &commit, &["airframe.yaml".into()]).is_err());
+        assert!(
+            !b.join("PWNED").exists(),
+            "git ran the repository's core.sshCommand"
+        );
     }
 
     #[test]
