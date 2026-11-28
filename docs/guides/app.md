@@ -1,0 +1,181 @@
+# The web app
+
+Airframe's web app opens a project folder in the browser and lets you
+browse, check and edit its design system: the tokens with their values in
+every appearance and density, the contrast pairs, the components, who reads
+each token, what changed since another version, and the specimen sheets.
+
+It shows exactly what the CLI computes. The app runs Airframe's own Go
+core, compiled to WebAssembly, in a worker: lint, resolution, contrast,
+naming, diff and every edit are the core's, never a second implementation
+in the browser. Nothing leaves your machine. There is no server, no
+account and no telemetry, and the fonts are served with the app.
+
+The app ships in the next release. It is not hosted yet: until
+airframe.c65llc.com serves it, run it from this repository (see
+[Running it locally](#running-it-locally)).
+
+## Opening a project
+
+The first screen (`#/`) offers three ways in:
+
+- **Open folder…** (Chromium browsers: Chrome, Edge, Arc, Brave). Choose
+  the folder that holds `airframe.yaml`. The browser asks once whether
+  Airframe may edit the files in it; the app then reads and writes them in
+  place. The folder is listed under Recent, so you can reopen it in one
+  click; the browser asks again for access when you do.
+- **Open folder (view only)** (Firefox and Safari, which cannot write to a
+  folder), or drop the folder on the page. You can browse and edit, and
+  your changes are collected for you to download (see
+  [Saving](#saving-by-browser)).
+- **Explore the example**: the `testdata/consumers` project from this
+  repository, held in memory. It has lint findings on purpose.
+
+### What the app reads
+
+The app asks the core which files the project reaches, the same way the
+CLI decides what to load, and reads only those:
+
+- `airframe.yaml` and everything under the content root (token files,
+  `invariants.yaml`, components, retired treatments);
+- each platform's consumer files, as its `consumers` globs match them;
+- `gantry.yaml` and its rulings, when the project uses Gantry;
+- the build outputs, so lint can tell whether they are stale. An output
+  over 1 MiB is left out, and lint then reports it as stale;
+- the files components name as their implementations, by name only: lint
+  only checks that they exist.
+
+It never reads `.git` or `node_modules`. This is the one place the app and
+the CLI can differ: a consumer glob that reaches into `node_modules` is
+scanned by the CLI and not by the app.
+
+The header shows the project's name, the lint summary (errors and
+warnings, linking to the findings), whether your changes are saved, and
+the app's version.
+
+## The views
+
+- **Tokens** (`#/tokens`): every token, in sections by tier (primitive,
+  semantic, component) and grouped by the first segment of its path.
+  - Each appearance value has its own column, side by side. When a token
+    varies on density, a group of density columns shows each density's
+    value.
+  - A colour is a swatch with its hex and OKLCH written beside it; any
+    other value is its CSS value.
+  - **Build and accent** sets the axes that are not side by side: the
+    build-bound and fan-out axes, and `group: accent` axes. The values
+    follow.
+  - **Find** searches the tokens by what they are for, as `airframe find`
+    does.
+  - **Readable by file** takes a consumer file, such as
+    `web/src/App.tsx`, and keeps the tokens it may read, each with the
+    reason; uncheck "Show only the tokens it may read" to see the refusals
+    too.
+  - A token's name opens the inspector (`#/tokens/<name>`): its mode keys
+    with their alias chains and resolved values, the names each platform's
+    emitter writes for it, and links to its usages and its edit page.
+- **Contrast** (`#/contrast`): every contrast pair `invariants.yaml`
+  declares, measured in each context it applies to (appearance under each
+  accent value). Each cell gives the ratio as lint writes it, the minimum,
+  and pass or fail in words. Filter to the failing cells, or to one
+  invariant.
+- **Components** (`#/components`): each component's noun, ruling and
+  status, and on each platform its implementation, its `n/a` reason, or
+  **missing**. A component's page (`#/components/<id>`) lists the tokens
+  it owns, its owners and hosts, and the files that read its tokens on
+  each platform, with counts.
+- **Usages** (`#/usages/<token>`): every read of a token, by platform, at
+  file, line and column: the text as written, whether it is direct or
+  through a declared wrapper, and, for a component's token, whether the
+  reader owns it. Then the tokens that alias it.
+- **Diff** (`#/diff`): see [Diff](#diff).
+- **Lint** (`#/lint`): every finding, errors first, each linking to its
+  rule's page and to the token or component it names.
+- **Specimen** (`#/specimen`): the sheets `airframe specimen` draws
+  (colours, type and spacing), with a variant picker for a project that
+  fans out.
+
+## Editing
+
+A token's edit page (`#/tokens/<name>/edit`) has its value, type,
+description, tier, component, emit list, retired flag, a value for each
+density, and its other mode values. A component's
+(`#/components/<id>/edit`) has its noun, ruling, tokens, owners, host,
+shared flag and an implementation for each platform. Values are DTCG JSON:
+an alias in quotes, such as `"{gray.50}"`, or a literal object.
+
+The form starts from the record as it is, and an edit changes only the
+fields you change. **Preview** shows what the edit would do, as the CLI's
+`airframe mcp` tools compute it: the unified diff of every file it writes,
+the outputs it regenerates, and the lint findings it would add or resolve.
+An edit that would leave the project not loading or not building is
+refused, and the preview says why. The record's source file is shown
+below the form, read-only.
+
+### Saving, by browser
+
+**Save** writes the edited sources and the regenerated outputs together,
+formatted as `airframe fmt` formats them.
+
+- **Chromium**, with a folder opened in place: the files are written to
+  the folder.
+- **Firefox and Safari**, or any folder opened view only: the changes are
+  kept, and the header says **Not saved to disk** with their count. Open it
+  and choose **Download changes**: one file downloads as itself, several
+  as a zip of project-relative paths. Copy them into the project.
+- **The example** lives in memory: saving changes it for the session.
+
+### Changed on disk
+
+The app never writes over someone else's change. Before it saves an edit,
+it reads the record's source file again; if an editor, an agent or a `git
+checkout` changed it since your preview, nothing is written and the app
+says **the record changed on disk; reload**. Choose **Reload**, check the
+record as it is now, and make your edit again. Separately, every save
+checks each file it writes, and coming back to the window checks them
+all: a file changed outside the app is reloaded ("Reloaded: changed on
+disk") rather than overwritten.
+
+## Diff
+
+The diff shows how the open project's tokens differ from another version
+of them: added, removed, possibly renamed (a removed and an added token
+with the same values everywhere) and changed tokens, each changed value
+with its before and after swatch in each context. Two ways to get the
+other version:
+
+- **Compare with a folder…**: open a second folder, such as a checkout of
+  another branch or tag. It is read view only, with the same rules as
+  opening a project.
+- **Import a diff JSON…**: the report `airframe diff --format json`
+  printed, shown as the CLI wrote it.
+
+A browser cannot read git, so comparing with a git ref is the CLI's:
+`airframe diff main`, or `airframe diff main --format json > diff.json` to
+import the result here.
+
+## Offline and privacy
+
+After its first load the app works offline: a service worker keeps the
+app, the core and the fonts, and the example. When a new version is
+available, the app says so and reloads when you choose.
+
+Your project never leaves the browser. The app makes no request to any
+other origin (its Content-Security-Policy forbids it), has no account and
+collects nothing. Recent folders are remembered in the browser's own
+storage, on this machine only.
+
+## Running it locally
+
+From the repository root, with Go and Node (the version in `web/.nvmrc`)
+and corepack's pnpm:
+
+1. `make wasm web-install` builds the core to WebAssembly and installs the
+   web workspace from its lockfile.
+2. `pnpm -C web build` builds the core's client and the app.
+3. Either `pnpm -C web/app dev` for the development server, or
+   `pnpm -C web/app preview` to serve the production build, which is what
+   works offline. Open the address it prints, under `/app/`.
+
+`make web-test` runs the web workspace's lint, build and tests, and
+`make web-e2e` its end-to-end tests in Chromium, WebKit and Firefox.

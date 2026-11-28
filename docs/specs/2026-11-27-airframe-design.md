@@ -278,11 +278,11 @@ airframe migrate                                  # planned
 
 Exit status: 0 clean, 1 findings or drift, 2 usage or I/O error.
 
-### 6.6 Surfaces (planned, except the Action, the AI skills and MCP)
+### 6.6 Surfaces (planned, except the Action, the AI skills, MCP and the PWA)
 
-All surfaces share the Go core through its wasm build.
+All surfaces share the Go core through its wasm build. `cmd/airframe-wasm` exposes `internal/wasmbridge`'s functions to JavaScript, each a JSON call over the project's files that returns what the CLI prints with `--json` (or the MCP tool returns), built by the same code: `lint`, `format`, `build`, `show`, `find`, `usages`, `canRead`, `diff` (between two file sets), `specimen`, `tokenSet` and `componentSet` (an edit computed, not written: its files, regenerated outputs, unified diffs and lint delta); and, for the UIs, `matrix` (every declared contrast pair per context, by lint's own evaluation and wording), `components` (every component as `show --component`, with the configured platforms), `scope` (which of a folder's files the project reaches) and `values` (every token resolved in the contexts asked for, with its fields, emitted names and, for a file, `can_read`). The web client is `@c65llc/airframe-core`, which runs the module in a worker.
 
-- **PWA:** a tier browser with appearances side by side, density columns and an accent-group switcher; a contrast matrix of declared pairs with measured ratios; the component inventory with platform coverage and ruling links; usages per platform; a diff between two refs with swatches.
+- **PWA** (built, next release; not hosted yet): a tier browser with appearances side by side, density columns and an accent-group switcher; a contrast matrix of declared pairs with measured ratios; the component inventory with platform coverage and ruling links; usages per platform; a diff with swatches against a second folder or an imported `diff --format json` (git refs stay the CLI's); token and component editing with a preview, saved in place in Chromium and downloaded elsewhere, refused when the record changed on disk; the specimen sheets. Local-first and offline, with no server or telemetry. See `docs/guides/app.md`.
 - **Tauri desktop app:** the same bundle with native filesystem access, plus a colour picker that writes OKLCH and warns about gamut per platform.
 - **VS Code:** hover on any token reference (`var(--x)`, `DesignTokens.x`, a XAML key) showing value per appearance and density with a swatch, tier, owner and ruling; colour decorators; **tier-aware completion** that offers only tokens this file may read, so ownership is taught at the keystroke rather than in CI; diagnostics; a quick fix replacing a literal with the token whose value it matches.
 - **CI:** the `c65llc/airframe@v0` Action runs `lint --format gate` and `build --check` (v0.1.2). `diff --format md` is available (v0.8.0): `docs/guides/reference.md` gives the job-summary step (`run: airframe diff "origin/$GITHUB_BASE_REF" --format md >> "$GITHUB_STEP_SUMMARY"` with `if: github.event_name == 'pull_request'`, and `fetch-depth: 0` or a fetch of the base ref), so reviewers see each colour's hex and oklch side by side. Planned: an Action input that writes it for you.
@@ -298,7 +298,7 @@ All surfaces share the Go core through its wasm build.
 5. **Components and retired treatments** (done, v0.7.0: the inventory, `component-unruled`, `component-incomplete`, `retired-used` and `show <component>`; see `docs/guides/components.md`).
 6. **Reference commands** (done: `find`, `usages` and `diff` in v0.8.0, with `airframe schema find|usages|diff`; `rename`, `retire` and `specimen` in v0.9.0; see `docs/guides/reference.md`).
 7. **Skills and MCP** (done, v0.10.0: the four skills, `skills install|list|hooks|mcp`, the `hook claude-code` command and `airframe mcp` with eight read and two write tools; see `docs/guides/agents.md`).
-8. **PWA**, then **VS Code**, then **Tauri.**
+8. **PWA** (done for the next release, not yet hosted; see `docs/guides/app.md`), then **VS Code**, then **Tauri.**
 
 All of it is in scope for 1.0.
 

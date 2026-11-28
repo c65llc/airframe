@@ -214,7 +214,13 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, word := range []string{"skills", "MCP"} {
 		assert.NotContains(t, planned, word, "skills and MCP are built, not planned")
 	}
-	for _, want := range []string{"PWA", "VS Code", "Tauri"} {
-		assert.Contains(t, planned, want, "the surfaces stay planned")
+	// The web app is built for the next release, with its guide; it is not
+	// hosted yet, and the editor, desktop and hosted surfaces stay planned.
+	assert.Contains(t, built, "**Runs in the browser** (next release)")
+	assert.Contains(t, built, "(docs/guides/app.md)")
+	assert.Contains(t, built, "not hosted yet")
+	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
+	for _, want := range []string{"VS Code", "Tauri", "airframe.c65llc.com"} {
+		assert.Contains(t, planned, want, "the other surfaces and the hosted site stay planned")
 	}
 }

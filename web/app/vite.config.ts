@@ -10,10 +10,12 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 import { defineConfig } from "vite";
-import type { Plugin } from "vite";
+import type { Plugin, Rollup } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const base = "/app/";
@@ -96,6 +98,40 @@ function coreAssets(): Plugin {
   };
 }
 
+/** One module of a chunk as chunkModules records it. */
+export interface ChunkModule {
+  /** The module's id relative to web/app, e.g. "src/store.ts" or "../node_modules/.pnpm/…". */
+  id: string;
+  /** The gzip size of the module's code as rendered into the chunk. */
+  gzip: number;
+}
+
+/**
+ * chunkModules writes dist/.vite/chunk-modules.json (ported from
+ * Starboard's): for each JS chunk, the modules in it and the gzip size of
+ * each one's rendered code, so test/unit/budget.test.ts can tell app code
+ * from a library's by module id (the Vite manifest names only a chunk's
+ * entry module). Ids are relative, so no local path ships. Each module
+ * gzipped alone overstates its share slightly, which errs toward the budget.
+ */
+function chunkModules(): Plugin {
+  const root = fileURLToPath(new URL(".", import.meta.url));
+  return {
+    name: "airframe-chunk-modules",
+    apply: "build",
+    generateBundle(_, bundle: Rollup.OutputBundle) {
+      const out: Record<string, ChunkModule[]> = {};
+      for (const item of Object.values(bundle)) {
+        if (item.type !== "chunk") continue;
+        out[item.fileName] = Object.entries(item.modules)
+          .filter(([, m]) => m.code)
+          .map(([id, m]) => ({ id: relative(root, id.replace(/^\0/, "")), gzip: gzipSync(m.code ?? "", { level: 9 }).length }));
+      }
+      this.emitFile({ type: "asset", fileName: ".vite/chunk-modules.json", source: JSON.stringify(out) });
+    },
+  };
+}
+
 export default defineConfig({
   base,
   define: { __APP_VERSION__: JSON.stringify(appVersion()) },
@@ -104,11 +140,14 @@ export default defineConfig({
   preview: { headers: { "Content-Security-Policy": CSP } },
   worker: { format: "es" },
   // assetsInlineLimit 0: no asset becomes a data: URL, which the CSP's
-  // font-src 'self' would refuse.
-  build: { target: "es2022", sourcemap: true, assetsInlineLimit: 0 },
+  // font-src 'self' would refuse. The manifest (dist/.vite/manifest.json)
+  // and chunkModules are what test/unit/budget.test.ts measures; neither
+  // is precached (the service worker's globPatterns skip .vite/).
+  build: { target: "es2022", sourcemap: true, assetsInlineLimit: 0, manifest: true },
   plugins: [
     cspMeta(),
     coreAssets(),
+    chunkModules(),
     VitePWA({
       registerType: "prompt",
       injectRegister: false,
