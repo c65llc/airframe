@@ -89,6 +89,9 @@ describe("createClient", () => {
     void core.scope(files);
     void core.values(files);
     void core.values(files, { contexts: [{ appearance: "dark" }], file: "web/a.css" });
+    void core.refs(files, "web/a.css");
+    void core.complete(files, "web/a.css");
+    void core.literals(files, "web/a.css", "#fff");
     expect(calls(at(spawned, 0)).map(({ fn, arg }) => ({ fn, arg }))).toEqual([
       { fn: "lint", arg: { files, strict: false } },
       { fn: "format", arg: { files } },
@@ -112,6 +115,9 @@ describe("createClient", () => {
       { fn: "scope", arg: { files } },
       { fn: "values", arg: { files } },
       { fn: "values", arg: { files, contexts: [{ appearance: "dark" }], file: "web/a.css" } },
+      { fn: "refs", arg: { files, file: "web/a.css" } },
+      { fn: "complete", arg: { files, file: "web/a.css" } },
+      { fn: "literals", arg: { files, file: "web/a.css", text: "#fff" } },
     ]);
   });
 

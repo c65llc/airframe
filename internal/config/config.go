@@ -11,8 +11,10 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/bmatcuk/doublestar/v4"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/c65llc/airframe/internal/diag"
@@ -519,6 +521,21 @@ var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml"}
 
 func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}
+	// A consumers glob is read from its fixed base down, so that base must
+	// stay under the root: a host lists it, and an untrusted project must
+	// not name a directory outside itself.
+	if c := field(n, "consumers"); c != nil {
+		items := []*yaml.Node{c}
+		if c.Kind == yaml.SequenceNode {
+			items = c.Content
+		}
+		for _, it := range items {
+			base, _ := doublestar.SplitPattern(it.Value)
+			if _, err := underRoot("consumers glob "+strconv.Quote(it.Value)+": its directory", base, "platforms."+p.Name+".consumers", it.Line); err != nil {
+				return p, err
+			}
+		}
+	}
 	if e := field(n, "emit"); e != nil {
 		items := []*yaml.Node{e}
 		if e.Kind == yaml.SequenceNode {

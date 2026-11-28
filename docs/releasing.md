@@ -10,8 +10,8 @@ by hand.
 | Piece | What it does |
 |-------|--------------|
 | [`release-drafter.yml`](../.github/workflows/release-drafter.yml) + [config](../.github/release-drafter.yml) | On every push to `main`, keeps one **draft** release named after the next version (`vX.Y.Z`) with notes from the merged PRs, grouped by their Conventional Commit type. On PRs it labels them from their title. |
-| [`.goreleaser.yaml`](../.goreleaser.yaml) | GoReleaser v2.20.3: builds `cmd/airframe` for darwin, linux and windows on amd64 and arm64 (`CGO_ENABLED=0`, version injected into `internal/version.Version`), archives them as `airframe_<version>_<os>_<arch>.tar.gz` (`.zip` on windows) and writes `checksums.txt` (SHA-256). Its own changelog is off. |
-| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `release` (holds `contents: write`, runs no tests) runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives and `checksums.txt`, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
+| [`.goreleaser.yaml`](../.goreleaser.yaml) | GoReleaser v2.20.3: builds `cmd/airframe` for darwin, linux and windows on amd64 and arm64 (`CGO_ENABLED=0`, version injected into `internal/version.Version`), archives them as `airframe_<version>_<os>_<arch>.tar.gz` (`.zip` on windows) and writes `checksums.txt` (SHA-256); it also attaches the VS Code extension, `airframe-vscode-<version>.vsix` and `airframe-vscode.sha256` (`release.extra_files`, a glob that fails the release when it matches nothing). Its own changelog is off. |
+| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `vscode-package` (read-only token too) builds the VS Code extension with `make vscode-package VERSION=<version>`, checks it with `scripts/check-vsix.sh` and hands the `.vsix` and its SHA-256 on as an artifact, so the third-party JavaScript a build runs never runs beside the write token. Job `release` (holds `contents: write`, runs no tests and no JavaScript) downloads that artifact, checks it is the one `.vsix` named for the tag and that its SHA-256 matches, and runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives, `checksums.txt`, the `.vsix` and its SHA-256, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
 | [`site.yml`](../.github/workflows/site.yml) | Builds the website (`website/`) and checks it against the binary and the repository: `ci.yml`'s `site` job, when a change touches what the site is built from. `make site` runs the same locally. |
 | [`publish.yml`](../.github/workflows/publish.yml) | Builds the website for a release and moves the `live` branch, which Cloudflare Pages serves. See [Publishing the website](#publishing-the-website). |
 | [`action.yml`](../action.yml) | The GitHub Action. It downloads a release's archive and `checksums.txt`, verifies the SHA-256 and only then runs the binary. |
@@ -53,7 +53,8 @@ releases are cut only with the repository owner's explicit approval.
    ```
 
 4. **Watch `Release`.** When it finishes, the release `v0.1.0` is published
-   with the draft's notes, six archives and `checksums.txt`, and `v0` and
+   with the draft's notes, six archives, `checksums.txt`,
+   `airframe-vscode-0.1.0.vsix` and `airframe-vscode.sha256`, and `v0` and
    `v0.1` point at the tagged commit:
 
    ```bash

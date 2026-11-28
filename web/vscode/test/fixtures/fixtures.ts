@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The integration tests' workspaces, built from the repository's
+// testdata/demo into a temporary folder for each run, so they never drift
+// from the demo and a test's edits never touch the repository. The perf
+// workspace (about 600 tokens and 2,000 consumer files) is generated here,
+// never committed.
+
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** The token file the tests edit, and the consumer files that read its tokens. */
+export const SEMANTIC = "design-system/tokens/semantic.tokens.json";
+export const APP_CSS = "web/src/app.css";
+export const BUTTON_TSX = "web/src/button/Button.tsx";
+export const CONTENT_SWIFT = "apple/Sources/ContentView.swift";
+
+/** A description no hover may render live: a command link, an image that runs script, raw HTML. */
+export const HOSTILE_DESCRIPTION =
+  "Danger [run](command:workbench.action.closeWindow) <img src=x onerror=alert(1)> <b>bold</b> *star* `tick`";
+
+/** The token the hostile workspace gives HOSTILE_DESCRIPTION. */
+export const HOSTILE_TOKEN = "accent";
+
+export interface Fixtures {
+  /** A clean copy of testdata/demo, for the diagnostics suite. */
+  single: string;
+  /** Another, for the token features suite. */
+  tokens: string;
+  /** A copy of testdata/demo opened in Restricted Mode. */
+  restricted: string;
+  /** testdata/demo with HOSTILE_DESCRIPTION on HOSTILE_TOKEN. */
+  hostile: string;
+  /** PERF_TOKENS tokens and PERF_FILES consumer files. */
+  perf: string;
+}
+
+export const PERF_TOKENS = 600;
+export const PERF_FILES = 2000;
+/** The perf workspace's file the latency test hovers in. */
+export const PERF_FILE = "web/src/f0999.css";
+
+/** buildFixtures copies testdata/demo under out and returns the folders to open. */
+export function buildFixtures(testdata: string, out: string): Fixtures {
+  const demo = join(testdata, "demo");
+  const single = join(out, "single");
+  cpSync(demo, single, { recursive: true });
+  const tokens = join(out, "tokens");
+  cpSync(demo, tokens, { recursive: true });
+  const restricted = join(out, "restricted");
+  cpSync(demo, restricted, { recursive: true });
+
+  const hostile = join(out, "hostile");
+  cpSync(demo, hostile, { recursive: true });
+  const semantic = JSON.parse(readFileSync(join(hostile, SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  const accent = semantic[HOSTILE_TOKEN];
+  if (!accent) throw new Error(`${SEMANTIC} has no ${HOSTILE_TOKEN}`);
+  accent.$description = HOSTILE_DESCRIPTION;
+  writeFileSync(join(hostile, SEMANTIC), `${JSON.stringify(semantic, null, 2)}\n`);
+
+  const perf = join(out, "perf");
+  buildPerf(perf);
+  return { single, tokens, restricted, hostile, perf };
+}
+
+/**
+ * buildPerf writes a project of PERF_TOKENS tokens (primitives, semantic
+ * colours and dimensions varying on appearance and density, and component
+ * tokens over 20 components) and PERF_FILES consumer stylesheets, each
+ * reading a handful of them.
+ */
+export function buildPerf(dir: string): void {
+  const put = (rel: string, text: string) => {
+    mkdirSync(join(dir, rel, ".."), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  };
+  put(
+    "airframe.yaml",
+    `version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ":root[data-theme='dark']"}}
+  density: {values: [compact, standard], base: standard, binding: runtime, web: {attr: data-density}}
+platforms:
+  web:
+    emit: [css]
+    out: {css: web/generated/tokens.css}
+    consumers: ["web/src/**/*.css"]
+`,
+  );
+  const ext = (tier: string, more: Record<string, unknown> = {}) => ({ "com.c65llc.airframe": { tier, ...more } });
+  // 100 grey and 100 blue primitives, 40 space primitives.
+  const primitive: Record<string, Record<string, unknown>> = { gray: { $type: "color" }, blue: { $type: "color" }, space: { $type: "dimension" } };
+  for (let i = 0; i < 100; i++) {
+    const l = (0.2 + (0.78 * i) / 99).toFixed(3);
+    (primitive["gray"] as Record<string, unknown>)[`${i}`] = { $value: { colorSpace: "oklch", components: [Number(l), 0.004, 250] }, $extensions: ext("primitive") };
+    (primitive["blue"] as Record<string, unknown>)[`${i}`] = { $value: { colorSpace: "oklch", components: [Number(l), 0.15, 260] }, $extensions: ext("primitive") };
+  }
+  for (let i = 0; i < 40; i++) {
+    (primitive["space"] as Record<string, unknown>)[`${i}`] = { $value: { value: i * 2, unit: "px" }, $extensions: ext("primitive") };
+  }
+  // 200 semantic colours on appearance, 60 dimensions on density.
+  const semantic: Record<string, unknown> = {};
+  for (let i = 0; i < 200; i++) {
+    semantic[`role${i}`] = {
+      $type: "color",
+      $value: `{gray.${i % 100}}`,
+      $description: `Semantic colour ${i}.`,
+      $extensions: ext("semantic", { modes: { "appearance:dark": `{blue.${99 - (i % 100)}}` } }),
+    };
+  }
+  for (let i = 0; i < 60; i++) {
+    semantic[`gap${i}`] = {
+      $type: "dimension",
+      $value: `{space.${(i % 39) + 1}}`,
+      $description: `Gap ${i}.`,
+      $extensions: ext("semantic", { modes: { "density:compact": `{space.${i % 39}}` } }),
+    };
+  }
+  // 100 component tokens over 20 components.
+  const component: Record<string, unknown> = {};
+  for (let c = 0; c < 20; c++) {
+    const own: Record<string, unknown> = {};
+    for (let k = 0; k < 5; k++) {
+      own[`part${k}`] = { $type: "color", $value: `{role${(c * 5 + k) % 200}}`, $extensions: ext("component", { component: `comp${c}` }) };
+    }
+    component[`comp${c}`] = own;
+    put(`design-system/components/comp${c}.yaml`, `id: comp${c}\nnoun: Component ${c}\ntokens: [${[0, 1, 2, 3, 4].map((k) => `comp${c}-part${k}`).join(", ")}]\nowners:\n  - web/src/comp${c}/**\n`);
+  }
+  put("design-system/tokens/primitive.tokens.json", `${JSON.stringify(primitive, null, 2)}\n`);
+  put("design-system/tokens/semantic.tokens.json", `${JSON.stringify(semantic, null, 2)}\n`);
+  put("design-system/tokens/component.tokens.json", `${JSON.stringify(component, null, 2)}\n`);
+  for (let f = 0; f < PERF_FILES; f++) {
+    const c = f % 20;
+    const rel = f < 100 ? `web/src/comp${c}/c${f}.css` : `web/src/f${String(f).padStart(4, "0")}.css`;
+    const lines = [`.f${f} {`];
+    for (let k = 0; k < 8; k++) lines.push(`  --x${k}: var(--role${(f + k * 7) % 200});`);
+    lines.push(`  padding: var(--gap${f % 60});`);
+    if (f < 100) lines.push(`  color: var(--comp${c}-part${f % 5});`);
+    lines.push("}", "");
+    put(rel, lines.join("\n"));
+  }
+}

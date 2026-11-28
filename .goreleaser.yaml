@@ -4,7 +4,9 @@
 # GoReleaser v2.20.3 — run by .github/workflows/release.yml on a `v*` tag.
 # Release notes come from release-drafter (.github/release-drafter.yml), so
 # GoReleaser's changelog is off and it keeps the drafted release body
-# (release.mode: keep-existing). docs/releasing.md has the procedure.
+# (release.mode: keep-existing). It also attaches the VS Code extension's
+# .vsix and its SHA-256 (release.extra_files). docs/releasing.md has the
+# procedure.
 version: 2
 
 project_name: airframe
@@ -57,3 +59,9 @@ release:
   mode: keep-existing
   draft: false
   prerelease: auto
+  # The VS Code extension, from release.yml's vscode-package job. A glob
+  # with no match fails the release, so a missing .vsix cannot ship
+  # silently.
+  extra_files:
+    - glob: web/vscode/airframe-vscode-*.vsix
+    - glob: web/vscode/airframe-vscode.sha256

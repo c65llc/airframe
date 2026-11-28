@@ -19,7 +19,10 @@ export type FnName =
   | "tokenSet"
   | "componentSet"
   | "scope"
-  | "values";
+  | "values"
+  | "refs"
+  | "complete"
+  | "literals";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

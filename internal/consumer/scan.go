@@ -136,7 +136,29 @@ type Exemption struct {
 // fails to render the names its scan needs gets a NamesUnavailable problem
 // and is not read further. The error is only for an I/O failure.
 func Scan(p *project.Project) (Result, error) {
-	s := &scanner{p: p, names: map[[2]string]map[string]string{}}
+	return scanWith(&scanner{p: p, names: map[[2]string]map[string]string{}})
+}
+
+// ScanFile is Scan as one consumer file sees it: what it finds in file is
+// exactly what Scan finds there, but it reads the other consumer files
+// only for what file depends on (the custom properties they define, which
+// make a property app-local), not for their own references. Its Refs,
+// Problems and Exempt hold file's alone; Files and Paths are Scan's. An
+// editor asks it about the file open in it.
+func ScanFile(p *project.Project, file string) (Result, error) {
+	res, err := scanWith(&scanner{p: p, names: map[[2]string]map[string]string{}, only: file})
+	if err != nil {
+		return Result{}, err
+	}
+	in := func(f string) bool { return f == file }
+	res.Refs = slices.DeleteFunc(res.Refs, func(r Reference) bool { return !in(r.File) })
+	res.Problems = slices.DeleteFunc(res.Problems, func(pr Problem) bool { return !in(pr.File) })
+	res.Exempt = slices.DeleteFunc(res.Exempt, func(e Exemption) bool { return !in(e.File) })
+	return res, nil
+}
+
+func scanWith(s *scanner) (Result, error) {
+	p := s.p
 	res := Result{Files: map[string]int{}, Paths: map[string][]string{}}
 	for _, pl := range p.Config.Platforms {
 		if len(pl.Consumers) == 0 {
@@ -154,7 +176,11 @@ type scanner struct {
 	p     *project.Project
 	names map[[2]string]map[string]string // (platform, format) → ReferenceNames
 	excl  []string                        // globs of generated outputs
+	only  string                          // ScanFile's file: the only one read for references; "" for all
 }
+
+// skip reports whether f's references go unread: ScanFile reads one file's.
+func (s *scanner) skip(f *file) bool { return s.only != "" && f.path != s.only }
 
 // refNames is ReferenceNames for (pl, format), rendered once.
 func (s *scanner) refNames(pl config.Platform, format string) (map[string]string, error) {
@@ -335,7 +361,7 @@ func (s *scanner) platform(pl config.Platform, res *Result) error {
 	res.Files[pl.Name] = len(files)
 	res.Paths[pl.Name] = slices.Clone(files)
 	for i, f := range loaded {
-		if a := adapted[i]; a != nil {
+		if a := adapted[i]; a != nil && !s.skip(f) {
 			if err := a.scan(r, f); err != nil {
 				return err
 			}
@@ -347,12 +373,15 @@ func (s *scanner) platform(pl config.Platform, res *Result) error {
 			pl.Name, len(unadapted), strings.Join(unadapted, ", ")))
 	}
 	for _, f := range loaded {
+		if s.skip(f) {
+			continue
+		}
 		if err := r.wrappers(f); err != nil {
 			return err
 		}
 	}
 	for i, f := range loaded {
-		if a := adapted[i]; a != nil {
+		if a := adapted[i]; a != nil && !s.skip(f) {
 			r.spellings(f, a.name)
 		}
 	}

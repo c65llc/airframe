@@ -1,0 +1,77 @@
+{
+  "name": "airframe-vscode",
+  "displayName": "Airframe",
+  "description": "Airframe's design tokens in the editor: hover, colours, completion that honours ownership, lint as you type, and quick fixes for literals",
+  "version": "0.0.0-dev",
+  "publisher": "c65llc",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/c65llc/airframe"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/airframe.yaml"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "Airframe only reads: in Restricted Mode hover, colours, completion and lint work as in a trusted workspace, and a quick fix edits only the open document. It never runs a program and never writes a file itself."
+    }
+  },
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Airframe",
+      "properties": {
+        "airframe.lint.debounceMs": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "description": "How long, in milliseconds, Airframe waits after the last keystroke before it lints the project again."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "airframe.usages",
+        "title": "Show Token Usages",
+        "category": "Airframe"
+      },
+      {
+        "command": "airframe.showToken",
+        "title": "Show Token",
+        "category": "Airframe"
+      },
+      {
+        "command": "airframe.openApp",
+        "title": "Open the Airframe App",
+        "category": "Airframe"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:integration": "node esbuild.mjs --tests && node dist-test/runTest.js"
+  },
+  "devDependencies": {
+    "@c65llc/airframe-core": "workspace:*",
+    "@types/mocha": "10.0.10",
+    "@types/node": "24.19.2",
+    "@types/vscode": "1.105.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "mocha": "12.0.3",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  }
+}

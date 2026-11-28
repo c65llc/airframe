@@ -18,7 +18,9 @@
 // server returns, built by the same code (internal/report, internal/mcp,
 // lint, find, tokendiff, specimen). values has no CLI command: it is show
 // and canRead for every token at once, in the contexts asked for, which the
-// app's token table needs in one call. The bridge never writes: tokenSet and
+// app's token table needs in one call. refs, complete and literals have
+// none either: they are the VS Code extension's questions about one
+// consumer file (editor.go). The bridge never writes: tokenSet and
 // componentSet return the files an edit would write, for the app to write.
 package wasmbridge
 
@@ -44,7 +46,7 @@ import (
 )
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -245,6 +247,28 @@ var funcs = map[string]func(arg []byte) (any, error){
 		}
 		return report.Values(p, a.Contexts, a.File)
 	},
+	"refs": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files  `json:"files"`
+			File  string `json:"file"`
+		}
+		return withFile(arg, &a, &a.File, func() (any, error) { return refs(a.Files, a.File) })
+	},
+	"complete": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files  `json:"files"`
+			File  string `json:"file"`
+		}
+		return withFile(arg, &a, &a.File, func() (any, error) { return complete(a.Files, a.File) })
+	},
+	"literals": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files  `json:"files"`
+			File  string `json:"file"`
+			Text  string `json:"text"`
+		}
+		return withFile(arg, &a, &a.File, func() (any, error) { return literals(a.Files, a.File, a.Text) })
+	},
 	"componentSet": func(arg []byte) (any, error) {
 		var a struct {
 			Files Files `json:"files"`
@@ -268,6 +292,20 @@ func filesOnly(fn func(Files) (any, error)) func([]byte) (any, error) {
 		}
 		return fn(a.Files)
 	}
+}
+
+// withFile decodes arg into a, checks its file argument *file (a path
+// from the project root) and runs fn.
+func withFile(arg []byte, a any, file *string, fn func() (any, error)) (any, error) {
+	if err := decode(arg, a); err != nil {
+		return nil, err
+	}
+	f, err := fileArg(*file)
+	if err != nil {
+		return nil, err
+	}
+	*file = f
+	return fn()
 }
 
 // withProject decodes arg into a, whose project is *files, and runs fn on
