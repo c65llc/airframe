@@ -214,3 +214,16 @@ func TestSpecimenWellFormed(t *testing.T) {
 		}
 	}
 }
+
+// TestOKLCHIsTheCSSSpelling: a colour's OKLCH on the sheet is spelt as the
+// CSS emitter writes it, as show and the app's tables spell it, so the one
+// colour reads the same everywhere.
+func TestOKLCHIsTheCSSSpelling(t *testing.T) {
+	p, _, err := project.Load(os.DirFS("../../testdata/consumers"))
+	require.NoError(t, err)
+	drawn, err := Render(p)
+	require.NoError(t, err)
+	svg := string(drawn["colors.svg"])
+	assert.Contains(t, svg, ">oklch(98% 0.004 250)<", "gray-50 as the CSS emitter writes it")
+	assert.NotContains(t, svg, "oklch(0.98 ")
+}

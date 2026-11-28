@@ -1,0 +1,556 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Package wasmbridge is the JSON boundary between the core and JavaScript,
+// ported from Starboard's. cmd/airframe-wasm exposes each of Names as
+// globalThis.__airframe[name], a function from one JSON string to one JSON
+// string, and calls Call; all the decoding, dispatch and error handling
+// lives here, where the normal test run measures it.
+//
+// The argument is a JSON object holding the named arguments. Every
+// function but diff takes the project as {"files": {path: content}}, paths
+// from the project root, and loads it with project.Load over a MemFS, as
+// the CLI loads a directory. Unknown fields are refused, so a misspelt
+// argument fails loudly instead of being ignored. The result is
+// {"ok":true,"value":…} or {"ok":false,"error":"…"}. Call never panics.
+//
+// The values are the documents the CLI prints with --json and the MCP
+// server returns, built by the same code (internal/report, internal/mcp,
+// lint, find, tokendiff, specimen). values has no CLI command: it is show
+// and canRead for every token at once, in the contexts asked for, which the
+// app's token table needs in one call. The bridge never writes: tokenSet and
+// componentSet return the files an edit would write, for the app to write.
+package wasmbridge
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"maps"
+	"slices"
+
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
+	"github.com/c65llc/airframe/internal/format"
+	"github.com/c65llc/airframe/internal/lint"
+	"github.com/c65llc/airframe/internal/mcp"
+	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/tokendiff"
+)
+
+// Names are the functions the bridge exposes.
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values"}
+
+// Files is a project as the bridge takes it: each file's content by its
+// slash path from the project root.
+type Files map[string]string
+
+// fs is f as a MemFS, refusing a path that is not one from the root
+// (absolute, with .. or empty), which the loader could never reach. arg
+// names the argument for the error.
+func (f Files) fs(arg string) (project.MemFS, error) {
+	for _, name := range slices.Sorted(maps.Keys(f)) {
+		if !fs.ValidPath(name) || name == "." {
+			return nil, fmt.Errorf("%s: %q is not a path from the project root", arg, name)
+		}
+	}
+	return project.MemFS(f), nil
+}
+
+// project is f as a MemFS for a function that needs a configured project.
+func (f Files) project() (project.MemFS, error) {
+	m, err := f.fs("files")
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := m[config.File]; !ok {
+		return nil, fmt.Errorf("no %s in files: open the project's root, the folder that holds it", config.File)
+	}
+	return m, nil
+}
+
+// load is the project in f, refusing one that did not load at all.
+func (f Files) load() (*project.Project, []diag.Diagnostic, error) {
+	m, err := f.project()
+	if err != nil {
+		return nil, nil, err
+	}
+	p, ds, err := project.Load(m)
+	if err != nil {
+		return nil, nil, err
+	}
+	if p == nil {
+		return nil, nil, errors.New("the project does not load; run lint for details")
+	}
+	return p, ds, nil
+}
+
+// lintReport is ds as lint --json prints them.
+func lintReport(ds []diag.Diagnostic) json.RawMessage {
+	var b bytes.Buffer
+	_ = diag.WriteJSON(&b, ds) // a bytes.Buffer never fails a write
+	return b.Bytes()
+}
+
+func hasErrors(ds []diag.Diagnostic) bool {
+	return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Severity == diag.Error })
+}
+
+// lf is b with CRLF line endings made LF, as build and fmt compare files.
+func lf(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+
+// stringsOf is m with each value as a string.
+func stringsOf(m map[string][]byte) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = string(v)
+	}
+	return out
+}
+
+// funcs maps each of Names to its decoder and core call.
+var funcs = map[string]func(arg []byte) (any, error){
+	"lint": func(arg []byte) (any, error) {
+		var a struct {
+			Files  Files `json:"files"`
+			Strict bool  `json:"strict"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		m, err := a.Files.fs("files")
+		if err != nil {
+			return nil, err
+		}
+		// As lint --json: a project that did not load reports why.
+		p, ds, err := project.Load(m)
+		if err != nil {
+			return nil, err
+		}
+		res := report.Lint(p, ds, lint.Options{Strict: a.Strict})
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		return lintReport(res.Diagnostics), nil
+	},
+	"format": filesOnly(runFormat),
+	"build":  filesOnly(runBuild),
+	"show": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.ShowArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.Show(m, a.ShowArgs) })
+	},
+	"find": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.FindArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.Find(m, a.FindArgs) })
+	},
+	"usages": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.UsagesArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.Usages(m, a.UsagesArgs) })
+	},
+	"canRead": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.CanReadArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.CanRead(m, a.CanReadArgs) })
+	},
+	"matrix": filesOnly(func(f Files) (any, error) {
+		p, _, err := f.load()
+		if err != nil {
+			return nil, err
+		}
+		return lint.Matrix(p), nil
+	}),
+	"components": filesOnly(func(f Files) (any, error) {
+		p, _, err := f.load()
+		if err != nil {
+			return nil, err
+		}
+		cs, err := report.Components(p)
+		if err != nil {
+			return nil, err
+		}
+		// The configured platforms come with them, so a coverage table has
+		// a column for a platform no component implements or reads on.
+		platforms := []string{}
+		for _, pl := range p.Config.Platforms {
+			platforms = append(platforms, pl.Name)
+		}
+		return struct {
+			Platforms  []string           `json:"platforms"`
+			Components []report.Component `json:"components"`
+		}{platforms, cs}, nil
+	}),
+	"diff": func(arg []byte) (any, error) {
+		var a struct {
+			Base Files `json:"base"`
+			Head Files `json:"head"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return runDiff(a.Base, a.Head)
+	},
+	"specimen": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.SpecimenArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.Specimen(m, a.SpecimenArgs) })
+	},
+	"tokenSet": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.TokenSetArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) {
+			pl, err := mcp.PlanTokenSet(m, a.TokenSetArgs)
+			return edited(m, pl, err)
+		})
+	},
+	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
+	"values": func(arg []byte) (any, error) {
+		var a struct {
+			Files    Files            `json:"files"`
+			Contexts []config.Context `json:"contexts"`
+			File     *string          `json:"file"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		if a.File != nil {
+			file, err := mcp.ProjectFile("file", *a.File)
+			if err != nil {
+				return nil, err
+			}
+			a.File = &file
+		}
+		p, _, err := a.Files.load()
+		if err != nil {
+			return nil, err
+		}
+		return report.Values(p, a.Contexts, a.File)
+	},
+	"componentSet": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.ComponentSetArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) {
+			pl, err := mcp.PlanComponentSet(m, a.ComponentSetArgs)
+			return edited(m, pl, err)
+		})
+	},
+}
+
+// filesOnly adapts a function whose only argument is the project.
+func filesOnly(fn func(Files) (any, error)) func([]byte) (any, error) {
+	return func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return fn(a.Files)
+	}
+}
+
+// withProject decodes arg into a, whose project is *files, and runs fn on
+// that project.
+func withProject(arg []byte, a any, files *Files, fn func(fs.FS) (any, error)) (any, error) {
+	if err := decode(arg, a); err != nil {
+		return nil, err
+	}
+	m, err := files.project()
+	if err != nil {
+		return nil, err
+	}
+	return fn(m)
+}
+
+// runFormat is format: the files airframe fmt would rewrite, formatted.
+// errors holds why a file could not be formatted, as fmt reports it and
+// goes on; it is left out when there are none.
+func runFormat(f Files) (any, error) {
+	p, _, err := f.load()
+	if err != nil {
+		return nil, err
+	}
+	out := struct {
+		Files  map[string]string `json:"files"`
+		Errors map[string]string `json:"errors,omitempty"`
+	}{Files: map[string]string{}}
+	for _, name := range format.Paths(p) {
+		src := p.Sources[name]
+		got, err := format.File(name, src)
+		if err != nil {
+			if out.Errors == nil {
+				out.Errors = map[string]string{}
+			}
+			out.Errors[name] = err.Error()
+			continue
+		}
+		if !bytes.Equal(got, lf(src)) { // CRLF-only differences stay as they are
+			out.Files[name] = string(got)
+		}
+	}
+	return out, nil
+}
+
+// runBuild is build: the outputs airframe build would write (those that
+// differ from the files, CRLF aside), and its diagnostics as a lint report,
+// with a warning for each colorset no token makes any more. A project that
+// does not load cleanly builds nothing, and its diagnostics say why.
+func runBuild(f Files) (any, error) {
+	m, err := f.fs("files")
+	if err != nil {
+		return nil, err
+	}
+	type result struct {
+		Files       map[string]string `json:"files"`
+		Diagnostics json.RawMessage   `json:"diagnostics"`
+	}
+	p, ds, err := project.Load(m)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil || hasErrors(ds) {
+		return result{Files: map[string]string{}, Diagnostics: lintReport(ds)}, nil
+	}
+	gen, bds := emit.Build(p, nil)
+	files := map[string]string{}
+	for name, data := range gen {
+		if disk, ok := m[name]; ok && bytes.Equal(lf([]byte(disk)), data) {
+			continue
+		}
+		files[name] = string(data)
+	}
+	stale, err := emit.StaleColorsets(m, gen)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range stale {
+		bds = append(bds, diag.Diagnostic{
+			Rule: "emitted-stale", Severity: diag.Warn, File: name,
+			Message: lint.StaleColorsetMessage(name), Docs: diag.DocsURL("emitted-stale"),
+		})
+	}
+	return result{Files: files, Diagnostics: lintReport(bds)}, nil
+}
+
+// runDiff is diff: how the tokens changed from base to head, as diff
+// --format json prints it. Neither side is a git ref, so both are written
+// as working trees. A side with no airframe.yaml is an empty token set, as
+// a ref from before the project was adopted is; a side that does not load
+// cleanly is refused.
+func runDiff(base, head Files) (any, error) {
+	projects := make([]*project.Project, 2)
+	missing := 0
+	for i, side := range []struct {
+		name  string
+		files Files
+	}{{"base", base}, {"head", head}} {
+		m, err := side.files.fs(side.name)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := m[config.File]; !ok {
+			missing++
+			continue
+		}
+		p, ds, err := project.Load(m)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", side.name, err)
+		}
+		if p == nil || hasErrors(ds) {
+			return nil, fmt.Errorf("the %s project does not load; lint reports why", side.name)
+		}
+		projects[i] = p
+	}
+	if missing == 2 {
+		return nil, fmt.Errorf("neither side has %s: open the project's root", config.File)
+	}
+	var b bytes.Buffer
+	_ = tokendiff.WriteJSON(&b, tokendiff.Compare(projects[0], projects[1]), tokendiff.Side{}, tokendiff.Side{}) // a bytes.Buffer never fails a write
+	return json.RawMessage(b.Bytes()), nil
+}
+
+// edited is an edit's plan as tokenSet and componentSet return it: the
+// sources it changes and the outputs build would regenerate, whole; the
+// unified diff of each from what is there now (from /dev/null for a new
+// file), as the MCP preview's diff format gives it; the lint report they
+// would give, and how its findings differ from the project's now
+// (lintDelta); and why it would be refused, if it would.
+func edited(m fs.FS, pl *mcp.Plan, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	written := map[string][]byte{}
+	current := map[string][]byte{}
+	for name, data := range pl.Sources {
+		written[name] = data
+		if old, ok := pl.Current[name]; ok {
+			current[name] = old
+		}
+	}
+	for name, data := range pl.Outputs {
+		written[name] = data
+		if old, err := fs.ReadFile(m, name); err == nil {
+			current[name] = old
+		}
+	}
+	changes, err := lintDelta(m, pl.Lint)
+	if err != nil {
+		return nil, err
+	}
+	return struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+		Diffs     map[string]string `json:"diffs"`
+		Lint      json.RawMessage   `json:"lint"`
+		LintDelta delta             `json:"lintDelta"`
+		Refused   string            `json:"refused,omitempty"`
+	}{stringsOf(pl.Sources), stringsOf(pl.Outputs), mcp.PreviewDiffs(current, written), pl.Lint, changes, pl.Refused}, nil
+}
+
+// delta is how an edit changes lint's findings: those it would add and
+// those it would remove. A finding is the same finding when its rule,
+// severity, file, path and message are; its line may move.
+type delta struct {
+	Added   []json.RawMessage `json:"added"`
+	Removed []json.RawMessage `json:"removed"`
+}
+
+// lintDelta compares the project's lint report now with after, the one
+// the edit would give. A refused edit that was not linted has no after,
+// and so no delta.
+func lintDelta(m fs.FS, after json.RawMessage) (delta, error) {
+	out := delta{Added: []json.RawMessage{}, Removed: []json.RawMessage{}}
+	if len(after) == 0 {
+		return out, nil
+	}
+	p, ds, err := project.Load(m)
+	if err != nil {
+		return out, err
+	}
+	res := report.Lint(p, ds, lint.Options{})
+	if res.Err != nil {
+		return out, res.Err
+	}
+	type finding struct {
+		Rule     string `json:"rule"`
+		Severity string `json:"severity"`
+		File     string `json:"file"`
+		Path     string `json:"path"`
+		Message  string `json:"message"`
+	}
+	findings := func(doc []byte) ([]json.RawMessage, []finding, error) {
+		var r struct {
+			Errors   []json.RawMessage `json:"errors"`
+			Warnings []json.RawMessage `json:"warnings"`
+		}
+		if err := json.Unmarshal(doc, &r); err != nil {
+			return nil, nil, err
+		}
+		raw := append(r.Errors, r.Warnings...)
+		keys := make([]finding, len(raw))
+		for i, d := range raw {
+			if err := json.Unmarshal(d, &keys[i]); err != nil {
+				return nil, nil, err
+			}
+		}
+		return raw, keys, nil
+	}
+	beforeRaw, beforeKeys, err := findings(lintReport(res.Diagnostics))
+	if err != nil {
+		return out, err
+	}
+	afterRaw, afterKeys, err := findings(after)
+	if err != nil {
+		return out, err
+	}
+	for i, k := range afterKeys {
+		if !slices.Contains(beforeKeys, k) {
+			out.Added = append(out.Added, afterRaw[i])
+		}
+	}
+	for i, k := range beforeKeys {
+		if !slices.Contains(afterKeys, k) {
+			out.Removed = append(out.Removed, beforeRaw[i])
+		}
+	}
+	return out, nil
+}
+
+// errArgs marks an argument that is not the JSON object a function takes.
+var errArgs = errors.New("invalid arguments")
+
+// decode reads arg, one JSON object, into v, refusing unknown fields and
+// trailing data.
+func decode(arg []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(arg))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("%w: %w", errArgs, err)
+	}
+	// More reports false before a '}' or ']', so ask for the next token:
+	// only the end of the input is no trailing data.
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return fmt.Errorf("%w: trailing data after the object", errArgs)
+	}
+	return nil
+}
+
+type success struct {
+	OK    bool `json:"ok"`
+	Value any  `json:"value"`
+}
+
+type failure struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error"`
+}
+
+// Call runs the bridge function fn on the JSON argument arg and returns
+// the JSON envelope. A panic in the core comes back as an internal error.
+func Call(fn, arg string) (out string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = fail(fmt.Errorf("%s: internal error: %v", fn, r))
+		}
+	}()
+	f, ok := funcs[fn]
+	if !ok {
+		return fail(fmt.Errorf("unknown function %q", fn))
+	}
+	v, err := f([]byte(arg))
+	if err != nil {
+		return fail(fmt.Errorf("%s: %w", fn, err))
+	}
+	b, err := json.Marshal(success{OK: true, Value: v})
+	if err != nil {
+		return fail(fmt.Errorf("%s: encoding the result: %w", fn, err))
+	}
+	return string(b)
+}
+
+// fail is the error envelope for err. Marshalling a string cannot fail.
+func fail(err error) string {
+	b, _ := json.Marshal(failure{Error: err.Error()})
+	return string(b)
+}

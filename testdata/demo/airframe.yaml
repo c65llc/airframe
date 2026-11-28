@@ -1,0 +1,17 @@
+version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ":root[data-theme='dark']"}}
+  density: {values: [compact, standard], base: standard, binding: runtime, web: {attr: data-density}}
+platforms:
+  web:
+    emit: [css]
+    out: {css: web/src/generated/tokens.css}
+    consumers: ["web/src/**/*.css", "web/src/**/*.tsx"]
+    wrappers:
+      - root: theme.space
+        map: {small: gap}
+  apple:
+    emit: [swift, colorsets]
+    out: {swift: apple/Generated/DesignTokens.swift, colorsets: apple/Generated/Assets.xcassets/Tokens/}
+    consumers: ["apple/Sources/**/*.swift"]

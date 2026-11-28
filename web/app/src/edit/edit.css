@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright 2026 C65 LLC */
+
+/* The edit pages and the diff view: the form, the core's preview and its unified diffs. */
+
+.edit__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 48rem;
+}
+
+.edit__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.edit__group legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.edit__field textarea {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+
+.edit__key {
+  font-weight: var(--weight-regular);
+  color: var(--color-secondary);
+}
+
+.edit__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.edit__status:empty {
+  display: none;
+}
+
+.edit__status {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.edit__problems {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.edit__preview h2 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.edit__preview h3 {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.edit__delta-title {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.edit__findings {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.edit__diff {
+  margin: 0 0 var(--space-4);
+}
+
+.edit__diff figcaption {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.edit__diff-text {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--space-2) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.edit__line {
+  display: block;
+  padding: 0 var(--space-3);
+  white-space: pre;
+}
+
+.edit__line--add {
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+}
+
+.edit__line--del {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.edit__line--hunk,
+.edit__line--file {
+  color: var(--color-secondary);
+}
+
+.edit__source summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.diff__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.diff__arrow {
+  margin: 0 var(--space-2);
+  color: var(--color-secondary);
+}
+
+.edit__outputs summary {
+  margin-bottom: var(--space-2);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.edit__findings--resolved {
+  color: var(--color-secondary);
+}

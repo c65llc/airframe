@@ -371,3 +371,15 @@ func findDuplicateKey(n *yaml.Node) *yaml.Node {
 	}
 	return nil
 }
+
+// RulingsDir is the directory of ruling records of the Gantry project whose
+// gantry.yaml, at file, holds data; ok is false when gantry.yaml does not
+// give one (Resolve then reports why). A host that reads only what the
+// project needs (the PWA's) lists this directory.
+func RulingsDir(file string, data []byte) (dir string, ok bool) {
+	content, bad := contentRoot(file, data)
+	if bad != nil {
+		return "", false
+	}
+	return path.Join(content, "rulings"), true
+}

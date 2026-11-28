@@ -1,0 +1,610 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package wasmbridge
+
+import (
+	"encoding/json"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// readFiles is the project at dir, from the repository root, as the files
+// map every bridge function takes.
+func readFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	root := filepath.Join("..", "..", filepath.FromSlash(dir))
+	files := map[string]string{}
+	require.NoError(t, filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(rel)] = string(b)
+		return nil
+	}))
+	return files
+}
+
+// consumers is testdata/consumers as files.
+func consumers(t *testing.T) map[string]string { return readFiles(t, "testdata/consumers") }
+
+// call runs Call with args marshalled and returns the decoded envelope.
+func call(t *testing.T, fn string, args any) (ok bool, value json.RawMessage, msg string) {
+	t.Helper()
+	in, err := json.Marshal(args)
+	require.NoError(t, err)
+	var out struct {
+		OK    bool            `json:"ok"`
+		Value json.RawMessage `json:"value"`
+		Error string          `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(Call(fn, string(in))), &out))
+	return out.OK, out.Value, out.Error
+}
+
+// mustCall is call for a call that must succeed, decoding its value into v.
+func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
+	t.Helper()
+	ok, value, msg := call(t, fn, args)
+	require.True(t, ok, "%s: %s", fn, msg)
+	if v != nil {
+		require.NoError(t, json.Unmarshal(value, v))
+	}
+	return value
+}
+
+func TestNamesAreTheBridge(t *testing.T) {
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values"}, Names)
+	for _, n := range Names {
+		assert.Contains(t, funcs, n)
+	}
+	assert.Len(t, funcs, len(Names))
+}
+
+func TestLint(t *testing.T) {
+	var r struct {
+		Version  int              `json:"version"`
+		Errors   []map[string]any `json:"errors"`
+		Warnings []map[string]any `json:"warnings"`
+	}
+	mustCall(t, "lint", map[string]any{"files": consumers(t)}, &r)
+	assert.Equal(t, 1, r.Version)
+	assert.NotNil(t, r.Errors)
+
+	// A project with no airframe.yaml lints to its load error, as the CLI.
+	mustCall(t, "lint", map[string]any{"files": map[string]string{}}, &r)
+	require.Len(t, r.Errors, 1)
+	assert.Equal(t, "config-missing", r.Errors[0]["rule"])
+}
+
+func TestLintStrict(t *testing.T) {
+	f := consumers(t)
+	plain := mustCall(t, "lint", map[string]any{"files": f}, nil)
+	strict := mustCall(t, "lint", map[string]any{"files": f, "strict": true}, nil)
+	assert.NotEmpty(t, plain)
+	assert.NotEmpty(t, strict)
+}
+
+func TestFormat(t *testing.T) {
+	f := consumers(t)
+	type result struct {
+		Files map[string]string `json:"files"`
+	}
+	var r result
+	mustCall(t, "format", map[string]any{"files": f}, &r)
+	for name, data := range r.Files {
+		f[name] = data
+	}
+	r = result{}
+	mustCall(t, "format", map[string]any{"files": f}, &r)
+	assert.Empty(t, r.Files, "formatted files are left out")
+	assert.NotNil(t, r.Files)
+
+	name := "design-system/components/button.yaml"
+	f[name] = "id:   button\ntokens: [button-bg, button-ink]\n"
+	r = result{}
+	mustCall(t, "format", map[string]any{"files": f}, &r)
+	assert.Equal(t, map[string]string{name: "id: button\ntokens: [button-bg, button-ink]\n"}, r.Files)
+
+	// A file that does not parse is reported, and the rest still formatted.
+	f[name] = "id: [\n"
+	var bad struct {
+		Errors map[string]string `json:"errors"`
+	}
+	mustCall(t, "format", map[string]any{"files": f}, &bad)
+	assert.Contains(t, bad.Errors, name)
+}
+
+func TestBuild(t *testing.T) {
+	type result struct {
+		Files       map[string]string `json:"files"`
+		Diagnostics struct {
+			Errors []any `json:"errors"`
+		} `json:"diagnostics"`
+	}
+	f := consumers(t)
+	var r result
+	mustCall(t, "build", map[string]any{"files": f}, &r)
+	assert.Contains(t, r.Files, "android/generated/DesignTokens.kt")
+	assert.Empty(t, r.Diagnostics.Errors)
+
+	// An output that is up to date is left out.
+	for name, data := range r.Files {
+		f[name] = data
+	}
+	r = result{}
+	mustCall(t, "build", map[string]any{"files": f}, &r)
+	assert.Empty(t, r.Files)
+
+	// A project that does not load builds nothing and says why.
+	r = result{}
+	mustCall(t, "build", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}}, &r)
+	assert.Empty(t, r.Files)
+	assert.NotEmpty(t, r.Diagnostics.Errors)
+}
+
+func TestShow(t *testing.T) {
+	var tok map[string]any
+	mustCall(t, "show", map[string]any{"files": consumers(t), "name": "surface"}, &tok)
+	assert.Equal(t, "surface", tok["name"])
+	assert.NotEmpty(t, tok["recordVersion"])
+
+	var c map[string]any
+	mustCall(t, "show", map[string]any{"files": consumers(t), "name": "button", "component": true}, &c)
+	assert.Equal(t, "button", c["id"])
+
+	ok, _, msg := call(t, "show", map[string]any{"files": consumers(t), "name": "nope"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `show: unknown token or component "nope"`)
+}
+
+func TestFind(t *testing.T) {
+	var hits []map[string]any
+	mustCall(t, "find", map[string]any{"files": consumers(t), "query": "surface"}, &hits)
+	require.NotEmpty(t, hits)
+	assert.Equal(t, "surface", hits[0]["name"])
+
+	// file is a path from the project root.
+	mustCall(t, "find", map[string]any{"files": consumers(t), "query": "button", "file": "web/src/page.tsx"}, &hits)
+	for _, h := range hits {
+		assert.NotEqual(t, "button-bg", h["name"], "page.tsx is not a button owner")
+	}
+	ok, _, msg := call(t, "find", map[string]any{"files": consumers(t), "query": "x", "file": "/abs"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "is absolute")
+}
+
+func TestUsages(t *testing.T) {
+	var u map[string]any
+	mustCall(t, "usages", map[string]any{"files": consumers(t), "token": "button-bg"}, &u)
+	assert.NotEmpty(t, u)
+}
+
+func TestCanRead(t *testing.T) {
+	var r struct {
+		Allowed bool   `json:"allowed"`
+		Why     string `json:"why"`
+	}
+	mustCall(t, "canRead", map[string]any{"files": consumers(t), "file": "web/src/page.tsx", "token": "button-bg"}, &r)
+	assert.False(t, r.Allowed)
+	assert.NotEmpty(t, r.Why)
+	mustCall(t, "canRead", map[string]any{"files": consumers(t), "file": "web/src/button/Button.tsx", "token": "button-bg"}, &r)
+	assert.True(t, r.Allowed)
+}
+
+func TestMatrix(t *testing.T) {
+	var cells []struct {
+		Invariant, FG, BG, Context string
+		Ratio, Min                 float64
+		RatioText                  string
+		Pass                       bool
+	}
+	mustCall(t, "matrix", map[string]any{"files": readFiles(t, "testdata/minimal")}, &cells)
+	require.Len(t, cells, 2, "ink-on-surface over appearance: light and dark")
+	assert.Equal(t, "ink-on-surface", cells[0].Invariant)
+	assert.Equal(t, "ink", cells[0].FG)
+	assert.Equal(t, "surface", cells[0].BG)
+	assert.Equal(t, "appearance:light", cells[0].Context)
+	assert.Equal(t, "appearance:dark", cells[1].Context)
+	assert.Equal(t, 4.5, cells[0].Min)
+	assert.Greater(t, cells[0].Ratio, 4.5)
+	assert.True(t, cells[0].Pass)
+
+	// A failing pair fails in the matrix as lint fails it.
+	f := readFiles(t, "internal/selftest/fixtures/flag/contrast-below")
+	mustCall(t, "matrix", map[string]any{"files": f}, &cells)
+	require.NotEmpty(t, cells)
+	failing := 0
+	var lint struct {
+		Errors []struct{ Rule, Message string }
+	}
+	mustCall(t, "lint", map[string]any{"files": f}, &lint)
+	for _, c := range cells {
+		if !c.Pass {
+			failing++
+			assert.Less(t, c.Ratio, c.Min)
+			// The text is the very string lint's finding writes.
+			found := false
+			for _, d := range lint.Errors {
+				if d.Rule == "contrast-below" && strings.Contains(d.Message, " is "+c.RatioText) {
+					found = true
+				}
+			}
+			assert.True(t, found, "a contrast-below finding says %s", c.RatioText)
+		}
+	}
+	assert.Positive(t, failing)
+	assert.Regexp(t, `^\d+\.\d\d:1$`, cells[0].RatioText)
+
+	// No invariants: an empty matrix, not null.
+	value := mustCall(t, "matrix", map[string]any{"files": consumers(t)}, nil)
+	assert.JSONEq(t, `[]`, string(value))
+}
+
+func TestValues(t *testing.T) {
+	var r struct {
+		Axes []struct {
+			Name string `json:"name"`
+		} `json:"axes"`
+		Sheets []string `json:"sheets"`
+		Tokens []struct {
+			Name     string `json:"name"`
+			Varies   []string
+			Values   []struct{ Value, Hex, Error string }
+			Readable *struct {
+				Allowed bool
+				Why     string
+			}
+		} `json:"tokens"`
+	}
+	contexts := []map[string]string{{"appearance": "light"}, {"appearance": "dark"}}
+	mustCall(t, "values", map[string]any{"files": consumers(t), "contexts": contexts, "file": "web/src/page.tsx"}, &r)
+	require.Len(t, r.Axes, 2)
+	assert.Equal(t, []string{""}, r.Sheets)
+	require.NotEmpty(t, r.Tokens)
+	for _, tok := range r.Tokens {
+		require.Len(t, tok.Values, 2, tok.Name)
+		require.NotNil(t, tok.Readable, tok.Name)
+	}
+
+	// No file: no readable; no contexts: no values.
+	r.Tokens = nil
+	mustCall(t, "values", map[string]any{"files": consumers(t)}, &r)
+	assert.Nil(t, r.Tokens[0].Readable)
+	assert.Empty(t, r.Tokens[0].Values)
+
+	ok, _, msg := call(t, "values", map[string]any{"files": consumers(t), "contexts": []map[string]string{{"appearance": "sepia"}}})
+	assert.False(t, ok)
+	assert.Equal(t, `values: unknown value "sepia" for axis appearance`, msg)
+	ok, _, msg = call(t, "values", map[string]any{"files": consumers(t), "file": "/abs.tsx"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "is absolute")
+}
+
+// TestValuesSetIsTheTokenAsTokenSetTakesIt sets each token's set, its
+// fields as values reports them, back onto it: no token's value changes in
+// any context, and the token reads back with the same set. (A literal may
+// be respelled in its canonical DTCG form, 44 as {"value": 44, "unit":
+// "px"}; the app's form sends only the fields the user changes.)
+func TestValuesSetIsTheTokenAsTokenSetTakesIt(t *testing.T) {
+	type token struct {
+		Name   string                     `json:"name"`
+		File   string                     `json:"file"`
+		Set    map[string]json.RawMessage `json:"set"`
+		Values []json.RawMessage          `json:"values"`
+	}
+	for _, dir := range []string{"testdata/consumers", "testdata/apple", "testdata/minimal"} {
+		files := readFiles(t, dir)
+		var axes struct {
+			Axes []struct {
+				Name   string   `json:"name"`
+				Values []string `json:"values"`
+			} `json:"axes"`
+		}
+		mustCall(t, "values", map[string]any{"files": files}, &axes)
+		contexts := []map[string]string{{}}
+		for _, a := range axes.Axes {
+			for _, v := range a.Values {
+				contexts = append(contexts, map[string]string{a.Name: v})
+			}
+		}
+		read := func(f map[string]string) map[string]token {
+			var v struct {
+				Tokens []token `json:"tokens"`
+			}
+			mustCall(t, "values", map[string]any{"files": f, "contexts": contexts}, &v)
+			out := map[string]token{}
+			for _, tok := range v.Tokens {
+				out[tok.Name] = tok
+			}
+			return out
+		}
+		before := read(files)
+		require.NotEmpty(t, before, dir)
+		for name, tok := range before {
+			assert.Contains(t, files, tok.File, "%s %s: file is the token's base file", dir, name)
+			assert.Contains(t, tok.Set, "$value", name)
+			var r struct {
+				Files   map[string]string `json:"files"`
+				Refused string            `json:"refused"`
+			}
+			mustCall(t, "tokenSet", map[string]any{"files": files, "name": name, "set": tok.Set}, &r)
+			require.Empty(t, r.Refused, "%s %s", dir, name)
+			edited := maps.Clone(files)
+			maps.Copy(edited, r.Files)
+			after := read(edited)
+			for other, a := range after {
+				assert.Equal(t, before[other].Values, a.Values, "%s: setting %s back changes %s", dir, name, other)
+			}
+			assert.Equal(t, tok.Set, after[name].Set, "%s %s reads back with the same set", dir, name)
+		}
+	}
+}
+
+// TestEditDiffsAndLintDelta: an edit's result carries the core's unified
+// diff of each file it writes, and how lint's findings change.
+func TestEditDiffsAndLintDelta(t *testing.T) {
+	files := consumers(t)
+	var r struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+		Diffs     map[string]string `json:"diffs"`
+		LintDelta struct {
+			Added   []map[string]any `json:"added"`
+			Removed []map[string]any `json:"removed"`
+		} `json:"lintDelta"`
+	}
+	mustCall(t, "tokenSet", map[string]any{"files": files, "name": "accent", "set": map[string]any{"$value": "{gray.900}"}}, &r)
+	require.NotEmpty(t, r.Files)
+	for name := range r.Files {
+		assert.Contains(t, r.Diffs[name], "--- a/"+name+"\n+++ b/"+name+"\n", name)
+		assert.Contains(t, r.Diffs[name], `+    "$value": "{gray.900}"`, name)
+	}
+	for name := range r.Generated {
+		assert.Contains(t, r.Diffs, name, "outputs have diffs too")
+	}
+	assert.NotNil(t, r.LintDelta.Added)
+	assert.NotNil(t, r.LintDelta.Removed)
+
+	// Giving button a noun fixes nothing lint reports, but a change to
+	// its file is diffed; a lint error it resolves is in removed.
+	mustCall(t, "componentSet", map[string]any{"files": files, "id": "button", "set": map[string]any{"noun": "Button"}}, &r)
+	assert.NotEmpty(t, r.Diffs["design-system/components/button.yaml"])
+	mustCall(t, "tokenSet", map[string]any{"files": files, "name": "accent", "set": map[string]any{"$value": "{nope.x}"}}, &r)
+	assert.NotEmpty(t, r.LintDelta.Added, "an alias to nothing adds findings")
+
+	// A new file diffs from /dev/null.
+	mustCall(t, "componentSet", map[string]any{"files": files, "id": "chip", "set": map[string]any{"noun": "Chip"}, "create": true}, &r)
+	assert.Contains(t, r.Diffs["design-system/components/chip.yaml"], "--- /dev/null\n")
+}
+
+func TestComponents(t *testing.T) {
+	var r struct {
+		Platforms  []string         `json:"platforms"`
+		Components []map[string]any `json:"components"`
+	}
+	mustCall(t, "components", map[string]any{"files": consumers(t)}, &r)
+	assert.Equal(t, []string{"web", "apple", "android", "windows"}, r.Platforms, "the configured platforms, in config order")
+	require.Len(t, r.Components, 1)
+	assert.Equal(t, "button", r.Components[0]["id"])
+	assert.Contains(t, r.Components[0], "ruling")
+	assert.Contains(t, r.Components[0], "consumers")
+}
+
+func TestDiff(t *testing.T) {
+	base := consumers(t)
+	head := consumers(t)
+	name := "design-system/tokens/semantic.tokens.json"
+	head[name] = strings.Replace(head[name], `"{blue.500}"`, `"{gray.900}"`, 1)
+	var r struct {
+		Version int              `json:"version"`
+		Changed []map[string]any `json:"changed"`
+		Added   []any            `json:"added"`
+	}
+	mustCall(t, "diff", map[string]any{"base": base, "head": head}, &r)
+	assert.Equal(t, 1, r.Version)
+	require.NotEmpty(t, r.Changed)
+	assert.Equal(t, "accent", r.Changed[0]["name"])
+	assert.NotNil(t, r.Added)
+
+	// A side with no airframe.yaml is an empty token set.
+	mustCall(t, "diff", map[string]any{"base": map[string]string{}, "head": head}, &r)
+	assert.NotEmpty(t, r.Added)
+
+	ok, _, msg := call(t, "diff", map[string]any{"base": map[string]string{}, "head": map[string]string{}})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "neither side has airframe.yaml")
+
+	broken := consumers(t)
+	broken[name] = "{"
+	ok, _, msg = call(t, "diff", map[string]any{"base": broken, "head": head})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "diff: the base project does not load")
+}
+
+func TestSpecimen(t *testing.T) {
+	var svg string
+	mustCall(t, "specimen", map[string]any{"files": consumers(t), "sheet": "colors"}, &svg)
+	assert.True(t, strings.HasPrefix(svg, "<svg"), svg[:min(40, len(svg))])
+
+	ok, _, msg := call(t, "specimen", map[string]any{"files": consumers(t), "sheet": "nope"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `invalid sheet "nope"`)
+}
+
+func TestTokenSet(t *testing.T) {
+	f := consumers(t)
+	var r struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+		Lint      struct {
+			Version int `json:"version"`
+		} `json:"lint"`
+		Refused *string `json:"refused"`
+	}
+	mustCall(t, "tokenSet", map[string]any{"files": f, "name": "accent", "set": map[string]any{"$description": "The accent."}}, &r)
+	name := "design-system/tokens/semantic.tokens.json"
+	require.Contains(t, r.Files, name)
+	assert.Contains(t, r.Files[name], `"$description": "The accent."`)
+	assert.Contains(t, r.Generated, "web/src/generated/tokens.css")
+	assert.Equal(t, 1, r.Lint.Version)
+	assert.Nil(t, r.Refused)
+	assert.Equal(t, consumers(t), f, "the files map is not changed")
+
+	// An edit that would not load is refused, with the lint report.
+	r.Files, r.Generated, r.Refused = nil, nil, nil
+	mustCall(t, "tokenSet", map[string]any{"files": f, "name": "accent", "set": map[string]any{"$value": "{nope}"}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Contains(t, *r.Refused, "refused")
+	assert.Empty(t, r.Generated)
+
+	// baseVersion is the app's to check: the bridge refuses it.
+	ok, _, msg := call(t, "tokenSet", map[string]any{"files": f, "name": "accent", "set": map[string]any{"$description": "x"}, "baseVersion": "abc"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `unknown field "baseVersion"`)
+}
+
+func TestComponentSet(t *testing.T) {
+	var r struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+	}
+	mustCall(t, "componentSet", map[string]any{"files": consumers(t), "id": "button", "set": map[string]any{"noun": "Button"}}, &r)
+	name := "design-system/components/button.yaml"
+	require.Contains(t, r.Files, name)
+	assert.Contains(t, r.Files[name], "noun: Button")
+	assert.NotNil(t, r.Generated)
+
+	ok, _, msg := call(t, "componentSet", map[string]any{"files": consumers(t), "id": "nope", "set": map[string]any{"noun": "N"}})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `componentSet: unknown component "nope"`)
+}
+
+func TestNoConfigIsAnError(t *testing.T) {
+	for _, fn := range []string{"format", "show", "find", "usages", "canRead", "matrix", "components", "specimen", "tokenSet", "componentSet"} {
+		ok, _, msg := call(t, fn, map[string]any{"files": map[string]string{}})
+		assert.False(t, ok, fn)
+		assert.Contains(t, msg, fn+": no airframe.yaml", fn)
+	}
+}
+
+// A project that does not load gets the core's neutral message, which
+// names no MCP tool, from every function that needs one.
+func TestConfigThatDoesNotLoadIsAnError(t *testing.T) {
+	bad := map[string]string{"airframe.yaml": "version: 2\n"}
+	for fn, args := range map[string]map[string]any{
+		"format":       {},
+		"matrix":       {},
+		"components":   {},
+		"show":         {"name": "surface"},
+		"find":         {"query": "surface"},
+		"usages":       {"token": "surface"},
+		"canRead":      {"file": "web/src/page.tsx", "token": "surface"},
+		"specimen":     {"sheet": "colors"},
+		"tokenSet":     {"name": "surface", "set": map[string]any{"$description": "x"}},
+		"componentSet": {"id": "button", "set": map[string]any{"noun": "B"}},
+	} {
+		args["files"] = bad
+		ok, _, msg := call(t, fn, args)
+		assert.False(t, ok, fn)
+		assert.Equal(t, fn+": the project does not load; run lint for details", msg)
+		assert.NotContains(t, msg, "airframe_")
+	}
+
+	// Other refusals speak neutrally too.
+	ok, _, msg := call(t, "show", map[string]any{"files": consumers(t), "name": "nope"})
+	assert.False(t, ok)
+	assert.Equal(t, `show: unknown token or component "nope"; find finds tokens`, msg)
+}
+
+func TestBuildWarnsOfAStaleColorset(t *testing.T) {
+	f := consumers(t)
+	catalog := "apple/Generated/Assets.xcassets/Tokens/"
+	f[catalog+"Contents.json"] = `{"info": {"author": "airframe", "version": 1}}`
+	f[catalog+"Gone.colorset/Contents.json"] = "{}\n"
+	var r struct {
+		Diagnostics struct {
+			Warnings []struct{ Rule, File string } `json:"warnings"`
+		} `json:"diagnostics"`
+	}
+	mustCall(t, "build", map[string]any{"files": f}, &r)
+	require.Len(t, r.Diagnostics.Warnings, 1)
+	assert.Equal(t, "emitted-stale", r.Diagnostics.Warnings[0].Rule)
+	assert.Equal(t, catalog+"Gone.colorset", r.Diagnostics.Warnings[0].File)
+}
+
+func TestBadPathIsRefused(t *testing.T) {
+	ok, _, msg := call(t, "show", map[string]any{"files": map[string]string{"a//b": ""}, "name": "x"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `show: files: "a//b" is not a path from the project root`)
+	ok, _, msg = call(t, "lint", map[string]any{"files": map[string]string{"../x": ""}})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `lint: files: "../x" is not a path from the project root`)
+	ok, _, msg = call(t, "diff", map[string]any{"base": map[string]string{"/x": ""}, "head": map[string]string{}})
+	assert.False(t, ok)
+	assert.Contains(t, msg, `diff: base: "/x" is not a path from the project root`)
+}
+
+func TestBadInputIsAnErrorEnvelope(t *testing.T) {
+	for name, tc := range map[string]struct{ fn, arg, want string }{
+		"unknown function": {"explode", `{}`, `unknown function "explode"`},
+		"not JSON":         {"lint", `{`, "lint: invalid arguments"},
+		"empty":            {"lint", ``, "lint: invalid arguments"},
+		"unknown field":    {"lint", `{"files":{},"strikt":true}`, `unknown field "strikt"`},
+		"trailing data":    {"matrix", `{"files":{}} {}`, "matrix: invalid arguments"},
+		"trailing brace":   {"matrix", `{"files":{}}}`, "matrix: invalid arguments"},
+		"trailing bracket": {"matrix", `{"files":{}} ]`, "matrix: invalid arguments"},
+		"wrong type":       {"show", `{"files":{},"name":3}`, "show: invalid arguments"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out map[string]any
+			require.NoError(t, json.Unmarshal([]byte(Call(tc.fn, tc.arg)), &out))
+			assert.Equal(t, false, out["ok"])
+			assert.Contains(t, out["error"], tc.want)
+		})
+	}
+}
+
+// Every function refuses an argument it does not take.
+func TestEveryFunctionRefusesUnknownFields(t *testing.T) {
+	for _, fn := range Names {
+		ok, _, msg := call(t, fn, map[string]any{"bogus": 1})
+		assert.False(t, ok, fn)
+		assert.Contains(t, msg, fn+`: invalid arguments: json: unknown field "bogus"`)
+	}
+}
+
+func TestPanicIsAnErrorEnvelope(t *testing.T) {
+	saved := funcs["matrix"]
+	t.Cleanup(func() { funcs["matrix"] = saved })
+	funcs["matrix"] = func([]byte) (any, error) { panic("boom") }
+
+	ok, _, msg := call(t, "matrix", map[string]any{"files": map[string]string{}})
+	assert.False(t, ok)
+	assert.Equal(t, "matrix: internal error: boom", msg)
+}
+
+func TestUnencodableValueIsAnErrorEnvelope(t *testing.T) {
+	saved := funcs["matrix"]
+	t.Cleanup(func() { funcs["matrix"] = saved })
+	funcs["matrix"] = func([]byte) (any, error) { return func() {}, nil }
+
+	ok, _, msg := call(t, "matrix", map[string]any{})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "matrix: encoding the result")
+}

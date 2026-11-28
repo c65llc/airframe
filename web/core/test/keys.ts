@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Every field of the result types in src/types.ts, as data, for the Go to
+// TypeScript drift test in core.test.ts (ported from Starboard's). Each
+// list is a Record over the type's keys, so tsc fails when a field is added
+// to or removed from a type without this file; the test fails when Go
+// marshals a field the type lacks.
+
+import type {
+  BuildResult,
+  CanReadResult,
+  Component,
+  ComponentToken,
+  ComponentsResult,
+  ConsumerFile,
+  ContrastCell,
+  Diagnostic,
+  DiffChanged,
+  DiffRename,
+  DiffReport,
+  DiffToken,
+  DiffValue,
+  EditResult,
+  FormatResult,
+  Hit,
+  LintDelta,
+  LintReport,
+  Ruling,
+  ScopeResult,
+  ShownToken,
+  ShownValue,
+  UsageAlias,
+  UsageRef,
+  Usages,
+  EmitName,
+  ValuesAxis,
+  ValuesResult,
+  ValuesToken,
+} from "../src/types.ts";
+
+/** fields lists T's keys; `true` marks a field Go always sends, `false` one it may omit (omitempty). */
+type Fields<T> = Record<keyof T, boolean>;
+
+export const LINT: Fields<LintReport> = { version: true, errors: true, warnings: true };
+
+export const DIAGNOSTIC: Fields<Diagnostic> = {
+  rule: true,
+  severity: true,
+  file: true,
+  path: true,
+  line: false,
+  col: false,
+  message: true,
+  fix: false,
+  docs: false,
+  component: false,
+  token: false,
+};
+
+export const FORMAT: Fields<FormatResult> = { files: true, errors: false };
+
+export const BUILD: Fields<BuildResult> = { files: true, diagnostics: true };
+
+/** A shown token, with the recordVersion show adds. */
+export const SHOWN_TOKEN: Fields<ShownToken & { recordVersion: string }> = {
+  name: true,
+  tier: true,
+  component: true,
+  type: true,
+  description: true,
+  values: true,
+  recordVersion: true,
+};
+
+export const SHOWN_VALUE: Fields<ShownValue> = { key: true, value: true, chain: true, resolved: false, problem: false };
+
+export const COMPONENT: Fields<Component> = {
+  id: true,
+  noun: true,
+  ruling: true,
+  shared: true,
+  hostedBy: true,
+  hosts: true,
+  tokens: true,
+  owners: true,
+  implementations: true,
+  consumers: true,
+};
+
+export const COMPONENTS: Fields<ComponentsResult> = { platforms: true, components: true };
+
+export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false };
+
+export const COMPONENT_TOKEN: Fields<ComponentToken> = { name: true, tier: true };
+
+export const CONSUMER_FILE: Fields<ConsumerFile> = { file: true, references: true };
+
+export const HIT: Fields<Hit> = {
+  name: true,
+  tier: true,
+  type: true,
+  value: true,
+  description: true,
+  score: true,
+  why: false,
+};
+
+export const USAGES: Fields<Usages> = { name: true, tier: true, component: true, references: true, aliasedBy: true };
+
+export const USAGE_REF: Fields<UsageRef> = {
+  platform: true,
+  file: true,
+  line: true,
+  col: true,
+  raw: true,
+  via: true,
+  owner: false,
+  shared: false,
+};
+
+export const USAGE_ALIAS: Fields<UsageAlias> = { name: true, key: true, file: true, line: true };
+
+export const CAN_READ: Fields<CanReadResult> = { allowed: true, why: true };
+
+export const CONTRAST_CELL: Fields<ContrastCell> = {
+  invariant: true,
+  fg: true,
+  bg: true,
+  context: true,
+  ratio: true,
+  ratioText: true,
+  min: true,
+  pass: true,
+};
+
+export const DIFF: Fields<DiffReport> = {
+  version: true,
+  from: true,
+  to: true,
+  added: true,
+  removed: true,
+  renamed: true,
+  changed: true,
+};
+
+export const DIFF_TOKEN: Fields<DiffToken> = { name: true, type: true, tier: false, component: false, value: true };
+
+export const DIFF_VALUE: Fields<DiffValue> = { value: false, hex: false, error: false };
+
+export const DIFF_RENAME: Fields<DiffRename> = { from: true, to: true };
+
+export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
+
+export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
+
+export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
+
+export const VALUES_AXIS: Fields<ValuesAxis> = {
+  name: true,
+  values: true,
+  base: false,
+  binding: true,
+  group: false,
+  fanOut: false,
+};
+
+export const VALUES_TOKEN: Fields<ValuesToken> = {
+  name: true,
+  path: true,
+  tier: true,
+  component: true,
+  type: true,
+  description: true,
+  retired: true,
+  file: true,
+  set: true,
+  varies: true,
+  values: true,
+  names: true,
+  readable: false,
+};
+
+export const EMIT_NAME: Fields<EmitName> = { platform: true, format: true, key: true, name: true };
+
+export const EDIT: Fields<EditResult> = {
+  files: true,
+  generated: true,
+  diffs: true,
+  lint: true,
+  lintDelta: true,
+  refused: false,
+};
+
+export const LINT_DELTA: Fields<LintDelta> = { added: true, removed: true };
+
+/**
+ * keysMatch reports how value's keys differ from fields: the keys Go sent
+ * that the type lacks, and the always-sent keys missing. Both empty is a match.
+ */
+export function keysMatch(value: object, fields: Record<string, boolean>): { unknown: string[]; missing: string[] } {
+  const got = Object.keys(value);
+  return {
+    unknown: got.filter((k) => !(k in fields)).sort(),
+    missing: Object.keys(fields)
+      .filter((k) => fields[k] && !got.includes(k))
+      .sort(),
+  };
+}

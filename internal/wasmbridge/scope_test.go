@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package wasmbridge
+
+import (
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// hostSelect reads a folder, all, as the PWA's hosts do (web/app's
+// selectFiles): airframe.yaml, then what scope says to walk, look for and
+// read, asking again until nothing new comes. It returns what it read and
+// which paths it read in full.
+func hostSelect(t *testing.T, all map[string]string) (map[string]string, []string) {
+	t.Helper()
+	files := map[string]string{"airframe.yaml": all["airframe.yaml"]}
+	listed := map[string]bool{}
+	full := map[string]bool{"airframe.yaml": true}
+	walked := map[string]bool{}
+	var s Scope
+	for range 8 {
+		view := map[string]string{}
+		for p := range listed {
+			view[p] = ""
+		}
+		maps.Copy(view, files)
+		var r Scope
+		mustCall(t, "scope", map[string]any{"files": view}, &r)
+		s = r
+		changed := false
+		for _, d := range s.Walk {
+			if walked[d] {
+				continue
+			}
+			walked[d] = true
+			for p := range all {
+				if (d == "." || strings.HasPrefix(p, d+"/")) && !strings.HasPrefix(p, "node_modules/") && !listed[p] {
+					listed[p], changed = true, true
+				}
+			}
+		}
+		for _, p := range s.Named {
+			if _, ok := all[p]; ok && !listed[p] {
+				listed[p], changed = true, true
+			}
+		}
+		for _, p := range s.Read {
+			if !full[p] && listed[p] {
+				full[p], files[p], changed = true, all[p], true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	for _, p := range s.Present {
+		if !full[p] {
+			files[p] = ""
+		}
+	}
+	return files, slices.Sorted(maps.Keys(full))
+}
+
+// project is testdata/consumers with a Gantry project, a ruled component,
+// and files no part of the project reaches.
+func scopeProject(t *testing.T) map[string]string {
+	t.Helper()
+	all := consumers(t)
+	for p, text := range readFiles(t, "testdata/gantry-project") {
+		if p != "airframe.yaml" {
+			all[p] = text
+		}
+	}
+	all["design-system/components/button.yaml"] = "id: button\nruling: \"@ruling:tab-strip\"\ntokens: [button-bg, button-ink]\n" +
+		"owners: [web/src/button/**]\nimplementations: {web: web/src/button/Button.tsx, apple: \"n/a: not yet\"}\n"
+	all["node_modules/pkg/index.css"] = ".x { color: var(--surface); }\n"
+	all["notes/todo.txt"] = "unrelated\n"
+	all["web/README.md"] = "not a consumer\n"
+	return all
+}
+
+func TestScopeReadsWhatLintNeeds(t *testing.T) {
+	all := scopeProject(t)
+	files, full := hostSelect(t, all)
+
+	// Lint of what the host read equals lint of the whole folder.
+	want := mustCall(t, "lint", map[string]any{"files": withoutNodeModules(all)}, nil)
+	got := mustCall(t, "lint", map[string]any{"files": files}, nil)
+	assert.JSONEq(t, string(want), string(got))
+	var c struct {
+		Components []json.RawMessage `json:"components"`
+	}
+	mustCall(t, "components", map[string]any{"files": files}, &c)
+	require.Len(t, c.Components, 1)
+	assert.Contains(t, string(c.Components[0]), `"status":"ruled"`, "the ruling resolves against the Gantry project")
+
+	assert.Contains(t, full, "gantry.yaml")
+	assert.Contains(t, full, "docs/design/rulings/tab-strip.md")
+	assert.Contains(t, full, "web/src/app.css")
+	assert.Contains(t, full, "web/src/generated/tokens.css")
+	assert.Contains(t, full, "android/src/button/Button.kt")
+	assert.NotContains(t, full, "notes/todo.txt")
+	assert.NotContains(t, full, "web/README.md")
+	assert.NotContains(t, files, "node_modules/pkg/index.css")
+}
+
+func withoutNodeModules(all map[string]string) map[string]string {
+	out := map[string]string{}
+	for p, t := range all {
+		if !strings.HasPrefix(p, "node_modules/") {
+			out[p] = t
+		}
+	}
+	return out
+}
+
+func TestScopeNamesOutputsAndImplementations(t *testing.T) {
+	all := scopeProject(t)
+	files, _ := hostSelect(t, all)
+	var s Scope
+	mustCall(t, "scope", map[string]any{"files": files}, &s)
+	assert.Contains(t, s.Outputs, "web/src/generated/tokens.css")
+	assert.Contains(t, s.Outputs, "android/generated/DesignTokens.kt")
+	assert.Contains(t, s.Named, "android/generated/DesignTokens.kt", "an output not yet built is looked for")
+	assert.Contains(t, s.Walk, "apple/Generated/Assets.xcassets/Tokens", "the colorset catalog, for stale colorsets")
+	assert.Contains(t, s.Named, "web/src/button/Button.tsx")
+	assert.NotContains(t, s.Named, "n/a: not yet")
+}
+
+func TestScopeBeforeTheConfigLoads(t *testing.T) {
+	var s Scope
+	mustCall(t, "scope", map[string]any{"files": map[string]string{}}, &s)
+	assert.Equal(t, Scope{Walk: []string{}, Named: []string{}, Read: []string{}, Present: []string{}, Outputs: []string{}}, s)
+	mustCall(t, "scope", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n", "x": ""}}, &s)
+	assert.Equal(t, []string{"airframe.yaml"}, s.Read)
+	assert.Empty(t, s.Walk)
+}

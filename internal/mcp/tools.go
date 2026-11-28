@@ -6,6 +6,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -129,22 +130,25 @@ func encodeJSON(v any) []byte {
 	return b.Bytes()
 }
 
-// load reads the project, refusing one that did not load at all (the
-// diagnostics then hold only why). A partial load is returned, as the CLI
-// uses it, with its diagnostics.
-func (s *server) load() (*project.Project, []diag.Diagnostic, error) {
-	p, ds, err := project.Load(s.fsys)
+// load reads the project in fsys, refusing one that did not load at all
+// (the diagnostics then hold only why). A partial load is returned, as the
+// CLI uses it, with its diagnostics.
+func load(fsys fs.FS) (*project.Project, []diag.Diagnostic, error) {
+	p, ds, err := project.Load(fsys)
 	if err != nil {
 		return nil, nil, err
 	}
 	if p == nil {
 		switch {
 		case slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Rule == "config-missing" }):
-			return nil, nil, failf("no airframe.yaml in the project directory; run `airframe init` there, then restart the server")
+			return nil, nil, voiced("no airframe.yaml in the project directory; run `airframe init` there",
+				"no airframe.yaml in the project directory; run `airframe init` there, then restart the server")
 		case slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Rule == "no-tokens" }):
-			return nil, nil, failf("the project has no token files yet; airframe_lint reports where they go")
+			return nil, nil, voiced("the project has no token files yet; run lint to see where they go",
+				"the project has no token files yet; airframe_lint reports where they go")
 		}
-		return nil, nil, failf("airframe.yaml does not load; airframe_lint reports why: fix it, then retry")
+		return nil, nil, voiced("the project does not load; run lint for details",
+			"airframe.yaml does not load; airframe_lint reports why: fix it, then retry")
 	}
 	return p, ds, nil
 }
@@ -158,6 +162,10 @@ func hasErrors(ds []diag.Diagnostic) bool {
 // slash path from the project root. The server has no working directory,
 // so a path is always from the root; one that is absolute, has a drive
 // letter or a backslash, or climbs out with .. is refused, never resolved.
+// ProjectFile checks file as a path from the project root, as every tool
+// that takes a file does, and returns it cleaned; arg names the argument.
+func ProjectFile(arg, file string) (string, error) { return projectFile(arg, file) }
+
 func projectFile(arg, file string) (string, error) {
 	const want = "give a path from the project root, such as web/src/App.tsx"
 	switch {

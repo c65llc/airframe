@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"path"
 	"regexp"
 	"slices"
@@ -208,7 +209,8 @@ func (e *tokenEdit) doc(file string) (*ojson.Node, error) {
 	if src, ok := e.p.Sources[file]; ok {
 		var err error
 		if d, err = ojson.Parse(bytes.TrimPrefix(src, bom)); err != nil || d.Kind != ojson.Object {
-			return nil, failf("a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
+			return nil, voiced("a token file the edit needs does not parse; run lint for details",
+				"a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	e.docs[file] = d
@@ -513,16 +515,48 @@ func tokenFile(p *project.Project, cfgModes map[string]string, file string) (str
 	return clean, nil
 }
 
+// TokenSetArgs are airframe_token_set's arguments for the edit itself:
+// the tool's preview, format and baseVersion shape what it returns and
+// whether it writes.
+type TokenSetArgs struct {
+	Name   string                     `json:"name"`
+	Set    map[string]json.RawMessage `json:"set"`
+	Create bool                       `json:"create"`
+	Path   string                     `json:"path"`
+	File   string                     `json:"file"`
+}
+
+// prepared is an edit made in memory, ready for the pipeline: the project
+// it was made on, the formatted files it changed, and plan's check and
+// versionOf.
+type prepared struct {
+	p         *project.Project
+	changed   map[string][]byte
+	check     func(*project.Project) string
+	versionOf func(*project.Project) string
+}
+
+// planned runs the pipeline for e, linting it even when it is refused.
+func (e prepared) planned(fsys fs.FS) (*Plan, error) {
+	return plan(fsys, e.p, e.changed, e.check, e.versionOf, true)
+}
+
+// PlanTokenSet is airframe_token_set's edit on the project in fsys,
+// computed and not written, as a preview computes it.
+func PlanTokenSet(fsys fs.FS, a TokenSetArgs) (*Plan, error) {
+	e, err := prepareTokenSet(fsys, a, "")
+	if err != nil {
+		return nil, err
+	}
+	return e.planned(fsys)
+}
+
 func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	var a struct {
-		Name        string                     `json:"name"`
-		Set         map[string]json.RawMessage `json:"set"`
-		Create      bool                       `json:"create"`
-		Path        string                     `json:"path"`
-		File        string                     `json:"file"`
-		Preview     bool                       `json:"preview"`
-		Format      string                     `json:"format"`
-		BaseVersion string                     `json:"baseVersion"`
+		TokenSetArgs
+		Preview     bool   `json:"preview"`
+		Format      string `json:"format"`
+		BaseVersion string `json:"baseVersion"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
@@ -530,28 +564,38 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := checkFormat(a.Preview, a.Format); err != nil {
 		return toolResult{}, err
 	}
+	e, err := prepareTokenSet(s.fsys, a.TokenSetArgs, a.BaseVersion)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	return s.commit(e.p, e.changed, a.Preview, a.Format, e.check, e.versionOf)
+}
+
+// prepareTokenSet makes the edit a in memory, refusing it when the token
+// changed since baseVersion (an empty one skips the check).
+func prepareTokenSet(fsys fs.FS, a TokenSetArgs, baseVersion string) (prepared, error) {
 	switch {
 	case a.Name == "":
-		return toolResult{}, failf("name is required: the token name, such as accent-bg")
+		return prepared{}, failf("name is required: the token name, such as accent-bg")
 	case len(a.Set) == 0:
-		return toolResult{}, failf("set is empty: pass the keys to set, such as {\"$value\": \"{gray.700}\"}")
+		return prepared{}, failf("set is empty: pass the keys to set, such as {\"$value\": \"{gray.700}\"}")
 	case !a.Create && (a.Path != "" || a.File != ""):
-		return toolResult{}, failf("path and file go with create: true; an existing token stays where it is")
-	case a.Create && a.BaseVersion != "":
-		return toolResult{}, failf("baseVersion is for edits: a new token has no version yet, so leave it out with create: true")
+		return prepared{}, failf("path and file go with create: true; an existing token stays where it is")
+	case a.Create && baseVersion != "":
+		return prepared{}, failf("baseVersion is for edits: a new token has no version yet, so leave it out with create: true")
 	}
 	keys := slices.Sorted(keysOf(a.Set))
 	for _, k := range keys {
 		if err := checkTokenKey(a.Name, k, a.Set[k]); err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 	}
 	if a.Create && a.Set["$value"] == nil {
-		return toolResult{}, failf("a new token needs $value in set")
+		return prepared{}, failf("a new token needs $value in set")
 	}
-	p, _, err := s.load()
+	p, _, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return prepared{}, err
 	}
 	modes := map[string]string{}
 	for _, f := range p.TokenFiles {
@@ -563,50 +607,52 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	if t != nil {
 		now = tokenVersion(p, t)
 	}
-	if err := checkBase(a.BaseVersion, now, "token "+a.Name); err != nil {
-		return toolResult{}, err
+	if err := checkBase(baseVersion, now, "token "+a.Name); err != nil {
+		return prepared{}, err
 	}
 	var node *ojson.Node
 	switch {
 	case a.Create && t != nil:
-		return toolResult{}, failf("token %q already exists; leave create out to edit it", a.Name)
+		return prepared{}, failf("token %q already exists; leave create out to edit it", a.Name)
 	case a.Create:
 		if !tokens.ValidName(a.Name) {
-			return toolResult{}, failf("%q is not a valid token name: lowercase words joined by -, such as surface-raised", a.Name)
+			return prepared{}, failf("%q is not a valid token name: lowercase words joined by -, such as surface-raised", a.Name)
 		}
 		e.name, e.path = a.Name, []string{a.Name}
 		if a.Path != "" {
 			e.path = strings.Split(a.Path, ".")
 			if got := strings.Join(e.path, "-"); got != a.Name {
-				return toolResult{}, failf("path %q names token %q, not %q", a.Path, got, a.Name)
+				return prepared{}, failf("path %q names token %q, not %q", a.Path, got, a.Name)
 			}
 		}
 		if e.file, err = tokenFile(p, modes, a.File); err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 		parent, err := e.parent()
 		if err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 		if _, taken := parent.Fields[e.path[len(e.path)-1]]; taken {
-			return toolResult{}, failf("something is already at path %s in that file", strings.Join(e.path, "."))
+			return prepared{}, failf("something is already at path %s in that file", strings.Join(e.path, "."))
 		}
 		node = newObject()
 		setField(parent, e.path[len(e.path)-1], node)
 	case t == nil:
-		return toolResult{}, failf("unknown token %q; airframe_find finds tokens, and create: true adds one", a.Name)
+		return prepared{}, voiced(fmt.Sprintf("unknown token %q; find finds tokens, and create: true adds one", a.Name),
+			fmt.Sprintf("unknown token %q; airframe_find finds tokens, and create: true adds one", a.Name))
 	default:
 		e.name, e.path, e.file = t.Name, t.Path, t.File
 		if node, err = e.node(t.File, false); err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 		if node == nil {
-			return toolResult{}, failf("a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
+			return prepared{}, voiced("a token file the edit needs does not parse; run lint for details",
+				"a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	for _, k := range keys {
 		if err := e.apply(node, k, a.Set[k]); err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 	}
 	tidyExt(node)
@@ -614,7 +660,7 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	for file, d := range e.docs {
 		data, err := format.Tokens(ojson.Marshal(d, "  "))
 		if err != nil {
-			return toolResult{}, failf("the edited token file cannot be written in canonical form; check the values you set")
+			return prepared{}, failf("the edited token file cannot be written in canonical form; check the values you set")
 		}
 		changed[file] = data
 	}
@@ -631,12 +677,12 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 		}
 		return ""
 	}
-	return s.commit(p, changed, a.Preview, a.Format, check, func(np *project.Project) string {
+	return prepared{p, changed, check, func(np *project.Project) string {
 		if nt := np.Tokens.Tokens[name]; nt != nil {
 			return tokenVersion(np, nt)
 		}
 		return ""
-	})
+	}}, nil
 }
 
 // parent is the group a new token goes in, made as needed; a token there
@@ -744,14 +790,30 @@ func setYAML(m *yaml.Node, key string, v any) error {
 	return nil
 }
 
+// ComponentSetArgs are airframe_component_set's arguments for the edit
+// itself, as TokenSetArgs are airframe_token_set's.
+type ComponentSetArgs struct {
+	ID     string                     `json:"id"`
+	Set    map[string]json.RawMessage `json:"set"`
+	Create bool                       `json:"create"`
+}
+
+// PlanComponentSet is airframe_component_set's edit on the project in
+// fsys, computed and not written, as a preview computes it.
+func PlanComponentSet(fsys fs.FS, a ComponentSetArgs) (*Plan, error) {
+	e, err := prepareComponentSet(fsys, a, "")
+	if err != nil {
+		return nil, err
+	}
+	return e.planned(fsys)
+}
+
 func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	var a struct {
-		ID          string                     `json:"id"`
-		Set         map[string]json.RawMessage `json:"set"`
-		Create      bool                       `json:"create"`
-		Preview     bool                       `json:"preview"`
-		Format      string                     `json:"format"`
-		BaseVersion string                     `json:"baseVersion"`
+		ComponentSetArgs
+		Preview     bool   `json:"preview"`
+		Format      string `json:"format"`
+		BaseVersion string `json:"baseVersion"`
 	}
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
@@ -759,15 +821,25 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := checkFormat(a.Preview, a.Format); err != nil {
 		return toolResult{}, err
 	}
+	e, err := prepareComponentSet(s.fsys, a.ComponentSetArgs, a.BaseVersion)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	return s.commit(e.p, e.changed, a.Preview, a.Format, e.check, e.versionOf)
+}
+
+// prepareComponentSet makes the edit a in memory, refusing it when the
+// component changed since baseVersion (an empty one skips the check).
+func prepareComponentSet(fsys fs.FS, a ComponentSetArgs, baseVersion string) (prepared, error) {
 	switch {
 	case a.ID == "":
-		return toolResult{}, failf("id is required: the component ID, such as tab-strip")
+		return prepared{}, failf("id is required: the component ID, such as tab-strip")
 	case len(a.Set) == 0:
-		return toolResult{}, failf("set is empty: pass the keys to set, such as {\"noun\": \"Tab strip\"}")
+		return prepared{}, failf("set is empty: pass the keys to set, such as {\"noun\": \"Tab strip\"}")
 	case !componentID.MatchString(a.ID):
-		return toolResult{}, failf("invalid component ID %q: lowercase words joined by -, such as tab-strip", a.ID)
-	case a.Create && a.BaseVersion != "":
-		return toolResult{}, failf("baseVersion is for edits: a new component has no version yet, so leave it out with create: true")
+		return prepared{}, failf("invalid component ID %q: lowercase words joined by -, such as tab-strip", a.ID)
+	case a.Create && baseVersion != "":
+		return prepared{}, failf("baseVersion is for edits: a new component has no version yet, so leave it out with create: true")
 	}
 	keys := slices.SortedFunc(keysOf(a.Set), func(x, y string) int {
 		if d := componentRank(x) - componentRank(y); d != 0 {
@@ -779,31 +851,32 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	for _, k := range keys {
 		v, err := componentValue(k, a.Set[k])
 		if err != nil {
-			return toolResult{}, err
+			return prepared{}, err
 		}
 		values[k] = v
 	}
-	p, _, err := s.load()
+	p, _, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return prepared{}, err
 	}
 	file := path.Join(path.Clean(p.Config.Content), "components", a.ID+".yaml")
 	exists := slices.Contains(p.ComponentFiles, file)
-	if err := checkBase(a.BaseVersion, fileVersion(p, file, exists), "component "+a.ID); err != nil {
-		return toolResult{}, err
+	if err := checkBase(baseVersion, fileVersion(p, file, exists), "component "+a.ID); err != nil {
+		return prepared{}, err
 	}
 	var doc yaml.Node
 	switch {
 	case a.Create && exists:
-		return toolResult{}, failf("component %q already exists; leave create out to edit it", a.ID)
+		return prepared{}, failf("component %q already exists; leave create out to edit it", a.ID)
 	case a.Create:
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}}
 		_ = setYAML(doc.Content[0], "id", a.ID) // a string always encodes
 	case !exists:
-		return toolResult{}, failf("unknown component %q; pass create: true to add one", a.ID)
+		return prepared{}, failf("unknown component %q; pass create: true to add one", a.ID)
 	default:
 		if yaml.Unmarshal(p.Sources[file], &doc) != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-			return toolResult{}, failf("the component file does not parse; airframe_lint reports why: fix it, then retry")
+			return prepared{}, voiced("the component file does not parse; run lint for details",
+				"the component file does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	m := doc.Content[0]
@@ -815,7 +888,7 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 				target = m.Content[i+1]
 			} else if values[k] != nil {
 				if err := setYAML(m, "implementations", map[string]string{}); err != nil {
-					return toolResult{}, err
+					return prepared{}, err
 				}
 				target = m.Content[pair(m, "implementations")+1]
 				target.Style = 0
@@ -825,7 +898,7 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 			}
 		}
 		if err := setYAML(target, key, values[k]); err != nil {
-			return toolResult{}, failf("the edited component file cannot be written in canonical form; check the values you set")
+			return prepared{}, failf("the edited component file cannot be written in canonical form; check the values you set")
 		}
 	}
 	if i := pair(m, "tokens"); a.Create && i >= 0 && m.Content[i+1].Kind == yaml.SequenceNode {
@@ -840,20 +913,20 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
 	if err := enc.Encode(&doc); err != nil {
-		return toolResult{}, failf("the edited component file cannot be written in canonical form; check the values you set")
+		return prepared{}, failf("the edited component file cannot be written in canonical form; check the values you set")
 	}
 	_ = enc.Close()
 	data, err := format.YAML(buf.Bytes())
 	if err != nil {
-		return toolResult{}, failf("the edited component file cannot be written in canonical form; check the values you set")
+		return prepared{}, failf("the edited component file cannot be written in canonical form; check the values you set")
 	}
 	id := a.ID
-	return s.commit(p, map[string][]byte{file: data}, a.Preview, a.Format, nil, func(np *project.Project) string {
+	return prepared{p, map[string][]byte{file: data}, nil, func(np *project.Project) string {
 		if c := np.Components[id]; c != nil {
 			return componentVersion(np, c)
 		}
 		return ""
-	})
+	}}, nil
 }
 
 // fileVersion is the version of the component file, "" when there is none.

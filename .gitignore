@@ -3,3 +3,14 @@
 /dist/
 *.test
 *.out
+
+# @c65llc/airframe-core build output (make wasm)
+/web/core/dist/
+/bin/
+node_modules/
+
+# @c65llc/airframe-app build and test output
+/web/app/dist/
+/web/app/dev-dist/
+/web/app/test-results/
+/web/app/playwright-report/

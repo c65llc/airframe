@@ -74,6 +74,11 @@ func checkFormat(preview bool, format string) error {
 	return nil
 }
 
+// PreviewDiffs is previewDiffs, for a client that renders a preview itself.
+func PreviewDiffs(current, files map[string][]byte) map[string]string {
+	return previewDiffs(current, files)
+}
+
 // previewDiffs is a diff preview's diffs: for each file the edit would
 // write, the unified diff (3 lines of context) from its current content,
 // or from /dev/null for a new file, to the content it would have.
@@ -123,13 +128,29 @@ func editChanged(name string, old, data []byte) bool {
 	return err != nil || !bytes.Equal(formatted, data)
 }
 
-// commit runs the pipeline for the formatted sources an edit changed.
-// check, when not nil, may refuse the edited project with a message (a
-// mode value that would not load where it was put); versionOf is the
-// edited record's version in it.
-func (s *server) commit(p *project.Project, changed map[string][]byte, preview bool, form string,
-	check func(*project.Project) string, versionOf func(*project.Project) string,
-) (toolResult, error) {
+// Plan is an edit the write pipeline has computed and not written: the
+// formatted sources it changes, the outputs build would regenerate, and
+// the lint report of the project they would leave. Refused says why the
+// edit would be refused (a write would then write nothing); Outputs is
+// empty then, and RecordVersion too.
+type Plan struct {
+	Current       map[string][]byte // the project's sources before the edit
+	Sources       map[string][]byte
+	Outputs       map[string][]byte
+	Refused       string
+	Lint          json.RawMessage
+	RecordVersion string
+}
+
+// plan runs the pipeline for the formatted sources an edit changed, over
+// the project p loaded from fsys. check, when not nil, may refuse the
+// edited project with a message (a mode value that would not load where
+// it was put); versionOf is the edited record's version in it. A refused
+// edit is linted only when lintRefused is set: a write that is refused
+// reports the refusal alone.
+func plan(fsys fs.FS, p *project.Project, changed map[string][]byte,
+	check func(*project.Project) string, versionOf func(*project.Project) string, lintRefused bool,
+) (*Plan, error) {
 	sources := map[string][]byte{}
 	for name, data := range changed {
 		if old, ok := p.Sources[name]; ok && !editChanged(name, old, data) {
@@ -141,9 +162,9 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 	for name, data := range sources {
 		over[name] = string(data)
 	}
-	np, ds, err := project.Load(overlay{base: s.fsys, files: over})
+	np, ds, err := project.Load(overlay{base: fsys, files: over})
 	if err != nil {
-		return toolResult{audit: audit{preview: preview}}, err
+		return nil, err
 	}
 	refused := ""
 	outputs := map[string][]byte{}
@@ -159,9 +180,9 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 			break
 		}
 		for name, data := range gen {
-			disk, err := fs.ReadFile(s.fsys, name)
+			disk, err := fs.ReadFile(fsys, name)
 			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				return toolResult{audit: audit{preview: preview}}, err
+				return nil, err
 			}
 			if err == nil && bytes.Equal(lf(disk), data) {
 				continue
@@ -170,28 +191,48 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 			over[name] = string(data)
 		}
 	}
-	if refused != "" && !preview {
-		return toolResult{audit: audit{preview: preview}}, toolError(refused)
+	if refused != "" && !lintRefused {
+		return &Plan{Current: p.Sources, Sources: sources, Outputs: outputs, Refused: refused}, nil
 	}
 
 	// Lint the project as the write leaves it: sources and outputs.
 	lp, lds := np, ds
 	if len(outputs) > 0 {
-		if lp, lds, err = project.Load(overlay{base: s.fsys, files: over}); err != nil {
-			return toolResult{audit: audit{preview: preview}}, err
+		if lp, lds, err = project.Load(overlay{base: fsys, files: over}); err != nil {
+			return nil, err
 		}
 	}
 	res := report.Lint(lp, lds, lint.Options{})
 	if res.Err != nil {
-		return toolResult{audit: audit{preview: preview}}, res.Err
+		return nil, res.Err
 	}
 	var lintReport bytes.Buffer
 	_ = diag.WriteJSON(&lintReport, res.Diagnostics) // a bytes.Buffer never fails a write
+	pl := &Plan{Current: p.Sources, Sources: sources, Outputs: outputs, Refused: refused, Lint: lintReport.Bytes()}
+	if refused == "" {
+		pl.RecordVersion = versionOf(lp)
+	}
+	return pl, nil
+}
+
+// commit runs the pipeline for the formatted sources an edit changed and,
+// unless it is a preview, writes them and the outputs through the root.
+// check and versionOf are plan's.
+func (s *server) commit(p *project.Project, changed map[string][]byte, preview bool, form string,
+	check func(*project.Project) string, versionOf func(*project.Project) string,
+) (toolResult, error) {
+	pl, err := plan(s.fsys, p, changed, check, versionOf, preview)
+	if err != nil {
+		return toolResult{audit: audit{preview: preview}}, err
+	}
+	if pl.Refused != "" && !preview {
+		return toolResult{audit: audit{preview: preview}}, toolError(pl.Refused)
+	}
 
 	done := audit{preview: preview}
 	if !preview {
-		all := maps.Clone(sources)
-		maps.Copy(all, outputs)
+		all := maps.Clone(pl.Sources)
+		maps.Copy(all, pl.Outputs)
 		// As the CLI: writing a symbolic link would replace it with a file.
 		for name := range all {
 			if fi, err := s.root.Lstat(filepath.FromSlash(name)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
@@ -203,10 +244,6 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 		if err != nil {
 			return toolResult{audit: done}, err
 		}
-	}
-	version := ""
-	if refused == "" {
-		version = versionOf(lp)
 	}
 	out := struct {
 		Version       int             `json:"version"`
@@ -220,16 +257,16 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 		Lint          json.RawMessage `json:"lint"`
 	}{
 		Version: 1, Preview: preview,
-		Written:       nonNil(slices.Sorted(maps.Keys(sources))),
-		Generated:     nonNil(slices.Sorted(maps.Keys(outputs))),
-		RecordVersion: version, Refused: refused, Lint: lintReport.Bytes(),
+		Written:       nonNil(slices.Sorted(maps.Keys(pl.Sources))),
+		Generated:     nonNil(slices.Sorted(maps.Keys(pl.Outputs))),
+		RecordVersion: pl.RecordVersion, Refused: pl.Refused, Lint: pl.Lint,
 	}
 	switch {
 	case preview && form == formatDiff:
-		out.Diffs = previewDiffs(p.Sources, sources)
+		out.Diffs = previewDiffs(p.Sources, pl.Sources)
 	case preview:
 		files := map[string]string{}
-		for name, data := range sources {
+		for name, data := range pl.Sources {
 			files[name] = string(data)
 		}
 		out.Files = files

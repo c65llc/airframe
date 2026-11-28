@@ -1,0 +1,158 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright 2026 C65 LLC */
+
+/* The contrast matrix, component inventory and usages: their tables, lists and filters. */
+
+.inventory h2 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.inventory h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-md);
+}
+
+.inventory__filters,
+.inventory__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.inventory__actions {
+  gap: var(--space-2);
+}
+
+.inventory__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  /* The containing block of the visually hidden text in its cells, which is
+     absolutely positioned: without it that text lies outside the scroller and
+     widens the page. */
+  position: relative;
+}
+
+.inventory__table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.inventory__table th,
+.inventory__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* No word or code is split: headers, short labels and code (a path, a raw
+   read, a name, where a browser would otherwise break after "/" or "-")
+   stay whole, so a wide table grows and scrolls inside its
+   .inventory__scroll. Prose, such as an n/a reason, wraps at spaces. */
+.inventory__table thead th {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--color-secondary);
+  white-space: nowrap;
+}
+
+.inventory__table code {
+  white-space: nowrap;
+  overflow-wrap: break-word;
+}
+
+.coverage--missing,
+.usages__reader {
+  white-space: nowrap;
+}
+
+.inventory__table tbody th {
+  font-weight: var(--weight-regular);
+}
+
+.inventory__sub {
+  font-size: var(--text-xs);
+  color: var(--color-secondary);
+}
+
+.inventory__table th .inventory__sub {
+  display: block;
+}
+
+.inventory__status {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.inventory__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.inventory__facts dt {
+  color: var(--color-secondary);
+}
+
+.inventory__facts dd {
+  margin: 0;
+}
+
+.inventory__list {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.coverage--missing strong {
+  color: var(--color-error);
+}
+
+.coverage--na {
+  color: var(--color-secondary);
+}
+
+.contrast__cell {
+  white-space: nowrap;
+}
+
+.contrast__cell > span {
+  display: block;
+}
+
+.contrast__ratio {
+  font-family: var(--font-mono);
+  font-weight: var(--weight-semibold);
+}
+
+.contrast__cell--pass .contrast__verdict {
+  color: var(--color-ok);
+}
+
+.contrast__cell--fail {
+  background: var(--color-error-bg);
+}
+
+.contrast__cell--fail .contrast__verdict {
+  color: var(--color-error);
+  font-weight: var(--weight-semibold);
+}
+
+.contrast__min {
+  font-size: var(--text-xs);
+  color: var(--color-secondary);
+}
+
+.contrast__none {
+  color: var(--color-muted);
+}
+
+.usages__reader--not {
+  color: var(--color-error);
+  font-weight: var(--weight-semibold);
+}

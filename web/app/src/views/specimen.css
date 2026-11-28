@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright 2026 C65 LLC */
+
+/* The specimen sheets: the pickers and the core's drawing. */
+
+.specimen__pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.specimen__sheet {
+  overflow: auto;
+}
+
+.specimen__sheet:empty {
+  display: none;
+}
+
+/* The sheet draws its own white ground; a border sets it off from the page in either theme. */
+.specimen__sheet svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}

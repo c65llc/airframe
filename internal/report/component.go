@@ -63,6 +63,38 @@ type Component struct {
 // DescribeComponent gathers what show reports about c. The error is the
 // consumer scan's I/O failure.
 func DescribeComponent(p *project.Project, c *component.Component) (Component, error) {
+	return describeComponent(p, c, func() (consumer.Result, error) { return consumer.Scan(p) })
+}
+
+// Components is show --component's report for every component of p, by
+// ID. The consumers are scanned once, and only when a component owns a
+// token. The error is the scan's I/O failure.
+func Components(p *project.Project) ([]Component, error) {
+	var (
+		scanned bool
+		res     consumer.Result
+		err     error
+	)
+	scan := func() (consumer.Result, error) {
+		if !scanned {
+			scanned = true
+			res, err = consumer.Scan(p)
+		}
+		return res, err
+	}
+	out := []Component{}
+	for _, id := range slices.Sorted(maps.Keys(p.Components)) {
+		c, err := describeComponent(p, p.Components[id], scan)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// describeComponent is DescribeComponent with the consumer scan scan.
+func describeComponent(p *project.Project, c *component.Component, scan func() (consumer.Result, error)) (Component, error) {
 	s := Component{
 		ID: c.ID, Noun: c.Noun, Shared: c.Shared, HostedBy: c.HostedBy,
 		Ruling:          Ruling{Ref: c.Ruling},
@@ -94,7 +126,7 @@ func DescribeComponent(p *project.Project, c *component.Component) (Component, e
 	if p.Tokens == nil || len(owned) == 0 {
 		return s, nil
 	}
-	res, err := consumer.Scan(p)
+	res, err := scan()
 	if err != nil {
 		return s, err
 	}

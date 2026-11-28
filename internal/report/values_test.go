@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package report
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/lint"
+	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokendiff"
+)
+
+func loadTestdata(t *testing.T, dir string) *project.Project {
+	t.Helper()
+	p, _, err := project.Load(os.DirFS(filepath.Join("..", "..", "testdata", dir)))
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	return p
+}
+
+func tokenNamed(t *testing.T, v ValuesReport, name string) ValuesToken {
+	t.Helper()
+	for _, tok := range v.Tokens {
+		if tok.Name == name {
+			return tok
+		}
+	}
+	require.Failf(t, "no token", "%s", name)
+	return ValuesToken{}
+}
+
+func TestValuesResolvesEachContext(t *testing.T) {
+	p := loadTestdata(t, "consumers")
+	ctxs := []config.Context{{"appearance": "light"}, {"appearance": "dark"}, {"density": "compact"}, {"density": "standard"}}
+	v, err := Values(p, ctxs, nil)
+	require.NoError(t, err)
+
+	// Every token, in the set's order.
+	require.Len(t, v.Tokens, len(p.Tokens.Order))
+	for i, name := range p.Tokens.Order {
+		assert.Equal(t, name, v.Tokens[i].Name)
+	}
+
+	// Each value is diff's, the same resolution for the same context.
+	for _, tok := range v.Tokens {
+		require.Len(t, tok.Values, len(ctxs), tok.Name)
+		for i, ctx := range ctxs {
+			assert.Equal(t, tokendiff.Resolve(p.Tokens, tok.Name, ctx), tok.Values[i], "%s in %v", tok.Name, ctx)
+		}
+	}
+
+	surface := tokenNamed(t, v, "surface")
+	assert.Equal(t, "semantic", surface.Tier)
+	assert.Equal(t, []string{"surface"}, surface.Path)
+	assert.Equal(t, []string{"appearance"}, surface.Varies)
+	assert.NotEqual(t, surface.Values[0], surface.Values[1], "light and dark differ")
+	assert.Regexp(t, `^#[0-9a-f]{6}$`, surface.Values[0].Hex)
+	assert.Regexp(t, `^oklch\(`, surface.Values[0].Value)
+
+	gap := tokenNamed(t, v, "gap")
+	assert.Equal(t, []string{"density"}, gap.Varies)
+	assert.Empty(t, gap.Values[0].Hex, "a dimension has no hex")
+
+	// The emitted names, from the emitters themselves.
+	assert.Contains(t, surface.Names, EmitName{Platform: "web", Format: "css", Name: "--surface"})
+	assert.Contains(t, surface.Names, EmitName{Platform: "apple", Format: "swift", Name: "surface"})
+	var gapKeys []string
+	for _, n := range gap.Names {
+		if n.Format == "xaml" {
+			gapKeys = append(gapKeys, n.Key)
+		}
+	}
+	assert.Contains(t, gapKeys, "")
+
+	// The axes, in config order, as the switcher and columns need them.
+	require.Len(t, v.Axes, 2)
+	assert.Equal(t, ValuesAxis{Name: "appearance", Values: []string{"light", "dark"}, Base: "light", Binding: "runtime"}, v.Axes[0])
+	assert.Equal(t, "standard", v.Axes[1].Base)
+
+	// One specimen set, unnamed, for a project that does not fan out.
+	assert.Equal(t, []string{""}, v.Sheets)
+
+	// No file: no readable.
+	assert.Nil(t, surface.Readable)
+}
+
+func TestValuesReadableIsCanRead(t *testing.T) {
+	p := loadTestdata(t, "consumers")
+	file := "web/src/page.tsx"
+	v, err := Values(p, []config.Context{{}}, &file)
+	require.NoError(t, err)
+	allowed := 0
+	for _, tok := range v.Tokens {
+		require.NotNil(t, tok.Readable, tok.Name)
+		ok, why := lint.CanRead(p, file, p.Tokens.Tokens[tok.Name])
+		assert.Equal(t, CanRead{Allowed: ok, Why: why}, *tok.Readable, tok.Name)
+		if ok {
+			allowed++
+		}
+	}
+	assert.Positive(t, allowed)
+	assert.Less(t, allowed, len(v.Tokens))
+}
+
+func TestValuesFanOut(t *testing.T) {
+	p := loadTestdata(t, "apple")
+	v, err := Values(p, []config.Context{{"app": "notes"}, {"app": "tasks"}}, nil)
+	require.NoError(t, err)
+	var app ValuesAxis
+	for _, a := range v.Axes {
+		if a.Name == "app" {
+			app = a
+		}
+	}
+	assert.True(t, app.FanOut)
+	assert.Equal(t, "build", app.Binding)
+	assert.Equal(t, []string{"notes", "tasks"}, v.Sheets)
+}
+
+func TestValuesRefusesAnUnknownContext(t *testing.T) {
+	p := loadTestdata(t, "consumers")
+	_, err := Values(p, []config.Context{{"nope": "x"}}, nil)
+	require.ErrorContains(t, err, `unknown axis "nope"`)
+	_, err = Values(p, []config.Context{{"appearance": "sepia"}}, nil)
+	require.ErrorContains(t, err, `unknown value "sepia" for axis appearance`)
+}

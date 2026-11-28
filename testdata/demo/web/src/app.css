@@ -1,0 +1,13 @@
+.page {
+  color: var(--ink);
+  background: var(--surface);
+  padding: var(--gap);
+}
+
+.page input::placeholder {
+  color: var(--ink-faint);
+}
+
+.page a {
+  color: var(--accent);
+}

@@ -1,0 +1,123 @@
+{
+  "gray": {
+    "$type": "color",
+    "50": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.98,
+          0.004,
+          250
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "400": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.78,
+          0.008,
+          250
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "600": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.5,
+          0.01,
+          250
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "900": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.2,
+          0.01,
+          250
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  },
+  "blue": {
+    "$type": "color",
+    "300": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.75,
+          0.12,
+          255
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "600": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.5,
+          0.18,
+          260
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "1": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,145 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright 2026 C65 LLC */
+
+/*
+ * The app's design tokens, in the roles Starboard's app names, drawn from
+ * Airframe's own brand: site/style.css's palette (the --brand-* values
+ * below are its custom properties, and test/unit/tokens.test.ts keeps them
+ * equal) and its fonts, Inter and JetBrains Mono, self-hosted from
+ * site/assets. Midnight is the header and the dark ground; Ember is the
+ * accent; Mint is the dark theme's focus and links. Functional colours
+ * (error, warning, ok) are tuned for contrast on light surfaces; the dark
+ * theme redefines every colour at equal or better contrast, so components
+ * use only these names.
+ */
+
+@font-face {
+  font-family: Inter;
+  src: url("../../../site/assets/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../../../site/assets/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* The brand palette, as site/style.css names it */
+  --brand-midnight: #101e30;
+  --brand-surface: #132337;
+  --brand-mist: #f5f7f8;
+  --brand-soft: #c9d3dc;
+  --brand-ink-muted: #33475b;
+  --brand-ember: #dd8554;
+  --brand-ember-hover: #efa477;
+  --brand-mint: #68dbc6;
+  --brand-dark-rule: #66768a;
+  --brand-light-rule: #a7b2bf;
+
+  /* Surfaces and text */
+  --color-ground: #f5f7f8;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #edf1f4;
+  --color-ink: #101e30;
+  --color-secondary: #33475b;
+  --color-muted: #4b5d70;
+  --color-border: #d9e0e6;
+  --color-border-strong: #a7b2bf;
+  --color-divider: #e6ebef;
+  --color-code: #e6ebef;
+
+  /* Functional */
+  --color-accent: #dd8554;
+  --color-accent-hover: #efa477;
+  --color-on-accent: #101e30;
+  /* Ember as text on a light surface: darkened, same hue, to 4.5:1. */
+  --color-accent-ink: #9a4a1c;
+  --color-nav: #24496d;
+  --color-nav-bg: #e6eef6;
+  --color-error: #a23a22;
+  --color-error-bg: #fbe7e3;
+  --color-warn: #8a5a06;
+  --color-warn-bg: #fcf0d9;
+  --color-ok: #0b5a41;
+  --color-ok-bg: #e2f2eb;
+  --color-focus: #24496d;
+
+  /* Brand: the app header bar */
+  --color-header: #101e30;
+  --color-header-ink: #f5f7f8;
+  --color-header-muted: #c9d3dc;
+  --color-header-border: #26364b;
+  --color-brand: #dd8554;
+
+  /* Type */
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-display: 40px;
+  --leading-tight: 1.1;
+  --leading-body: 1.55;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing, radii, sizes */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-16: 64px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --target-min: 44px;
+  --line-thick: 1.5px;
+  --content-max: 880px;
+}
+
+/* The dark theme: Midnight ground, same roles, equal contrast. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ground: #101e30;
+    --color-surface: #132337;
+    --color-surface-sunken: #0c1827;
+    --color-ink: #f5f7f8;
+    --color-secondary: #c9d3dc;
+    --color-muted: #a7b2bf;
+    --color-border: #26364b;
+    --color-border-strong: #66768a;
+    --color-divider: #1b2d44;
+    --color-code: #1b2d44;
+
+    --color-accent: #dd8554;
+    --color-accent-hover: #efa477;
+    --color-on-accent: #101e30;
+    --color-accent-ink: #efa477;
+    --color-nav: #68dbc6;
+    --color-nav-bg: #173a48;
+    --color-error: #ff9e8a;
+    --color-error-bg: #3b1d16;
+    --color-warn: #f0c46c;
+    --color-warn-bg: #33270e;
+    --color-ok: #7fd9b5;
+    --color-ok-bg: #11291f;
+    --color-focus: #68dbc6;
+
+    --color-header: #0b1522;
+    --color-header-border: #22324a;
+  }
+}

@@ -19,7 +19,37 @@ func Lint(p *project.Project, ds []diag.Diagnostic, opts lint.Options) lint.Resu
 	if p == nil {
 		return LoadOnly(ds)
 	}
-	return lint.Run(p, ds, opts)
+	res := lint.Run(p, ds, opts)
+	nameSubjects(p, res.Diagnostics)
+	return res
+}
+
+// nameSubjects sets each finding's Component or Token: the component whose
+// file it is in, or the token whose declaration its path names in a token
+// file. Any other finding keeps both empty.
+func nameSubjects(p *project.Project, ds []diag.Diagnostic) {
+	components := map[string]string{}
+	for id, c := range p.Components {
+		components[c.File] = id
+	}
+	tokenFiles := map[string]bool{}
+	if p.Tokens != nil {
+		for _, t := range p.Tokens.Tokens {
+			tokenFiles[t.File] = true
+		}
+	}
+	for i := range ds {
+		d := &ds[i]
+		if id, ok := components[d.File]; ok {
+			d.Component = id
+			continue
+		}
+		if tokenFiles[d.File] && d.Path != "" {
+			if t := LookupToken(p.Tokens, d.Path); t != nil {
+				d.Token = t.Name
+			}
+		}
+	}
 }
 
 // LoadOnly is the lint result of a project that did not load: its load

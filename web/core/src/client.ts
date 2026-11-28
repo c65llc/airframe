@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Ported from Starboard's web/core. The request/response/restart logic,
+// independent of how the worker is hosted: the browser's module Worker
+// (index.ts) and the tests' worker_threads shim are both a
+// TransportFactory.
+
+import type { FnName, FromWorker, ToWorker } from "./protocol.ts";
+import type {
+  BuildResult,
+  CanReadResult,
+  ComponentsResult,
+  ComponentSetArgs,
+  ContrastCell,
+  DiffReport,
+  EditResult,
+  Files,
+  FindOptions,
+  FormatResult,
+  Hit,
+  LintReport,
+  Sheet,
+  ScopeResult,
+  Shown,
+  TokenSetArgs,
+  Usages,
+  ValuesOptions,
+  ValuesResult,
+} from "./types.ts";
+
+/**
+ * Airframe's core, each call answered by airframe.wasm in a worker. Every
+ * call but diff takes the project as files; the results are what the CLI
+ * prints with --json (and the MCP server returns) for the same project.
+ */
+export interface AirframeCore {
+  /** `airframe lint --json`; strict also counts warnings, as --strict. */
+  lint(files: Files, strict?: boolean): Promise<LintReport>;
+  /** The files `airframe fmt` would rewrite, in canonical form. */
+  format(files: Files): Promise<FormatResult>;
+  /** The outputs `airframe build` would write, and its findings. */
+  build(files: Files): Promise<BuildResult>;
+  /** A token, or with component a component, as airframe_show returns it. */
+  show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
+  /** `airframe find --json`; opts.file is a path from the project root. */
+  find(files: Files, query: string, opts?: FindOptions): Promise<Hit[]>;
+  /** `airframe usages --json`, optionally for one platform. */
+  usages(files: Files, token: string, platform?: string): Promise<Usages>;
+  /** Whether the consumer file (from the root) may read token, and why. */
+  canRead(files: Files, file: string, token: string): Promise<CanReadResult>;
+  /** Every declared contrast pair in each of its contexts, as contrast-below measures it. */
+  matrix(files: Files): Promise<ContrastCell[]>;
+  /** `airframe show --component --json` for every component, by ID, with the configured platforms. */
+  components(files: Files): Promise<ComponentsResult>;
+  /** How the tokens changed from base to head, as `airframe diff --format json`. */
+  diff(base: Files, head: Files): Promise<DiffReport>;
+  /** One specimen sheet's SVG; variant is the fan-out value, for a project that fans out. */
+  specimen(files: Files, sheet: Sheet, variant?: string): Promise<string>;
+  /** A token edit, computed and not written. */
+  tokenSet(files: Files, args: TokenSetArgs): Promise<EditResult>;
+  /** A component edit, computed and not written. */
+  componentSet(files: Files, args: ComponentSetArgs): Promise<EditResult>;
+  /** Which of a folder's files the project reaches (ScopeResult). */
+  scope(files: Files): Promise<ScopeResult>;
+  /** Every token resolved in each of opts.contexts, as show resolves it, with canRead for opts.file (ValuesResult). */
+  values(files: Files, opts?: ValuesOptions): Promise<ValuesResult>;
+  /** Stops the worker and rejects what is in flight; a later call starts a new one. */
+  close(): void;
+}
+
+/** Core refused the call, such as for an unknown screen; the worker is fine. */
+export class AirframeError extends Error {
+  override name = "AirframeError";
+}
+
+/** The worker died, failed to load the module, or the module exited; the call never finished. */
+export class AirframeCrashError extends Error {
+  override name = "AirframeCrashError";
+}
+
+/** What a transport reports back to the client. */
+export interface TransportEvents {
+  message(msg: FromWorker): void;
+  /** The worker is unusable: it errored, exited, or could not start. */
+  crash(error: Error): void;
+}
+
+/** A started worker; the factory has already sent it its InitMessage. */
+export interface Transport {
+  post(msg: ToWorker): void;
+  terminate(): void;
+}
+
+export type TransportFactory = (events: TransportEvents) => Transport;
+
+interface Pending {
+  resolve(value: unknown): void;
+  reject(error: Error): void;
+}
+
+export interface ClientOptions {
+  /**
+   * How long, in ms, a worker with calls in flight may go without sending
+   * anything before it is taken for hung and treated as crashed. 0 turns
+   * the watchdog off.
+   *
+   * The module runs each call synchronously, so it cannot report progress
+   * mid-call; silence is the only sign of a hang, and the wait has to
+   * outlast the slowest real call. So: the watchdog is not armed until a
+   * worker has answered once (fetching and compiling the module, however
+   * slow the link, never trips it); the wait restarts on every reply (a
+   * queue of slow calls is not cut short); and the default is ten minutes,
+   * far past any lint or edit of a real project, so only a module that has
+   * stopped is caught.
+   */
+  timeoutMs?: number;
+}
+
+/** The default ClientOptions.timeoutMs: ten minutes. */
+export const DEFAULT_TIMEOUT_MS = 600_000;
+
+/**
+ * createClient returns a AirframeCore over workers from spawn. It starts
+ * one on the first call, gives every call the next id and settles it with
+ * the reply of that id. When the worker crashes, or, once its module is
+ * up, goes silent for timeoutMs with calls in flight, it is terminated, every call in flight
+ * is rejected with AirframeCrashError, and the next call starts a fresh
+ * worker. Events from a replaced worker are ignored.
+ */
+export function createClient(spawn: TransportFactory, opts: ClientOptions = {}): AirframeCore {
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // The live worker's slot; a replaced worker's events find it changed.
+  // loaded: the worker has answered once, so its module is up and the watchdog may run.
+  let current: { transport?: Transport; loaded?: boolean } | undefined;
+  const pending = new Map<number, Pending>();
+  let nextId = 1;
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+
+  /** watch (re)starts the wait for the worker while calls are in flight, and stops it otherwise. */
+  function watch(): void {
+    clearTimeout(watchdog);
+    watchdog = undefined;
+    const slot = current;
+    if (timeoutMs <= 0 || pending.size === 0 || !slot?.loaded) return;
+    watchdog = setTimeout(() => {
+      if (current !== slot) return;
+      const error = new Error(`no reply in ${timeoutMs} ms`);
+      stop(new AirframeCrashError(`airframe core crashed: ${error.message}`, { cause: error }));
+    }, timeoutMs);
+  }
+
+  function stop(error: Error): void {
+    current?.transport?.terminate();
+    current = undefined;
+    const calls = [...pending.values()];
+    pending.clear();
+    watch();
+    for (const call of calls) call.reject(error);
+  }
+
+  function worker(): Transport {
+    if (current?.transport) return current.transport;
+    const slot: { transport?: Transport; loaded?: boolean } = {};
+    const live = () => current === slot;
+    const crash = (error: Error) => {
+      if (live()) stop(new AirframeCrashError(`airframe core crashed: ${error.message}`, { cause: error }));
+    };
+    current = slot; // before spawn, so an event it sends synchronously counts
+    try {
+      slot.transport = spawn({
+        message(msg) {
+          if (!live()) return;
+          slot.loaded = true;
+          if (msg.type === "crash") {
+            crash(new Error(msg.error));
+            return;
+          }
+          const call = pending.get(msg.id);
+          if (!call) return;
+          pending.delete(msg.id);
+          watch();
+          if (msg.ok) call.resolve(msg.value);
+          else call.reject(new AirframeError(msg.error));
+        },
+        crash,
+      });
+    } catch (err) {
+      if (live()) current = undefined;
+      throw err;
+    }
+    if (!live()) {
+      slot.transport.terminate(); // it crashed while starting; stop could not reach it
+      throw new AirframeCrashError("airframe core crashed while starting");
+    }
+    return slot.transport;
+  }
+
+  function call<T>(fn: FnName, args: Record<string, unknown>): Promise<T> {
+    let arg: string;
+    try {
+      arg = JSON.stringify(args);
+    } catch (err) {
+      return Promise.reject(new AirframeError(`${fn}: the arguments cannot be encoded as JSON`, { cause: err }));
+    }
+    return new Promise<T>((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+      try {
+        worker().post({ type: "call", id, fn, arg });
+        if (pending.size === 1) watch(); // the first in flight; later ones wait on the replies before them
+      } catch (err) {
+        pending.delete(id);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
+
+  return {
+    lint: (files, strict = false) => call("lint", { files, strict }),
+    format: (files) => call("format", { files }),
+    build: (files) => call("build", { files }),
+    show: (files, name, opts = {}) => call("show", { files, name, ...opts }),
+    find: (files, query, opts = {}) => call("find", { files, query, ...opts }),
+    usages: (files, token, platform) => call("usages", platform ? { files, token, platform } : { files, token }),
+    canRead: (files, file, token) => call("canRead", { files, file, token }),
+    matrix: (files) => call("matrix", { files }),
+    components: (files) => call("components", { files }),
+    diff: (base, head) => call("diff", { base, head }),
+    specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),
+    tokenSet: (files, args) => call("tokenSet", { files, ...args }),
+    componentSet: (files, args) => call("componentSet", { files, ...args }),
+    scope: (files) => call("scope", { files }),
+    values: (files, opts = {}) => call("values", { files, ...opts }),
+    close: () => stop(new Error("airframe core closed")),
+  };
+}

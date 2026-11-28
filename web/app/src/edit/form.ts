@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The edit forms' logic. A form starts from the record's fields as the
+// core reports them (values' set for a token, components for a component),
+// and an edit sends tokenSet or componentSet only the fields the user
+// changed: a field left alone is never rewritten, whatever its spelling in
+// the file. The edit itself, its diff and its lint delta are the core's.
+
+import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
+
+/**
+ * json: DTCG JSON (an alias in quotes); text: a string; list: comma
+ * separated; lines: one per line; bool: "true" or "false".
+ */
+export type FieldKind = "json" | "text" | "list" | "lines" | "bool";
+
+export interface Field {
+  /** The set key: $value, modes.<key>, implementations.<platform> … */
+  key: string;
+  label: string;
+  kind: FieldKind;
+  /** The field's starting text. */
+  initial: string;
+  /** Where the form puts it: the record's own fields, its density values, or its other mode values. */
+  group: "fields" | "density" | "modes";
+  /** Emptying it removes the key; false for $value, which every token has. */
+  removable: boolean;
+  hint?: string;
+}
+
+/** The axis whose values get a field each, whether or not the token has one yet. */
+const DENSITY = "density";
+
+function toText(kind: FieldKind, v: unknown): string {
+  if (v === undefined || v === null) return kind === "bool" ? "false" : "";
+  switch (kind) {
+    case "json":
+      return JSON.stringify(v);
+    case "list":
+      return (v as string[]).join(", ");
+    case "lines":
+      return (v as string[]).join("\n");
+    case "bool":
+      return v === true ? "true" : "false";
+    case "text":
+      return String(v);
+  }
+}
+
+const JSON_HINT = 'DTCG JSON: an alias in quotes, such as "{gray.50}", or a literal object';
+
+/** tokenFields is a token's form: its fields, a field per density value but the base, and one per other mode value it has. */
+export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
+  const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
+    key,
+    label,
+    kind,
+    initial: toText(kind, value),
+    group: "fields",
+    removable: true,
+    ...extra,
+  });
+  const fields: Field[] = [
+    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: JSON_HINT }),
+    f("$type", "Type", "text", t.type),
+    f("$description", "Description", "text", t.set["$description"]),
+    f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
+    f("component", "Component", "text", t.set["component"], { hint: "The component that owns it, for a component-tier token" }),
+    f("emit", "Emit", "list", t.set["emit"], { hint: "Formats it is emitted in, comma separated; empty for all" }),
+    f("retired", "Retired", "bool", t.set["retired"]),
+  ];
+  const density = axes.find((a) => a.name === DENSITY);
+  const modeKeys = Object.keys(t.set)
+    .filter((k) => k.startsWith("modes."))
+    .sort();
+  if (density) {
+    for (const v of density.values) {
+      if (v === density.base) continue;
+      const key = `modes.${DENSITY}:${v}`;
+      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: JSON_HINT }));
+    }
+  }
+  for (const key of modeKeys) {
+    if (fields.some((x) => x.key === key)) continue;
+    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: JSON_HINT }));
+  }
+  return fields;
+}
+
+/** componentFields is a component's form: every field componentSet takes, and an implementation per configured platform. */
+export function componentFields(c: Component, platforms: string[]): Field[] {
+  const f = (key: string, label: string, kind: FieldKind, value: unknown, hint?: string): Field => ({
+    key,
+    label,
+    kind,
+    initial: toText(kind, value),
+    group: "fields",
+    removable: true,
+    ...(hint ? { hint } : {}),
+  });
+  return [
+    f("noun", "Noun", "text", c.noun),
+    f("ruling", "Ruling", "text", c.ruling.ref, "@ruling:<id>, a Gantry ruling"),
+    f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns, comma separated"),
+    f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),
+    f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"),
+    f("shared", "Shared", "bool", c.shared),
+    ...platforms.map((p) => f(`implementations.${p}`, p, "text", c.implementations[p], 'A file, or "n/a: <reason>"')),
+  ];
+}
+
+function parse(field: Field, text: string): { value: unknown } | { problem: string } {
+  switch (field.kind) {
+    case "json":
+      try {
+        return { value: JSON.parse(text) as unknown };
+      } catch {
+        return { problem: `${field.key}: not JSON; an alias is written in quotes, such as "{gray.50}"` };
+      }
+    case "list":
+      return { value: text.split(",").map((s) => s.trim()).filter((s) => s !== "") };
+    case "lines":
+      return { value: text.split("\n").map((s) => s.trim()).filter((s) => s !== "") };
+    case "bool":
+      return { value: text === "true" };
+    case "text":
+      return { value: text };
+  }
+}
+
+/**
+ * changedSet is the set an edit sends: each field whose text differs from
+ * its initial text, parsed; an emptied removable field as null, which
+ * removes the key. Any problem sends nothing.
+ */
+export function changedSet(fields: Field[], texts: Record<string, string>): { set: Record<string, unknown>; problems: string[] } {
+  const set: Record<string, unknown> = {};
+  const problems: string[] = [];
+  for (const field of fields) {
+    const text = texts[field.key];
+    if (text === undefined || text === field.initial) continue;
+    if (text.trim() === "" && field.kind !== "bool") {
+      if (!field.removable) problems.push(`${field.key}: give a value; a token always has one`);
+      else set[field.key] = null;
+      continue;
+    }
+    const got = parse(field, text.trim());
+    if ("problem" in got) problems.push(got.problem);
+    else set[field.key] = got.value;
+  }
+  return problems.length > 0 ? { set: {}, problems } : { set, problems };
+}
+
+export interface DiffLine {
+  kind: "file" | "hunk" | "add" | "del" | "same";
+  text: string;
+}
+
+/** diffLines marks each line of the core's unified diff by its first character, for styling; the text is shown as it is. */
+export function diffLines(diff: string): DiffLine[] {
+  const lines = diff.endsWith("\n") ? diff.slice(0, -1).split("\n") : diff.split("\n");
+  return lines.map((text) => {
+    if (text.startsWith("--- ") || text.startsWith("+++ ")) return { kind: "file", text };
+    if (text.startsWith("@@")) return { kind: "hunk", text };
+    if (text.startsWith("+")) return { kind: "add", text };
+    if (text.startsWith("-")) return { kind: "del", text };
+    return { kind: "same", text };
+  });
+}

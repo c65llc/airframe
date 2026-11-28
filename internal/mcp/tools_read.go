@@ -6,6 +6,8 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -106,29 +108,30 @@ var readTools = []tool{
 func lookup(p *project.Project, name string) (*tokens.Token, error) {
 	t := report.LookupToken(p.Tokens, name)
 	if t == nil {
-		return nil, failf("unknown token %q; airframe_find finds tokens", name)
+		return nil, voiced(fmt.Sprintf("unknown token %q; find finds tokens", name), fmt.Sprintf("unknown token %q; airframe_find finds tokens", name))
 	}
 	return t, nil
 }
 
-func findTool(s *server, raw json.RawMessage) (toolResult, error) {
-	var a struct {
-		Query   string  `json:"query"`
-		File    *string `json:"file"`
-		Type    string  `json:"type"`
-		Limit   *int    `json:"limit"`
-		Retired bool    `json:"retired"`
-	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return toolResult{}, err
-	}
+// FindArgs are airframe_find's arguments.
+type FindArgs struct {
+	Query   string  `json:"query"`
+	File    *string `json:"file"`
+	Type    string  `json:"type"`
+	Limit   *int    `json:"limit"`
+	Retired bool    `json:"retired"`
+}
+
+// Find is airframe_find on the project in fsys: find --json's hits, [] for
+// none.
+func Find(fsys fs.FS, a FindArgs) ([]find.Hit, error) {
 	switch {
 	case strings.TrimSpace(a.Query) == "":
-		return toolResult{}, failf("query is required: what the token is for, in words")
+		return nil, failf("query is required: what the token is for, in words")
 	case len(find.Words(a.Query)) == 0:
-		return toolResult{}, failf("the query %q has no words to search for", a.Query)
+		return nil, failf("the query %q has no words to search for", a.Query)
 	case a.Limit != nil && *a.Limit < 1:
-		return toolResult{}, failf("limit must be a positive number, not %d", *a.Limit)
+		return nil, failf("limit must be a positive number, not %d", *a.Limit)
 	}
 	opts := find.Options{Type: a.Type, Retired: a.Retired}
 	if a.Limit != nil {
@@ -137,17 +140,29 @@ func findTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if a.File != nil {
 		file, err := projectFile("file", *a.File)
 		if err != nil {
-			return toolResult{}, err
+			return nil, err
 		}
 		opts.File = file
 	}
-	p, _, err := s.load()
+	p, _, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return nil, err
 	}
 	hits := find.Rank(p, a.Query, opts)
 	if hits == nil {
 		hits = []find.Hit{} // find --json prints [] for none
+	}
+	return hits, nil
+}
+
+func findTool(s *server, raw json.RawMessage) (toolResult, error) {
+	var a FindArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return toolResult{}, err
+	}
+	hits, err := Find(s.fsys, a)
+	if err != nil {
+		return toolResult{}, forMCP(err)
 	}
 	// The fenced text is find --json's array; structuredContent, which MCP
 	// makes an object, holds it as hits.
@@ -158,20 +173,53 @@ func findTool(s *server, raw json.RawMessage) (toolResult, error) {
 	return r, nil
 }
 
-func showTool(s *server, raw json.RawMessage) (toolResult, error) {
-	var a struct {
-		Name      string `json:"name"`
-		Component bool   `json:"component"`
+// ShowArgs are airframe_show's arguments.
+type ShowArgs struct {
+	Name      string `json:"name"`
+	Component bool   `json:"component"`
+}
+
+// Shown is airframe_show's result: show --json's token or component
+// (exactly one is set), with the record's version after its keys.
+type Shown struct {
+	Token         *report.Token
+	Component     *report.Component
+	RecordVersion string
+}
+
+// MarshalJSON writes the shown record's keys, then recordVersion. It does
+// not escape HTML, so an encoder that does not either (encodeJSON) writes
+// the record's text as it is.
+func (s Shown) MarshalJSON() ([]byte, error) {
+	var v any
+	if s.Token != nil {
+		v = struct {
+			report.Token
+			RecordVersion string `json:"recordVersion"`
+		}{*s.Token, s.RecordVersion}
+	} else {
+		v = struct {
+			report.Component
+			RecordVersion string `json:"recordVersion"`
+		}{*s.Component, s.RecordVersion}
 	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return toolResult{}, err
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
 	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
+}
+
+// Show is airframe_show on the project in fsys.
+func Show(fsys fs.FS, a ShowArgs) (Shown, error) {
 	if a.Name == "" {
-		return toolResult{}, failf("name is required: a token name or a component ID")
+		return Shown{}, failf("name is required: a token name or a component ID")
 	}
-	p, _, err := s.load()
+	p, _, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return Shown{}, err
 	}
 	c := p.Components[a.Name]
 	var t *tokens.Token
@@ -180,83 +228,113 @@ func showTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	switch {
 	case t != nil:
-		// show --json's object, with the record's version after its keys.
-		return fencedJSON(encodeJSON(struct {
-			report.Token
-			RecordVersion string `json:"recordVersion"`
-		}{report.DescribeToken(p.Tokens, t), tokenVersion(p, t)})), nil
+		shown := report.DescribeToken(p.Tokens, t)
+		return Shown{Token: &shown, RecordVersion: tokenVersion(p, t)}, nil
 	case c != nil:
 		shown, err := report.DescribeComponent(p, c)
 		if err != nil {
-			return toolResult{}, err
+			return Shown{}, err
 		}
-		return fencedJSON(encodeJSON(struct {
-			report.Component
-			RecordVersion string `json:"recordVersion"`
-		}{shown, componentVersion(p, c)})), nil
+		return Shown{Component: &shown, RecordVersion: componentVersion(p, c)}, nil
 	case a.Component:
-		return toolResult{}, failf("unknown component %q; components are the files in <content>/components", a.Name)
+		return Shown{}, failf("unknown component %q; components are the files in <content>/components", a.Name)
 	}
-	return toolResult{}, failf("unknown token or component %q; airframe_find finds tokens", a.Name)
+	return Shown{}, voiced(fmt.Sprintf("unknown token or component %q; find finds tokens", a.Name),
+		fmt.Sprintf("unknown token or component %q; airframe_find finds tokens", a.Name))
 }
 
-func usagesTool(s *server, raw json.RawMessage) (toolResult, error) {
-	var a struct {
-		Token    string `json:"token"`
-		Platform string `json:"platform"`
-	}
+func showTool(s *server, raw json.RawMessage) (toolResult, error) {
+	var a ShowArgs
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	if a.Token == "" {
-		return toolResult{}, failf("token is required: the token name, such as accent-bg")
-	}
-	p, _, err := s.load()
+	shown, err := Show(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
+	}
+	return fencedJSON(encodeJSON(shown)), nil
+}
+
+// UsagesArgs are airframe_usages's arguments.
+type UsagesArgs struct {
+	Token    string `json:"token"`
+	Platform string `json:"platform"`
+}
+
+// Usages is airframe_usages on the project in fsys.
+func Usages(fsys fs.FS, a UsagesArgs) (report.Usages, error) {
+	if a.Token == "" {
+		return report.Usages{}, failf("token is required: the token name, such as accent-bg")
+	}
+	p, _, err := load(fsys)
+	if err != nil {
+		return report.Usages{}, err
 	}
 	t, err := lookup(p, a.Token)
 	if err != nil {
-		return toolResult{}, err
+		return report.Usages{}, err
 	}
 	if a.Platform != "" && !slices.ContainsFunc(p.Config.Platforms, func(pl config.Platform) bool { return pl.Name == a.Platform }) {
-		return toolResult{}, failf("unknown platform %q; airframe.yaml names the platforms", a.Platform)
+		return report.Usages{}, failf("unknown platform %q; airframe.yaml names the platforms", a.Platform)
 	}
-	u, err := report.DescribeUsages(p, t, a.Platform)
-	if err != nil {
+	return report.DescribeUsages(p, t, a.Platform)
+}
+
+func usagesTool(s *server, raw json.RawMessage) (toolResult, error) {
+	var a UsagesArgs
+	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
+	}
+	u, err := Usages(s.fsys, a)
+	if err != nil {
+		return toolResult{}, forMCP(err)
 	}
 	return fencedJSON(encodeJSON(u)), nil
 }
 
-func canReadTool(s *server, raw json.RawMessage) (toolResult, error) {
-	var a struct {
-		File  string `json:"file"`
-		Token string `json:"token"`
-	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return toolResult{}, err
-	}
+// CanReadArgs are airframe_can_read's arguments.
+type CanReadArgs struct {
+	File  string `json:"file"`
+	Token string `json:"token"`
+}
+
+// CanReadResult is airframe_can_read's result.
+type CanReadResult struct {
+	Allowed bool   `json:"allowed"`
+	Why     string `json:"why"`
+}
+
+// CanRead is airframe_can_read on the project in fsys.
+func CanRead(fsys fs.FS, a CanReadArgs) (CanReadResult, error) {
 	file, err := projectFile("file", a.File)
 	if err != nil {
-		return toolResult{}, err
+		return CanReadResult{}, err
 	}
 	if a.Token == "" {
-		return toolResult{}, failf("token is required: the token name, such as button-bg")
+		return CanReadResult{}, failf("token is required: the token name, such as button-bg")
 	}
-	p, _, err := s.load()
+	p, _, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return CanReadResult{}, err
 	}
 	t, err := lookup(p, a.Token)
 	if err != nil {
-		return toolResult{}, err
+		return CanReadResult{}, err
 	}
 	allowed, why := lint.CanRead(p, file, t)
-	return fencedJSON(encodeJSON(struct {
-		Allowed bool   `json:"allowed"`
-		Why     string `json:"why"`
-	}{allowed, why})), nil
+	return CanReadResult{allowed, why}, nil
+}
+
+func canReadTool(s *server, raw json.RawMessage) (toolResult, error) {
+	var a CanReadArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return toolResult{}, err
+	}
+	r, err := CanRead(s.fsys, a)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	return fencedJSON(encodeJSON(r)), nil
 }
 
 func lintTool(s *server, raw json.RawMessage) (toolResult, error) {
@@ -304,44 +382,57 @@ func diffTool(s *server, raw json.RawMessage) (toolResult, error) {
 // sheets are the specimen sheets, as their files begin.
 var sheets = []string{"colors", "type", "spacing"}
 
-func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
-	var a struct {
-		Sheet   string `json:"sheet"`
-		Variant string `json:"variant"`
-	}
-	if err := decodeArgs(raw, &a); err != nil {
-		return toolResult{}, err
-	}
+// SpecimenArgs are airframe_specimen's arguments.
+type SpecimenArgs struct {
+	Sheet   string `json:"sheet"`
+	Variant string `json:"variant"`
+}
+
+// Specimen is airframe_specimen on the project in fsys: the sheet's SVG.
+func Specimen(fsys fs.FS, a SpecimenArgs) (string, error) {
 	if !slices.Contains(sheets, a.Sheet) {
-		return toolResult{}, failf("invalid sheet %q; use colors, type or spacing", a.Sheet)
+		return "", failf("invalid sheet %q; use colors, type or spacing", a.Sheet)
 	}
-	p, ds, err := s.load()
+	p, ds, err := load(fsys)
 	if err != nil {
-		return toolResult{}, err
+		return "", err
 	}
 	// As the CLI: drawing a partly read project would leave tokens out.
 	if hasErrors(ds) {
-		return toolResult{}, failf("the project has load errors, so no sheet was drawn; airframe_lint reports them: fix them, then retry")
+		return "", voiced("the project has load errors, so no sheet was drawn; run lint for details",
+			"the project has load errors, so no sheet was drawn; airframe_lint reports them: fix them, then retry")
 	}
 	drawn, err := specimen.Render(p)
 	if err != nil {
-		return toolResult{}, err
+		return "", err
 	}
 	name := a.Sheet + ".svg"
 	if a.Variant != "" {
 		name = a.Sheet + "-" + a.Variant + ".svg"
 	}
 	if svg, ok := drawn[name]; ok {
-		return fencedSVG(string(svg)), nil
+		return string(svg), nil
 	}
 	_, flat := drawn[a.Sheet+".svg"]
 	switch {
 	case a.Variant == "":
-		return toolResult{}, failf("this project draws one %s sheet per fan-out value: pass variant, such as the value in a file name airframe specimen writes", a.Sheet)
+		return "", failf("this project draws one %s sheet per fan-out value: pass variant, such as the value in a file name airframe specimen writes", a.Sheet)
 	case flat:
-		return toolResult{}, failf("no %s sheet for variant %q; this project does not fan out, so leave variant out", a.Sheet, a.Variant)
+		return "", failf("no %s sheet for variant %q; this project does not fan out, so leave variant out", a.Sheet, a.Variant)
 	}
-	return toolResult{}, failf("no %s sheet for variant %q; pass a fan-out value of this project", a.Sheet, a.Variant)
+	return "", failf("no %s sheet for variant %q; pass a fan-out value of this project", a.Sheet, a.Variant)
+}
+
+func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
+	var a SpecimenArgs
+	if err := decodeArgs(raw, &a); err != nil {
+		return toolResult{}, err
+	}
+	svg, err := Specimen(s.fsys, a)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	return fencedSVG(svg), nil
 }
 
 func rulesTool(_ *server, raw json.RawMessage) (toolResult, error) {

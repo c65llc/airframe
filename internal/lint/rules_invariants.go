@@ -280,6 +280,52 @@ type valuePair struct {
 	a, b *tokens.Value
 }
 
+// contrastCheck is one contrast invariant evaluated in one context: fg
+// over bg, both resolved to colours there.
+type contrastCheck struct {
+	ctx    config.Context
+	fv, bv *tokens.Value
+	ratio  float64
+}
+
+// contrastChecks evaluates the contrast invariant inv in every context over
+// its forEach axes where both its tokens resolve to colours, in Contexts
+// order. bad is the schema-invalid finding for an invariant that cannot be
+// evaluated, which then has no checks; fg and bg are its tokens, and axes
+// its expanded forEach. Lint and the contrast matrix share it, so both read
+// the same ratios.
+func contrastChecks(p *project.Project, c *Context, inv invariants.Invariant) (fg, bg *tokens.Token, axes []string, out []contrastCheck, bad *diag.Diagnostic) {
+	if inv.FG == "" || inv.BG == "" || inv.Min <= 0 {
+		d := badInvariant(p, inv, " (%s) needs fg, bg and a min above 0", inv.Kind)
+		return nil, nil, nil, nil, &d
+	}
+	fg, why := colorToken(p, "fg", inv.FG)
+	if why == "" {
+		_, why = colorToken(p, "bg", inv.BG)
+	}
+	if why != "" {
+		d := badInvariant(p, inv, "%s", why)
+		return nil, nil, nil, nil, &d
+	}
+	bg = p.Tokens.Tokens[inv.BG]
+	axes, err := expandForEach(p.Config, inv.ForEach)
+	if err != nil {
+		d := badInvariant(p, inv, ": forEach: %v", err)
+		return nil, nil, nil, nil, &d
+	}
+	for _, ctx := range p.Config.Contexts(axes) {
+		key := fullKey(ctx)
+		fv, bv := c.resolve(p, fg.Name, ctx, key), c.resolve(p, bg.Name, ctx, key)
+		fc, ok1 := asColor(fv)
+		bc, ok2 := asColor(bv)
+		if !ok1 || !ok2 {
+			continue
+		}
+		out = append(out, contrastCheck{ctx: ctx, fv: fv, bv: bv, ratio: color.Contrast(fc, bc)})
+	}
+	return fg, bg, axes, out, nil
+}
+
 // ruleContrastBelow checks each contrast invariant in every context over
 // its forEach axes: fg over bg must reach min.
 func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
@@ -291,45 +337,74 @@ func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 	var out []diag.Diagnostic
 	var k checks
 	for _, inv := range invs {
-		if inv.FG == "" || inv.BG == "" || inv.Min <= 0 {
-			out = append(out, badInvariant(p, inv, " (%s) needs fg, bg and a min above 0", inv.Kind))
-			continue
-		}
-		fg, why := colorToken(p, "fg", inv.FG)
-		if why == "" {
-			_, why = colorToken(p, "bg", inv.BG)
-		}
-		if why != "" {
-			out = append(out, badInvariant(p, inv, "%s", why))
-			continue
-		}
-		bg := p.Tokens.Tokens[inv.BG]
-		axes, err := expandForEach(p.Config, inv.ForEach)
-		if err != nil {
-			out = append(out, badInvariant(p, inv, ": forEach: %v", err))
+		fg, bg, axes, evaluated, bad := contrastChecks(p, c, inv)
+		if bad != nil {
+			out = append(out, *bad)
 			continue
 		}
 		vary := []map[string]bool{c.varies(p, fg.Name), c.varies(p, bg.Name)}
 		seen := map[valuePair]bool{}
-		for _, ctx := range p.Config.Contexts(axes) {
-			key := fullKey(ctx)
-			fv, bv := c.resolve(p, fg.Name, ctx, key), c.resolve(p, bg.Name, ctx, key)
-			fc, ok1 := asColor(fv)
-			bc, ok2 := asColor(bv)
-			if !ok1 || !ok2 {
-				continue
-			}
+		for _, e := range evaluated {
 			k.add(invPath(p), fg.File, bg.File)
-			ratio := color.Contrast(fc, bc)
-			if ratio >= inv.Min || seen[valuePair{"", fv, bv}] {
+			if e.ratio >= inv.Min || seen[valuePair{"", e.fv, e.bv}] {
 				continue
 			}
-			seen[valuePair{"", fv, bv}] = true
-			out = append(out, finding(id, fg, fmt.Sprintf("%s: %s on %s is %.2f:1%s (min %s)",
-				inv.ID, fg.Name, bg.Name, ratio, at(shownKey(ctx, axes, vary...)), num(inv.Min))))
+			seen[valuePair{"", e.fv, e.bv}] = true
+			out = append(out, finding(id, fg, fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
+				inv.ID, fg.Name, bg.Name, RatioText(e.ratio), at(shownKey(e.ctx, axes, vary...)), num(inv.Min))))
 		}
 	}
 	return out, k.tally()
+}
+
+// RatioText writes a contrast ratio as contrast-below's finding does: two
+// decimal places, then ":1".
+func RatioText(ratio float64) string { return fmt.Sprintf("%.2f:1", ratio) }
+
+// ContrastCell is one cell of the contrast matrix: a declared contrast
+// invariant, fg over bg, in one context over its forEach axes, with the
+// ratio contrast-below measures there, and that ratio as its finding
+// writes it (RatioText). Context is the canonical mode key of the iterated
+// axes, "" for an invariant with no forEach.
+type ContrastCell struct {
+	Invariant string  `json:"invariant"`
+	FG        string  `json:"fg"`
+	BG        string  `json:"bg"`
+	Context   string  `json:"context"`
+	Ratio     float64 `json:"ratio"`
+	RatioText string  `json:"ratioText"`
+	Min       float64 `json:"min"`
+	Pass      bool    `json:"pass"`
+}
+
+// Matrix is every declared contrast invariant of p evaluated in each of
+// its contexts, in invariants.yaml order and then Contexts order, by the
+// evaluation contrast-below runs. An invariant lint finds schema-invalid
+// has no cells, nor does a context where a token does not resolve to a
+// colour. It is never nil.
+func Matrix(p *project.Project) []ContrastCell {
+	out := []ContrastCell{}
+	if p == nil || p.Tokens == nil {
+		return out
+	}
+	c := &Context{}
+	for _, inv := range ofKind(p, kindContrast) {
+		fg, bg, axes, evaluated, bad := contrastChecks(p, c, inv)
+		if bad != nil {
+			continue
+		}
+		for _, e := range evaluated {
+			shown := config.Context{}
+			for _, a := range axes {
+				shown[a] = e.ctx[a]
+			}
+			out = append(out, ContrastCell{
+				Invariant: inv.ID, FG: fg.Name, BG: bg.Name, Context: fullKey(shown),
+				Ratio: e.ratio, RatioText: RatioText(e.ratio), Min: inv.Min, Pass: e.ratio >= inv.Min,
+			})
+		}
+	}
+	return out
 }
 
 // ruleHueReserved checks each hue-reserved invariant in every context: a

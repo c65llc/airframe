@@ -12,8 +12,10 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: vet
@@ -23,3 +25,48 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: test
         run: go test ./...
+
+  # The web workspace (ported from Starboard's web job): the wasm build's
+  # vet, the CLI and airframe.wasm, then web/'s lint, build, unit tests
+  # (with the size budgets) and Playwright end to end on Chromium, WebKit
+  # and Firefox. pnpm comes from corepack, at web/package.json's
+  # packageManager pin; node from web/.nvmrc.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+      - name: Enable corepack
+        run: corepack enable
+      - name: Vet the wasm entry point
+        run: make wasm-vet
+      - name: Build the CLI and airframe.wasm
+        run: make build wasm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Lint (ESLint and tsc --noEmit)
+        run: pnpm lint
+        working-directory: web
+      - name: Build
+        run: pnpm build
+        working-directory: web
+      # After Build: web/app's budget test measures dist/, and with CI set
+      # it fails, rather than skips, when there is no build.
+      - name: Test (includes the size budgets)
+        run: pnpm test
+        working-directory: web
+      - name: Install Playwright's Chromium, WebKit and Firefox
+        run: pnpm exec playwright install --with-deps chromium webkit firefox
+        working-directory: web/app
+      - name: End-to-end tests (web/app)
+        run: pnpm e2e
+        working-directory: web/app

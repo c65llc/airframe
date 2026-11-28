@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The edit forms' logic: a form starts from the record's fields as the core
+// gives them, and an edit sends only the fields the user changed, so a
+// field left alone is never rewritten. The diff and the lint delta are the
+// core's; this only turns form text into tokenSet's and componentSet's set.
+
+import { describe, expect, it } from "vitest";
+import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
+
+import { changedSet, componentFields, diffLines, tokenFields } from "../../src/edit/form.ts";
+
+const surface: ValuesToken = {
+  name: "surface",
+  path: ["surface"],
+  tier: "semantic",
+  component: "",
+  type: "color",
+  description: "",
+  retired: false,
+  file: "ds/semantic.tokens.json",
+  set: { $value: "{gray.50}", "modes.appearance:dark": "{gray.900}", "modes.density:compact": "{gray.100}" },
+  varies: ["appearance"],
+  values: [],
+  names: [],
+};
+const axes: ValuesAxis[] = [
+  { name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime" },
+  { name: "density", values: ["compact", "standard"], base: "standard", binding: "runtime" },
+];
+
+describe("tokenFields", () => {
+  it("starts from the token: $value and mode values as JSON, the rest as text, a field per density value", () => {
+    const f = tokenFields(surface, axes);
+    expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
+      ["$value", "json", '"{gray.50}"'],
+      ["$type", "text", "color"],
+      ["$description", "text", ""],
+      ["tier", "text", "semantic"],
+      ["component", "text", ""],
+      ["emit", "list", ""],
+      ["retired", "bool", "false"],
+      ["modes.density:compact", "json", '"{gray.100}"'],
+      ["modes.appearance:dark", "json", '"{gray.900}"'],
+    ]);
+    expect(f.find((x) => x.key === "modes.density:compact")?.group).toBe("density");
+    expect(f.find((x) => x.key === "modes.appearance:dark")?.group).toBe("modes");
+  });
+
+  it("offers each density value the token has no value for yet, empty", () => {
+    const f = tokenFields({ ...surface, set: { $value: "1px" } }, axes);
+    expect(f.find((x) => x.key === "modes.density:compact")).toMatchObject({ initial: "", group: "density" });
+    // The base value is $value itself: no field for it.
+    expect(f.find((x) => x.key === "modes.density:standard")).toBeUndefined();
+  });
+});
+
+describe("changedSet", () => {
+  const fields = tokenFields(surface, axes);
+
+  it("is empty when nothing changed", () => {
+    expect(changedSet(fields, {})).toEqual({ set: {}, problems: [] });
+    expect(changedSet(fields, { $description: "" })).toEqual({ set: {}, problems: [] });
+  });
+
+  it("sends only the changed fields, JSON parsed, a list split, a flag as a boolean", () => {
+    expect(
+      changedSet(fields, {
+        $value: ' { "colorSpace": "oklch", "components": [0.5, 0.1, 200] } ',
+        $description: "The page.",
+        emit: "css, swift",
+        retired: "true",
+      }),
+    ).toEqual({
+      set: {
+        $value: { colorSpace: "oklch", components: [0.5, 0.1, 200] },
+        $description: "The page.",
+        emit: ["css", "swift"],
+        retired: true,
+      },
+      problems: [],
+    });
+  });
+
+  it("removes an emptied field (null), but never $value", () => {
+    expect(changedSet(fields, { "modes.appearance:dark": "" }).set).toEqual({ "modes.appearance:dark": null });
+    expect(changedSet(fields, { $value: "" })).toEqual({ set: {}, problems: ["$value: give a value; a token always has one"] });
+  });
+
+  it("says which JSON field does not parse, and sends nothing then", () => {
+    expect(changedSet(fields, { $value: "{gray.50}", $description: "x" })).toEqual({
+      set: {},
+      problems: ['$value: not JSON; an alias is written in quotes, such as "{gray.50}"'],
+    });
+  });
+});
+
+describe("componentFields", () => {
+  const button: Component = {
+    id: "button",
+    noun: "Button",
+    ruling: { ref: "@ruling:button", status: "ruled" },
+    shared: false,
+    hostedBy: "",
+    hosts: [],
+    tokens: [
+      { name: "button-bg", tier: "component" },
+      { name: "button-ink", tier: "component" },
+    ],
+    owners: ["web/src/button/**", "apple/Sources/Button*.swift"],
+    implementations: { web: "web/src/Button.tsx" },
+    consumers: {},
+  };
+
+  it("starts from the component: every field, and an implementation per platform", () => {
+    const f = componentFields(button, ["web", "apple"]);
+    expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
+      ["noun", "text", "Button"],
+      ["ruling", "text", "@ruling:button"],
+      ["tokens", "list", "button-bg, button-ink"],
+      ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
+      ["hostedBy", "text", ""],
+      ["shared", "bool", "false"],
+      ["implementations.web", "text", "web/src/Button.tsx"],
+      ["implementations.apple", "text", ""],
+    ]);
+  });
+
+  it("sends owners one per line and an implementation as text", () => {
+    const f = componentFields(button, ["web", "apple"]);
+    expect(changedSet(f, { owners: "web/src/button/**\n\n web/src/ui/** ", "implementations.apple": "n/a: no button" }).set).toEqual({
+      owners: ["web/src/button/**", "web/src/ui/**"],
+      "implementations.apple": "n/a: no button",
+    });
+  });
+});
+
+describe("diffLines", () => {
+  it("marks each line of the core's unified diff by its first character, text as given", () => {
+    expect(diffLines('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-old\n+<img src=x onerror=alert(1)>\n same\n')).toEqual([
+      { kind: "file", text: "--- a/x" },
+      { kind: "file", text: "+++ b/x" },
+      { kind: "hunk", text: "@@ -1 +1 @@" },
+      { kind: "del", text: "-old" },
+      { kind: "add", text: "+<img src=x onerror=alert(1)>" },
+      { kind: "same", text: " same" },
+    ]);
+  });
+});

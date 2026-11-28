@@ -259,7 +259,14 @@ func sameEverywhere(as *tokens.Set, ta *tokens.Token, bs *tokens.Set, tb *tokens
 
 // resolve is the named token's literal in the context key sets.
 func resolve(s *tokens.Set, name string, key config.ModeKey) Value {
-	v, err := s.Resolve(name, key.Context())
+	return Resolve(s, name, key.Context())
+}
+
+// Resolve is the named token's literal in ctx, as diff reports a value: in
+// CSS spelling, with a colour's sRGB hex, or why there is none. An axis ctx
+// leaves out is at its base.
+func Resolve(s *tokens.Set, name string, ctx config.Context) Value {
+	v, err := s.Resolve(name, ctx)
 	if err != nil {
 		return Value{Error: err.Error()}
 	}
