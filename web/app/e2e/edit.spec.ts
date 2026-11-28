@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expectNoAxeViolations, hostFiles, openExample, putFile, toDarkTheme } from "./helpers.ts";
+import { expectNoAxeViolations, hostFiles, openConsumers, putFile, toDarkTheme } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -78,7 +78,7 @@ async function expectNothingRan(page: Page, dialogs: string[]): Promise<void> {
 
 test.describe("Edit", () => {
   test("a token edit previews the core's diff and lint change, then saves sources and outputs to the memory host", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/tokens/accent/edit");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit token accent");
     const form = page.getByRole("form", { name: "Edit token accent" });
@@ -106,8 +106,23 @@ test.describe("Edit", () => {
     await expect(form.getByRole("textbox", { name: /^Value/ })).toHaveValue('"{gray.900}"');
   });
 
+  test("findings an edit resolves are listed muted and struck through, not as errors", async ({ page }) => {
+    await openConsumers(page);
+    await go(page, "#/tokens/hairline/edit");
+    const form = page.getByRole("form", { name: "Edit token hairline" });
+    await form.getByRole("textbox", { name: /^Value/ }).fill('"{space.2}"');
+    await form.getByRole("button", { name: "Preview" }).click();
+    const resolved = page.locator(".edit__findings--resolved");
+    // The literal it fixes, among the stale outputs the regenerated ones fix.
+    const literal = resolved.locator("li").filter({ hasText: "literal-in-semantic" });
+    await expect(literal).toHaveCount(1);
+    await expect(literal.locator("s")).toBeVisible();
+    await expect(resolved.locator(".finding__severity")).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
   test("a component edit saves every field it changed", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/components/button/edit");
     const form = page.getByRole("form", { name: "Edit component button" });
     await form.getByRole("textbox", { name: /^Noun/ }).fill("Button");
@@ -123,7 +138,7 @@ test.describe("Edit", () => {
   });
 
   test("a save whose record changed on disk since the preview is refused, and reload offered", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await editDescription(page, "accent", "The brand colour.");
     const outside = (await hostFiles(page))[SEMANTIC]?.replace('"{blue.500}"', '"{gray.50}"') ?? "";
     await putFile(page, SEMANTIC, outside); // an agent or editor wrote it meanwhile
@@ -139,7 +154,7 @@ test.describe("Edit", () => {
 
   test("untrusted text in the preview is shown as text and runs nothing", async ({ page }) => {
     const dialogs = watchDialogs(page);
-    await openExample(page);
+    await openConsumers(page);
     await editDescription(page, "accent", EVIL);
     await expect(page.getByLabel(`Changes to ${SEMANTIC}`)).toContainText(`"$description": "${EVIL}"`);
     await expectNothingRan(page, dialogs);
@@ -229,7 +244,7 @@ test.describe("Diff", () => {
       return JSON.stringify(doc, null, 2) + "\n";
     });
     try {
-      await openExample(page);
+      await openConsumers(page);
       await go(page, "#/diff");
       await expect(page.getByText("comparing with a git ref is the CLI's")).toBeVisible();
       await page.getByLabel("The folder to compare with").setInputFiles(other.dir);
@@ -263,13 +278,20 @@ test.describe("Diff", () => {
       const path = join(work.dir, SEMANTIC);
       writeFileSync(path, readFileSync(path, "utf8").replace('"{blue.500}"', '"{gray.900}"'));
       writeFileSync(out, execFileSync(cli, ["--root", work.dir, "diff", "--format", "json", "HEAD"], { encoding: "utf8" }));
-      await openExample(page);
+      await openConsumers(page);
       await go(page, "#/diff");
       await page.getByLabel("Import a diff JSON…").setInputFiles(out);
       await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText(/from HEAD \([0-9a-f]{7}\) to the working tree/);
       await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
       await page.getByLabel("Import a diff JSON…").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
       await expect(page.getByRole("alert")).toHaveText("That file is not an `airframe diff --format json` report (version 1).");
+      // A report that looks right at the top but whose sides and entries are
+      // not diff's is refused as a whole, with the same clear message, and
+      // the page stays usable.
+      const malformed = '{"version":1,"added":[],"removed":[],"renamed":[],"changed":[{"name":"x"}],"from":null,"to":{}}';
+      await page.getByLabel("Import a diff JSON…").setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from(malformed) });
+      await expect(page.getByRole("alert")).toHaveText("That file is not an `airframe diff --format json` report (version 1).");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diff");
     } finally {
       work.done();
     }

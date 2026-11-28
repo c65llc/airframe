@@ -11,7 +11,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Not vite preview's default 4173, so a Starboard preview left running on
 // this machine is never taken for Airframe's (reuseExistingServer).
-const port = 4183;
+// AIRFRAME_E2E_PORT moves it, so two checkouts' runs on one machine do not
+// share (and stop) one server.
+const port = Number(process.env["AIRFRAME_E2E_PORT"] ?? 4183);
 
 export default defineConfig({
   testDir: "e2e",

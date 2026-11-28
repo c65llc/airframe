@@ -102,7 +102,7 @@ export function SourceEditor({ path, text, editable, onSave, line = null }: Prop
   return (
     <div class="source">
       <p class="source__path">
-        <code>{path}</code> · {editable ? "editable: fix it here, then save" : "read-only here; edit it in the other tab"}
+        <code>{path}</code> · {editable ? "editable: fix it here, then save" : "read-only here; change it with the form above"}
       </p>
       {failed ? <p class="alert">The source editor could not load: {failed}</p> : null}
       {stale ? (

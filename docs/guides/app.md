@@ -28,8 +28,10 @@ The first screen (`#/`) offers three ways in:
   folder), or drop the folder on the page. You can browse and edit, and
   your changes are collected for you to download (see
   [Saving](#saving-by-browser)).
-- **Explore the example**: the `testdata/consumers` project from this
-  repository, held in memory. It has lint findings on purpose.
+- **Explore the example**: the `testdata/demo` project from this
+  repository, held in memory: two platforms, appearance and density, a
+  ruled component and two contrast invariants. It lints clean but for one
+  contrast pair it fails on purpose, so each view has something to show.
 
 ### What the app reads
 
@@ -159,6 +161,12 @@ import the result here.
 After its first load the app works offline: a service worker keeps the
 app, the core and the fonts, and the example. When a new version is
 available, the app says so and reloads when you choose.
+
+Installed as an app (from the browser's install button), its window's
+title bar and its splash screen are Airframe's midnight blue (`#101E30`)
+in light and dark alike: the web app manifest has one theme colour. The
+header the app draws below it is the same midnight in the light theme and
+a deeper one (`#0B1522`) in the dark.
 
 Your project never leaves the browser. The app makes no request to any
 other origin (its Content-Security-Policy forbids it), has no account and

@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-install web-test web-e2e
+.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -31,7 +31,18 @@ wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 # pnpm runs from inside web/: corepack picks the pnpm version from the
 # packageManager field of the package.json nearest the working directory,
 # and `pnpm -C web` from the root would run whatever pnpm is the default.
-web-install: ## Install web/ dependencies from the committed lockfile
+# The node major web/ needs, from web/.nvmrc; web-install refuses another
+# before pnpm does something confusing with it.
+WEB_NODE_MAJOR = $(firstword $(subst ., ,$(shell cat web/.nvmrc)))
+
+web-node: ## Check that node is the major version web/.nvmrc names
+	@have="$$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)"; \
+	if [ "$$have" != "$(WEB_NODE_MAJOR)" ]; then \
+		echo "web/ needs node $(WEB_NODE_MAJOR) (web/.nvmrc), not $${have:-none}; run fnm use (or nvm use) in web/" >&2; \
+		exit 1; \
+	fi
+
+web-install: web-node ## Install web/ dependencies from the committed lockfile
 	cd web && pnpm install --frozen-lockfile
 
 # The core tests compare the bundle against the CLI, so they need

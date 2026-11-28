@@ -4,7 +4,7 @@
 // Ported from Starboard's: the Open screen, opening the example, the header
 // and the lint findings.
 
-import { cspViolations, EXAMPLE_LINT, expectNoAxeViolations, openExample } from "./helpers.ts";
+import { cspViolations, DEMO_LINT, EXAMPLE_LINT, expectNoAxeViolations, openExample } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 test.describe("Open a project", () => {
@@ -65,18 +65,19 @@ test.describe("Open a project", () => {
     await expect(page.getByText("This browser opens projects to browse")).toBeVisible();
   });
 
-  test("Explore the example opens testdata/consumers, under the CSP, with the lint summary in the header", async ({ page }) => {
+  test("Explore the example opens testdata/demo, under the CSP, with the lint summary in the header", async ({ page }) => {
     const csp = cspViolations(page);
     await page.goto("./");
     await page.getByRole("button", { name: "Explore the example" }).click();
     await expect(page).toHaveURL(/#\/tokens$/);
     const banner = page.getByRole("banner");
-    await expect(banner).toContainText("consumers");
+    await expect(banner).toContainText("demo");
     await expect(banner).toContainText(/(v\d+\.\d+\.\d+|dev) · works offline/);
     await expect(banner.getByRole("status")).toHaveText("Saved");
-    const summary = page.getByRole("link", { name: EXAMPLE_LINT });
+    // The demo lints clean but for the one contrast pair it fails on purpose.
+    const summary = page.getByRole("link", { name: DEMO_LINT });
     await expect(summary).toBeVisible({ timeout: 30_000 });
-    await expect(summary).toHaveText(/^\d+ errors? · \d+ warnings?$/);
+    await expect(summary).toHaveText("2 errors · 0 warnings");
     await expectNoAxeViolations(page);
     expect(csp).toEqual([]);
   });
@@ -87,8 +88,10 @@ test.describe("Open a project", () => {
     await page.getByRole("link", { name: EXAMPLE_LINT }).click();
     await expect(page).toHaveURL(/#\/lint$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lint findings");
-    const rule = page.getByRole("link", { name: "Rule token-owner-violation" }).first();
-    await expect(rule).toHaveAttribute("href", "https://airframe.c65llc.com/rules/token-owner-violation/");
+    const rule = page.getByRole("link", { name: "Rule contrast-below" }).first();
+    await expect(rule).toHaveAttribute("href", "https://airframe.c65llc.com/rules/contrast-below/");
+    // The core names the token the finding is about, and the link opens it.
+    await expect(page.getByRole("link", { name: "Token ink-faint" }).first()).toHaveAttribute("href", "#/tokens/ink-faint");
     await expect(rule).toHaveAttribute("rel", "noopener noreferrer");
     const findings = page.getByRole("main").getByRole("listitem");
     expect(await findings.count()).toBeGreaterThan(0);

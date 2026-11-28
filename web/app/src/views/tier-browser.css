@@ -3,8 +3,12 @@
 
 /* The tier browser: its controls, the tier tables and the inspector beside them. */
 
+/* min-width: 0 down the flex chain (the view, the body, the tables, each
+   section): a flex item is otherwise as wide as its widest table, and the
+   page scrolls sideways instead of the table's own scroller. */
 .tokens {
   max-width: none;
+  min-width: 0;
 }
 
 .tokens__controls {
@@ -67,6 +71,11 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-6);
+  min-width: 0;
+}
+
+.tokens__section {
+  min-width: 0;
 }
 
 .tokens__tables {
@@ -83,7 +92,11 @@
 }
 
 .tokens__scroll {
-  overflow-x: auto;
+  max-width: 100%;
+  overflow-x: auto;  /* The containing block of the visually hidden text in its cells, which is
+     absolutely positioned: without it that text lies outside the scroller and
+     widens the page. */
+  position: relative;
 }
 
 .tokens__table {
@@ -291,6 +304,7 @@
 @media (max-width: 900px) {
   .tokens__body {
     flex-direction: column-reverse;
+    align-items: stretch;
   }
 
   .token-inspector {

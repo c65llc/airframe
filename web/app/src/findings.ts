@@ -22,15 +22,12 @@ export function where(d: Diagnostic): string {
 }
 
 /**
- * subjectOf is the record a finding is about, when it names one: a
- * component, by its file <content>/components/<id>.yaml, or a token, by
- * the DTCG path the core puts in a token file's finding.
+ * subjectOf is the record a finding is about, as the core names it on the
+ * finding (component or token): a component's page, or the token in the
+ * tier browser's inspector. Nothing is read from the file or the path.
  */
 export function subjectOf(d: Diagnostic): { label: string; route: Route } | null {
-  const component = /(?:^|\/)components\/([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/.exec(d.file);
-  if (component?.[1]) return { label: `Component ${component[1]}`, route: { name: "components", component: component[1] } };
-  if (d.file.endsWith(".tokens.json") && d.path !== "") {
-    return { label: `Token ${d.path}`, route: { name: "usages", token: d.path } };
-  }
+  if (d.component) return { label: `Component ${d.component}`, route: { name: "components", component: d.component } };
+  if (d.token) return { label: `Token ${d.token}`, route: { name: "tokens", token: d.token } };
   return null;
 }

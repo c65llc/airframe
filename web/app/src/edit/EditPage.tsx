@@ -75,16 +75,28 @@ function FieldInput({ field, value, set }: { field: Field; value: string; set(v:
   );
 }
 
-function Findings({ title, list }: { title: string; list: Diagnostic[] }) {
+/** Findings lists findings an edit adds, styled by severity, or resolves, muted and struck through: those are going away. */
+function Findings({ title, list, resolved = false }: { title: string; list: Diagnostic[]; resolved?: boolean }) {
   if (list.length === 0) return null;
   return (
     <>
       <h4 class="edit__delta-title">{title}</h4>
-      <ul class="edit__findings">
+      <ul class={resolved ? "edit__findings edit__findings--resolved" : "edit__findings"}>
         {list.map((d, i) => (
           <li key={`${d.rule}:${d.file}:${d.path}:${i}`}>
-            <span class={`finding__severity finding__severity--${d.severity}`}>{d.severity === "warn" ? "warning" : d.severity}</span>{" "}
-            <code>{d.rule}</code> {d.message}
+            {resolved ? (
+              <>
+                <span class="visually-hidden">resolved: </span>
+                <s>
+                  {d.severity === "warn" ? "warning" : d.severity} <code>{d.rule}</code> {d.message}
+                </s>
+              </>
+            ) : (
+              <>
+                <span class={`finding__severity finding__severity--${d.severity}`}>{d.severity === "warn" ? "warning" : d.severity}</span>{" "}
+                <code>{d.rule}</code> {d.message}
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -131,7 +143,7 @@ export function Preview({ result }: { result: EditResult }) {
       ) : (
         <>
           <Findings title={`${added.length} new ${added.length === 1 ? "finding" : "findings"}`} list={added} />
-          <Findings title={`${removed.length} ${removed.length === 1 ? "finding" : "findings"} resolved`} list={removed} />
+          <Findings title={`${removed.length} ${removed.length === 1 ? "finding" : "findings"} resolved`} list={removed} resolved />
         </>
       )}
       <h3>

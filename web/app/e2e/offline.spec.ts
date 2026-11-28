@@ -26,5 +26,5 @@ test("after one load, the app reloads and lints the example with the network off
   await openExample(page);
   await page.goto("./#/lint");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lint findings");
-  await expect(page.getByRole("link", { name: "Rule token-owner-violation" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Rule contrast-below" }).first()).toBeVisible();
 });

@@ -5,11 +5,17 @@
 // collector, opening the example, and the app's e2e hook (src/e2e-hook.ts), which exists only
 // when navigator.webdriver is true, as under Playwright.
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 export type Files = Record<string, string>;
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
 interface Hook {
   open(files: Files, name: string): Promise<void>;
@@ -43,13 +49,40 @@ export async function toDarkTheme(page: Page): Promise<void> {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
 }
 
-/** The example's lint summary, as the header links it: testdata/consumers has findings by design. */
+/** The header's lint summary link, for any project. */
 export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?$/;
+
+/** The example (testdata/demo)'s lint summary: the one contrast pair it fails on purpose, in light and dark. */
+export const DEMO_LINT = "Lint: 2 errors, 0 warnings";
 
 /** openExample opens testdata/consumers from the Open screen and waits for its lint. */
 export async function openExample(page: Page): Promise<void> {
   await page.goto("./");
   await page.getByRole("button", { name: "Explore the example" }).click();
+  await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
+}
+
+/** readTestdata is every file under testdata/<name>, as Files (scan.golden.json, the scanner's golden, left out). */
+export function readTestdata(name: string): Files {
+  const dir = join(repo, "testdata", name);
+  const out: Files = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/");
+    if (path !== "scan.golden.json") out[path] = readFileSync(join(dir, path), "utf8");
+  }
+  return out;
+}
+
+/**
+ * openConsumers opens testdata/consumers, the scanner's fixture with
+ * findings on every view by design, in a memory host, and waits for its
+ * lint: the specs that need a finding, a wrapper read or a missing
+ * implementation use it rather than the clean example.
+ */
+export async function openConsumers(page: Page): Promise<void> {
+  await page.goto("./");
+  await openFiles(page, readTestdata("consumers"), "consumers");
   await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
 }
 

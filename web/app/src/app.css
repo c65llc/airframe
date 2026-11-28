@@ -142,9 +142,12 @@ code,
   font-weight: var(--weight-medium);
 }
 
+/* The tabs wrap at a phone's width rather than widen the page. */
 .project-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .project-nav a {
@@ -445,6 +448,7 @@ a.pill--ok:hover {
 .view {
   flex: 1;
   width: 100%;
+  min-width: 0;
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--space-8) var(--space-6);

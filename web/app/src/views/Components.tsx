@@ -175,6 +175,7 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
 
       <section aria-labelledby="coverage-title">
         <h2 id="coverage-title">Implementations</h2>
+        <div class="inventory__scroll">
         <table class="inventory__table">
           <caption class="visually-hidden">The implementation of {c.id} on each platform</caption>
           <thead>
@@ -192,6 +193,7 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
             ))}
           </tbody>
         </table>
+        </div>
       </section>
 
       <section aria-labelledby="consumers-title">

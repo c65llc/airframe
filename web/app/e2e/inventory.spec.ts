@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Page } from "@playwright/test";
 
-import { expectNoAxeViolations, openExample, openFiles, toDarkTheme } from "./helpers.ts";
+import { expectNoAxeViolations, openConsumers, openFiles, toDarkTheme } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
@@ -90,7 +90,7 @@ test.describe("Contrast", () => {
     await expect(table).toBeVisible({ timeout: 30_000 });
     // Columns: appearance under each accent value.
     for (const g of ["app: notes", "app: tasks"]) await expect(table.getByRole("columnheader", { name: g, exact: true })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "checks" })).toHaveText("6 checks, 2 failing.");
+    await expect(page.getByRole("status").filter({ hasText: "cells measured" })).toHaveText("6 cells measured, 2 failing cells.");
 
     const [message] = cliContrast(contrastProject);
     const m = /accent-text: accent-ink on accent is (\d+\.\d\d:1) at app:tasks \(min 4\.5\)/.exec(message ?? "");
@@ -127,7 +127,7 @@ test.describe("Contrast", () => {
   });
 
   test("a project with no contrast invariants says so", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/contrast");
     await expect(page.getByText("The project declares no contrast invariants.")).toBeVisible({ timeout: 30_000 });
   });
@@ -135,7 +135,7 @@ test.describe("Contrast", () => {
 
 test.describe("Components", () => {
   test("the inventory shows each platform's coverage, missing in words, and axe finds nothing", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/components");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Components");
     const table = page.getByRole("table", { name: /implementation on each platform/ });
@@ -150,7 +150,7 @@ test.describe("Components", () => {
   });
 
   test("a component's page: owned tokens open the inspector, owners, consumers by platform, and Edit", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/components");
     await page.getByRole("link", { name: "button", exact: true }).click();
     await expect(page).toHaveURL(/#\/components\/button$/);
@@ -174,7 +174,7 @@ test.describe("Components", () => {
 
 test.describe("Usages", () => {
   test("groups reads by platform, with a read through a wrapper, and lists what aliases the token", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/usages/space-2");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Usages of space-2");
     const web = page.getByRole("table", { name: "Reads of space-2 on web" });
@@ -192,7 +192,7 @@ test.describe("Usages", () => {
   });
 
   test("a component token's reads say whether the reader owns it", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/usages/button-ink");
     const web = page.getByRole("table", { name: "Reads of button-ink on web" });
     await expect(web.getByRole("row", { name: /web\/src\/page\.tsx/ }).getByRole("cell", { name: "not owner", exact: true })).toBeVisible();
@@ -201,7 +201,7 @@ test.describe("Usages", () => {
   });
 
   test("an unknown token shows the core's message", async ({ page }) => {
-    await openExample(page);
+    await openConsumers(page);
     await go(page, "#/usages/nope");
     await expect(page.getByRole("alert")).toHaveText('usages: unknown token "nope"; find finds tokens');
   });

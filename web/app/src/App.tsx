@@ -8,7 +8,8 @@ import type { ComponentType } from "preact";
 
 import { OpenHeader, ProjectHeader } from "./components/AppHeader.tsx";
 import { Toasts } from "./components/Toasts.tsx";
-import { route } from "./router.ts";
+import { ViewBoundary } from "./components/ViewBoundary.tsx";
+import { hrefFor, route } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
 import { app } from "./store.ts";
 import { LintPanel } from "./views/LintPanel.tsx";
@@ -57,7 +58,13 @@ export function App() {
         Skip to content
       </a>
       {View ? <ProjectHeader /> : <OpenHeader />}
-      {View ? <View route={r} /> : <Open />}
+      {View ? (
+        <ViewBoundary key={r.name === "tokens" ? "tokens" : hrefFor(r)} name={r.name}>
+          <View route={r} />
+        </ViewBoundary>
+      ) : (
+        <Open />
+      )}
       <Footer />
       <Toasts />
     </>

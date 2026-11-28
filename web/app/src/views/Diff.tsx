@@ -41,7 +41,8 @@ function TokenList({ title, list }: { title: string; list: DiffToken[] }) {
       {list.length === 0 ? (
         <p class="view__note">None.</p>
       ) : (
-        <table class="inventory__table">
+        <div class="inventory__scroll">
+<table class="inventory__table">
           <caption class="visually-hidden">{title} tokens with their base value</caption>
           <thead>
             <tr>
@@ -66,6 +67,7 @@ function TokenList({ title, list }: { title: string; list: DiffToken[] }) {
             ))}
           </tbody>
         </table>
+</div>
       )}
     </section>
   );
@@ -145,7 +147,8 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
             <h3 id={`changed-${t.name}`}>
               <code>{t.name}</code>
             </h3>
-            <table class="inventory__table">
+            <div class="inventory__scroll">
+<table class="inventory__table">
               <caption class="visually-hidden">How {t.name} changed</caption>
               <thead>
                 <tr>
@@ -160,6 +163,7 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
                 ))}
               </tbody>
             </table>
+</div>
           </section>
         ))}
       </section>

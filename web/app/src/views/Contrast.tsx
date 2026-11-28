@@ -81,7 +81,7 @@ export function Contrast() {
       ) : (
         <>
           <p class="view__note" role="status">
-            {all.length} {all.length === 1 ? "check" : "checks"}, {failing} failing.
+            {all.length} {all.length === 1 ? "cell" : "cells"} measured, {failing} failing {failing === 1 ? "cell" : "cells"}.
           </p>
           <form class="inventory__filters" aria-label="Filter the matrix" onSubmit={(e) => e.preventDefault()}>
             <label class="radio">

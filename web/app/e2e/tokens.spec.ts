@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { cspViolations, expectNoAxeViolations, openExample, openFiles, toDarkTheme } from "./helpers.ts";
+import { cspViolations, expectNoAxeViolations, openConsumers, openFiles, toDarkTheme } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
@@ -50,7 +50,7 @@ function row(page: Page, token: string): Locator {
 
 /** openTokens opens the example and waits for its tables. */
 async function openTokens(page: Page): Promise<void> {
-  await openExample(page);
+  await openConsumers(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tokens");
   await expect(row(page, "surface")).toBeVisible({ timeout: 30_000 });
 }
@@ -184,7 +184,7 @@ test.describe("Tokens", () => {
 test.describe("Specimen", () => {
   test("draws the core's sheet, with a sheet picker, sanitised and axe-clean in both themes", async ({ page }) => {
     const csp = cspViolations(page);
-    await openExample(page);
+    await openConsumers(page);
     await page.evaluate(() => {
       location.hash = "#/specimen";
     });
