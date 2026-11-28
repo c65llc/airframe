@@ -344,9 +344,14 @@ pub fn watch_project_in(
                         let found: Vec<News> = {
                             let s = suppress.lock().unwrap_or_else(|e| e.into_inner());
                             let sc = scope.lock().unwrap_or_else(|e| e.into_inner());
+                            // A folder is never news: the page reads files.
+                            // Windows reports the folder a file was made in
+                            // as modified too; the file's own event carries
+                            // the change.
                             event
                                 .paths
                                 .iter()
+                                .filter(|p| !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir()))
                                 .map(|p| news(root_id, &root, p, &s, sc.as_ref(), now))
                                 .collect()
                         };

@@ -11,7 +11,7 @@
 // and a row for each platform warns where the colour had to be mapped
 // into gamut, with the value written and its ΔE.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ColorInput, Files, GamutResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
@@ -51,6 +51,10 @@ function asInput(v: Lcha): ColorInput {
 }
 
 function Slider({ id, label, min, max, step, value, set }: { id: string; label: string; min: number; max: number; step: number; value: number; set(v: number): void }) {
+  // While the exact field has focus it shows what was typed, not the
+  // channel: a re-render mid-typing (the core answering an earlier change)
+  // would otherwise put the old value back under the user's cursor.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div class="picker__channel">
       <label for={id}>{label}</label>
@@ -61,10 +65,14 @@ function Slider({ id, label, min, max, step, value, set }: { id: string; label: 
         min={min}
         max={max}
         step={step}
-        value={value}
-        onChange={(e) => {
-          const n = Number(e.currentTarget.value);
-          if (Number.isFinite(n)) set(Math.min(max, Math.max(min, n)));
+        value={draft ?? value}
+        onFocus={(e) => setDraft(e.currentTarget.value)}
+        onBlur={() => setDraft(null)}
+        onInput={(e) => {
+          const raw = e.currentTarget.value;
+          setDraft(raw);
+          const n = Number(raw);
+          if (raw !== "" && Number.isFinite(n)) set(Math.min(max, Math.max(min, n)));
         }}
       />
     </div>
@@ -135,8 +143,24 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
     };
   }, [files, color]);
 
-  const v = result ? lcha(result) : null;
-  const set = (patch: Partial<Lcha>) => v && setColor(asInput({ ...v, ...patch }));
+  // The channels as last set, so a second change made before the core has
+  // answered the first builds on the first, not on the stale answer.
+  // Reading the components back is no conversion: they are the input's own.
+  const asked = useRef<Lcha | null>(null);
+  const v = asked.current ?? (result ? lcha(result) : null);
+  const set = (patch: Partial<Lcha>) => {
+    const base = asked.current ?? (result ? lcha(result) : null);
+    if (!base) return;
+    const next = { ...base, ...patch };
+    asked.current = next;
+    setColor(asInput(next));
+  };
+  // A colour from anywhere but the channels (the start, the system picker)
+  // is the core's to convert: the channels follow its answer again.
+  const take = (c: ColorInput) => {
+    asked.current = null;
+    setColor(c);
+  };
   const clipped = result?.platforms.filter((r) => r.clipped) ?? [];
   return (
     <div class="picker" role="group" aria-labelledby={`${id}-title`}>
@@ -160,7 +184,7 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
               </span>
               <label class="picker__system">
                 From the system picker (sRGB){" "}
-                <input type="color" onChange={(e) => setColor(e.currentTarget.value)} />
+                <input type="color" onChange={(e) => take(e.currentTarget.value)} />
               </label>
             </div>
           </div>
