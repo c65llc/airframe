@@ -11,7 +11,9 @@ by hand.
 |-------|--------------|
 | [`release-drafter.yml`](../.github/workflows/release-drafter.yml) + [config](../.github/release-drafter.yml) | On every push to `main`, keeps one **draft** release named after the next version (`vX.Y.Z`) with notes from the merged PRs, grouped by their Conventional Commit type. On PRs it labels them from their title. |
 | [`.goreleaser.yaml`](../.goreleaser.yaml) | GoReleaser v2.20.3: builds `cmd/airframe` for darwin, linux and windows on amd64 and arm64 (`CGO_ENABLED=0`, version injected into `internal/version.Version`), archives them as `airframe_<version>_<os>_<arch>.tar.gz` (`.zip` on windows) and writes `checksums.txt` (SHA-256). Its own changelog is off. |
-| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `release` (holds `contents: write`, runs no tests) runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives and `checksums.txt`, and publishes it; then it moves the floating tags. |
+| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `release` (holds `contents: write`, runs no tests) runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives and `checksums.txt`, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
+| [`site.yml`](../.github/workflows/site.yml) | Builds the website (`website/`) and checks it against the binary and the repository: `ci.yml`'s `site` job, when a change touches what the site is built from. `make site` runs the same locally. |
+| [`publish.yml`](../.github/workflows/publish.yml) | Builds the website for a release and moves the `live` branch, which Cloudflare Pages serves. See [Publishing the website](#publishing-the-website). |
 | [`action.yml`](../action.yml) | The GitHub Action. It downloads a release's archive and `checksums.txt`, verifies the SHA-256 and only then runs the binary. |
 | [`action-test.yml`](../.github/workflows/action-test.yml) | On every PR, on Linux, macOS and Windows. See [What the action test covers](#what-the-action-test-covers). |
 | [`action-release-test.yml`](../.github/workflows/action-release-test.yml) | Runs the action (`uses: ./`) end to end against a real published release on Linux, macOS and Windows: download, checksum, `lint`, `build --check`, `fmt --check` and the `path` output. On PRs that touch the action, and by hand after every release. |
@@ -114,6 +116,133 @@ The composite Action's download is unauthenticated (`curl` against
 its releases are public. If the repository were ever made private again, a
 workflow in another repository using `uses: c65llc/airframe@v0` would get a 404
 on the archive until the action passes a token.
+
+## Publishing the website
+
+<https://airframe.c65llc.com/> is served by the Cloudflare **Pages** project
+`airframe`, which is connected to this repository. Its production branch is
+**`live`**, with **no build command** and the **output directory `/`**, so
+Cloudflare serves exactly what `live` holds and builds nothing. It cannot
+build the site: the build needs the Go binary and the PWA. GitHub Actions
+builds it and pushes it to `live`, and holds no Cloudflare token.
+
+`live` holds **one orphan commit** whose tree is the built site
+(`website/dist`) at its root, `_headers` and `404.html` included, plus a
+`README.md` saying the branch is generated.
+[`website/scripts/live-tree.sh`](../website/scripts/live-tree.sh) assembles
+it, and refuses a site without `index.html`, `404.html`, `_headers` (with its
+CSP rendered), the PWA or the rule index, and any `.git*` path, symlink or
+`website/` path. Each commit records its version in an `Airframe-Version:`
+trailer. Nobody pushes to `live` by hand.
+
+**A green Publish site (or Release) run means `live` moved, not that the site
+deployed.** The deploy's status is in Cloudflare: Workers & Pages →
+`airframe` → Deployments.
+
+[`publish.yml`](../.github/workflows/publish.yml) has four jobs:
+
+1. `resolve` (read-only) decides whether to publish, which commit to build
+   and which version the site shows. It skips, with a notice, a
+   pre-release, a release that is not the newest stable one (a `v0.11.5`
+   patch after `v0.12.0` does not take the site back), a dispatch from a
+   branch other than `main`, and anything before the first stable release.
+2. `build` is [`site.yml`](../.github/workflows/site.yml), the same build
+   and checks as CI (site-check, links, the CSP and live-tree tests,
+   Playwright and axe). Only when every check passed does it assemble the
+   live tree and upload it as an artifact.
+3. `dry-run` (read-only) checks that tree as `publish` would and lists it,
+   file by file, without pushing. It runs on a pull request that changes
+   `publish.yml`, `site.yml` or `live-tree.sh`, and on a dispatch with
+   **dry_run** ticked.
+4. `publish`, the only job with `contents: write`, checks out nothing and
+   runs no project code. It checks the tree again, then replaces `live`
+   with one orphan commit holding exactly that tree, pushed with the
+   built-in `GITHUB_TOKEN` and `--force-with-lease` against the head it
+   read. It pushes nothing if the tree is unchanged, refuses to publish a
+   version that is no longer the newest stable tag or to replace a `live`
+   that records a newer one, and runs one at a time (`publish-live`).
+
+What moves `live`, and nothing else does:
+
+| Event | Builds | Version the site shows |
+|-------|--------|------------------------|
+| A stable release (`release.yml`'s `site` job calls `publish.yml`; `release: published` covers a release published any other way) | the tagged commit | the release tag |
+| **Publish site** dispatched from `main`, `tag` empty | `main` | the newest stable release tag |
+| **Publish site** dispatched from `main`, `tag` set | that release's commit | that tag |
+
+`release.yml` calls `publish.yml` directly because GoReleaser publishes the
+release with the `GITHUB_TOKEN`, and an event the `GITHUB_TOKEN` raises
+starts no workflow.
+
+### Publishing by hand
+
+Actions → **Publish site** → **Run workflow**, on `main`. Leave `tag` empty
+to publish `main`, or give the newest stable tag to republish that release's
+site, for example after a failed run. Tick **dry_run** to build and list the
+tree without pushing it. Locally, `make site` builds and checks the site and
+lists the tree `live` would hold.
+
+To take the site back to an earlier build, roll back in Cloudflare (Workers &
+Pages → `airframe` → Deployments → an earlier production deployment →
+Rollback), then fix forward with a release. `live` keeps no history to revert
+to, and a dispatch of an older tag is refused by design.
+
+### The one-time switch
+
+Until this switch, the Pages project serves `main`'s buildless `site/`
+directory, and `site/` must stay on `main` untouched. The switch, in the
+Cloudflare dashboard, by a human:
+
+1. Publish `live` first: merge the website, then cut the next release (or,
+   after a release exists, run **Publish site** from `main`), and check that `live` exists
+   (`git ls-remote origin refs/heads/live`) and its root holds `index.html`,
+   `404.html` and `_headers`. No ruleset or branch protection may cover
+   `live`, or the bot's forced push is refused.
+2. Workers & Pages → `airframe` → **Settings → Build** (Builds &
+   deployments) → **Branch control**: set the **production branch** to
+   **`live`**. Set **Preview branches** to **None**: `main` and pull
+   request branches are not deployable trees.
+   Leave **Enable automatic production branch deployments** on: it is what
+   deploys each new `live` commit.
+3. In the same settings, **Build configuration**: **Framework preset**
+   None, **Build command** empty (none), **Build output directory** `/`
+   (or leave it empty). **Root directory** stays `/`.
+4. After switching, re-run **Publish site** from `main` and wait for its
+   `live` commit to go live as production. Pushes to `live` made before the
+   switch were built by Cloudflare as preview deployments under the old
+   configuration; those builds may fail, which is harmless. If the run
+   reports that `live` already holds this build (an unchanged tree pushes
+   nothing, so nothing deploys), instead use Deployments → **Retry
+   deployment** on the newest `live` deployment.
+5. Check the site (below). Removing `site/index.html` from `main` is a
+   follow-up once the switch is made; `site/assets` stays, as the brand's
+   source.
+
+Note the project's current settings before step 2. If anything goes wrong,
+put them back (production branch `main`, and the build output or root
+directory that serves `site/`): `main` still holds the old landing page.
+
+### After a release: check the site
+
+```bash
+site=https://airframe.c65llc.com
+for p in / /start/ /app/ /schema/v1/config.json /rules/ /rules/contrast-below/ /rules/emit-unsupported/; do
+  printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$site$p")" "$p"
+done
+curl -s -o /dev/null -w '%{http_code}\n' "$site/no-such-page/"   # 404
+curl -sI "$site/" | grep -i '^content-security-policy'
+curl -sI "$site/app/" | grep -i '^content-security-policy'
+curl -sI "$site/app/core/airframe.wasm" | grep -i '^content-type'
+```
+
+- Every page answers `200`, a missing one `404`, and the landing page shows
+  the new version.
+- `/` has a `Content-Security-Policy` with hashes in `script-src` and no
+  `'unsafe-inline'` there; `/app/` has the site's policy and the `/app/*`
+  one (joined into one header, or two), the latter with `worker-src 'self'`.
+- `/app/core/airframe.wasm` is served as `application/wasm`.
+- `/schema/v1/*.json` are byte for byte what `airframe schema <name>`
+  prints.
 
 ## Local dry run
 

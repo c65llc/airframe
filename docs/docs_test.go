@@ -134,8 +134,9 @@ func TestRuleUnknown(t *testing.T) {
 // the consumer rules as built since v0.6.0 and components and retired
 // treatments as built since v0.7.0, find, usages and diff as built
 // since v0.8.0, rename, retire and specimen as built since v0.9.0, skills
-// and MCP as built since v0.10.0, the web app as new in v0.11.0, and
-// plans no emitter and no reference command, only VS Code, Tauri and the site.
+// and MCP as built since v0.10.0, the web app as new in v0.11.0, links
+// its Docs to the website, and plans no emitter and no reference command,
+// only VS Code and Tauri (the website is built).
 func TestReadmeMatchesRelease(t *testing.T) {
 	b, err := os.ReadFile("../README.md")
 	require.NoError(t, err)
@@ -143,14 +144,14 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.11.0",
-		"**Planned (not in v0.11.0)**",
+		"uses: c65llc/airframe@v0", "version: v0.11.1",
+		"**Planned (not in v0.11.1)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.11.0)**")
+	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.11.1)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.11.0)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not in v0.11.1)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
@@ -214,13 +215,26 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, word := range []string{"skills", "MCP"} {
 		assert.NotContains(t, planned, word, "skills and MCP are built, not planned")
 	}
-	// The web app is new in v0.11.0, with its guide; it is not
-	// hosted yet, and the editor, desktop and hosted surfaces stay planned.
+	// The web app is new in v0.11.0, with its guide, and the website
+	// hosts it at /app/; the editor and desktop surfaces stay planned, and
+	// the website is built, not planned.
 	assert.Contains(t, built, "**Runs in the browser** (new in v0.11.0)")
 	assert.Contains(t, built, "(docs/guides/app.md)")
-	assert.Contains(t, built, "not hosted yet")
+	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
+	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
-	for _, want := range []string{"VS Code", "Tauri", "airframe.c65llc.com"} {
-		assert.Contains(t, planned, want, "the other surfaces and the hosted site stay planned")
+	for _, want := range []string{"VS Code", "Tauri"} {
+		assert.Contains(t, planned, want, "the editor and desktop surfaces stay planned")
 	}
+	for _, word := range []string{"airframe.c65llc.com", "website"} {
+		assert.NotContains(t, planned, word, "the website is built, not planned")
+	}
+	// The Docs section links the website's pages, one per kind of doc.
+	_, docs, ok := strings.Cut(readme, "\n## Docs\n")
+	require.True(t, ok, "the README has a Docs section")
+	docs, _, _ = strings.Cut(docs, "\n## ")
+	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "rules/", "spec/", "schemas/", "app/"} {
+		assert.Contains(t, docs, "](https://airframe.c65llc.com/"+page+")", "the Docs section links the site's %s", page)
+	}
+	assert.NotContains(t, docs, "](docs/guides/", "the Docs section links the site, not the Markdown")
 }
