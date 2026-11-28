@@ -202,12 +202,18 @@ Cloudflare dashboard, by a human:
    deployments) → **Branch control**: set the **production branch** to
    **`live`**. Set **Preview branches** to **None**: `main` and pull
    request branches are not deployable trees.
+   Leave **Enable automatic production branch deployments** on: it is what
+   deploys each new `live` commit.
 3. In the same settings, **Build configuration**: **Framework preset**
-   None, **Build command** empty (none), **Build output directory** `/`.
-   **Root directory** stays `/`.
-4. Deployments → **Retry deployment** on the newest `live` deployment (or
-   run **Publish site** again with a changed tree), and wait for it to go
-   live as production.
+   None, **Build command** empty (none), **Build output directory** `/`
+   (or leave it empty). **Root directory** stays `/`.
+4. After switching, re-run **Publish site** from `main` and wait for its
+   `live` commit to go live as production. Pushes to `live` made before the
+   switch were built by Cloudflare as preview deployments under the old
+   configuration; those builds may fail, which is harmless. If the run
+   reports that `live` already holds this build (an unchanged tree pushes
+   nothing, so nothing deploys), instead use Deployments → **Retry
+   deployment** on the newest `live` deployment.
 5. Check the site (below). Removing `site/index.html` from `main` is a
    follow-up once the switch is made; `site/assets` stays, as the brand's
    source.

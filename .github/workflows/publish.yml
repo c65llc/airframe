@@ -126,6 +126,10 @@ jobs:
           newest=$(git tag -l 'v*.*.*' | grep -E "$stable" | sort -V | tail -n 1 || true)
           dry_run=false
           if [ "$EVENT" = pull_request ] || [ "$INPUT_DRY_RUN" = true ]; then dry_run=true; fi
+          # A dispatch publishes only from main, with or without a tag. (A
+          # release's call from release.yml arrives as the caller's event,
+          # push, so it is not affected.)
+          if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ] && [ "$dry_run" != true ]; then skip "only main is published ($REF is not)"; fi
           if [ "$dry_run" = true ] && [ -z "$INPUT_TAG" ]; then
             # Build what triggered the run, as the newest release (or dev);
             # nothing is pushed, so any branch may dry-run.
