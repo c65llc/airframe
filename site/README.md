@@ -1,12 +1,11 @@
-# Airframe marketing site
+# Airframe brand
 
-This is a buildless landing page. Serve this directory with any static host, or run this from the repository root for local review:
+The source of Airframe's brand. The website (`website/`, served at <https://airframe.c65llc.com/>) and the web app (`web/app`) both build from it:
 
-```sh
-python3 -m http.server --bind 127.0.0.1 --directory site 8000
-```
+- `assets/`: the logos, icons and self-hosted fonts below. `website/scripts/sync-content.sh` copies them into the site, and `web/app` bundles the fonts and renders its icons from the mark.
+- `style.css`: the brand palette. `web/app/src/tokens.css` repeats it, and `web/app/test/unit/tokens.test.ts` keeps the two equal.
 
-Open [the local preview](http://127.0.0.1:8000/). The copy button uses the browser clipboard on HTTPS or loopback. The page and command examples also work as static HTML.
+The landing page that used to live here (a buildless `index.html`) is now `website/src/pages/index.astro`.
 
 ## Brand assets
 

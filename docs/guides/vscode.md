@@ -119,7 +119,7 @@ declaration in its token file.
 | --- | --- | --- |
 | Airframe: Show Token Usages | `airframe.usages` | Lists every read of a token on every platform, as `airframe usages` does; choose one to open it. It asks about the reference under the cursor, or asks you to choose a token. |
 | Airframe: Show Token | `airframe.showToken` | Opens the token as `airframe show <token> --json` prints it, in a read-only document. |
-| Airframe: Open the Airframe App | `airframe.openApp` | Opens the web app's guide in your browser: the app itself is not hosted for the extension to open yet. |
+| Airframe: Open the Airframe App | `airframe.openApp` | Opens the web app, <https://airframe.c65llc.com/app/>, in your browser. |
 
 ## Settings
 

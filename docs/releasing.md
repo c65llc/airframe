@@ -215,13 +215,12 @@ Cloudflare dashboard, by a human:
    reports that `live` already holds this build (an unchanged tree pushes
    nothing, so nothing deploys), instead use Deployments → **Retry
    deployment** on the newest `live` deployment.
-5. Check the site (below). Removing `site/index.html` from `main` is a
-   follow-up once the switch is made; `site/assets` stays, as the brand's
-   source.
+5. Check the site (below).
 
 Note the project's current settings before step 2. If anything goes wrong,
-put them back (production branch `main`, and the build output or root
-directory that serves `site/`): `main` still holds the old landing page.
+put them back (production branch `main`). `main` no longer holds a
+servable site, so the rollback serves nothing useful: fix forward by
+re-running **Publish site** instead.
 
 ### After a release: check the site
 
