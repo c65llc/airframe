@@ -31,6 +31,10 @@ import type {
   UsageAlias,
   UsageRef,
   Usages,
+  EmitName,
+  ValuesAxis,
+  ValuesResult,
+  ValuesToken,
 } from "../src/types.ts";
 
 /** fields lists T's keys; `true` marks a field Go always sends, `false` one it may omit (omitempty). */
@@ -142,6 +146,33 @@ export const DIFF_RENAME: Fields<DiffRename> = { from: true, to: true };
 export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
 
 export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
+
+export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
+
+export const VALUES_AXIS: Fields<ValuesAxis> = {
+  name: true,
+  values: true,
+  base: false,
+  binding: true,
+  group: false,
+  fanOut: false,
+};
+
+export const VALUES_TOKEN: Fields<ValuesToken> = {
+  name: true,
+  path: true,
+  tier: true,
+  component: true,
+  type: true,
+  description: true,
+  retired: true,
+  varies: true,
+  values: true,
+  names: true,
+  readable: false,
+};
+
+export const EMIT_NAME: Fields<EmitName> = { platform: true, format: true, key: true, name: true };
 
 export const EDIT: Fields<EditResult> = { files: true, generated: true, lint: true, refused: false };
 

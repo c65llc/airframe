@@ -286,6 +286,68 @@ export interface ScopeResult {
   outputs: string[];
 }
 
+/** A mode context: one value per axis it names; an axis left out is at its base. */
+export type Context = Record<string, string>;
+
+/** One configured axis, as values reports it. */
+export interface ValuesAxis {
+  name: string;
+  values: string[];
+  /** The value $value is; the config defaults it to the first value. */
+  base?: string;
+  /** "runtime" or "build". */
+  binding: string;
+  /** "accent" for an accent axis. */
+  group?: string;
+  /** A platform fans its outputs out over this axis. */
+  fanOut?: boolean;
+}
+
+/** One name an emitter writes for a token; key is "" for its base name, else the variant (density=compact, layer1 …). */
+export interface EmitName {
+  platform: string;
+  format: string;
+  key: string;
+  name: string;
+}
+
+/** One token as values reports it: its value in each requested context, in order. */
+export interface ValuesToken {
+  name: string;
+  /** The DTCG path. */
+  path: string[];
+  tier: string;
+  component: string;
+  type: string;
+  description: string;
+  retired: boolean;
+  /** The axes a mode key it can reach names, in config order. */
+  varies: string[];
+  values: DiffValue[];
+  names: EmitName[];
+  /** Whether values' file may read it, as canRead says; set only when a file was given. */
+  readable?: CanReadResult;
+}
+
+/**
+ * values: every token resolved in each requested context, with the axes,
+ * the specimen sheet sets (the variant specimen takes; "" when the project
+ * does not fan out) and, for a file, whether it may read each token.
+ */
+export interface ValuesResult {
+  axes: ValuesAxis[];
+  sheets: string[];
+  tokens: ValuesToken[];
+}
+
+/** values' options. */
+export interface ValuesOptions {
+  /** The contexts to resolve each token in. */
+  contexts?: Context[];
+  /** A consumer file, from the project root: say whether it may read each token. */
+  file?: string;
+}
+
 /** find's options, as airframe_find takes them. */
 export interface FindOptions {
   /** A consumer file, from the project root: keep only the tokens it may read. */

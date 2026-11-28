@@ -16,7 +16,9 @@
 //
 // The values are the documents the CLI prints with --json and the MCP
 // server returns, built by the same code (internal/report, internal/mcp,
-// lint, find, tokendiff, specimen). The bridge never writes: tokenSet and
+// lint, find, tokendiff, specimen). values has no CLI command: it is show
+// and canRead for every token at once, in the contexts asked for, which the
+// app's token table needs in one call. The bridge never writes: tokenSet and
 // componentSet return the files an edit would write, for the app to write.
 package wasmbridge
 
@@ -42,7 +44,7 @@ import (
 )
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -207,6 +209,28 @@ var funcs = map[string]func(arg []byte) (any, error){
 		})
 	},
 	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
+	"values": func(arg []byte) (any, error) {
+		var a struct {
+			Files    Files            `json:"files"`
+			Contexts []config.Context `json:"contexts"`
+			File     *string          `json:"file"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		if a.File != nil {
+			file, err := mcp.ProjectFile("file", *a.File)
+			if err != nil {
+				return nil, err
+			}
+			a.File = &file
+		}
+		p, _, err := a.Files.load()
+		if err != nil {
+			return nil, err
+		}
+		return report.Values(p, a.Contexts, a.File)
+	},
 	"componentSet": func(arg []byte) (any, error) {
 		var a struct {
 			Files Files `json:"files"`

@@ -68,7 +68,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -239,6 +239,46 @@ func TestMatrix(t *testing.T) {
 	// No invariants: an empty matrix, not null.
 	value := mustCall(t, "matrix", map[string]any{"files": consumers(t)}, nil)
 	assert.JSONEq(t, `[]`, string(value))
+}
+
+func TestValues(t *testing.T) {
+	var r struct {
+		Axes []struct {
+			Name string `json:"name"`
+		} `json:"axes"`
+		Sheets []string `json:"sheets"`
+		Tokens []struct {
+			Name     string `json:"name"`
+			Varies   []string
+			Values   []struct{ Value, Hex, Error string }
+			Readable *struct {
+				Allowed bool
+				Why     string
+			}
+		} `json:"tokens"`
+	}
+	contexts := []map[string]string{{"appearance": "light"}, {"appearance": "dark"}}
+	mustCall(t, "values", map[string]any{"files": consumers(t), "contexts": contexts, "file": "web/src/page.tsx"}, &r)
+	require.Len(t, r.Axes, 2)
+	assert.Equal(t, []string{""}, r.Sheets)
+	require.NotEmpty(t, r.Tokens)
+	for _, tok := range r.Tokens {
+		require.Len(t, tok.Values, 2, tok.Name)
+		require.NotNil(t, tok.Readable, tok.Name)
+	}
+
+	// No file: no readable; no contexts: no values.
+	r.Tokens = nil
+	mustCall(t, "values", map[string]any{"files": consumers(t)}, &r)
+	assert.Nil(t, r.Tokens[0].Readable)
+	assert.Empty(t, r.Tokens[0].Values)
+
+	ok, _, msg := call(t, "values", map[string]any{"files": consumers(t), "contexts": []map[string]string{{"appearance": "sepia"}}})
+	assert.False(t, ok)
+	assert.Equal(t, `values: unknown value "sepia" for axis appearance`, msg)
+	ok, _, msg = call(t, "values", map[string]any{"files": consumers(t), "file": "/abs.tsx"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "is absolute")
 }
 
 func TestComponents(t *testing.T) {

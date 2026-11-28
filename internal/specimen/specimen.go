@@ -132,6 +132,18 @@ func Render(p *project.Project) (map[string][]byte, error) {
 	return out, nil
 }
 
+// Sets names the sheet sets Render draws: each fan-out value (axis-value
+// when two axes share it), the variant airframe_specimen takes, or [""]
+// for a project that does not fan out.
+func Sets(p *project.Project) []string {
+	cs := contexts(p)
+	out := make([]string, len(cs))
+	for i, c := range cs {
+		out[i] = c.value
+	}
+	return out
+}
+
 // contexts lists the sheet sets: one per fan-out value of every axis a
 // fanning-out platform uses, or one when no platform fans out. A value two
 // axes share is named axis-value so the files do not collide.

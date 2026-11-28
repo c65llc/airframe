@@ -25,6 +25,8 @@ import type {
   Shown,
   TokenSetArgs,
   Usages,
+  ValuesOptions,
+  ValuesResult,
 } from "./types.ts";
 
 /**
@@ -61,6 +63,8 @@ export interface AirframeCore {
   componentSet(files: Files, args: ComponentSetArgs): Promise<EditResult>;
   /** Which of a folder's files the project reaches (ScopeResult). */
   scope(files: Files): Promise<ScopeResult>;
+  /** Every token resolved in each of opts.contexts, as show resolves it, with canRead for opts.file (ValuesResult). */
+  values(files: Files, opts?: ValuesOptions): Promise<ValuesResult>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -227,6 +231,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     tokenSet: (files, args) => call("tokenSet", { files, ...args }),
     componentSet: (files, args) => call("componentSet", { files, ...args }),
     scope: (files) => call("scope", { files }),
+    values: (files, opts = {}) => call("values", { files, ...opts }),
     close: () => stop(new Error("airframe core closed")),
   };
 }

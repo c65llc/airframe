@@ -162,6 +162,10 @@ func hasErrors(ds []diag.Diagnostic) bool {
 // slash path from the project root. The server has no working directory,
 // so a path is always from the root; one that is absolute, has a drive
 // letter or a backslash, or climbs out with .. is refused, never resolved.
+// ProjectFile checks file as a path from the project root, as every tool
+// that takes a file does, and returns it cleaned; arg names the argument.
+func ProjectFile(arg, file string) (string, error) { return projectFile(arg, file) }
+
 func projectFile(arg, file string) (string, error) {
 	const want = "give a path from the project root, such as web/src/App.tsx"
 	switch {

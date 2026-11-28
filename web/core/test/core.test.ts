@@ -44,6 +44,10 @@ import {
   USAGE_ALIAS,
   USAGE_REF,
   USAGES,
+  EMIT_NAME,
+  VALUES,
+  VALUES_AXIS,
+  VALUES_TOKEN,
 } from "./keys.ts";
 import { dist, nodeTransport } from "./node-transport.ts";
 
@@ -307,6 +311,25 @@ describe("airframe.wasm", () => {
     expect(res.files["design-system/components/button.yaml"]).toContain("noun: Button");
     const made = await core.componentSet(files, { id: "chip", set: { noun: "Chip" }, create: true });
     expect(made.files["design-system/components/chip.yaml"]).toBe("id: chip\nnoun: Chip\n");
+  });
+
+  it("values resolves every token as show does, and says what a file may read", async () => {
+    const res = await core.values(files, { contexts: [{ appearance: "light" }, { appearance: "dark" }], file: "web/src/page.tsx" });
+    expect(keysMatch(res, VALUES)).toEqual(none);
+    for (const a of res.axes) expect(keysMatch(a, VALUES_AXIS)).toEqual(none);
+    expect(res.sheets).toEqual([""]);
+    const surface = res.tokens.find((t) => t.name === "surface");
+    if (!surface) throw new Error("no surface");
+    expect(keysMatch(surface, VALUES_TOKEN)).toEqual(none);
+    for (const n of surface.names) expect(keysMatch(n, EMIT_NAME)).toEqual(none);
+    expect(surface.varies).toEqual(["appearance"]);
+    // The dark value is show's resolved value for appearance:dark.
+    const shown = json(consumersDir, "show", "--json", "surface") as ShownToken;
+    const dark = shown.values.find((v) => v.key === "appearance:dark");
+    expect(at(surface.values, 1).value).toBe(dark?.resolved);
+    expect(at(surface.values, 1).hex).toMatch(/^#[0-9a-f]{6}$/);
+    // readable is canRead's.
+    expect(surface.readable).toEqual(await core.canRead(files, "web/src/page.tsx", "surface"));
   });
 
   it("scope names what the project reaches, more as more is read", async () => {

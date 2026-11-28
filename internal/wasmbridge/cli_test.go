@@ -84,6 +84,73 @@ func TestBridgeMatchesCLI(t *testing.T) {
 		assert.JSONEq(t, runCLI(t, dir, "show", "--json", "--component", "button"), withoutKeys(t, got, "recordVersion"))
 	})
 
+	t.Run("values", func(t *testing.T) {
+		// Each of show --json's values, by mode key, is values' for the
+		// context that key names: the same resolution, the same spelling.
+		var all struct {
+			Tokens []struct {
+				Name string `json:"name"`
+			} `json:"tokens"`
+		}
+		mustCall(t, "values", map[string]any{"files": files}, &all)
+		require.NotEmpty(t, all.Tokens)
+		checked := 0
+		for _, tok := range all.Tokens {
+			var shown struct {
+				Values []struct{ Key, Resolved string }
+			}
+			require.NoError(t, json.Unmarshal([]byte(runCLI(t, dir, "show", "--json", tok.Name)), &shown))
+			var contexts []map[string]string
+			for _, v := range shown.Values {
+				ctx := map[string]string{}
+				if v.Key != "default" {
+					for _, pair := range strings.Split(v.Key, "+") {
+						axis, val, _ := strings.Cut(pair, ":")
+						ctx[axis] = val
+					}
+				}
+				contexts = append(contexts, ctx)
+			}
+			var got struct {
+				Tokens []struct {
+					Name   string
+					Values []struct{ Value string }
+				}
+			}
+			mustCall(t, "values", map[string]any{"files": files, "contexts": contexts}, &got)
+			for _, g := range got.Tokens {
+				if g.Name != tok.Name {
+					continue
+				}
+				for i, v := range shown.Values {
+					assert.Equal(t, v.Resolved, g.Values[i].Value, "%s %s", tok.Name, v.Key)
+					checked++
+				}
+			}
+		}
+		assert.Greater(t, checked, len(all.Tokens), "some tokens have mode keys")
+
+		// readable is canRead's answer for each token.
+		var r struct {
+			Tokens []struct {
+				Name     string
+				Readable struct {
+					Allowed bool
+					Why     string
+				}
+			}
+		}
+		mustCall(t, "values", map[string]any{"files": files, "file": "web/src/page.tsx"}, &r)
+		for _, tok := range r.Tokens {
+			var cr struct {
+				Allowed bool
+				Why     string
+			}
+			mustCall(t, "canRead", map[string]any{"files": files, "file": "web/src/page.tsx", "token": tok.Name}, &cr)
+			assert.Equal(t, cr, tok.Readable, tok.Name)
+		}
+	})
+
 	t.Run("components", func(t *testing.T) {
 		var got []json.RawMessage
 		mustCall(t, "components", map[string]any{"files": files}, &got)

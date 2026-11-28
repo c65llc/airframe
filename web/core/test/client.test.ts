@@ -87,6 +87,8 @@ describe("createClient", () => {
     void core.componentSet(files, { id: "button", set: { noun: "Button" } });
     void core.componentSet(files, { id: "chip", set: { noun: "Chip" }, create: true });
     void core.scope(files);
+    void core.values(files);
+    void core.values(files, { contexts: [{ appearance: "dark" }], file: "web/a.css" });
     expect(calls(at(spawned, 0)).map(({ fn, arg }) => ({ fn, arg }))).toEqual([
       { fn: "lint", arg: { files, strict: false } },
       { fn: "format", arg: { files } },
@@ -108,6 +110,8 @@ describe("createClient", () => {
       { fn: "componentSet", arg: { files, id: "button", set: { noun: "Button" } } },
       { fn: "componentSet", arg: { files, id: "chip", set: { noun: "Chip" }, create: true } },
       { fn: "scope", arg: { files } },
+      { fn: "values", arg: { files } },
+      { fn: "values", arg: { files, contexts: [{ appearance: "dark" }], file: "web/a.css" } },
     ]);
   });
 
