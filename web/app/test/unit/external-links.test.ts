@@ -33,9 +33,9 @@ describe("external links", () => {
     const el = host();
     act(() => render(h("div", null, h(Footer, null), h("ul", null, h(Finding, { d: finding }))), el));
     expect(external(el)).toEqual([
-      "https://airframe.c65llc.com/guides/app/",
+      "https://airframe.uijig.com/guides/app/",
       "https://github.com/c65llc/airframe",
-      "https://airframe.c65llc.com/rules/contrast-below/",
+      "https://airframe.uijig.com/rules/contrast-below/",
     ]);
   });
 
@@ -44,8 +44,8 @@ describe("external links", () => {
     const el = host();
     act(() => render(h("div", null, h(Footer, null), h("ul", null, h(Finding, { d: finding }))), el));
     expect(external(el)).toEqual([]);
-    expect(el.textContent).toContain("https://airframe.c65llc.com/guides/app/");
+    expect(el.textContent).toContain("https://airframe.uijig.com/guides/app/");
     expect(el.textContent).toContain("https://github.com/c65llc/airframe");
-    expect(el.textContent).toContain("https://airframe.c65llc.com/rules/contrast-below/");
+    expect(el.textContent).toContain("https://airframe.uijig.com/rules/contrast-below/");
   });
 });

@@ -61,7 +61,7 @@ n="$(find "$dist" -type l | wc -l | tr -d ' ')"
 mkdir -p "$out"
 cp -R "$dist"/. "$out"/
 {
-	echo "# live: the built airframe.c65llc.com"
+	echo "# live: the built airframe.uijig.com"
 	echo
 	echo "This branch is generated. Do not edit it or push to it."
 	echo

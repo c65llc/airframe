@@ -1,7 +1,7 @@
 # explain <rule> prints its docs page and needs no project.
 exec airframe explain tier-violation
 stdout '^# tier-violation$'
-stdout 'https://airframe.c65llc.com/rules/tier-violation/'
+stdout 'https://airframe.uijig.com/rules/tier-violation/'
 ! stdout '^since:'
 
 # A retired ID keeps its page, which says it is retired; rules no longer

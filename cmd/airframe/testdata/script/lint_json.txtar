@@ -12,7 +12,7 @@ exits 1 airframe lint --json
 stdout '"rule": "not-formatted"'
 stdout '"severity": "error"'
 stdout '"file": "design-system/tokens/extra.tokens.json"'
-stdout '"docs": "https://airframe.c65llc.com/rules/not-formatted/"'
+stdout '"docs": "https://airframe.uijig.com/rules/not-formatted/"'
 
 # --json and --format disagree: a usage error.
 exits 2 airframe lint --json --format github

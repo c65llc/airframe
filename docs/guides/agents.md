@@ -563,7 +563,7 @@ the button's fill, which lint reports:
       "line": 7,
       "col": 19,
       "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-      "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+      "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
     }
   ],
   "warnings": []
@@ -621,7 +621,7 @@ first rule at the line holding only `…`, lists every rule:
       "kind": "check",
       "default": "error",
       "summary": "A token's hue moves more than 1° between appearances, which same-hue-across-appearances forbids.",
-      "docs": "https://airframe.c65llc.com/rules/accent-flip/"
+      "docs": "https://airframe.uijig.com/rules/accent-flip/"
     },
 …
   ]
@@ -695,7 +695,7 @@ muted text, from the version `airframe_show` gave it:
         "line": 7,
         "col": 19,
         "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-        "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+        "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
       }
     ],
     "warnings": []
@@ -737,7 +737,7 @@ what it can and reports the rest. The write:
         "line": 7,
         "col": 19,
         "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-        "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+        "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
       }
     ],
     "warnings": []
@@ -973,8 +973,8 @@ Then it writes one line per tool call. The edits above logged:
 
 <!-- mcp: audit -->
 ```text
-airframe mcp: session=5f0c2a1e client="claude-code 2.1" tool=airframe_token_set class=write preview=true outcome=ok ms=4 bytes=1357
-airframe mcp: session=5f0c2a1e client="claude-code 2.1" tool=airframe_token_set class=write preview=false outcome=ok ms=6 bytes=922 written=design-system/tokens/semantic.tokens.json,web/src/generated/tokens.css
+airframe mcp: session=5f0c2a1e client="claude-code 2.1" tool=airframe_token_set class=write preview=true outcome=ok ms=4 bytes=1356
+airframe mcp: session=5f0c2a1e client="claude-code 2.1" tool=airframe_token_set class=write preview=false outcome=ok ms=6 bytes=921 written=design-system/tokens/semantic.tokens.json,web/src/generated/tokens.css
 airframe mcp: session=5f0c2a1e client="claude-code 2.1" tool=airframe_token_set class=write preview=false outcome=error ms=1 bytes=271 error="conflict: token ink-muted changed since you read it (baseVersion \"sha256:26a207b86aa3be80a2eb7b162a06328d284e1224bbd57326eb6d6dcc820e2f36\", now sha256:752b892aee7cf5bcfdce93b6ac0cee9fc7c185c242493efe7d424fceed9c9e61); read it again and redo your edit on what is there now"
 ```
 

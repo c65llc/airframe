@@ -223,7 +223,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	// hosts it at /app/, which is built, not planned.
 	assert.Contains(t, built, "**Runs in the browser** (new in v0.11.0)")
 	assert.Contains(t, built, "(docs/guides/app.md)")
-	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
+	assert.Contains(t, built, "`https://airframe.uijig.com/app/`")
 	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
 	// The VS Code extension is built since v0.12.0, with its guide; the
@@ -237,7 +237,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, word := range []string{"Tauri", "desktop"} {
 		assert.NotContains(t, planned, word, "the desktop app is built, not planned")
 	}
-	for _, word := range []string{"airframe.c65llc.com", "website"} {
+	for _, word := range []string{"airframe.uijig.com", "website"} {
 		assert.NotContains(t, planned, word, "the website is built, not planned")
 	}
 	// The Docs section links the website's pages, one per kind of doc.
@@ -245,7 +245,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	require.True(t, ok, "the README has a Docs section")
 	docs, _, _ = strings.Cut(docs, "\n## ")
 	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "guides/vscode/", "guides/desktop/", "rules/", "spec/", "schemas/", "app/"} {
-		assert.Contains(t, docs, "](https://airframe.c65llc.com/"+page+")", "the Docs section links the site's %s", page)
+		assert.Contains(t, docs, "](https://airframe.uijig.com/"+page+")", "the Docs section links the site's %s", page)
 	}
 	assert.NotContains(t, docs, "](docs/guides/", "the Docs section links the site, not the Markdown")
 }

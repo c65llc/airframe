@@ -11,7 +11,7 @@
 //      schema with an $id must name its own URL (none has one today, and
 //      the check says so);
 //   2. every rule `airframe rules --json` lists has its docs URL
-//      (diag.DocsURL) at https://airframe.c65llc.com/rules/<id>/, and a page
+//      (diag.DocsURL) at https://airframe.uijig.com/rules/<id>/, and a page
 //      there titled <id> showing its default severity; the /rules/<id>/
 //      pages are exactly docs/rules/*.md, so the import findings and the
 //      retired IDs keep theirs; a retired page is marked retired and is no
@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { splitFrontMatter } from './prepare-docs.mjs';
 import { siteVersion } from './version.mjs';
 
-const SITE = 'https://airframe.c65llc.com';
+const SITE = 'https://airframe.uijig.com';
 const websiteDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(websiteDir, '..');
 

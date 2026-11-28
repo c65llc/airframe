@@ -56,7 +56,7 @@ describe("diagnostics as you type", () => {
     assert.equal(d.range.start.line, 1);
     assert.equal(doc.getText(d.range).startsWith("--inky"), true, doc.getText(d.range));
     assert.ok(typeof d.code === "object");
-    assert.equal(d.code.target.toString(), "https://airframe.c65llc.com/rules/reference-undeclared/");
+    assert.equal(d.code.target.toString(), "https://airframe.uijig.com/rules/reference-undeclared/");
     assert.equal(readFileSync(css.fsPath, "utf8"), disk, "the disk is untouched");
 
     await vscode.commands.executeCommand("workbench.action.files.revert");

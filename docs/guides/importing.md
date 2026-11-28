@@ -96,7 +96,7 @@ error, and 2 for a usage or I/O error.
 ## 3. Fix what it reports
 
 Each finding names the file and line. Every ID has a page at
-`https://airframe.c65llc.com/rules/<id>/`, and `airframe explain <id>`
+`https://airframe.uijig.com/rules/<id>/`, and `airframe explain <id>`
 prints it.
 
 | Finding | Means | Usual fix |

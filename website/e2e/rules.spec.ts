@@ -19,7 +19,7 @@ test("every listed rule's docs URL opens its page, titled with its ID, showing i
   expect(listed.length).toBeGreaterThan(0);
   for (const rule of listed) {
     const url = new URL(rule.docs);
-    expect(url.origin).toBe("https://airframe.c65llc.com");
+    expect(url.origin).toBe("https://airframe.uijig.com");
     const response = await page.goto(url.pathname);
     expect(response?.status(), rule.docs).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(rule.id);

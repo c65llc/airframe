@@ -40,7 +40,7 @@ export interface Diagnostic {
   col?: number;
   message: string;
   fix?: Fix;
-  /** The rule's page, https://airframe.c65llc.com/rules/<rule>/; absent on some build findings. */
+  /** The rule's page, https://airframe.uijig.com/rules/<rule>/; absent on some build findings. */
   docs?: string;
   /** The component the finding is about, for one in its components/<id>.yaml. */
   component?: string;

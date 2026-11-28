@@ -6,7 +6,7 @@ stdout '^no-tokens +error +'
 exec airframe rules --json
 stdout '"version": 1'
 stdout '"id": "tier-violation"'
-stdout '"docs": "https://airframe.c65llc.com/rules/tier-violation/"'
+stdout '"docs": "https://airframe.uijig.com/rules/tier-violation/"'
 
 exec airframe schema config
 stdout '"\$schema"'
