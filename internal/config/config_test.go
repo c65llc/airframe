@@ -779,3 +779,24 @@ func TestMergeKeyRejected(t *testing.T) {
 	assert.Equal(t, "platforms.web.<<", d.Path)
 	assert.Equal(t, 5, d.Line)
 }
+
+// A consumers glob whose fixed base climbs out of the project root (or is
+// absolute) is refused, naming the glob: no host may list outside the root.
+func TestConsumersGlobMustStayUnderTheRoot(t *testing.T) {
+	for _, g := range []string{"../../../**/*.css", "../x/*.css", "a/../../x/**", "/etc/**/*.css", "C:/x/*.css"} {
+		src := "version: 1\nplatforms:\n  web:\n    emit: [css]\n    consumers: ['web/**/*.css', '" + g + "']\n"
+		c, ds := Load([]byte(src))
+		assert.Nil(t, c, g)
+		require.Len(t, ds, 1, g)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, g)
+		assert.Equal(t, "platforms.web.consumers", ds[0].Path, g)
+		assert.Contains(t, ds[0].Message, g, g)
+		assert.Contains(t, ds[0].Message, "under the project root", g)
+	}
+	// A glob with no fixed base, or one that stays inside, is fine.
+	for _, g := range []string{"**/*.css", "web/src/**/*.css", "a/../web/*.css", "*.css"} {
+		c, ds := Load([]byte("version: 1\nplatforms:\n  web:\n    emit: [css]\n    consumers: ['" + g + "']\n"))
+		assert.NotNil(t, c, g)
+		assert.Empty(t, ds, g)
+	}
+}

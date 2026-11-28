@@ -313,8 +313,11 @@ export class TokenProviders
         if (target.diagnostic) action.diagnostics = [target.diagnostic];
         actions.push(action);
       }
-      if (actions[0] && found.length > 0) actions[0].isPreferred = true;
     }
+    // Preferred (applied by Auto Fix) only when the choice is not a guess:
+    // exactly one readable token matches.
+    const [only] = actions;
+    if (only && actions.length === 1) only.isPreferred = true;
     return actions;
   }
 }

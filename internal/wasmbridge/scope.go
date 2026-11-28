@@ -70,6 +70,11 @@ func scope(f Files) (Scope, error) {
 	for _, pl := range cfg.Platforms {
 		for _, g := range pl.Consumers {
 			base, _ := doublestar.SplitPattern(g)
+			// Never a directory outside the root, whatever the config
+			// says (Load refuses such a glob; a host must not list it).
+			if !underRoot(base) {
+				continue
+			}
 			walk.add(path.Clean(base))
 			globs = append(globs, g)
 		}
@@ -139,6 +144,12 @@ func underCatalog(name string, outputs set) bool {
 		}
 	}
 	return false
+}
+
+// underRoot reports whether dir, cleaned, is the root or under it.
+func underRoot(dir string) bool {
+	c := path.Clean(dir)
+	return !path.IsAbs(c) && c != ".." && !strings.HasPrefix(c, "../") && !strings.Contains(dir, `\`) && !(len(c) >= 2 && c[1] == ':')
 }
 
 // fsValid reports whether p is a clean slash path from the project root.

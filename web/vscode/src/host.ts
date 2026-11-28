@@ -12,7 +12,7 @@ import * as vscode from "vscode";
 
 import type { Files, ScopeResult } from "@c65llc/airframe-core";
 
-import { selectFiles, SKIPPED_DIRS } from "../../app/src/host/host.ts";
+import { checkPath, selectFiles, SKIPPED_DIRS } from "../../app/src/host/host.ts";
 import type { Tree } from "../../app/src/host/host.ts";
 
 const decoder = new TextDecoder();
@@ -64,6 +64,14 @@ export class WorkspaceHost {
     return vscode.Uri.joinPath(this.root, ...path.split("/"));
   }
 
+  /**
+   * The tree core.scope's answers are read through. Every path it is given
+   * comes from the project's own config, which an untrusted repository
+   * writes, so each must be a clean path inside the root (web/app's
+   * checkPath): one that is not (absolute, with "..", "." or a backslash)
+   * is listed as empty, is no file and reads as nothing, and nothing
+   * outside the root is ever listed or read.
+   */
   private tree(): Tree {
     const stat = async (path: string): Promise<vscode.FileStat | undefined> => {
       try {
@@ -74,6 +82,7 @@ export class WorkspaceHost {
     };
     return {
       walk: async (dir) => {
+        if (dir !== "." && !clean(dir)) return [];
         const out = new Set<string>();
         const prefix = dir === "." ? "" : `${dir}/`;
         await walk(dir === "." ? this.root : this.uri(dir), prefix, out);
@@ -81,20 +90,34 @@ export class WorkspaceHost {
         for (const path of this.buffers.keys()) if (path.startsWith(prefix)) out.add(path);
         return [...out].sort();
       },
-      isFile: async (path) => this.buffers.has(path) || (((await stat(path))?.type ?? 0) & vscode.FileType.File) !== 0,
+      isFile: async (path) => clean(path) && (this.buffers.has(path) || (((await stat(path))?.type ?? 0) & vscode.FileType.File) !== 0),
       size: async (path) => {
+        if (!clean(path)) return 0;
         const text = this.buffers.get(path);
         return text !== undefined ? new TextEncoder().encode(text).length : ((await stat(path))?.size ?? 0);
       },
-      read: async (path) => this.buffers.get(path) ?? decoder.decode(await vscode.workspace.fs.readFile(this.uri(path))),
+      read: async (path) => {
+        if (!clean(path)) return "";
+        return this.buffers.get(path) ?? decoder.decode(await vscode.workspace.fs.readFile(this.uri(path)));
+      },
     };
+  }
+}
+
+/** clean reports whether path is a clean project-relative slash path, by web/app's checkPath. */
+function clean(path: string): boolean {
+  try {
+    checkPath(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 
 /**
  * walk adds every file under dir to out as a slash path after prefix. It
- * does not descend into SKIPPED_DIRS or follow a symbolic link to a
- * folder, which could loop. A dir that is missing or a file adds nothing.
+ * does not descend into SKIPPED_DIRS, and skips every symbolic link, to a
+ * folder or a file. A dir that is missing or a file adds nothing.
  */
 export async function walk(dir: vscode.Uri, prefix: string, out: Set<string>): Promise<void> {
   let entries: [string, vscode.FileType][];
@@ -106,7 +129,9 @@ export async function walk(dir: vscode.Uri, prefix: string, out: Set<string>): P
   await Promise.all(
     entries.map(async ([name, type]) => {
       const path = prefix + name;
-      if (type & vscode.FileType.SymbolicLink && type & vscode.FileType.Directory) return;
+      // A link, to a folder or a file, is never followed: it could lead out
+      // of the project (or loop), and a project's files are its own.
+      if (type & vscode.FileType.SymbolicLink) return;
       if (type & vscode.FileType.Directory) {
         if (!SKIPPED_DIRS.has(name)) await walk(vscode.Uri.joinPath(dir, name), `${path}/`, out);
       } else if (type & vscode.FileType.File) {

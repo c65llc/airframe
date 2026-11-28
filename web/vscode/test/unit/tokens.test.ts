@@ -141,6 +141,25 @@ describe("the literal quick fix", () => {
     expect(actions[0]?.kind).toBe(CodeActionKind.QuickFix);
   });
 
+  it("prefers a fix only when exactly one readable token matches (M2)", async () => {
+    const one = ".x { outline-width: 1px; }";
+    const [only] = (await providers.provideCodeActions(doc("/p/web/src/app.css", one), new Range(0, 20, 0, 23) as never, {
+      diagnostics: [],
+    } as never)) as unknown as { isPreferred?: boolean }[];
+    expect(only?.isPreferred).toBe(true);
+
+    // In the button's own file, surface and button-ink (which aliases it) are both readable.
+    const two = "const c = 'oklch(0.98 0.004 250)';";
+    const actions = (await providers.provideCodeActions(doc("/p/web/src/button/Button.tsx", two), new Range(0, 11, 0, 32) as never, {
+      diagnostics: [],
+    } as never)) as unknown as { title: string; isPreferred?: boolean }[];
+    expect(actions.map((a) => a.title).sort()).toEqual([
+      "Replace with token button-ink (var(--button-ink))",
+      "Replace with token surface (var(--surface))",
+    ]);
+    expect(actions.some((a) => a.isPreferred)).toBe(false);
+  });
+
   it("reads the literal of a fallback-literal finding from its message, as lint writes it", async () => {
     const report = await core.lint(files);
     const found = report.errors.concat(report.warnings).filter((d) => d.rule === "fallback-literal");

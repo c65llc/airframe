@@ -43,7 +43,7 @@ export class Uri {
 }
 
 export const FileType = { Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 } as const;
-type FileType = (typeof FileType)[keyof typeof FileType];
+type FileType = number;
 
 export class EventEmitter<T> {
   private listeners = new Set<(e: T) => void>();
@@ -59,6 +59,12 @@ export class EventEmitter<T> {
   }
 }
 
+/** Paths on disk that are symbolic links: readDirectory gives them the SymbolicLink bit. */
+export const symlinks = new Set<string>();
+
+/** Every directory readDirectory was asked to list. */
+export const listed: string[] = [];
+
 /** The entries directly in dir, as readDirectory gives them. */
 function entries(dir: string): [string, FileType][] {
   const prefix = dir.endsWith("/") ? dir : `${dir}/`;
@@ -66,7 +72,8 @@ function entries(dir: string): [string, FileType][] {
   for (const path of disk.keys()) {
     if (!path.startsWith(prefix)) continue;
     const [name, ...rest] = path.slice(prefix.length).split("/");
-    if (name) out.set(name, rest.length > 0 ? FileType.Directory : FileType.File);
+    const kind = rest.length > 0 ? FileType.Directory : FileType.File;
+    if (name) out.set(name, symlinks.has(prefix + name) ? kind | FileType.SymbolicLink : kind);
   }
   if (out.size === 0) throw new Error(`ENOENT: ${dir}`);
   return [...out];
@@ -74,7 +81,10 @@ function entries(dir: string): [string, FileType][] {
 
 export const workspace = {
   fs: {
-    readDirectory: async (uri: Uri) => entries(uri.path),
+    readDirectory: async (uri: Uri) => {
+      listed.push(uri.path);
+      return entries(uri.path);
+    },
     readFile: async (uri: Uri) => {
       const data = disk.get(uri.path);
       if (!data) throw new Error(`ENOENT: ${uri.path}`);

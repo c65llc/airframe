@@ -142,3 +142,23 @@ func TestScopeBeforeTheConfigLoads(t *testing.T) {
 	assert.Equal(t, []string{"airframe.yaml"}, s.Read)
 	assert.Empty(t, s.Walk)
 }
+
+// scope never names a directory outside the root, even for a config that
+// does not load because a consumers glob climbs out of it.
+func TestScopeNeverWalksOutOfTheRoot(t *testing.T) {
+	cfg := "version: 1\ncontent: ds\nplatforms:\n  web:\n    emit: [css]\n    consumers: ['../../../**/*.css', '/abs/**/*.css', 'web/**/*.css']\n"
+	var got Scope
+	mustCall(t, "scope", map[string]any{"files": map[string]string{"airframe.yaml": cfg}}, &got)
+	for _, d := range got.Walk {
+		assert.False(t, d == ".." || strings.HasPrefix(d, "../") || strings.HasPrefix(d, "/"), "walk %q", d)
+	}
+	// Load refuses that config, so scope names nothing to walk; its own
+	// check is the second line, for a base that got past Load.
+	assert.Empty(t, got.Walk)
+	for dir, want := range map[string]bool{
+		".": true, "web/src": true, "a/../web": true,
+		"..": false, "../..": false, "../../..": false, "a/../../x": false, "/etc": false, `a\b`: false, "C:/x": false,
+	} {
+		assert.Equal(t, want, underRoot(dir), dir)
+	}
+}
