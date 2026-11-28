@@ -13,7 +13,7 @@ WebAssembly in the window, so what it lints, diffs and writes is what
 account, no server, no telemetry and no auto-update.
 
 It runs on macOS (Apple silicon), Windows (x64) and Linux (x64), and ships
-with the next release.
+with each release since v0.13.0.
 
 ## Install
 

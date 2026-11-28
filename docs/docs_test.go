@@ -138,8 +138,8 @@ func TestRuleUnknown(t *testing.T) {
 // treatments as built since v0.7.0, find, usages and diff as built
 // since v0.8.0, rename, retire and specimen as built since v0.9.0, skills
 // and MCP as built since v0.10.0, the web app as new in v0.11.0, links
-// its Docs to the website, the VS Code extension as new in v0.12.0 and
-// the desktop app as built for the next release, and plans no emitter, no
+// its Docs to the website, the VS Code extension as built since v0.12.0 and
+// the desktop app as new in v0.13.0, and plans no emitter, no
 // reference command and no surface of plan 8.
 func TestReadmeMatchesRelease(t *testing.T) {
 	b, err := os.ReadFile("../README.md")
@@ -148,14 +148,14 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.12.0",
-		"**Planned (not in v0.12.0)**",
+		"uses: c65llc/airframe@v0", "version: v0.13.0",
+		"**Planned (not in v0.13.0)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.12.0)**")
+	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.13.0)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.12.0)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not in v0.13.0)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
@@ -226,13 +226,13 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
 	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
-	// The VS Code extension is new in v0.12.0, with its guide; the
-	// desktop app is built, for the next release, with its guide, and
+	// The VS Code extension is built since v0.12.0, with its guide; the
+	// desktop app is new in v0.13.0, with its guide, and
 	// nothing of plan 8 stays planned.
-	assert.Contains(t, built, "**Works in VS Code** (new in v0.12.0)")
+	assert.Contains(t, built, "**Works in VS Code** (since v0.12.0)")
 	assert.Contains(t, built, "(docs/guides/vscode.md)")
 	assert.NotContains(t, planned, "VS Code", "the extension is built, not planned")
-	assert.Contains(t, built, "**Runs on the desktop** (next release)")
+	assert.Contains(t, built, "**Runs on the desktop** (new in v0.13.0)")
 	assert.Contains(t, built, "(docs/guides/desktop.md)")
 	for _, word := range []string{"Tauri", "desktop"} {
 		assert.NotContains(t, planned, word, "the desktop app is built, not planned")
