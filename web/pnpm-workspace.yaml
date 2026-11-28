@@ -2,12 +2,18 @@
 # Copyright 2026 C65 LLC
 #
 # The web workspace, ported from Starboard's: core (@c65llc/airframe-core,
-# the WebAssembly bundle and its TypeScript client). The app
-# (@c65llc/airframe-app, the PWA) joins it in the next step of plan 8a,
-# with the workbox-build override Starboard's app needs.
+# the WebAssembly bundle and its TypeScript client) and app (the PWA,
+# @c65llc/airframe-app).
 packages:
   - core
+  - app
 
 # The dependency age rule: pnpm resolves no version, direct or transitive,
 # published less than 3 days (4320 minutes) ago.
 minimumReleaseAge: 4320
+
+# workbox-build (through vite-plugin-pwa) still asks for glob@11, which npm
+# marks deprecated. It calls only globSync(pattern, {cwd, follow, ignore}),
+# which glob 13 keeps; drop this once workbox-build moves on.
+overrides:
+  "workbox-build>glob": ^13.0.7

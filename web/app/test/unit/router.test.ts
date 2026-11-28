@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+import { describe, expect, it } from "vitest";
+
+import { hrefFor, parseRoute } from "../../src/router.ts";
+import type { Route } from "../../src/router.ts";
+
+describe("parseRoute", () => {
+  it("reads each of the plan's routes", () => {
+    const cases: [string, Route][] = [
+      ["", { name: "open" }],
+      ["#/", { name: "open" }],
+      ["#/tokens", { name: "tokens" }],
+      ["#/contrast", { name: "contrast" }],
+      ["#/components", { name: "components" }],
+      ["#/components/button", { name: "components", component: "button" }],
+      ["#/usages/accent-bg", { name: "usages", token: "accent-bg" }],
+      ["#/usages/accent.bg", { name: "usages", token: "accent.bg" }],
+      ["#/diff", { name: "diff" }],
+      ["#/lint", { name: "lint" }],
+      ["#/specimen", { name: "specimen" }],
+      ["#/tokens/", { name: "tokens" }],
+    ];
+    for (const [hash, want] of cases) expect(parseRoute(hash), hash).toEqual(want);
+  });
+
+  it("an unknown or malformed route is not found", () => {
+    for (const hash of ["#/nope", "#/tokens/x", "#/usages", "#/usages/", "#/components/a/b", "#/lint?x=1", "#/components/%E0%A4%A"]) {
+      expect(parseRoute(hash), hash).toEqual({ name: "notFound" });
+    }
+  });
+});
+
+describe("hrefFor", () => {
+  it("is the inverse of parseRoute", () => {
+    const routes: Route[] = [
+      { name: "open" },
+      { name: "tokens" },
+      { name: "contrast" },
+      { name: "components" },
+      { name: "components", component: "tab-strip" },
+      { name: "usages", token: "accent-bg" },
+      { name: "diff" },
+      { name: "lint" },
+      { name: "specimen" },
+    ];
+    for (const r of routes) expect(parseRoute(hrefFor(r))).toEqual(r);
+  });
+
+  it("round-trips a name with ? / # and a space", () => {
+    const r: Route = { name: "usages", token: "a?b/c#d e" };
+    expect(parseRoute(hrefFor(r))).toEqual(r);
+  });
+
+  it("sends not found home", () => {
+    expect(hrefFor({ name: "notFound" })).toBe("#/");
+  });
+});

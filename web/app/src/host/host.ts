@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// A Host is where a project's files live, ported from Starboard's.
+// Everything in the app that reads or writes a file goes through one, so
+// other shells (Tauri) can supply their own. Three ship here: fsaccess (a
+// folder opened with the File System Access API, read and write), readonly
+// (a folder picked or dropped where that API is missing; edits collect as
+// downloads) and memory (tests and the bundled example).
+
+import type { Files, ScopeResult } from "@c65llc/airframe-core";
+
+export type { Files };
+
+/** A file's modified time (ms since the epoch, or a host's own counter) and size in bytes. */
+export interface Stamp {
+  mtime: number;
+  size: number;
+}
+
+export interface Host {
+  kind: "fsaccess" | "readonly" | "memory";
+  /** The project folder's name, shown in the header. */
+  name: string;
+  /** Whether write changes the files themselves; false collects them for download. */
+  canWrite: boolean;
+  /**
+   * The project's files, as core.scope says it reaches them: airframe.yaml,
+   * the content root, the consumer files, gantry.yaml and its rulings, the
+   * build outputs (one over MAX_OUTPUT_BYTES left out), and by name, as "",
+   * the component implementations lint only checks exist.
+   */
+  readAll(): Promise<Files>;
+  /**
+   * One file's text now, or null when it does not exist; absent when the
+   * host can only read the whole project (readAll).
+   */
+  read?(path: string): Promise<string | null>;
+  /** The file's stamp now, or null when it does not exist. */
+  stat(path: string): Promise<Stamp | null>;
+  /**
+   * Writes each file: edited sources and the outputs build regenerates.
+   * Airframe never deletes a file, so a null value is refused with
+   * DeletionRefusedError, and nothing of that call is written.
+   */
+  write(changes: Record<string, string | null>): Promise<void>;
+  /**
+   * The paths the last readAll gave by name only (as ""), which the app
+   * never writes and so need no stamp; absent when every file is read in full.
+   */
+  listedOnly?(): ReadonlySet<string>;
+}
+
+/** Asks core which of a folder's files the project reaches (AirframeCore.scope). */
+export type ScopeFn = (files: Files) => Promise<ScopeResult>;
+
+export const CONFIG_FILE = "airframe.yaml";
+
+/**
+ * The largest build output a host reads: a bigger one (a generated file
+ * no one reviews by hand) is left out, so opening stays quick; lint then
+ * reports it stale, as for a missing output.
+ */
+export const MAX_OUTPUT_BYTES = 1024 * 1024;
+
+/** A write tried to delete a file: Airframe never deletes one. */
+export class DeletionRefusedError extends Error {
+  override name = "DeletionRefusedError";
+  readonly path: string;
+  constructor(path: string) {
+    super(`Airframe never deletes files; ${path} was not deleted. Delete it yourself if you meant to.`);
+    this.path = path;
+  }
+}
+
+/** A path from a host's caller is not a project-relative slash path. */
+export class InvalidPathError extends Error {
+  override name = "InvalidPathError";
+  readonly path: string;
+  constructor(path: string) {
+    super(`${JSON.stringify(path)} is not a path inside the project; use a relative path written with /.`);
+    this.path = path;
+  }
+}
+
+/** The folder holds no airframe.yaml. */
+export class NoProjectError extends Error {
+  override name = "NoProjectError";
+  constructor(folder: string) {
+    super(
+      `${folder} has no airframe.yaml, so it is not an Airframe project. ` +
+        `Choose the folder that holds airframe.yaml, or run \`airframe init\` in it first.`,
+    );
+  }
+}
+
+/** checkPath throws InvalidPathError unless path is a clean project-relative slash path. */
+export function checkPath(path: string): void {
+  const parts = path.split("/");
+  if (path === "" || path.includes("\\") || parts.some((p) => p === "" || p === "." || p === "..")) {
+    throw new InvalidPathError(path);
+  }
+}
+
+/** checkChanges validates a write before any of it happens: every path is clean, and nothing is deleted. */
+export function checkChanges(changes: Record<string, string | null>): void {
+  for (const [path, value] of Object.entries(changes)) {
+    checkPath(path);
+    if (value === null) throw new DeletionRefusedError(path);
+  }
+}
+
+/** byteLength is the UTF-8 size of text, as a file holding it would have. */
+export function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/**
+ * A project folder as selectFiles reads it: the files under a directory,
+ * whether one path is a file, one file's size, and its text.
+ */
+export interface Tree {
+  /**
+   * Every file under dir ("." for the whole folder) as a project-relative
+   * slash path, skipping SKIPPED_DIRS; none when dir is missing or a file.
+   */
+  walk(dir: string): Promise<string[]>;
+  /** Whether path is a file. */
+  isFile(path: string): Promise<boolean>;
+  /** The size in bytes of a file walk or isFile found. */
+  size(path: string): Promise<number>;
+  /** The text of a file walk or isFile found. */
+  read(path: string): Promise<string>;
+}
+
+/**
+ * Folders a walk skips anywhere: version control and installed packages,
+ * never a design system's files.
+ */
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set([".git", "node_modules"]);
+
+/** How many times selectFiles asks scope before taking what it has: each answer can name more, rarely more than twice. */
+const MAX_ROUNDS = 8;
+
+/**
+ * selectFiles reads the project out of a folder, listing no more of it than
+ * core.scope says the project can reach. It starts from airframe.yaml and
+ * asks scope with what it has so far, every listed path given (read, or as
+ * ""): it walks the directories scope names, looks for the files it names,
+ * and reads what it says to read, an output over MAX_OUTPUT_BYTES aside;
+ * then asks again, as each answer can name more (the rulings once
+ * gantry.yaml is read, the outputs once the tokens load), until nothing new
+ * comes. Files scope says are only checked to exist are given as "". It
+ * returns the files and those names (listedOnly).
+ */
+export async function selectFiles(tree: Tree, scope: ScopeFn): Promise<{ files: Files; listedOnly: ReadonlySet<string> }> {
+  const files: Files = { [CONFIG_FILE]: await tree.read(CONFIG_FILE) };
+  const listed = new Set<string>();
+  const walked = new Set<string>();
+  const skipped = new Set<string>();
+  const view = (): Files => ({ ...Object.fromEntries([...listed].map((p) => [p, ""])), ...files });
+  let answer = await scope(view());
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    let fresh = false;
+    const dirs = answer.walk.filter((d) => !walked.has(d));
+    dirs.forEach((d) => walked.add(d));
+    for (const paths of await Promise.all(dirs.map((d) => tree.walk(d)))) {
+      for (const p of paths) {
+        if (!listed.has(p) && p !== CONFIG_FILE) {
+          listed.add(p);
+          fresh = true;
+        }
+      }
+    }
+    const named = answer.named.filter((p) => !listed.has(p) && p !== CONFIG_FILE);
+    const found = await Promise.all(named.map((p) => tree.isFile(p)));
+    named.forEach((p, i) => {
+      if (found[i]) {
+        listed.add(p);
+        fresh = true;
+      }
+    });
+    const outputs = new Set(answer.outputs);
+    const toRead = answer.read.filter((p) => listed.has(p) && !(p in files) && !skipped.has(p));
+    const big = await Promise.all(toRead.map(async (p) => outputs.has(p) && (await tree.size(p)) > MAX_OUTPUT_BYTES));
+    const reading = toRead.filter((p, i) => {
+      if (big[i]) skipped.add(p);
+      return !big[i];
+    });
+    const texts = await Promise.all(reading.map((p) => tree.read(p)));
+    reading.forEach((p, i) => {
+      files[p] = texts[i] ?? "";
+      fresh = true;
+    });
+    if (!fresh) break;
+    answer = await scope(view());
+  }
+  const present = answer.present.filter((p) => listed.has(p) && !(p in files));
+  for (const p of present) files[p] = "";
+  return { files, listedOnly: new Set(present) };
+}

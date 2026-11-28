@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-install web-test
+.PHONY: help build wasm-vet wasm web-install web-test web-e2e
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -40,3 +40,9 @@ web-test: build wasm web-install ## Lint, build and test the web/ workspace
 	cd web && pnpm lint
 	cd web && pnpm build
 	cd web && pnpm test
+
+# Playwright against `vite preview` of web/app's production build, on
+# Chromium, WebKit and Firefox (a CI job installs them with --with-deps).
+web-e2e: web-test ## Run web/app's Playwright tests
+	cd web/app && pnpm exec playwright install chromium webkit firefox
+	cd web/app && pnpm e2e

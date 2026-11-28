@@ -1,0 +1,609 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Ported from Starboard's state tests. Airframe's edits are core's
+// tokenSet and componentSet, which a later view wires up; here an edit is
+// the stand-in fakeEdit, through applyEdit, so the save queue, the
+// changed-on-disk check and the failure paths are tested as Starboard's are.
+
+import type { Files, LintReport } from "@c65llc/airframe-core";
+import { describe, expect, it } from "vitest";
+
+import type { Host } from "../../src/host/host.ts";
+import { createMemoryHost } from "../../src/host/memory.ts";
+import { createState, needsRetry, RELOADED_NOTICE } from "../../src/state.ts";
+import type { AppState, StateCore } from "../../src/state.ts";
+
+const project: Files = {
+  "airframe.yaml": "version: 1\n",
+  "docs/flows/screens.yaml": "screens: {}\n",
+  "docs/flows/flows/a.md": "# A\n",
+};
+
+// fakeCore stands in for the worker: lint reports one warning per file.
+function fakeCore(log: string[] = []): StateCore {
+  return {
+    lint(files: Files): Promise<LintReport> {
+      log.push("lint");
+      const warn = (file: string) => ({ rule: "x", severity: "warn" as const, file, path: "", message: "m" });
+      return Promise.resolve({ version: 1, errors: [], warnings: Object.keys(files).map(warn) });
+    },
+  };
+}
+
+/** An op of fakeEdit: set writes value to key; append appends it to what files holds at key (so a lost update shows). */
+interface EditOp {
+  op: "set" | "append";
+  key: string;
+  value: string;
+}
+
+/** edit saves the changes ops make, through applyEdit, as a core edit would; log records each edit. */
+function edit(state: AppState, ops: EditOp[], log?: string[]) {
+  return state.applyEdit((files) => {
+    log?.push("edit");
+    const changed: Record<string, string> = {};
+    for (const op of ops) changed[op.key] = op.op === "append" ? (changed[op.key] ?? files[op.key] ?? "") + op.value : op.value;
+    return Promise.resolve(changed);
+  });
+}
+
+/** spy wraps a host and logs stat and write calls in order. */
+function spy(host: Host, log: string[]): Host {
+  return {
+    kind: host.kind,
+    name: host.name,
+    canWrite: host.canWrite,
+    readAll: () => {
+      log.push("readAll");
+      return host.readAll();
+    },
+    stat: (path) => {
+      log.push(`stat ${path}`);
+      return host.stat(path);
+    },
+    write: (changes) => {
+      log.push(`write ${Object.keys(changes).join(",")}`);
+      return host.write(changes);
+    },
+  };
+}
+
+const setOp = (path: string, value: string): EditOp => ({ op: "set", key: path, value });
+const appendOp = (path: string, value: string): EditOp => ({ op: "append", key: path, value });
+
+/** gated wraps a host so each write waits for release(); writes counts them. */
+function gated(host: Host) {
+  let open: () => void = () => undefined;
+  let gate = Promise.resolve();
+  const state = { writes: 0, afterWrite: (): void => undefined };
+  const close = () => {
+    gate = new Promise<void>((resolve) => (open = resolve));
+  };
+  const wrapped: Host = {
+    kind: host.kind,
+    name: host.name,
+    canWrite: host.canWrite,
+    readAll: () => host.readAll(),
+    stat: (path) => host.stat(path),
+    write: async (changes) => {
+      state.writes++;
+      await gate;
+      await host.write(changes);
+      state.afterWrite();
+    },
+  };
+  return { host: wrapped, close, release: () => open(), state };
+}
+
+/** settle lets every queued microtask and timer-free promise run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("open", () => {
+  it("reads the host and lints what it read", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "travel-app" }));
+    expect(state.host.value?.name).toBe("travel-app");
+    expect(state.files.value).toEqual(project);
+    expect(state.lint.value?.warnings.length).toBe(3);
+    expect(state.notice.value).toBeNull();
+  });
+
+  it("keeps the newer project when an older open finishes last", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const slow = createMemoryHost(project, { name: "slow" });
+    const slowHost: Host = {
+      kind: "memory",
+      name: "slow",
+      canWrite: true,
+      readAll: async () => {
+        await gate;
+        return slow.readAll();
+      },
+      stat: (path) => slow.stat(path),
+      write: (changes) => slow.write(changes),
+    };
+    const state = createState(fakeCore());
+    const first = state.open(slowHost);
+    await state.open(createMemoryHost({ "airframe.yaml": "version: 1\n" }, { name: "fast" }));
+    release();
+    await first;
+    expect(state.host.value?.name).toBe("fast");
+    expect(Object.keys(state.files.value)).toEqual(["airframe.yaml"]);
+  });
+});
+
+describe("applyEdit", () => {
+  it("edits, sets files, stats each file, then writes", async () => {
+    const log: string[] = [];
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore(log));
+    await state.open(spy(host, log));
+    log.length = 0;
+
+    const result = await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")], log);
+    expect(result).toBe("saved");
+    const firstWrite = log.findIndex((l) => l.startsWith("write"));
+    expect(log.slice(0, firstWrite + 1)).toEqual(["edit", "stat docs/flows/screens.yaml", "write docs/flows/screens.yaml"]);
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect((await host.readAll())["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect(state.dirty.value.size).toBe(0);
+  });
+
+  it("reloads instead of writing when a file changed on disk since it was read", async () => {
+    const log: string[] = [];
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore(log));
+    await state.open(spy(host, log));
+    host.put("docs/flows/screens.yaml", "screens: {fromAgent: 1}\n"); // an agent or editor wrote it
+    log.length = 0;
+
+    const result = await edit(state, [setOp("docs/flows/screens.yaml", "screens: {mine: 1}\n")]);
+    expect(result).toBe("reloaded");
+    expect(log.some((l) => l.startsWith("write"))).toBe(false);
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: {fromAgent: 1}\n");
+    expect(state.notice.value).toBe(RELOADED_NOTICE);
+    expect(RELOADED_NOTICE).toBe("Reloaded: changed on disk");
+    expect((await host.readAll())["docs/flows/screens.yaml"]).toBe("screens: {fromAgent: 1}\n");
+
+    // After the reload, the next edit is based on the new contents and saves.
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {both: 1}\n")])).toBe("saved");
+    expect((await host.readAll())["docs/flows/screens.yaml"]).toBe("screens: {both: 1}\n");
+  });
+
+  it("treats a file deleted on disk as changed", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    host.remove("docs/flows/flows/a.md");
+    expect(await edit(state, [setOp("docs/flows/flows/a.md", "# A2\n")])).toBe("reloaded");
+    expect(state.files.value).not.toHaveProperty("docs/flows/flows/a.md");
+  });
+
+  it("writes a new file that is still absent on disk", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await edit(state, [setOp("docs/flows/flows/b.md", "# B\n")])).toBe("saved");
+    expect((await host.readAll())["docs/flows/flows/b.md"]).toBe("# B\n");
+  });
+
+  it("on a view-only host, keeps the change pending and dirty", async () => {
+    const host = createMemoryHost(project, { name: "p", canWrite: false });
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "x\n")])).toBe("pending");
+    expect([...state.dirty.value]).toEqual(["docs/flows/screens.yaml"]);
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("x\n");
+  });
+
+  it("checkDisk reloads when anything read has changed, and says so", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await state.checkDisk()).toBe(false);
+    host.put("docs/flows/flows/a.md", "# Changed\n");
+    expect(await state.checkDisk()).toBe(true);
+    expect(state.files.value["docs/flows/flows/a.md"]).toBe("# Changed\n");
+    expect(state.notice.value).toBe(RELOADED_NOTICE);
+  });
+
+  it("reads counts each fresh read of the host (open, reload), not saves", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    expect(state.reads.value).toBe(0);
+    await state.open(host);
+    expect(state.reads.value).toBe(1);
+    expect(await edit(state, [setOp("docs/flows/flows/a.md", "# B\n")])).toBe("saved");
+    expect(state.reads.value).toBe(1);
+    host.put("docs/flows/flows/a.md", "# C\n");
+    await state.checkDisk();
+    expect(state.reads.value).toBe(2);
+  });
+});
+
+describe("serialised saves", () => {
+  it("two edits on one path and a focus check right after a write: no reload, both saved", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const g = gated(mem);
+    const state = createState(fakeCore());
+    await state.open(g.host);
+    // Window focus arrives the moment the first write lands, before the
+    // app has re-stamped the file.
+    let focus: Promise<boolean> | undefined;
+    g.state.afterWrite = () => {
+      focus ??= state.checkDisk();
+    };
+    g.close();
+    const first = edit(state, [appendOp("docs/flows/flows/a.md", "one\n")]);
+    const second = edit(state, [appendOp("docs/flows/flows/a.md", "two\n")]);
+    await settle();
+    g.release();
+    expect(await first).toBe("saved");
+    expect(await second).toBe("saved");
+    expect(await focus).toBe(false);
+    expect(state.notice.value).toBeNull();
+    expect((await mem.readAll())["docs/flows/flows/a.md"]).toBe("# A\none\ntwo\n");
+    expect(state.files.value["docs/flows/flows/a.md"]).toBe("# A\none\ntwo\n");
+    expect(state.dirty.value.size).toBe(0);
+  });
+
+  it("an edit that finishes after another project opened leaves the new project alone", async () => {
+    const one = gated(createMemoryHost(project, { name: "one" }));
+    const two = createMemoryHost({ "airframe.yaml": "version: 1\n", "docs/flows/flows/a.md": "# Two\n" }, { name: "two" });
+    const state = createState(fakeCore());
+    await state.open(one.host);
+    one.close();
+    const late = edit(state, [setOp("docs/flows/flows/a.md", "# One edited\n")]);
+    await settle();
+    await state.open(two);
+    one.release();
+    expect(await late).toBe("discarded");
+    expect(state.host.value?.name).toBe("two");
+    expect(state.files.value["docs/flows/flows/a.md"]).toBe("# Two\n");
+    expect(state.dirty.value.size).toBe(0);
+    // two's stamps are its own: an edit there saves rather than reloading.
+    expect(await edit(state, [setOp("docs/flows/flows/a.md", "# Two edited\n")])).toBe("saved");
+    expect((await two.readAll())["docs/flows/flows/a.md"]).toBe("# Two edited\n");
+  });
+});
+
+describe("a write that fails", () => {
+  it("keeps the edit unsaved and dirty, says so, and saves it on retry", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    let failing = true;
+    const host: Host = {
+      kind: "memory",
+      name: "p",
+      canWrite: true,
+      readAll: () => mem.readAll(),
+      stat: (path) => mem.stat(path),
+      write: (changes) => (failing ? Promise.reject(new Error("The folder is no longer allowed.")) : mem.write(changes)),
+    };
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    expect(state.notice.value).toMatch(/^Not saved: The folder is no longer allowed\./);
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect([...state.dirty.value]).toEqual(["docs/flows/screens.yaml"]);
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {}\n");
+
+    failing = false;
+    expect(await state.retrySave()).toBe("saved");
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect(state.dirty.value.size).toBe(0);
+    expect(state.notice.value).toBeNull();
+  });
+
+  it("the next edit carries the unsaved change with it", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    let failing = true;
+    const host: Host = {
+      kind: "memory",
+      name: "p",
+      canWrite: true,
+      readAll: () => mem.readAll(),
+      stat: (path) => mem.stat(path),
+      write: (changes) => (failing ? Promise.reject(new Error("denied")) : mem.write(changes)),
+    };
+    const state = createState(fakeCore());
+    await state.open(host);
+    await edit(state, [setOp("docs/flows/screens.yaml", "s1\n")]);
+    failing = false;
+    expect(await edit(state, [setOp("docs/flows/flows/a.md", "# A2\n")])).toBe("saved");
+    const disk = await mem.readAll();
+    expect(disk["docs/flows/screens.yaml"]).toBe("s1\n");
+    expect(disk["docs/flows/flows/a.md"]).toBe("# A2\n");
+    expect(state.dirty.value.size).toBe(0);
+  });
+});
+
+/** slowRead wraps a host so its readAll waits for release(). */
+function slowRead(host: Host) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const wrapped: Host = { ...host, kind: host.kind, name: host.name, canWrite: host.canWrite,
+    readAll: async () => {
+      await gate;
+      return host.readAll();
+    },
+    stat: (path) => host.stat(path),
+    write: (changes) => host.write(changes),
+  };
+  return { host: wrapped, release };
+}
+
+describe("open while a check or reload is queued", () => {
+  it("a focus check queued behind a save does not reload the old project over a new open", async () => {
+    const one = createMemoryHost(project, { name: "one" });
+    const two = slowRead(createMemoryHost({ ...project, "docs/flows/flows/a.md": "# Two\n" }, { name: "two" }));
+    const g = gated(one);
+    const state = createState(fakeCore());
+    await state.open(g.host);
+    g.close();
+    const saving = edit(state, [setOp("docs/flows/flows/a.md", "# A1\n")]);
+    await settle();
+    one.put("docs/flows/screens.yaml", "screens: {outside: 1}\n"); // the check would reload one
+    const check = state.checkDisk();
+    const opening = state.open(two.host);
+    g.release();
+    await settle(); // the save and the check run while two is still being read
+    two.release();
+    await Promise.all([saving, check, opening]);
+    await settle();
+    expect(state.host.value?.name).toBe("two");
+    expect(state.files.value["docs/flows/flows/a.md"]).toBe("# Two\n");
+    expect(state.notice.value).toBeNull();
+  });
+
+  it("a reload queued behind a save does not replace a newer open", async () => {
+    const one = createMemoryHost(project, { name: "one" });
+    const two = createMemoryHost({ ...project, "docs/flows/flows/a.md": "# Two\n" }, { name: "two" });
+    const g = gated(one);
+    const state = createState(fakeCore());
+    await state.open(g.host);
+    g.close();
+    const saving = edit(state, [setOp("docs/flows/flows/a.md", "# A1\n")]);
+    await settle();
+    const reloading = state.reload();
+    const opening = state.open(two);
+    g.release();
+    await Promise.all([saving, reloading, opening]);
+    await settle();
+    expect(state.host.value?.name).toBe("two");
+    expect(state.files.value["docs/flows/flows/a.md"]).toBe("# Two\n");
+    expect(state.notice.value).toBeNull();
+  });
+});
+
+describe("close", () => {
+  it("forgets the project", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "p" }));
+    state.close();
+    expect(state.host.value).toBeNull();
+    expect(state.files.value).toEqual({});
+    expect(state.lint.value).toBeNull();
+  });
+});
+
+describe("applyChanges", () => {
+  it("writes the texts given, and relints", async () => {
+    const log: string[] = [];
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore(log));
+    await state.open(host);
+    log.length = 0;
+    const result = await state.applyChanges({ "docs/flows/screens.yaml": "screens: [\n" });
+    expect(result).toBe("saved");
+    expect(log).toContain("lint");
+    expect((await host.readAll())["docs/flows/screens.yaml"]).toBe("screens: [\n");
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: [\n");
+    expect(state.dirty.value.size).toBe(0);
+  });
+
+  it("reloads instead of writing when the file changed on disk", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    host.put("docs/flows/screens.yaml", "screens: {outside: 1}\n");
+    expect(await state.applyChanges({ "docs/flows/screens.yaml": "mine\n" })).toBe("reloaded");
+    expect((await host.readAll())["docs/flows/screens.yaml"]).toBe("screens: {outside: 1}\n");
+  });
+});
+
+/** flaky wraps a memory host whose stat and write fail while the flags say so. */
+function flaky(mem: ReturnType<typeof createMemoryHost>) {
+  const flags = { statFails: false, writeFailsAfter: -1 };
+  const host: Host = {
+    kind: "memory",
+    name: mem.name,
+    canWrite: true,
+    readAll: () => mem.readAll(),
+    stat: (path) =>
+      flags.statFails ? Promise.reject(new DOMException("The request is not allowed.", "NotAllowedError")) : mem.stat(path),
+    write: async (changes) => {
+      if (flags.writeFailsAfter < 0) return mem.write(changes);
+      // Writes file by file, as the fsaccess host does, failing part way.
+      let n = 0;
+      for (const [path, text] of Object.entries(changes)) {
+        if (n++ === flags.writeFailsAfter) throw new Error("The disk is full.");
+        await mem.write({ [path]: text });
+      }
+    },
+  };
+  return { host, flags };
+}
+
+describe("a save that fails before or after the write", () => {
+  it("a stat that throws before the write keeps the edit unsaved, says so, and saves it on retry", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    flags.statFails = true;
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    expect(state.notice.value).toMatch(/^Not saved: The request is not allowed\./);
+    expect([...state.dirty.value]).toEqual(["docs/flows/screens.yaml"]);
+
+    flags.statFails = false;
+    // A later edit to another file carries the kept one with it.
+    expect(await edit(state, [setOp("docs/flows/flows/a.md", "# A2\n")])).toBe("saved");
+    const disk = await mem.readAll();
+    expect(disk["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect(disk["docs/flows/flows/a.md"]).toBe("# A2\n");
+    expect(state.dirty.value.size).toBe(0);
+    expect(state.notice.value).toBeNull();
+  });
+
+  it("a stat that throws after the write lands in the failed path, and retry saves without a reload", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    const write = host.write;
+    host.write = async (changes) => {
+      await write(changes);
+      flags.statFails = true; // access is revoked right after the write
+    };
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    // The write landed: the notice says so, not "Not saved", and still offers Save again.
+    expect(state.notice.value).toMatch(/^Saved, not confirmed: The request is not allowed\./);
+    expect(needsRetry(state.notice.value)).toBe(true);
+    host.write = write;
+    flags.statFails = false;
+    expect(await state.retrySave()).toBe("saved");
+    expect(state.notice.value).toBeNull();
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+  });
+
+  it("after a failed post-write stat, an outside edit before the retry is reloaded, not overwritten", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    const write = host.write;
+    host.write = async (changes) => {
+      await write(changes);
+      flags.statFails = true;
+    };
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    host.write = write;
+    flags.statFails = false;
+    mem.put("docs/flows/screens.yaml", "screens: {outside: 1}\n"); // minutes later, before the reconnect
+    expect(await state.retrySave()).toBe("reloaded");
+    expect(state.notice.value).toBe(RELOADED_NOTICE);
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {outside: 1}\n");
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: {outside: 1}\n");
+  });
+
+  it("after a failed post-write stat, the focus check also sees an outside edit", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    const write = host.write;
+    host.write = async (changes) => {
+      await write(changes);
+      flags.statFails = true;
+    };
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    host.write = write;
+    flags.statFails = false;
+    expect(await state.checkDisk()).toBe(false); // the app's own write, read back: not a change
+    mem.put("docs/flows/screens.yaml", "screens: {outside: 1}\n");
+    expect(await state.checkDisk()).toBe(true);
+    expect(state.files.value["docs/flows/screens.yaml"]).toBe("screens: {outside: 1}\n");
+  });
+
+  it("a write that fails part way leaves what landed unverified, so retry reads it back and writes the rest", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    flags.writeFailsAfter = 1; // screens.yaml lands, a.md does not
+    const two = [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n"), setOp("docs/flows/flows/a.md", "# A2\n")];
+    expect(await edit(state, two)).toBe("failed");
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {a: 1}\n");
+    expect((await mem.readAll())["docs/flows/flows/a.md"]).toBe("# A\n");
+
+    flags.writeFailsAfter = -1;
+    expect(await state.retrySave()).toBe("saved");
+    expect(state.notice.value).toBeNull();
+    expect((await mem.readAll())["docs/flows/flows/a.md"]).toBe("# A2\n");
+  });
+
+  it("a write that fails part way, then an outside edit to a file that landed: retry reloads", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    flags.writeFailsAfter = 1; // screens.yaml lands, a.md does not
+    const two = [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n"), setOp("docs/flows/flows/a.md", "# A2\n")];
+    expect(await edit(state, two)).toBe("failed");
+    expect(state.notice.value).toMatch(/^Not saved: The disk is full\./);
+    flags.writeFailsAfter = -1;
+    mem.put("docs/flows/screens.yaml", "screens: {outside: 1}\n");
+    expect(await state.retrySave()).toBe("reloaded");
+    expect((await mem.readAll())["docs/flows/screens.yaml"]).toBe("screens: {outside: 1}\n");
+    expect((await mem.readAll())["docs/flows/flows/a.md"]).toBe("# A\n");
+  });
+
+  it("reads back only the unverified file, when the host can read one file", async () => {
+    const log: string[] = [];
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const watched = spy(host, log);
+    watched.read = (path) => {
+      log.push(`read ${path}`);
+      return mem.read(path);
+    };
+    const state = createState(fakeCore());
+    await state.open(watched);
+    const write = host.write;
+    host.write = async (changes) => {
+      await write(changes);
+      flags.statFails = true;
+    };
+    expect(await edit(state, [setOp("docs/flows/screens.yaml", "screens: {a: 1}\n")])).toBe("failed");
+    host.write = write;
+    flags.statFails = false;
+    log.length = 0;
+    expect(await state.retrySave()).toBe("saved");
+    expect(log).toContain("read docs/flows/screens.yaml");
+    expect(log).not.toContain("readAll");
+  });
+
+  it("checkDisk never rejects: a stat that throws becomes a notice", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const { host, flags } = flaky(mem);
+    const state = createState(fakeCore());
+    await state.open(host);
+    flags.statFails = true;
+    expect(await state.checkDisk()).toBe(false);
+    expect(state.notice.value).toMatch(/^Could not check the files on disk: The request is not allowed\./);
+  });
+});
+
+describe("empty files", () => {
+  it("an empty file filled on disk by someone else is reloaded, not overwritten", async () => {
+    const mem = createMemoryHost({ ...project, "docs/flows/flows/empty.md": "" }, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(mem);
+    mem.put("docs/flows/flows/empty.md", "# Someone else's\n");
+    expect(await edit(state, [setOp("docs/flows/flows/empty.md", "# Mine\n")])).toBe("reloaded");
+    expect((await mem.readAll())["docs/flows/flows/empty.md"]).toBe("# Someone else's\n");
+  });
+
+  it("files a host lists by name only are not stamped", async () => {
+    const log: string[] = [];
+    const mem = createMemoryHost({ ...project, "app/HomeView.swift": "" }, { name: "p" });
+    const host = spy(mem, log);
+    host.listedOnly = () => new Set(["app/HomeView.swift"]);
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(log).not.toContain("stat app/HomeView.swift");
+    expect(log).toContain("stat docs/flows/screens.yaml");
+  });
+});
