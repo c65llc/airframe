@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e
+.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -59,3 +59,22 @@ web-test: build wasm web-install ## Lint, build and test the web/ workspace
 web-e2e: web-test ## Run web/app's Playwright tests
 	cd web/app && pnpm exec playwright install chromium webkit firefox
 	cd web/app && pnpm e2e
+
+# The website (airframe.c65llc.com), as ci.yml's site job (site.yml) runs
+# it: the PWA is built first because the site publishes it at /app/, and the
+# checks compare the site with bin/airframe. pnpm runs inside website/, whose
+# node is website/.nvmrc's (the same major as web/'s). The e2e server listens
+# on 4203; AIRFRAME_SITE_E2E_PORT picks another port.
+site: build wasm web-install ## Build airframe.c65llc.com into website/dist and run its checks and Playwright tests
+	cd web && pnpm build
+	cd website && pnpm install --frozen-lockfile
+	cd website && pnpm exec playwright install chromium
+	cd website && pnpm build
+	bash website/scripts/test-csp-postbuild.sh
+	bash website/scripts/test-check-links.sh
+	bash website/scripts/test-live-tree.sh
+	cd website && pnpm test:unit
+	node website/scripts/site-check.mjs
+	node website/scripts/check-links.mjs
+	bash website/scripts/live-tree.sh --dry-run website/dist
+	cd website && pnpm e2e

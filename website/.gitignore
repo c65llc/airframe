@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 C65 LLC
+#
+# The Astro build, Playwright's output, and what scripts/sync-content.sh copies in.
+/node_modules/
+/dist/
+/.astro/
+/test-results/
+/playwright-report/
+/public/app/
+/public/assets/
+/public/schema/
+/public/favicon.svg
+/src/assets/
+/src/generated/
+/src/content/docs/
