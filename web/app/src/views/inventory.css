@@ -27,7 +27,8 @@
 
 .inventory__scroll {
   max-width: 100%;
-  overflow-x: auto;  /* The containing block of the visually hidden text in its cells, which is
+  overflow-x: auto;
+  /* The containing block of the visually hidden text in its cells, which is
      absolutely positioned: without it that text lies outside the scroller and
      widens the page. */
   position: relative;
@@ -46,8 +47,10 @@
   vertical-align: top;
 }
 
-/* Headers and short words never break; a long path or raw read may, at any
-   character, and the table's own scroller takes what still does not fit. */
+/* No word or code is split: headers, short labels and code (a path, a raw
+   read, a name, where a browser would otherwise break after "/" or "-")
+   stay whole, so a wide table grows and scrolls inside its
+   .inventory__scroll. Prose, such as an n/a reason, wraps at spaces. */
 .inventory__table thead th {
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
@@ -56,10 +59,10 @@
 }
 
 .inventory__table code {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
-.inventory__nowrap,
 .coverage--missing,
 .usages__reader {
   white-space: nowrap;
@@ -110,7 +113,7 @@
   color: var(--color-error);
 }
 
-.coverage--na code {
+.coverage--na {
   color: var(--color-secondary);
 }
 

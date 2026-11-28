@@ -42,32 +42,32 @@ function TokenList({ title, list }: { title: string; list: DiffToken[] }) {
         <p class="view__note">None.</p>
       ) : (
         <div class="inventory__scroll">
-<table class="inventory__table">
-          <caption class="visually-hidden">{title} tokens with their base value</caption>
-          <thead>
-            <tr>
-              <th scope="col">Token</th>
-              <th scope="col">Type</th>
-              <th scope="col">Tier</th>
-              <th scope="col">Base value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((t) => (
-              <tr key={t.name}>
-                <th scope="row">
-                  <code>{t.name}</code>
-                </th>
-                <td>{t.type}</td>
-                <td>{t.tier ?? "—"}</td>
-                <td>
-                  <ValueCell value={t.value} />
-                </td>
+          <table class="inventory__table">
+            <caption class="visually-hidden">{title} tokens with their base value</caption>
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col">Type</th>
+                <th scope="col">Tier</th>
+                <th scope="col">Base value</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-</div>
+            </thead>
+            <tbody>
+              {list.map((t) => (
+                <tr key={t.name}>
+                  <th scope="row">
+                    <code>{t.name}</code>
+                  </th>
+                  <td>{t.type}</td>
+                  <td>{t.tier ?? "—"}</td>
+                  <td>
+                    <ValueCell value={t.value} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -148,22 +148,22 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
               <code>{t.name}</code>
             </h3>
             <div class="inventory__scroll">
-<table class="inventory__table">
-              <caption class="visually-hidden">How {t.name} changed</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Change</th>
-                  <th scope="col">Before</th>
-                  <th scope="col">After</th>
-                </tr>
-              </thead>
-              <tbody>
-                {t.changes.map((c, i) => (
-                  <Change key={i} c={c} />
-                ))}
-              </tbody>
-            </table>
-</div>
+              <table class="inventory__table">
+                <caption class="visually-hidden">How {t.name} changed</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Change</th>
+                    <th scope="col">Before</th>
+                    <th scope="col">After</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.changes.map((c, i) => (
+                    <Change key={i} c={c} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ))}
       </section>

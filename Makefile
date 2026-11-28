@@ -28,9 +28,11 @@ wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
-# pnpm runs from inside web/: corepack picks the pnpm version from the
-# packageManager field of the package.json nearest the working directory,
-# and `pnpm -C web` from the root would run whatever pnpm is the default.
+# These targets run pnpm from inside web/: corepack picks the pnpm version
+# from the packageManager field of the package.json nearest the working
+# directory, so there it is web/package.json's pin. `pnpm -C web …` from the
+# root, as docs/guides/app.md writes its commands, runs whatever pnpm is the
+# default there; the guide says so, and that it must then be the pinned one.
 # The node major web/ needs, from web/.nvmrc; web-install refuses another
 # before pnpm does something confusing with it.
 WEB_NODE_MAJOR = $(firstword $(subst ., ,$(shell cat web/.nvmrc)))

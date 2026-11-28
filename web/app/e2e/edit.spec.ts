@@ -284,13 +284,13 @@ test.describe("Diff", () => {
       await expect(page.getByRole("status").filter({ hasText: "Imported" })).toContainText(/from HEAD \([0-9a-f]{7}\) to the working tree/);
       await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
       await page.getByLabel("Import a diff JSON…").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
-      await expect(page.getByRole("alert")).toHaveText("That file is not an `airframe diff --format json` report (version 1).");
+      await expect(page.getByRole("alert")).toHaveText("That file is not a report from airframe diff --format json (version 1).");
       // A report that looks right at the top but whose sides and entries are
       // not diff's is refused as a whole, with the same clear message, and
       // the page stays usable.
       const malformed = '{"version":1,"added":[],"removed":[],"renamed":[],"changed":[{"name":"x"}],"from":null,"to":{}}';
       await page.getByLabel("Import a diff JSON…").setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from(malformed) });
-      await expect(page.getByRole("alert")).toHaveText("That file is not an `airframe diff --format json` report (version 1).");
+      await expect(page.getByRole("alert")).toHaveText("That file is not a report from airframe diff --format json (version 1).");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Diff");
     } finally {
       work.done();

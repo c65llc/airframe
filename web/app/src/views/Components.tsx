@@ -34,8 +34,10 @@ function CoverageCell({ c }: { c: Coverage }) {
       </td>
     );
   }
+  // An n/a reason is prose; an implementation is a path.
+  if (c.kind === "na") return <td class="coverage coverage--na">{c.text}</td>;
   return (
-    <td class={c.kind === "na" ? "coverage coverage--na" : "coverage"}>
+    <td class="coverage">
       <code>{c.text}</code>
     </td>
   );
@@ -176,23 +178,23 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
       <section aria-labelledby="coverage-title">
         <h2 id="coverage-title">Implementations</h2>
         <div class="inventory__scroll">
-        <table class="inventory__table">
-          <caption class="visually-hidden">The implementation of {c.id} on each platform</caption>
-          <thead>
-            <tr>
-              <th scope="col">Platform</th>
-              <th scope="col">Implementation</th>
-            </tr>
-          </thead>
-          <tbody>
-            {coverage(c, platforms).map((cv) => (
-              <tr key={cv.platform}>
-                <th scope="row">{cv.platform}</th>
-                <CoverageCell c={cv} />
+          <table class="inventory__table">
+            <caption class="visually-hidden">The implementation of {c.id} on each platform</caption>
+            <thead>
+              <tr>
+                <th scope="col">Platform</th>
+                <th scope="col">Implementation</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {coverage(c, platforms).map((cv) => (
+                <tr key={cv.platform}>
+                  <th scope="row">{cv.platform}</th>
+                  <CoverageCell c={cv} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 

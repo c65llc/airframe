@@ -185,5 +185,11 @@ and corepack's pnpm:
    `pnpm -C web/app preview` to serve the production build, which is what
    works offline. Open the address it prints, under `/app/`.
 
+The `pnpm -C …` commands run from the repository root, where corepack
+does not see `web/package.json`'s `packageManager` pin and runs your
+default pnpm, which must then be that version. Inside `web/` corepack uses
+the pin itself, as the `make` targets do: there, `pnpm build` and
+`pnpm --dir app dev` are the same steps.
+
 `make web-test` runs the web workspace's lint, build and tests, and
 `make web-e2e` its end-to-end tests in Chromium, WebKit and Firefox.

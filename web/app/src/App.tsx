@@ -41,7 +41,8 @@ const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>>
 function Footer() {
   return (
     <footer class="app-footer">
-      <a href="https://airframe.c65llc.com">Docs</a>
+      {/* The guide on GitHub until airframe.c65llc.com is hosted (c65llc/airframe#33). */}
+      <a href="https://github.com/c65llc/airframe/blob/main/docs/guides/app.md">Docs</a>
       <a href="https://github.com/c65llc/airframe">Source (AGPL-3.0)</a>
       <span>No account, no server, no telemetry.</span>
     </footer>

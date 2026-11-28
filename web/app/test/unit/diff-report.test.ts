@@ -25,7 +25,7 @@ describe("parseImported", () => {
 
   it("refuses a report whose sides or entries are not what diff writes, before anything is shown", () => {
     const bad = (over: Record<string, unknown>) => parseImported(JSON.stringify({ ...report, ...over }));
-    const problem = { problem: "That file is not an `airframe diff --format json` report (version 1)." };
+    const problem = { problem: "That file is not a report from airframe diff --format json (version 1)." };
     // The reviewer's case: a changed entry with no changes, and sides that are not sides.
     expect(parseImported('{"version":1,"added":[],"removed":[],"renamed":[],"changed":[{"name":"x"}],"from":null,"to":{}}')).toEqual(problem);
     expect(bad({ from: null })).toEqual(problem);
@@ -65,10 +65,10 @@ describe("parseImported", () => {
   });
 
   it("refuses what is not JSON, or not a diff report", () => {
-    expect(parseImported("{")).toEqual({ problem: "That file is not JSON. Import the output of `airframe diff --format json`." });
+    expect(parseImported("{")).toEqual({ problem: "That file is not JSON. Import what airframe diff --format json printed." });
     for (const bad of [{}, { ...report, version: 2 }, { ...report, changed: "x" }, [], null]) {
       expect(parseImported(JSON.stringify(bad))).toEqual({
-        problem: "That file is not an `airframe diff --format json` report (version 1).",
+        problem: "That file is not a report from airframe diff --format json (version 1).",
       });
     }
   });

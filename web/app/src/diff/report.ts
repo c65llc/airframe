@@ -7,7 +7,7 @@
 
 import type { DiffReport, DiffSide } from "@c65llc/airframe-core";
 
-const NOT_REPORT = "That file is not an `airframe diff --format json` report (version 1).";
+const NOT_REPORT = "That file is not a report from airframe diff --format json (version 1).";
 
 type Obj = Record<string, unknown>;
 
@@ -52,7 +52,7 @@ export function parseImported(text: string): { report: DiffReport } | { problem:
   try {
     doc = JSON.parse(text);
   } catch {
-    return { problem: "That file is not JSON. Import the output of `airframe diff --format json`." };
+    return { problem: "That file is not JSON. Import what airframe diff --format json printed." };
   }
   const ok =
     isObj(doc) &&

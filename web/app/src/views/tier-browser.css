@@ -93,7 +93,8 @@
 
 .tokens__scroll {
   max-width: 100%;
-  overflow-x: auto;  /* The containing block of the visually hidden text in its cells, which is
+  overflow-x: auto;
+  /* The containing block of the visually hidden text in its cells, which is
      absolutely positioned: without it that text lies outside the scroller and
      widens the page. */
   position: relative;
@@ -150,7 +151,7 @@
   margin-top: var(--space-1);
   font-size: var(--text-xs);
   color: var(--color-secondary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .tokens__retired {
@@ -169,7 +170,7 @@
 .tokens__why {
   max-width: 28rem;
   font-size: var(--text-xs);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .tokens__why--ok strong {
@@ -183,7 +184,7 @@
 .value {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .value--color {
@@ -247,7 +248,7 @@
 .token-inspector__title {
   margin: 0;
   font-size: var(--text-md);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .token-inspector__subtitle {
@@ -259,7 +260,7 @@
 .token-inspector__note {
   margin: 0;
   color: var(--color-secondary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .token-inspector__facts {
@@ -294,7 +295,7 @@
   border-bottom: 1px solid var(--color-divider);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .token-inspector__format {
