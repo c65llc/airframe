@@ -11,7 +11,7 @@ naming, diff and every edit are the core's, never a second implementation
 in the browser. Nothing leaves your machine. There is no server, no
 account and no telemetry, and the fonts are served with the app.
 
-The app ships in the next release. It is not hosted yet: until
+The app ships in v0.11.0. It is not hosted yet: until
 airframe.c65llc.com serves it, run it from this repository (see
 [Running it locally](#running-it-locally)).
 
