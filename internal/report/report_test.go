@@ -4,13 +4,36 @@
 package report
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/c65llc/airframe/internal/project"
 )
 
 func TestPageBody(t *testing.T) {
 	assert.Equal(t, "# x\n\nbody\n", PageBody("---\nseverity: error\n---\n\n# x\n\nbody\n"))
 	assert.Equal(t, "# x\n", PageBody("# x\n"))
 	assert.Equal(t, "Tokens alias each other in a loop, so none of them has a value.", DocSummary("---\na: b\n---\n\n# alias-cycle\n\nTokens alias each other in a loop, so none of them has a value.\n"))
+}
+
+func TestComponentsIsShowForEach(t *testing.T) {
+	p, _, err := project.Load(os.DirFS(filepath.Join("..", "..", "testdata", "consumers")))
+	require.NoError(t, err)
+	all, err := Components(p)
+	require.NoError(t, err)
+	require.Len(t, all, len(p.Components))
+	for _, c := range all {
+		one, err := DescribeComponent(p, p.Components[c.ID])
+		require.NoError(t, err)
+		assert.Equal(t, one, c)
+	}
+	assert.NotEmpty(t, all[0].Consumers)
+
+	none, err := Components(&project.Project{})
+	require.NoError(t, err)
+	assert.Equal(t, []Component{}, none)
 }

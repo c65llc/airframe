@@ -6,6 +6,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -129,11 +130,11 @@ func encodeJSON(v any) []byte {
 	return b.Bytes()
 }
 
-// load reads the project, refusing one that did not load at all (the
-// diagnostics then hold only why). A partial load is returned, as the CLI
-// uses it, with its diagnostics.
-func (s *server) load() (*project.Project, []diag.Diagnostic, error) {
-	p, ds, err := project.Load(s.fsys)
+// load reads the project in fsys, refusing one that did not load at all
+// (the diagnostics then hold only why). A partial load is returned, as the
+// CLI uses it, with its diagnostics.
+func load(fsys fs.FS) (*project.Project, []diag.Diagnostic, error) {
+	p, ds, err := project.Load(fsys)
 	if err != nil {
 		return nil, nil, err
 	}
