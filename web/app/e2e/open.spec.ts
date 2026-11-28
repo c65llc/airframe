@@ -89,7 +89,7 @@ test.describe("Open a project", () => {
     await expect(page).toHaveURL(/#\/lint$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lint findings");
     const rule = page.getByRole("link", { name: "Rule contrast-below" }).first();
-    await expect(rule).toHaveAttribute("href", "https://airframe.c65llc.com/rules/contrast-below/");
+    await expect(rule).toHaveAttribute("href", "https://airframe.uijig.com/rules/contrast-below/");
     // The core names the token the finding is about, and the link opens it.
     await expect(page.getByRole("link", { name: "Token ink-faint" }).first()).toHaveAttribute("href", "#/tokens/ink-faint");
     await expect(rule).toHaveAttribute("rel", "noopener noreferrer");

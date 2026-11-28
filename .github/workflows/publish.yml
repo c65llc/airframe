@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 C65 LLC
 #
-# Publish the website (airframe.c65llc.com): build it and move the `live`
+# Publish the website (airframe.uijig.com): build it and move the `live`
 # branch, which the Cloudflare Pages project `airframe` serves (ported from
 # Starboard's publish workflow; Starboard deploys a Worker, Airframe a
 # Pages project, so `live` holds the built site itself, not a Wrangler

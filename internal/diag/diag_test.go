@@ -12,7 +12,7 @@ import (
 
 func TestDocsURL(t *testing.T) {
 	got := DocsURL("tier-violation")
-	want := "https://airframe.c65llc.com/rules/tier-violation/"
+	want := "https://airframe.uijig.com/rules/tier-violation/"
 	if got != want {
 		t.Fatalf("DocsURL = %q, want %q", got, want)
 	}

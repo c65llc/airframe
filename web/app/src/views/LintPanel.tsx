@@ -3,7 +3,7 @@
 
 // The project's lint findings (#/lint), ported from Starboard's lint
 // panel: the core's report, errors first. Each finding (Finding.tsx) links
-// to its rule's page on the website (https://airframe.c65llc.com/rules/<id>/;
+// to its rule's page on the website (https://airframe.uijig.com/rules/<id>/;
 // its URL as text in the desktop app) and, when
 // it names one, to the component or the token it is about. Long lists show
 // their first rows until asked for the rest, so a large project's findings

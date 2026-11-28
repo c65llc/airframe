@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 
 export const GITHUB = 'https://github.com/c65llc/airframe';
-export const SITE = 'https://airframe.c65llc.com';
+export const SITE = 'https://airframe.uijig.com';
 export const SPEC = 'docs/specs/2026-11-27-airframe-design.md';
 
 /** The front matter of a page (a YAML object, or {}) and the text after it. */
@@ -198,7 +198,7 @@ export function rulesIndex(listed, rulePages) {
       editUrl: false,
       sidebar: { label: 'All rules', order: 0 },
     }) +
-    'Every finding Airframe reports links to its page here, at `https://airframe.c65llc.com/rules/<id>/`. ' +
+    'Every finding Airframe reports links to its page here, at `https://airframe.uijig.com/rules/<id>/`. ' +
     '`airframe rules` lists the lint rules, and `airframe explain <rule>` prints a page offline.\n\n' +
     sections.join('\n\n') +
     '\n'

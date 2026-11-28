@@ -9,7 +9,7 @@ import type { Diagnostic } from "@c65llc/airframe-core";
 import type { Route } from "./router.ts";
 
 /** The site's rule pages. */
-const RULES = "https://airframe.c65llc.com/rules/";
+const RULES = "https://airframe.uijig.com/rules/";
 
 /** ruleUrl is the page of d's rule: its docs link when the core set one, else the rule's page by ID. */
 export function ruleUrl(d: Diagnostic): string {

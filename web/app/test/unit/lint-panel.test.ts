@@ -10,11 +10,11 @@ const d = (over: Partial<Diagnostic>): Diagnostic => ({ rule: "contrast-below", 
 
 describe("a finding's links", () => {
   it("links to its rule's page on the website", () => {
-    expect(ruleUrl(d({ docs: "https://airframe.c65llc.com/rules/contrast-below/" }))).toBe("https://airframe.c65llc.com/rules/contrast-below/");
+    expect(ruleUrl(d({ docs: "https://airframe.uijig.com/rules/contrast-below/" }))).toBe("https://airframe.uijig.com/rules/contrast-below/");
     // A finding the core gave no docs link (a build warning) still gets its rule's page.
-    expect(ruleUrl(d({ rule: "emitted-stale" }))).toBe("https://airframe.c65llc.com/rules/emitted-stale/");
+    expect(ruleUrl(d({ rule: "emitted-stale" }))).toBe("https://airframe.uijig.com/rules/emitted-stale/");
     // A docs link anywhere else is never followed.
-    expect(ruleUrl(d({ docs: "javascript:alert(1)" }))).toBe("https://airframe.c65llc.com/rules/contrast-below/");
+    expect(ruleUrl(d({ docs: "javascript:alert(1)" }))).toBe("https://airframe.uijig.com/rules/contrast-below/");
   });
 
   it("links to the component or token the core says it is about", () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 //
-// airframe.c65llc.com: the landing page (src/pages/index.astro), the docs
+// airframe.uijig.com: the landing page (src/pages/index.astro), the docs
 // (Starlight, from the repository's docs/ and README by
 // scripts/sync-content.sh), the rule pages, the JSON schemas and, under
 // /app/, the PWA.
@@ -10,7 +10,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import docsSidebar from './src/generated/docs-sidebar.json' with { type: 'json' };
 
-const site = 'https://airframe.c65llc.com';
+const site = 'https://airframe.uijig.com';
 const github = 'https://github.com/c65llc/airframe';
 
 export default defineConfig({

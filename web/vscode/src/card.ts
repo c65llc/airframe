@@ -20,7 +20,7 @@ import type { Model } from "./model.ts";
 export const USAGES_COMMAND = "airframe.usages";
 
 /** Where a rule's page may be: the finding's docs URL is linked only when it is one of these. */
-const DOCS_ORIGIN = "https://airframe.c65llc.com/";
+const DOCS_ORIGIN = "https://airframe.uijig.com/";
 
 /** A hex colour as the core writes it: #rrggbb or #rrggbbaa. */
 const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;

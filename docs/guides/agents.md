@@ -563,7 +563,7 @@ the button's fill, which lint reports:
       "line": 7,
       "col": 19,
       "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-      "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+      "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
     }
   ],
   "warnings": []
@@ -621,7 +621,7 @@ first rule at the line holding only `…`, lists every rule:
       "kind": "check",
       "default": "error",
       "summary": "A token's hue moves more than 1° between appearances, which same-hue-across-appearances forbids.",
-      "docs": "https://airframe.c65llc.com/rules/accent-flip/"
+      "docs": "https://airframe.uijig.com/rules/accent-flip/"
     },
 …
   ]
@@ -695,7 +695,7 @@ muted text, from the version `airframe_show` gave it:
         "line": 7,
         "col": 19,
         "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-        "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+        "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
       }
     ],
     "warnings": []
@@ -737,7 +737,7 @@ what it can and reports the rest. The write:
         "line": 7,
         "col": 19,
         "message": "platform web: --button-bg is token button-bg of component button, but web/src/app.css matches none of its owners (web/src/button/**)",
-        "docs": "https://airframe.c65llc.com/rules/token-owner-violation/"
+        "docs": "https://airframe.uijig.com/rules/token-owner-violation/"
       }
     ],
     "warnings": []

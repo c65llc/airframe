@@ -5,7 +5,7 @@
 // usages) in a quick pick and opens the one chosen; airframe.showToken
 // opens a token as `airframe show <token> --json` prints it (the core's
 // show), in a read-only document; airframe.openApp opens the web app
-// at airframe.c65llc.com/app/. Each takes a token name, or uses
+// at airframe.uijig.com/app/. Each takes a token name, or uses
 // the reference under the cursor, or asks.
 
 import * as vscode from "vscode";
@@ -22,7 +22,7 @@ export const OPEN_APP = "airframe.openApp";
 export const TOKEN_SCHEME = "airframe-token";
 
 /** Where openApp goes: the web app, hosted on the website. */
-export const APP_URL = "https://airframe.c65llc.com/app/";
+export const APP_URL = "https://airframe.uijig.com/app/";
 
 /** label is s as a quick pick shows it: a quick pick renders $(name) as an icon, so "$(" is broken. */
 export function label(s: string): string {

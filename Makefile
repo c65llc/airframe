@@ -121,12 +121,12 @@ desktop-bundle: desktop-app ## Build one desktop bundle, unsigned: make desktop-
 	cd web/desktop && pnpm tauri build --bundles $(BUNDLES) --config '{"version":"$(VERSION)"}'
 	sh scripts/check-desktop-bundles.sh --exe $(DESKTOP_EXE)
 
-# The website (airframe.c65llc.com), as ci.yml's site job (site.yml) runs
+# The website (airframe.uijig.com), as ci.yml's site job (site.yml) runs
 # it: the PWA is built first because the site publishes it at /app/, and the
 # checks compare the site with bin/airframe. pnpm runs inside website/, whose
 # node is website/.nvmrc's (the same major as web/'s). The e2e server listens
 # on 4203; AIRFRAME_SITE_E2E_PORT picks another port.
-site: build wasm web-install ## Build airframe.c65llc.com into website/dist and run its checks and Playwright tests
+site: build wasm web-install ## Build airframe.uijig.com into website/dist and run its checks and Playwright tests
 	cd web && pnpm build
 	cd website && pnpm install --frozen-lockfile
 	cd website && pnpm exec playwright install chromium

@@ -117,11 +117,11 @@ describe("the hover card's values", () => {
 
   it("names the owner, its ruling and the ruling's status, and links a finding's rule page", () => {
     const md = card(model, token("button-bg"), [
-      { rule: "token-owner-violation", docs: "https://airframe.c65llc.com/rules/token-owner-violation/" },
+      { rule: "token-owner-violation", docs: "https://airframe.uijig.com/rules/token-owner-violation/" },
       { rule: "elsewhere", docs: "https://example.com/x" },
     ]).value;
     expect(md).toContain("Owner: Button (button), ruling @ruling\\:button (ruled)");
-    expect(md).toContain("[token\\-owner\\-violation](https://airframe.c65llc.com/rules/token-owner-violation/)");
+    expect(md).toContain("[token\\-owner\\-violation](https://airframe.uijig.com/rules/token-owner-violation/)");
     expect(md).not.toContain("example.com");
     expect(md).toMatch(/!\[\]\(data:image\/svg\+xml;base64,/);
   });

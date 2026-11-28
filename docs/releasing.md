@@ -122,7 +122,7 @@ on the archive until the action passes a token.
 
 ## Publishing the website
 
-<https://airframe.c65llc.com/> is served by the Cloudflare **Pages** project
+<https://airframe.uijig.com/> is served by the Cloudflare **Pages** project
 `airframe`, which is connected to this repository. Its production branch is
 **`live`**, with **no build command** and the **output directory `/`**, so
 Cloudflare serves exactly what `live` holds and builds nothing. It cannot
@@ -238,7 +238,7 @@ re-running **Publish site** instead.
 ### After a release: check the site
 
 ```bash
-site=https://airframe.c65llc.com
+site=https://airframe.uijig.com
 for p in / /start/ /app/ /schema/v1/config.json /rules/ /rules/contrast-below/ /rules/emit-unsupported/; do
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$site$p")" "$p"
 done

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 C65 LLC
 #
-# The website (airframe.c65llc.com): build it as it will be deployed and
+# The website (airframe.uijig.com): build it as it will be deployed and
 # check it against the binary and the repository it documents (ported from
 # Starboard's site workflow).
 #

@@ -1095,7 +1095,7 @@ mod tests {
         }
         for bad in [
             "https://github.com/c65llc/airframe",
-            "https://airframe.c65llc.com/rules/contrast-below/",
+            "https://airframe.uijig.com/rules/contrast-below/",
             "http://localhost:1420/",
             "tauri://evil.example/",
             "http://tauri.localhost.evil.example/",

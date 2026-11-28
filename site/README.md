@@ -1,6 +1,6 @@
 # Airframe brand
 
-The source of Airframe's brand. The website (`website/`, served at <https://airframe.c65llc.com/>) and the web app (`web/app`) both build from it:
+The source of Airframe's brand. The website (`website/`, served at <https://airframe.uijig.com/>) and the web app (`web/app`) both build from it:
 
 - `assets/`: the logos, icons and self-hosted fonts below. `website/scripts/sync-content.sh` copies them into the site, and `web/app` bundles the fonts and renders its icons from the mark.
 - `style.css`: the brand palette. `web/app/src/tokens.css` repeats it, and `web/app/test/unit/tokens.test.ts` keeps the two equal.
