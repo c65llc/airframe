@@ -4,10 +4,13 @@
 package docs
 
 import (
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -216,16 +219,18 @@ func TestReadmeMatchesRelease(t *testing.T) {
 		assert.NotContains(t, planned, word, "skills and MCP are built, not planned")
 	}
 	// The web app is new in v0.11.0, with its guide, and the website
-	// hosts it at /app/; the editor and desktop surfaces stay planned, and
-	// the website is built, not planned.
+	// hosts it at /app/, which is built, not planned.
 	assert.Contains(t, built, "**Runs in the browser** (new in v0.11.0)")
 	assert.Contains(t, built, "(docs/guides/app.md)")
 	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
 	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
-	for _, want := range []string{"VS Code", "Tauri"} {
-		assert.Contains(t, planned, want, "the editor and desktop surfaces stay planned")
-	}
+	// The VS Code extension is built, for the next release, with its
+	// guide; the desktop app stays planned.
+	assert.Contains(t, built, "**Works in VS Code** (next release)")
+	assert.Contains(t, built, "(docs/guides/vscode.md)")
+	assert.NotContains(t, planned, "VS Code", "the extension is built, not planned")
+	assert.Contains(t, planned, "Tauri", "the desktop surface stays planned")
 	for _, word := range []string{"airframe.c65llc.com", "website"} {
 		assert.NotContains(t, planned, word, "the website is built, not planned")
 	}
@@ -233,8 +238,56 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	_, docs, ok := strings.Cut(readme, "\n## Docs\n")
 	require.True(t, ok, "the README has a Docs section")
 	docs, _, _ = strings.Cut(docs, "\n## ")
-	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "rules/", "spec/", "schemas/", "app/"} {
+	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "guides/vscode/", "rules/", "spec/", "schemas/", "app/"} {
 		assert.Contains(t, docs, "](https://airframe.c65llc.com/"+page+")", "the Docs section links the site's %s", page)
 	}
 	assert.NotContains(t, docs, "](docs/guides/", "the Docs section links the site, not the Markdown")
+}
+
+// The VS Code guide documents every setting and command the extension
+// contributes, with each setting's default and each command's title, and
+// names none it does not: package.json is the source, and the guide
+// follows it.
+func TestVSCodeGuideMatchesPackage(t *testing.T) {
+	b, err := os.ReadFile("../web/vscode/package.json")
+	require.NoError(t, err)
+	var pkg struct {
+		Engines     struct{ VSCode string } `json:"engines"`
+		Contributes struct {
+			Configuration struct {
+				Properties map[string]struct {
+					Default any `json:"default"`
+				} `json:"properties"`
+			} `json:"configuration"`
+			Commands []struct {
+				Command  string `json:"command"`
+				Title    string `json:"title"`
+				Category string `json:"category"`
+			} `json:"commands"`
+		} `json:"contributes"`
+	}
+	require.NoError(t, json.Unmarshal(b, &pkg))
+	g, err := os.ReadFile("guides/vscode.md")
+	require.NoError(t, err)
+	guide := string(g)
+
+	ids := map[string]bool{}
+	require.NotEmpty(t, pkg.Contributes.Configuration.Properties)
+	for name, prop := range pkg.Contributes.Configuration.Properties {
+		ids[name] = true
+		assert.Contains(t, guide, fmt.Sprintf("| `%s` | `%v` |", name, prop.Default), "the guide's settings table gives %s and its default", name)
+	}
+	require.NotEmpty(t, pkg.Contributes.Commands)
+	for _, c := range pkg.Contributes.Commands {
+		ids[c.Command] = true
+		assert.Contains(t, guide, fmt.Sprintf("| %s: %s | `%s` |", c.Category, c.Title, c.Command), "the guide's commands table gives %s", c.Command)
+	}
+	for _, m := range regexp.MustCompile("`(airframe\\.[A-Za-z.]+)`").FindAllStringSubmatch(guide, -1) {
+		if m[1] == "airframe.yaml" {
+			continue
+		}
+		assert.True(t, ids[m[1]], "the guide names %s, which package.json does not contribute", m[1])
+	}
+	assert.Equal(t, "^1.105.0", pkg.Engines.VSCode)
+	assert.Contains(t, guide, "VS Code 1.105 or newer")
 }

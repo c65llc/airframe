@@ -30,9 +30,11 @@ v0.11.1 is the current release: the core, the CSS importer, the Apple, Android a
 
 - **Runs in the browser** (new in v0.11.0). A local-first web app opens a project folder and shows exactly what the CLI computes, running Airframe's own core compiled to WebAssembly: the tokens by tier with every appearance and density side by side, the contrast pairs, the component inventory, each token's usages, a diff against another checkout, and the specimen sheets. It edits tokens and components with a preview of every file the edit writes, in place in Chromium browsers and as a download in Firefox and Safari, and never writes over a file that changed on disk. It works offline and sends nothing anywhere. The website publishes it at `https://airframe.c65llc.com/app/` with each release after v0.11.0; you can also run it from this repository. See [The web app](docs/guides/app.md).
 
+- **Works in VS Code** (next release). The `airframe-vscode` extension, attached to each release as a `.vsix` with its SHA-256, runs the same WebAssembly core in the editor: hover on any token reference (CSS, Swift, Kotlin, XAML, C# or a wrapper read) shows its value per appearance and density with a swatch, its tier, its owner and ruling; colour references get swatches; completion offers only the tokens the file may read; lint runs as you type, on unsaved edits; a quick fix replaces a literal with the token it equals; and go to definition opens the token's declaration. It works in Restricted Mode, never runs a program or writes a file itself, and sends nothing anywhere. See [VS Code](docs/guides/vscode.md).
+
 **Planned (not in v0.11.1)**
 
-- The surfaces for asking which token to use and whether a file may read it where you work: the VS Code extension and the Tauri desktop app.
+- The desktop surface for asking which token to use and whether a file may read it where you work: the Tauri desktop app.
 
 These land in a later plan (8); until then, no part of this README describes them as working.
 
@@ -84,7 +86,7 @@ The action downloads that release's binary for the runner, verifies it against t
 The website publishes the docs with each release, built from [docs/](docs/) and this README:
 
 - [Start](https://airframe.c65llc.com/start/): install, the quick start and the GitHub Action.
-- [Guides](https://airframe.c65llc.com/guides/apple/): the platforms ([Apple](https://airframe.c65llc.com/guides/apple/), [Android](https://airframe.c65llc.com/guides/android/), [Windows](https://airframe.c65llc.com/guides/windows/)), [consumers](https://airframe.c65llc.com/guides/consumers/), [components and retired treatments](https://airframe.c65llc.com/guides/components/), [importing CSS](https://airframe.c65llc.com/guides/importing/), [the reference commands](https://airframe.c65llc.com/guides/reference/), [coding agents](https://airframe.c65llc.com/guides/agents/) and [the web app](https://airframe.c65llc.com/guides/app/).
+- [Guides](https://airframe.c65llc.com/guides/apple/): the platforms ([Apple](https://airframe.c65llc.com/guides/apple/), [Android](https://airframe.c65llc.com/guides/android/), [Windows](https://airframe.c65llc.com/guides/windows/)), [consumers](https://airframe.c65llc.com/guides/consumers/), [components and retired treatments](https://airframe.c65llc.com/guides/components/), [importing CSS](https://airframe.c65llc.com/guides/importing/), [the reference commands](https://airframe.c65llc.com/guides/reference/), [coding agents](https://airframe.c65llc.com/guides/agents/), [the web app](https://airframe.c65llc.com/guides/app/) and [VS Code](https://airframe.c65llc.com/guides/vscode/).
 - [Rules](https://airframe.c65llc.com/rules/): one page per rule, the page every finding links to.
 - [The design spec](https://airframe.c65llc.com/spec/) and [the JSON Schemas](https://airframe.c65llc.com/schemas/).
 - [The web app](https://airframe.c65llc.com/app/), which runs in the browser and works offline.

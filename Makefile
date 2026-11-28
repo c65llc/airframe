@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e site
+.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -59,6 +59,31 @@ web-test: build wasm web-install ## Lint, build and test the web/ workspace
 web-e2e: web-test ## Run web/app's Playwright tests
 	cd web/app && pnpm exec playwright install chromium webkit firefox
 	cd web/app && pnpm e2e
+
+# The VS Code extension's integration suites (ported from Gantry's), in
+# VS Code 1.105.0, which @vscode/test-electron downloads into
+# web/vscode/.vscode-test/ once. They compare hovers with bin/airframe, so
+# they need it as well as the bundle. Each suite opens its own workspace,
+# built fresh from testdata/ (the perf one generated); AIRFRAME_SUITES=a,b
+# runs only those. On Linux CI it runs under xvfb-run; macOS needs no
+# display server.
+vscode-test: build wasm web-install ## Build web/vscode and run its integration tests in VS Code 1.105.0
+	cd web/vscode && pnpm run test:integration
+
+# The extension as web/vscode/airframe-vscode-$(VERSION).vsix, with its
+# SHA-256 in web/vscode/airframe-vscode.sha256 (a line `sha256sum -c`
+# reads). release.yml passes the tag without its v; `vsce package
+# <version>` stamps it into the .vsix without touching the committed
+# package.json. --no-dependencies: esbuild bundles everything. The root
+# LICENSE is copied in (gitignored) so the .vsix carries it.
+# scripts/check-vsix.sh checks the result.
+VERSION ?= 0.0.0-dev
+vscode-package: wasm web-install ## Package web/vscode as airframe-vscode-$(VERSION).vsix, with its SHA-256
+	rm -f web/vscode/airframe-vscode-*.vsix web/vscode/airframe-vscode.sha256
+	cd web/vscode && pnpm run build
+	cp LICENSE web/vscode/LICENSE
+	cd web/vscode && pnpm exec vsce package $(VERSION) --no-dependencies --no-update-package-json --no-git-tag-version --out airframe-vscode-$(VERSION).vsix
+	cd web/vscode && (sha256sum airframe-vscode-$(VERSION).vsix 2>/dev/null || shasum -a 256 airframe-vscode-$(VERSION).vsix) > airframe-vscode.sha256
 
 # The website (airframe.c65llc.com), as ci.yml's site job (site.yml) runs
 # it: the PWA is built first because the site publishes it at /app/, and the
