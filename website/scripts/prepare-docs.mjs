@@ -6,13 +6,16 @@
 // under src/content/docs/ (sync-content.sh runs it before every build).
 // Nothing it writes is committed; the repository's files are the only source.
 //
-//   docs/guides/<name>.md   -> guides/<name>.md      (/guides/<name>/)
-//   docs/rules/<id>.md      -> rules/<id>.md         (/rules/<id>/, diag.DocsURL)
-//   docs/specs/2026-11-27-airframe-design.md -> spec.md (/spec/)
-//   docs/releasing.md       -> releasing.md          (/releasing/)
-//   README.md (Install to GitHub Action) -> start.md (/start/)
-//   LICENSE, after src/license.md -> license.md      (/license/)
-//   internal/schema/*.schema.json -> schemas.md      (/schemas/, the index)
+// Sagegrouse checks <slug>/index.md files. Starlight uses the directory
+// as the route, so repository docs keep their existing URLs.
+//
+//   docs/guides/<name>.md   -> guides/<name>/index.md (/guides/<name>/)
+//   docs/rules/<id>.md      -> rules/<id>/index.md    (/rules/<id>/, diag.DocsURL)
+//   docs/specs/2026-11-27-airframe-design.md -> spec/index.md (/spec/)
+//   docs/releasing.md       -> releasing/index.md   (/releasing/)
+//   README.md (Install to GitHub Action) -> start/index.md (/start/)
+//   LICENSE, after src/license.md -> license/index.md (/license/)
+//   internal/schema/*.schema.json -> schemas/index.md (/schemas/, the index)
 //   `airframe rules --json` and the rule pages -> rules/index.md (/rules/)
 //
 // Each page's "# Title" line becomes its front matter title, and its
@@ -261,12 +264,12 @@ function main() {
   pages.set('README.md', 'start');
   pages.set('LICENSE', 'license');
 
-  for (const d of ['guides', 'rules']) rmSync(join(contentDir, d), { recursive: true, force: true });
-  for (const f of ['spec.md', 'releasing.md', 'start.md', 'license.md', 'schemas.md']) rmSync(join(contentDir, f), { force: true });
-  mkdirSync(join(contentDir, 'guides'), { recursive: true });
-  mkdirSync(join(contentDir, 'rules'), { recursive: true });
-
-  const write = (slug, text) => writeFileSync(join(contentDir, `${slug}.md`), text);
+  rmSync(contentDir, { recursive: true, force: true });
+  const write = (slug, text) => {
+    const directory = join(contentDir, slug);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, 'index.md'), text);
+  };
   const edit = (source) => `${GITHUB}/edit/main/${source}`;
 
   for (const source of [...guides, SPEC, 'docs/releasing.md']) {
@@ -301,7 +304,7 @@ function main() {
     );
   }
   for (const r of listed) if (!rulePages.has(r.id)) throw new Error(`\`airframe rules\` lists ${r.id}, which has no docs/rules/${r.id}.md`);
-  write('rules/index', rulesIndex(listed, rulePages));
+  write('rules', rulesIndex(listed, rulePages));
 
   const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8').replace(/\r/g, '');
   const start = readmeStart(readme);
@@ -337,6 +340,16 @@ function main() {
       readFileSync(join(repoRoot, 'LICENSE'), 'utf8').replace(/\r/g, '') +
       '```\n',
   );
+
+  // Keep Guides and Rules flat in the sidebar even though Sagegrouse
+  // requires each page to live in its own directory.
+  const sidebar = {
+    guides: guides.map((source) => pages.get(source)),
+    rules: ['rules', ...rules.map((source) => pages.get(source))],
+  };
+  const generatedDir = join(websiteDir, 'src', 'generated');
+  mkdirSync(generatedDir, { recursive: true });
+  writeFileSync(join(generatedDir, 'docs-sidebar.json'), JSON.stringify(sidebar));
 
   console.log(`[prepare-docs] ${guides.length} guides, ${rules.length} rule pages (${listed.length} listed by \`airframe rules\`), the spec, releasing, start, license and ${schemas.length} schemas`);
 }

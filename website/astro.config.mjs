@@ -8,6 +8,7 @@
 
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import docsSidebar from './src/generated/docs-sidebar.json' with { type: 'json' };
 
 const site = 'https://airframe.c65llc.com';
 const github = 'https://github.com/c65llc/airframe';
@@ -46,8 +47,8 @@ export default defineConfig({
       sidebar: [
         // The README's install, quick start and GitHub Action.
         { label: 'Start', items: ['start'] },
-        { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
-        { label: 'Rules', collapsed: true, items: [{ autogenerate: { directory: 'rules' } }] },
+        { label: 'Guides', items: docsSidebar.guides },
+        { label: 'Rules', collapsed: true, items: docsSidebar.rules },
         { label: 'Reference', items: [{ label: 'Design spec', slug: 'spec' }, 'schemas'] },
         { label: 'Project', items: [{ label: 'Web app', link: '/app/' }, 'releasing', 'license'] },
       ],

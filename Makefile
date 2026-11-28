@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-app desktop-test desktop-bundle site
+.PHONY: help build design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-app desktop-test desktop-bundle site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -13,6 +13,11 @@ help: ## Show this help message
 
 build: ## Build the CLI to bin/airframe
 	go build -o bin/airframe ./cmd/airframe
+
+design-check: build ## Check the website tokens, design rulings and screen flows
+	bin/airframe lint
+	gantry lint --strict
+	starboard lint --strict
 
 # The js/wasm entry point builds only for GOOS=js, so the plain `go vet`
 # never sees it.

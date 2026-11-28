@@ -129,6 +129,17 @@ Cloudflare serves exactly what `live` holds and builds nothing. It cannot
 build the site: the build needs the Go binary and the PWA. GitHub Actions
 builds it and pushes it to `live`, and holds no Cloudflare token.
 
+Edit the homepage copy in [its Sagegrouse content entry](../website/content/site/landing/index.md).
+Edit guides and rule pages in their existing source directories under `docs/`.
+During `pnpm dev` and `pnpm build`, the website syncs the repository docs and
+Sagegrouse validates the homepage and the generated Starlight content before Astro runs.
+
+The website's [token source](../design-system/site.tokens.json),
+[Gantry ruling](design/rulings/site-entry.md), and [Starboard flow](flows/flows/get-started.md)
+record the homepage's entry points. Run `make design-check` with Gantry and
+Starboard on your PATH. After editing a source, regenerate its outputs with
+`bin/airframe build`, `gantry generate`, or `starboard generate` from the repository root.
+
 `live` holds **one orphan commit** whose tree is the built site
 (`website/dist`) at its root, `_headers` and `404.html` included, plus a
 `README.md` saying the branch is generated.
