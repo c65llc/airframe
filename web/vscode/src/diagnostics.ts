@@ -2,9 +2,9 @@
 // Copyright 2026 C65 LLC
 
 // Ported from Gantry's web/vscode. Lint as you type. Each project is
-// linted again when one of its files is opened, changed (debounced by
-// airframe.lint.debounceMs), saved or closed, and when a file in it is
-// created, changed or deleted on disk. The findings go to one
+// linted again when the text of one of its open files changes (debounced
+// by airframe.lint.debounceMs), when it is saved or closed unsaved, and
+// when a file in it is created, changed or deleted on disk. The findings go to one
 // DiagnosticCollection, "airframe", each with its rule as the code and the
 // rule's page (the finding's docs URL) as the code's target. A project
 // runs one lint at a time; a change during a run asks for one more run
@@ -130,20 +130,21 @@ export class Diagnostics implements vscode.Disposable {
 
   /**
    * track lays doc's text over its file, in every project above it, while
-   * it is dirty (closed: never), and lints those projects after delay ms.
+   * it is dirty (closed: never), and lints after delay ms each project
+   * whose buffers that changed. Opening a file, or closing one, that is
+   * not dirty changes nothing, so it neither lints nor drops the model the
+   * providers read.
    */
   private track(doc: vscode.TextDocument, delay: number, closed = false): void {
     for (const p of this.overlay(doc, closed)) this.lintSoon(p, delay);
   }
 
-  /** overlay sets or clears doc's buffer on each project above it, and returns them. */
+  /** overlay sets or clears doc's buffer on each project above it, and returns those it changed. */
   private overlay(doc: vscode.TextDocument, closed: boolean): Project[] {
     if (doc.uri.scheme !== "file") return [];
-    const ps = this.projects.projectsFor(doc.uri);
-    for (const p of ps) {
-      p.host.overlay(this.projects.relativePath(p, doc.uri), !closed && doc.isDirty ? doc.getText() : null);
-    }
-    return ps;
+    return this.projects
+      .projectsFor(doc.uri)
+      .filter((p) => p.host.overlay(this.projects.relativePath(p, doc.uri), !closed && doc.isDirty ? doc.getText() : null));
   }
 
   /** changedOnDisk lints each project above a file that changed on disk, unless it is under UNWATCHED_DIRS. */

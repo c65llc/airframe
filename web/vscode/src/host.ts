@@ -37,11 +37,13 @@ export class WorkspaceHost {
   /**
    * overlay sets the unsaved text of the buffer at path, project-relative,
    * which readAll then reads instead of the file; null clears it, so the
-   * file on disk is read again.
+   * file on disk is read again. It reports whether that changed anything.
    */
-  overlay(path: string, text: string | null): void {
+  overlay(path: string, text: string | null): boolean {
+    const before = this.buffers.get(path) ?? null;
     if (text === null) this.buffers.delete(path);
     else this.buffers.set(path, text);
+    return before !== text;
   }
 
   /** The paths with an unsaved buffer laid over them. */

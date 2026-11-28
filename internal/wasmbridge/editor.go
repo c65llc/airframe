@@ -42,7 +42,9 @@ type Ref struct {
 	Platform string `json:"platform"`
 }
 
-// refs is every reference consumer.Scan finds in file, in order. A file
+// refs is every reference consumer.Scan finds in file, in order, read by
+// consumer.ScanFile, which finds the same in that file and reads no other
+// for its references. A file
 // two platforms scan is listed once, for the first platform in config
 // order; a file no platform scans has none.
 func refs(f Files, file string) ([]Ref, error) {
@@ -50,7 +52,7 @@ func refs(f Files, file string) ([]Ref, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := consumer.Scan(p)
+	res, err := consumer.ScanFile(p, file)
 	if err != nil {
 		return nil, err
 	}

@@ -107,11 +107,29 @@ export const workspace = {
 export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 } as const;
 
 export class Range {
-  readonly start: { line: number; character: number };
-  readonly end: { line: number; character: number };
-  constructor(sl: number, sc: number, el: number, ec: number) {
-    this.start = { line: sl, character: sc };
-    this.end = { line: el, character: ec };
+  readonly start: Position;
+  readonly end: Position;
+  constructor(sl: number | Position, sc: number | Position, el?: number, ec?: number) {
+    if (typeof sl === "number") {
+      this.start = new Position(sl, sc as number);
+      this.end = new Position(el ?? 0, ec ?? 0);
+    } else {
+      this.start = sl;
+      this.end = sc as Position;
+    }
+  }
+  get isEmpty(): boolean {
+    return this.start.line === this.end.line && this.start.character === this.end.character;
+  }
+  get isSingleLine(): boolean {
+    return this.start.line === this.end.line;
+  }
+  /** intersection, for ranges on one line: the overlap, or undefined. */
+  intersection(o: Range): Range | undefined {
+    if (this.start.line !== o.start.line) return undefined;
+    const s = Math.max(this.start.character, o.start.character);
+    const e = Math.min(this.end.character, o.end.character);
+    return s <= e ? new Range(this.start.line, s, this.start.line, e) : undefined;
   }
 }
 
@@ -242,3 +260,107 @@ export const commands = {
 
 // Whether the workspace is trusted: the tests set it.
 Object.assign(workspace, { isTrusted: true });
+
+// What card.ts and tokens.ts use: positions and ranges with the methods
+// the providers call, the provider result types, and diagnostics by URI
+// (the tests set them).
+
+export class Position {
+  readonly line: number;
+  readonly character: number;
+  constructor(line: number, character: number) {
+    this.line = line;
+    this.character = character;
+  }
+  translate(lines: number, chars: number): Position {
+    return new Position(this.line + lines, this.character + chars);
+  }
+  isBefore(o: Position): boolean {
+    return this.line < o.line || (this.line === o.line && this.character < o.character);
+  }
+}
+
+
+export class Hover {
+  readonly contents: MarkdownString[];
+  readonly range: Range | undefined;
+  constructor(contents: MarkdownString[], range?: Range) {
+    this.contents = contents;
+    this.range = range;
+  }
+}
+
+export class Location {
+  readonly uri: Uri;
+  readonly range: Position;
+  constructor(uri: Uri, range: Position) {
+    this.uri = uri;
+    this.range = range;
+  }
+}
+
+export class Color {
+  readonly red: number;
+  readonly green: number;
+  readonly blue: number;
+  readonly alpha: number;
+  constructor(red: number, green: number, blue: number, alpha: number) {
+    this.red = red;
+    this.green = green;
+    this.blue = blue;
+    this.alpha = alpha;
+  }
+}
+
+export const CompletionItemKind = { Constant: 20, Color: 15 } as const;
+export const CodeActionKind = { QuickFix: { value: "quickfix" } } as const;
+
+/** The diagnostics languages.getDiagnostics answers with, by URI string. */
+export const diagnosticsByUri = new Map<string, Diagnostic[]>();
+Object.assign(languages, {
+  getDiagnostics: (uri: Uri) => diagnosticsByUri.get(uri.toString()) ?? [],
+});
+
+export class ColorInformation {
+  readonly range: Range;
+  readonly color: Color;
+  constructor(range: Range, color: Color) {
+    this.range = range;
+    this.color = color;
+  }
+}
+
+export class CompletionItem {
+  label: string | { label: string; description?: string };
+  kind: number;
+  insertText?: string;
+  filterText?: string;
+  range?: Range;
+  detail?: string;
+  documentation?: string | MarkdownString;
+  sortText?: string;
+  constructor(label: string | { label: string; description?: string }, kind: number) {
+    this.label = label;
+    this.kind = kind;
+  }
+}
+
+/** A WorkspaceEdit that records its replacements. */
+export class WorkspaceEdit {
+  readonly replaced: { uri: Uri; range: Range; text: string }[] = [];
+  replace(uri: Uri, range: Range, text: string): void {
+    this.replaced.push({ uri, range, text });
+  }
+}
+
+export class CodeAction {
+  readonly title: string;
+  readonly kind: unknown;
+  edit?: WorkspaceEdit;
+  diagnostics?: Diagnostic[];
+  isPreferred?: boolean;
+  constructor(title: string, kind: unknown) {
+    this.title = title;
+    this.kind = kind;
+  }
+}

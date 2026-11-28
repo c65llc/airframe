@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// A token's hover card. Every string in it that comes from the project (a
+// token's name, value, description, component, ruling) is project text,
+// which a hostile repository controls, so the card is untrusted Markdown
+// (isTrusted false, no HTML) and every such string goes in escaped. The
+// one link that runs a command, Usages, is a second Markdown string the
+// extension writes whole, trusted for that command only, with the token
+// name inside its percent-encoded JSON argument, never rendered.
+
+import * as vscode from "vscode";
+
+import type { Component, ValuesToken } from "@c65llc/airframe-core";
+
+import { rowsOf } from "./model.ts";
+import type { Model } from "./model.ts";
+
+/** The command the card's Usages link runs. */
+export const USAGES_COMMAND = "airframe.usages";
+
+/** Where a rule's page may be: the finding's docs URL is linked only when it is one of these. */
+const DOCS_ORIGIN = "https://airframe.c65llc.com/";
+
+/** A hex colour as the core writes it: #rrggbb or #rrggbbaa. */
+const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+
+/**
+ * escape is s as Markdown shows it literally: every character Markdown or
+ * a table gives meaning to is backslash-escaped, "<" and ">" too (so no
+ * tag or autolink forms), and line breaks become spaces, so text stays in
+ * its cell or line.
+ */
+export function escape(s: string): string {
+  return s.replace(/[\r\n]+/g, " ").replace(/[\\`*_{}[\]()#+\-.!|~<>&:"']/g, "\\$&");
+}
+
+/**
+ * swatch is a Markdown image of a square filled with hex, as a data: URI
+ * SVG, or "" when hex is not a hex colour. The SVG holds nothing but the
+ * checked hex.
+ */
+export function swatch(hex: string | undefined): string {
+  if (hex === undefined || !HEX.test(hex)) return "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" rx="2" fill="${hex}" stroke="#8888" /></svg>`;
+  return `![](data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}) `;
+}
+
+/** A finding on the reference: its rule and its page. */
+export interface Finding {
+  rule: string;
+  docs: string | undefined;
+}
+
+/**
+ * card is token t's hover: its name and tier, a table of its value per
+ * appearance (rows) and density (columns, when it varies on density),
+ * each colour with a swatch, its owning component with that component's
+ * ruling and status, its description, and the rule page of each finding
+ * on the reference. Untrusted: see the file comment.
+ */
+export function card(model: Model, t: ValuesToken, findings: Finding[]): vscode.MarkdownString {
+  const md = new vscode.MarkdownString();
+  md.isTrusted = false;
+  md.supportHtml = false;
+  md.supportThemeIcons = false;
+  md.appendMarkdown(`Airframe token **${escape(t.name)}**`);
+  md.appendMarkdown(` · ${escape(t.tier || "no tier")} · ${escape(t.type)}`);
+  if (t.retired) md.appendMarkdown(" · **retired**");
+  md.appendMarkdown("\n\n");
+
+  const { columns, rows } = rowsOf(model, t);
+  const main = model.grid.main?.name ?? "";
+  md.appendMarkdown(`| ${escape(main)} | ${columns.map((c) => escape(c === "" ? "value" : c)).join(" | ")} |\n`);
+  md.appendMarkdown(`|${" --- |".repeat(columns.length + 1)}\n`);
+  for (const r of rows) {
+    const cells = r.cells.map((c) => (c.error !== undefined ? `*${escape(c.error)}*` : `${swatch(c.hex)}\`${c.value.replace(/[`|\r\n]/g, " ")}\``));
+    md.appendMarkdown(`| ${escape(r.row || "—")} | ${cells.join(" | ")} |\n`);
+  }
+  md.appendMarkdown("\n");
+
+  const owner = t.component ? model.components.get(t.component) : undefined;
+  if (t.component) md.appendMarkdown(`Owner: ${ownerLine(t.component, owner)}\n\n`);
+  if (t.description) md.appendMarkdown(`${escape(t.description)}\n\n`);
+  const pages = findings.filter((f) => f.docs?.startsWith(DOCS_ORIGIN));
+  if (pages.length > 0) {
+    md.appendMarkdown(pages.map((f) => `[${escape(f.rule)}](${encodeURI(f.docs ?? "")})`).join(" · "));
+    md.appendMarkdown("\n\n");
+  }
+  return md;
+}
+
+/** ownerLine is the component, its ruling and the ruling's status, escaped. */
+function ownerLine(id: string, c: Component | undefined): string {
+  if (!c) return `${escape(id)} (no component file)`;
+  const name = c.noun ? `${escape(c.noun)} (${escape(c.id)})` : escape(c.id);
+  if (!c.ruling.ref) return `${name}, no ruling`;
+  const superseded = c.ruling.supersededBy ? `, superseded by ${escape(c.ruling.supersededBy)}` : "";
+  return `${name}, ruling ${escape(c.ruling.ref)} (${escape(c.ruling.status || "unknown")}${superseded})`;
+}
+
+/**
+ * links is the card's command link, Usages, trusted for that one command:
+ * its only text is the extension's, and the token name travels inside the
+ * percent-encoded JSON argument.
+ */
+export function links(token: string): vscode.MarkdownString {
+  const md = new vscode.MarkdownString();
+  md.isTrusted = { enabledCommands: [USAGES_COMMAND] };
+  md.supportHtml = false;
+  md.appendMarkdown(`[Usages](command:${USAGES_COMMAND}?${encodeURIComponent(JSON.stringify([token]))})`);
+  return md;
+}

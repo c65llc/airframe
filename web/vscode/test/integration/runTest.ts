@@ -21,6 +21,7 @@ const VERSION = "1.105.0";
 // Bundled into dist-test/, so the package is one folder up.
 const extension = resolve(__dirname, "..");
 const testdata = resolve(extension, "../../testdata");
+const cli = resolve(extension, "../../bin/airframe");
 // Each suite's VS Code profile, logs included, kept for CI to upload when a run fails.
 const results = join(extension, "test-results");
 
@@ -31,7 +32,10 @@ async function main(): Promise<void> {
     const fixtures = buildFixtures(testdata, out);
     for (const [suite, workspace, trusted] of [
       ["diagnostics", fixtures.single, true],
+      ["tokens", fixtures.tokens, true],
+      ["hostile", fixtures.hostile, true],
       ["restricted", fixtures.restricted, false],
+      ["perf", fixtures.perf, true],
     ] as const) {
       // AIRFRAME_SUITES=a,b runs only those suites, for a quick loop on one.
       const only = process.env["AIRFRAME_SUITES"]?.split(",");
@@ -53,7 +57,8 @@ async function main(): Promise<void> {
         version: VERSION,
         extensionDevelopmentPath: extension,
         extensionTestsPath: join(extension, "dist-test", "suite", "index.js"),
-        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace },
+        // AIRFRAME_CLI is bin/airframe (make build), which the suites compare with.
+        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace, AIRFRAME_CLI: cli },
         launchArgs: [
           workspace,
           "--disable-extensions",

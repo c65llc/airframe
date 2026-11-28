@@ -111,6 +111,18 @@ afterEach(() => {
 });
 
 describe("Diagnostics", () => {
+  it("opening or closing a clean file neither lints nor drops the model", async () => {
+    await start(["/p/airframe.yaml", "/p/docs/a.md"]);
+    (await next()).answer([]);
+    await diagnostics.settled();
+    let invalidated = 0;
+    projects.onDidInvalidate(() => invalidated++);
+    events.open.fire(doc("/p/docs/a.md", "/p/docs/a.md\n", false));
+    events.close.fire(doc("/p/docs/a.md", "/p/docs/a.md\n", false));
+    expect(await quiet()).toBe(true);
+    expect(invalidated).toBe(0);
+  });
+
   it("never publishes a run that read older text than the buffer now holds", async () => {
     await start(["/p/airframe.yaml", "/p/docs/a.md"]);
     (await next()).answer([]); // the first lint, of the disk
@@ -170,6 +182,8 @@ describe("Diagnostics", () => {
 
   it("lints a save once: the watcher's change to an open file is the same text", async () => {
     await start(["/p/airframe.yaml", "/p/docs/a.md"]);
+    (await next()).answer([]);
+    events.change.fire({ document: doc("/p/docs/a.md", "saved") }); // typed, dirty
     (await next()).answer([]);
     const a = doc("/p/docs/a.md", "saved", false);
     textDocuments.push(a);

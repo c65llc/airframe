@@ -3,20 +3,28 @@
 
 // The extension's entry point, ported from Gantry's web/vscode. It
 // activates in a workspace holding an airframe.yaml, finds every project,
-// and lints each as you type. Every answer comes from Airframe's core
-// (airframe.wasm in a worker thread); the extension never runs a program
-// and never writes a file.
+// lints each as you type, and answers for the token references in its
+// consumer files: hover, colour swatches, go to definition, completion
+// and the literal quick fix, plus the Usages, Show Token and Open App
+// commands. Every answer comes from Airframe's core (airframe.wasm in a
+// worker thread); the extension never runs a program and never writes a
+// file.
 
 import * as vscode from "vscode";
 
+import { Commands } from "./commands.ts";
 import { createCore } from "./core.ts";
 import { Diagnostics } from "./diagnostics.ts";
 import { CONFIG_GLOB, Projects } from "./projects.ts";
+import { registerTokens } from "./tokens.ts";
+import type { TokenProviders } from "./tokens.ts";
 
 /** What activate returns, so the integration tests can see inside. */
 export interface AirframeApi {
   projects: Projects;
   diagnostics: Diagnostics;
+  providers: TokenProviders;
+  commands: Commands;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<AirframeApi> {
@@ -27,6 +35,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Airfra
     debounceMs: () => vscode.workspace.getConfiguration("airframe").get<number>("lint.debounceMs", 300),
     log: (message) => output.appendLine(message),
   });
+  const tokens = registerTokens(projects);
+  const commands = new Commands(projects, tokens.providers);
 
   // An airframe.yaml created or deleted, or a folder added to the
   // workspace, can add or remove a project.
@@ -35,6 +45,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Airfra
   context.subscriptions.push(
     output,
     diagnostics,
+    tokens.disposable,
+    commands,
     projects,
     configs,
     configs.onDidCreate(refresh),
@@ -42,7 +54,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Airfra
     vscode.workspace.onDidChangeWorkspaceFolders(refresh),
   );
   await projects.refresh();
-  return { projects, diagnostics };
+  return { projects, diagnostics, providers: tokens.providers, commands };
 }
 
 export function deactivate(): void {

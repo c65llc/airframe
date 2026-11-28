@@ -24,8 +24,10 @@ export const HOSTILE_DESCRIPTION =
 export const HOSTILE_TOKEN = "accent";
 
 export interface Fixtures {
-  /** A clean copy of testdata/demo. */
+  /** A clean copy of testdata/demo, for the diagnostics suite. */
   single: string;
+  /** Another, for the token features suite. */
+  tokens: string;
   /** A copy of testdata/demo opened in Restricted Mode. */
   restricted: string;
   /** testdata/demo with HOSTILE_DESCRIPTION on HOSTILE_TOKEN. */
@@ -44,6 +46,8 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   const demo = join(testdata, "demo");
   const single = join(out, "single");
   cpSync(demo, single, { recursive: true });
+  const tokens = join(out, "tokens");
+  cpSync(demo, tokens, { recursive: true });
   const restricted = join(out, "restricted");
   cpSync(demo, restricted, { recursive: true });
 
@@ -57,7 +61,7 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
 
   const perf = join(out, "perf");
   buildPerf(perf);
-  return { single, restricted, hostile, perf };
+  return { single, tokens, restricted, hostile, perf };
 }
 
 /**
