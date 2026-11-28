@@ -138,8 +138,9 @@ func TestRuleUnknown(t *testing.T) {
 // treatments as built since v0.7.0, find, usages and diff as built
 // since v0.8.0, rename, retire and specimen as built since v0.9.0, skills
 // and MCP as built since v0.10.0, the web app as new in v0.11.0, links
-// its Docs to the website, and plans no emitter and no reference command,
-// only VS Code and Tauri (the website is built).
+// its Docs to the website, the VS Code extension as built since v0.12.0 and
+// the desktop app as new in v0.13.0, and plans no emitter, no
+// reference command and no surface of plan 8.
 func TestReadmeMatchesRelease(t *testing.T) {
 	b, err := os.ReadFile("../README.md")
 	require.NoError(t, err)
@@ -147,14 +148,14 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.12.0",
-		"**Planned (not in v0.12.0)**",
+		"uses: c65llc/airframe@v0", "version: v0.13.0",
+		"**Planned (not in v0.13.0)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.12.0)**")
+	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.13.0)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.12.0)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not in v0.13.0)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
@@ -225,12 +226,17 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
 	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
-	// The VS Code extension is new in v0.12.0, with its
-	// guide; the desktop app stays planned.
-	assert.Contains(t, built, "**Works in VS Code** (new in v0.12.0)")
+	// The VS Code extension is built since v0.12.0, with its guide; the
+	// desktop app is new in v0.13.0, with its guide, and
+	// nothing of plan 8 stays planned.
+	assert.Contains(t, built, "**Works in VS Code** (since v0.12.0)")
 	assert.Contains(t, built, "(docs/guides/vscode.md)")
 	assert.NotContains(t, planned, "VS Code", "the extension is built, not planned")
-	assert.Contains(t, planned, "Tauri", "the desktop surface stays planned")
+	assert.Contains(t, built, "**Runs on the desktop** (new in v0.13.0)")
+	assert.Contains(t, built, "(docs/guides/desktop.md)")
+	for _, word := range []string{"Tauri", "desktop"} {
+		assert.NotContains(t, planned, word, "the desktop app is built, not planned")
+	}
 	for _, word := range []string{"airframe.c65llc.com", "website"} {
 		assert.NotContains(t, planned, word, "the website is built, not planned")
 	}
@@ -238,7 +244,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	_, docs, ok := strings.Cut(readme, "\n## Docs\n")
 	require.True(t, ok, "the README has a Docs section")
 	docs, _, _ = strings.Cut(docs, "\n## ")
-	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "guides/vscode/", "rules/", "spec/", "schemas/", "app/"} {
+	for _, page := range []string{"start/", "guides/apple/", "guides/app/", "guides/vscode/", "guides/desktop/", "rules/", "spec/", "schemas/", "app/"} {
 		assert.Contains(t, docs, "](https://airframe.c65llc.com/"+page+")", "the Docs section links the site's %s", page)
 	}
 	assert.NotContains(t, docs, "](docs/guides/", "the Docs section links the site, not the Markdown")
@@ -290,4 +296,63 @@ func TestVSCodeGuideMatchesPackage(t *testing.T) {
 	}
 	assert.Equal(t, "^1.105.0", pkg.Engines.VSCode)
 	assert.Contains(t, guide, "VS Code 1.105 or newer")
+}
+
+// The desktop guide names exactly the files a release attaches, as
+// scripts/check-desktop-bundles.sh checks them and .goreleaser.yaml globs
+// them, says what Recent keeps as recents.rs keeps it, and lists every git
+// command the app runs, as git.rs runs them.
+func TestDesktopGuideMatchesTheApp(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(name)
+		require.NoError(t, err)
+		return string(b)
+	}
+	guide := read("guides/desktop.md")
+	check := read("../scripts/check-desktop-bundles.sh")
+	goreleaser := read("../.goreleaser.yaml")
+	for _, name := range []string{"Airframe_${version}_aarch64.dmg", "Airframe_${version}_x64-setup.exe", "Airframe_${version}_amd64.AppImage"} {
+		assert.Contains(t, check, name)
+		assert.Contains(t, guide, "`"+strings.ReplaceAll(name, "${version}", "<version>")+"`", "the guide's install table names %s", name)
+	}
+	assert.Contains(t, goreleaser, "web/desktop/bundles/Airframe_*")
+	assert.Contains(t, goreleaser, "web/desktop/bundles/airframe-desktop.sha256")
+	assert.Contains(t, guide, "`airframe-desktop.sha256`")
+	assert.Contains(t, guide, "sha256sum -c --ignore-missing airframe-desktop.sha256")
+
+	recents := read("../web/desktop/src-tauri/src/recents.rs")
+	assert.Contains(t, recents, "pub const MAX_RECENTS: usize = 10;")
+	assert.Contains(t, guide, "the last ten projects")
+
+	git, _, _ := strings.Cut(read("../web/desktop/src-tauri/src/git.rs"), "#[cfg(test)]")
+	ran := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?:&|vec!)\[\s*"([a-z][a-z-]+)"`).FindAllStringSubmatch(git, -1) {
+		ran[m[1]] = true
+	}
+	delete(ran, "git")     // the binary's own name, found on PATH
+	delete(ran, "version") // `git version`, read for --end-of-options: no repository command
+	require.NotEmpty(t, ran)
+	for cmd := range ran {
+		assert.Contains(t, guide, "`"+cmd+"`", "the guide lists git %s, which the app runs", cmd)
+	}
+	assert.Contains(t, guide, "**The bundles are unsigned.**")
+}
+
+// The release leaves the tree clean for GoReleaser, which refuses a dirty
+// one (ErrDirty): the bundles and their SHA-256 that the release job
+// downloads into web/desktop/bundles/ are ignored, and the job checks the
+// tree is clean, naming what is not, before GoReleaser runs.
+func TestReleaseLeavesTheTreeClean(t *testing.T) {
+	ignore, err := os.ReadFile("../.gitignore")
+	require.NoError(t, err)
+	assert.Contains(t, string(ignore), "\n/web/desktop/bundles/\n")
+	b, err := os.ReadFile("../.github/workflows/release.yml")
+	require.NoError(t, err)
+	release := string(b)
+	check := strings.Index(release, `test -z "$(git status --porcelain)"`)
+	goreleaser := strings.Index(release, "- name: GoReleaser")
+	require.Positive(t, check, "the release job checks the tree is clean")
+	require.Positive(t, goreleaser)
+	assert.Less(t, check, goreleaser, "the check runs before GoReleaser")
+	assert.Contains(t, release[:goreleaser], "git status --porcelain >&2", "the check names the dirty paths")
 }

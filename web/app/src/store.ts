@@ -11,6 +11,9 @@ import type { Files } from "@c65llc/airframe-core";
 import { getCore } from "./core.ts";
 import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
+import type { Bridge, DesktopHost } from "./host/desktop.ts";
+import { inDesktop } from "./host/desktop-messages.ts";
+import type { RecentCheckout } from "./host/desktop-messages.ts";
 import type { Host, ScopeFn } from "./host/host.ts";
 import { createMemoryHost } from "./host/memory.ts";
 import { fromDirectoryInput, fromDrop, ReadonlyHost } from "./host/readonly.ts";
@@ -63,6 +66,50 @@ export const openRecent = (entry: RecentEntry) => openWith(() => reconnect(entry
 export const openViewOnly = (files: FileList) => openWith(() => fromDirectoryInput(files, { scope }));
 
 export const openDropped = (items: DataTransferItemList) => openWith(() => fromDrop(items, { scope }));
+
+// --- the desktop app (web/desktop) ---------------------------------------------
+
+/** Whether the app runs in the desktop app's window, which opens folders through Rust. */
+export const desktop = inDesktop();
+
+const desktopHost = () => import("./host/desktop.ts");
+
+// The open desktop project's files-changed subscription, stopped when
+// another project is opened.
+let unfollow: (() => void) | undefined;
+
+/**
+ * openDesktop opens the folder make gives (null: the dialog was
+ * cancelled), on Tauri's own bridge or the one given (the e2e hook's), and
+ * follows its files-changed events: a change in scope is checked, and
+ * linted again, as it lands.
+ */
+function openDesktop(make: (m: Awaited<ReturnType<typeof desktopHost>>, bridge: Bridge) => Promise<DesktopHost | null>, given?: Bridge): Promise<void> {
+  return openWith(async () => {
+    const m = await desktopHost();
+    const bridge = given ?? m.tauriBridge();
+    const host = await make(m, bridge);
+    if (host === null) throw new DOMException("The folder dialog was cancelled.", "AbortError");
+    unfollow?.();
+    unfollow = await m.followChanges(host, app);
+    return host;
+  });
+}
+
+/** openDesktopFolder asks for a folder through the native dialog. */
+export const openDesktopFolder = () => openDesktop((m, bridge) => m.openDialog(bridge, { scope }));
+
+/** openDesktopRecent reopens a recent checkout by the path desktopRecents gave. */
+export const openDesktopRecent = (path: string) => openDesktop((m, bridge) => m.openRecentCheckout(bridge, path, { scope }));
+
+/** openDesktopOn opens the folder bridge's dialog gives: the e2e hook's way into the desktop path, over a stand-in for Rust. */
+export const openDesktopOn = (bridge: Bridge) => openDesktop((m) => m.openDialog(bridge, { scope }), bridge);
+
+/** desktopRecents is the desktop app's recent checkouts, newest first. */
+export const desktopRecents = async (): Promise<RecentCheckout[]> => {
+  const m = await desktopHost();
+  return m.recentCheckouts(m.tauriBridge());
+};
 
 /**
  * downloadChanges saves a view-only host's pending changes as a download

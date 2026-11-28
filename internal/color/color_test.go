@@ -154,3 +154,31 @@ func TestFromSRGBRoundTrip(t *testing.T) {
 		near(t, "alpha", got.Alpha, c.Alpha, 1e-12)
 	}
 }
+
+func TestFromP3RoundTrip(t *testing.T) {
+	for _, c := range []OKLCH{{0.6, 0.25, 29, 1}, {0.5, 0.1, 260, 0.4}, {0.9, 0.05, 120, 1}} {
+		r, g, b := c.ToP3(Clip)
+		if d := DeltaE(c, FromP3(r, g, b, c.Alpha)); d > 1e-6 {
+			t.Errorf("%+v round-trips through P3 with dE %v", c, d)
+		}
+	}
+}
+
+func TestInGamutWithinATolerance(t *testing.T) {
+	red := FromSRGB(1, 0, 0, 1)
+	if !InSRGB(red, 1e-9) || !InP3(red, 1e-9) {
+		t.Errorf("sRGB red %+v is in sRGB and P3", red)
+	}
+	p3Red := OKLCH{0.64, 0.27, 29, 1}
+	if InSRGB(p3Red, 0.5/255) || !InP3(p3Red, 1e-9) {
+		t.Errorf("%+v is in P3 alone", p3Red)
+	}
+	// Nudged just past sRGB: out at 1e-9, in at an 8-bit step.
+	nudged := OKLCH{red.L, red.C + 0.0001, red.H, 1}
+	if InSRGB(nudged, 1e-9) || !InSRGB(nudged, 0.5/255) {
+		t.Errorf("%+v is in sRGB only to 8 bits", nudged)
+	}
+	if DeltaE(red, red) != 0 || DeltaE(red, OKLCH{red.L, red.C, red.H, 0}) != 0 {
+		t.Error("DeltaE ignores alpha and is 0 for one colour")
+	}
+}

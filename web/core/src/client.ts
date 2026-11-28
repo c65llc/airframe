@@ -10,6 +10,7 @@ import type { FnName, FromWorker, ToWorker } from "./protocol.ts";
 import type {
   BuildResult,
   CanReadResult,
+  ColorInput,
   Completion,
   ComponentsResult,
   ComponentSetArgs,
@@ -19,6 +20,7 @@ import type {
   Files,
   FindOptions,
   FormatResult,
+  GamutResult,
   Hit,
   LintReport,
   Literal,
@@ -74,6 +76,8 @@ export interface AirframeCore {
   complete(files: Files, file: string): Promise<Completion[]>;
   /** The tokens whose base value equals text (as fallback-literal compares), readable from file first, each with its replacement there. */
   literals(files: Files, file: string, text: string): Promise<Literal[]>;
+  /** What each of the project's platforms writes for color, and whether it had to be mapped into gamut there (GamutResult): the colour picker's question. */
+  gamut(files: Files, color: ColorInput): Promise<GamutResult>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -244,6 +248,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     refs: (files, file) => call("refs", { files, file }),
     complete: (files, file) => call("complete", { files, file }),
     literals: (files, file, text) => call("literals", { files, file, text }),
+    gamut: (files, color) => call("gamut", { files, color }),
     close: () => stop(new Error("airframe core closed")),
   };
 }

@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package site
+.PHONY: help build wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-app desktop-test desktop-bundle site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -84,6 +84,37 @@ vscode-package: wasm web-install ## Package web/vscode as airframe-vscode-$(VERS
 	cp LICENSE web/vscode/LICENSE
 	cd web/vscode && pnpm exec vsce package $(VERSION) --no-dependencies --no-update-package-json --no-git-tag-version --out airframe-vscode-$(VERSION).vsix
 	cd web/vscode && (sha256sum airframe-vscode-$(VERSION).vsix 2>/dev/null || shasum -a 256 airframe-vscode-$(VERSION).vsix) > airframe-vscode.sha256
+
+# The desktop app (web/desktop, ported from Gantry's): Tauri embeds
+# web/app's desktop build, web/app/dist-desktop (AIRFRAME_DESKTOP=1: no
+# source maps, manifest or service worker), when the Rust compiles
+# (tauri::generate_context!), so the PWA is built (with web/core, through
+# pnpm's `...`) before any cargo command. The Rust is pinned in Cargo.lock:
+# --locked.
+DESKTOP_CRATE := web/desktop/src-tauri/Cargo.toml
+
+desktop-app: wasm web-install
+	cd web && pnpm --filter "@c65llc/airframe-app..." build
+	cd web/app && AIRFRAME_DESKTOP=1 pnpm exec vite build
+	sh scripts/check-desktop-bundles.sh --app web/app/dist-desktop
+
+desktop-test: desktop-app ## Test the desktop app: cargo test and clippy in web/desktop/src-tauri, then the desktop host's Vitest in web/app
+	cargo test --locked --manifest-path $(DESKTOP_CRATE)
+	cargo clippy --locked --manifest-path $(DESKTOP_CRATE) --all-targets -- -D warnings
+	cd web/app && pnpm exec vitest run test/unit/host-desktop.test.ts test/unit/desktop-messages.test.ts test/unit/external-links.test.ts
+
+# One bundle kind (BUNDLES: dmg, nsis or appimage) at VERSION (bare, no v),
+# which overrides tauri.conf.json's version for this build only, so a
+# release commits no version bump. The bundle lands in
+# web/desktop/src-tauri/target/release/bundle/; unsigned. release.yml and
+# CI's desktop-bundle job run this, then scripts/check-desktop-bundles.sh on
+# the bundle; it runs the script itself on the app the bundle wraps
+# (--exe), as desktop-app does on the page it embeds (--app).
+BUNDLES ?= dmg
+DESKTOP_EXE := web/desktop/src-tauri/target/release/airframe-desktop$(if $(filter Windows_NT,$(OS)),.exe,)
+desktop-bundle: desktop-app ## Build one desktop bundle, unsigned: make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=x.y.z
+	cd web/desktop && pnpm tauri build --bundles $(BUNDLES) --config '{"version":"$(VERSION)"}'
+	sh scripts/check-desktop-bundles.sh --exe $(DESKTOP_EXE)
 
 # The website (airframe.c65llc.com), as ci.yml's site job (site.yml) runs
 # it: the PWA is built first because the site publishes it at /app/, and the

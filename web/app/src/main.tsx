@@ -17,16 +17,20 @@ startPwa();
 // An agent or an editor may have changed the files while the app was in
 // the background: check them on focus (state also checks before each save).
 // checkDisk turns its own failures into a notice; anything else that
-// escapes is shown too, never dropped as an unhandled rejection.
+// escapes is shown too, never dropped as an unhandled rejection. In the
+// desktop app the host is asked instead (Host.refresh), and its
+// files-changed event runs the same check, as its folder watcher does.
 addEventListener("focus", () => {
-  app.checkDisk().catch((err: unknown) => {
+  const host = app.host.value;
+  (host?.refresh ? host.refresh() : app.checkDisk()).catch((err: unknown) => {
     app.notice.value = checkFailedNotice(err);
   });
 });
 
 // Under browser automation only (Playwright sets navigator.webdriver), a
 // hook lets the e2e tests open fixtures and read the memory host.
-if (navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
+// The desktop app's build leaves it out (__E2E_HOOK__).
+if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
 
 const root = document.getElementById("app");
 if (root) render(<App />, root);

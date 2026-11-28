@@ -1,0 +1,1172 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+//
+// Ported from Gantry's web/desktop (c65llc/gantry): the roots, the
+// commands, the recents and serving the PWA build are its. Gantry's
+// captures (intake), tray and content-directory rules are left out.
+
+//! Airframe's desktop app: a Tauri window around web/app's PWA build, whose
+//! `desktop` host (web/app/src/host/desktop.ts) reads and writes a project
+//! through the commands here. The page names files only as project-relative
+//! slash paths under a root the user opened, by its root_id: a root is
+//! added only through the folder dialog (open_dialog) or a recent checkout
+//! (open_recent), and every path goes through confine. All of Airframe's
+//! logic (scope, lint, edit, build, diff) stays in the wasm core in the
+//! page; Rust does file I/O, watching and windowing, and nothing else.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod confine;
+mod fsops;
+mod git;
+mod recents;
+mod watch;
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use serde::Serialize;
+use tauri::utils::assets::{AssetKey, AssetsIter, CspHash};
+use tauri::{Assets, Emitter, Runtime};
+
+use crate::confine::{canonical_root, check_rel, confine};
+use crate::recents::Recent;
+use crate::watch::{FilesChanged, Scope, SharedScope, Sink, Suppress};
+
+/// The event the page's check of the files on disk runs on: the page asked
+/// for one (refresh), or the watcher saw a change in scope that the app did
+/// not make.
+pub const FILES_CHANGED: &str = "files-changed";
+
+/// The file that makes a folder an Airframe project.
+pub const CONFIG_FILE: &str = "airframe.yaml";
+
+/// A refusal, as the page receives it: the name of the error (the host's
+/// own names, such as DeletionRefusedError, where it has one) and a
+/// sentence saying what was refused and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Refusal {
+    pub name: String,
+    pub message: String,
+}
+
+impl Refusal {
+    pub fn new(name: &str, message: String) -> Self {
+        Self {
+            name: name.to_string(),
+            message,
+        }
+    }
+
+    pub fn invalid_path(rel: &str) -> Self {
+        Self::new(
+            "InvalidPathError",
+            format!(
+                "{} is not a path inside the project; use a relative path written with /.",
+                json_string(rel)
+            ),
+        )
+    }
+
+    pub fn deletion_refused(rel: &str) -> Self {
+        Self::new(
+            "DeletionRefusedError",
+            format!(
+                "Airframe never deletes files; {rel} was not deleted. Delete it yourself if you meant to."
+            ),
+        )
+    }
+
+    pub fn io(rel: &str, err: &std::io::Error) -> Self {
+        Self::new("IoError", format!("{rel}: {err}"))
+    }
+
+    fn unknown_root(id: u32) -> Self {
+        Self::new(
+            "UnknownRootError",
+            format!("No folder is open as {id}; open the project again."),
+        )
+    }
+}
+
+fn json_string(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| s.to_string())
+}
+
+/// What opening a folder gives the page: the id it names the root by from
+/// then on, and the folder's name for the header.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    pub root_id: u32,
+    pub name: String,
+}
+
+/// One opened root: its canonical path, the scope the watcher filters its
+/// changes by (set_scope), and the commits its repository resolved for the
+/// page (git_list), the only ones git_read reads.
+struct Root {
+    path: PathBuf,
+    scope: SharedScope,
+    commits: git::Commits,
+}
+
+/// The roots the user opened this session; a root_id is an index. The
+/// same folder opened again keeps its id.
+#[derive(Default)]
+struct Roots(Vec<Root>);
+
+impl Roots {
+    fn add(&mut self, path: PathBuf) -> u32 {
+        if let Some(i) = self.0.iter().position(|r| r.path == path) {
+            return i as u32;
+        }
+        self.0.push(Root {
+            path,
+            scope: Arc::new(Mutex::new(None)),
+            commits: git::Commits::default(),
+        });
+        (self.0.len() - 1) as u32
+    }
+
+    fn get(&self, id: u32) -> Result<&Root, Refusal> {
+        self.0
+            .get(id as usize)
+            .ok_or_else(|| Refusal::unknown_root(id))
+    }
+
+    fn get_mut(&mut self, id: u32) -> Result<&mut Root, Refusal> {
+        self.0
+            .get_mut(id as usize)
+            .ok_or_else(|| Refusal::unknown_root(id))
+    }
+}
+
+/// The most folders and files one set_scope names.
+const MAX_SCOPE: usize = 100_000;
+
+/// Desktop is the commands' state and their logic, apart from Tauri so the
+/// tests drive it directly.
+pub struct Desktop {
+    roots: Mutex<Roots>,
+    /// Where the recent checkouts are kept; None when the OS gives no config folder.
+    recents_file: Option<PathBuf>,
+    /// The watcher of the open root, replaced when another is opened.
+    watching: Mutex<Option<watch::ProjectWatch>>,
+    /// The paths the app just wrote, which the watcher passes over.
+    suppress: Arc<Mutex<Suppress>>,
+}
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+}
+
+impl Desktop {
+    pub fn new(recents_file: Option<PathBuf>) -> Self {
+        Self {
+            roots: Mutex::new(Roots::default()),
+            recents_file,
+            watching: Mutex::new(None),
+            suppress: Arc::new(Mutex::new(Suppress::default())),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Roots> {
+        // A panic elsewhere never leaves the list half changed: each change is one push.
+        self.roots.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// root is the canonical path of the root id names.
+    fn root(&self, id: u32) -> Result<PathBuf, Refusal> {
+        Ok(self.lock().get(id)?.path.clone())
+    }
+
+    /// watch starts the watcher of root id, the one the window now has
+    /// open, in place of any other root's. A watcher that cannot start is
+    /// reported and left out; the project still opens.
+    fn watch(&self, id: u32, sink: &Sink) -> Result<(), Refusal> {
+        let (root, scope) = {
+            let roots = self.lock();
+            let r = roots.get(id)?;
+            (r.path.clone(), r.scope.clone())
+        };
+        // The old watcher stops first, so no two run for one folder.
+        let old = self
+            .watching
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        drop(old);
+        let project =
+            watch::watch_project(id, root.clone(), self.suppress.clone(), scope, sink.clone())
+                .map_err(|e| eprintln!("airframe: could not watch {}: {e}", root.display()))
+                .ok();
+        *self.watching.lock().unwrap_or_else(|e| e.into_inner()) = project;
+        Ok(())
+    }
+
+    /// open adds the folder at path as a root, once it is seen to be an
+    /// Airframe project (it holds airframe.yaml), and puts it first in the
+    /// recent checkouts. Only open_dialog and open_recent call it.
+    fn open(&self, path: &Path) -> Result<Opened, Refusal> {
+        let root = canonical_root(path)?;
+        let name = root.file_name().map_or_else(
+            || root.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        if !confine(&root, CONFIG_FILE)?.is_file() {
+            return Err(Refusal::new(
+                "NoProjectError",
+                format!(
+                    "{name} has no airframe.yaml, so it is not an Airframe project. \
+                     Choose the folder that holds airframe.yaml, or run `airframe init` in it first."
+                ),
+            ));
+        }
+        let key = root.to_string_lossy().into_owned();
+        let root_id = self.lock().add(root);
+        if let Some(file) = &self.recents_file {
+            let list = recents::remember(&recents::load(file), &key, &name, now_ms());
+            // Not remembering it is no reason to refuse the folder.
+            if let Err(e) = recents::save(file, &list) {
+                eprintln!(
+                    "airframe: could not save the recent checkouts to {}: {e}",
+                    file.display()
+                );
+            }
+        }
+        Ok(Opened { root_id, name })
+    }
+
+    /// open_recent opens path, which must be one of the recent checkouts.
+    fn open_recent(&self, path: &str) -> Result<Opened, Refusal> {
+        if !recents::contains(&self.recents(), path) {
+            return Err(Refusal::new(
+                "NotRecentError",
+                "That folder is not among the recent checkouts; open it with Open a folder… instead."
+                    .to_string(),
+            ));
+        }
+        self.open(Path::new(path))
+    }
+
+    fn recents(&self) -> Vec<Recent> {
+        self.recents_file
+            .as_deref()
+            .map(recents::load)
+            .unwrap_or_default()
+    }
+
+    fn walk(&self, id: u32, dir: &str) -> Result<Vec<String>, Refusal> {
+        fsops::walk(&self.root(id)?, dir)
+    }
+
+    fn read_text(&self, id: u32, path: &str) -> Result<Option<String>, Refusal> {
+        fsops::read_text(&self.root(id)?, path)
+    }
+
+    fn stat(&self, id: u32, path: &str) -> Result<Option<fsops::Stamp>, Refusal> {
+        fsops::stat(&self.root(id)?, path)
+    }
+
+    /// write writes changes under the root; the watcher passes over them.
+    fn write(
+        &self,
+        id: u32,
+        changes: &BTreeMap<String, Option<String>>,
+    ) -> Result<Vec<String>, Refusal> {
+        let root = self.root(id)?;
+        // Noted before the first byte lands (a write refused whole lands none).
+        let named: Vec<String> = changes.keys().cloned().collect();
+        self.suppress
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .note(id, &named, std::time::Instant::now());
+        fsops::write(&root, changes)
+    }
+
+    /// git_refs lists the branches and tags of root id's repository.
+    fn git_refs(&self, id: u32) -> Result<git::Refs, Refusal> {
+        git::Repo::open(&self.root(id)?)?.refs()
+    }
+
+    /// git_list resolves name, one of git_refs' branches or tags, and lists
+    /// the project's files at that commit, which it notes as one the page may read.
+    fn git_list(&self, id: u32, name: &str) -> Result<git::Tree, Refusal> {
+        let repo = git::Repo::open(&self.root(id)?)?;
+        let commit = repo.resolve(name)?;
+        let files = repo
+            .tree(&commit)?
+            .into_iter()
+            .map(|(path, (_, size))| git::TreeFile { path, size })
+            .collect();
+        self.lock().get_mut(id)?.commits.note(&commit);
+        Ok(git::Tree { commit, files })
+    }
+
+    /// git_read reads paths at commit, one git_list resolved for root id.
+    fn git_read(&self, id: u32, commit: &str, paths: &[String]) -> Result<git::Blobs, Refusal> {
+        let root = {
+            let roots = self.lock();
+            let r = roots.get(id)?;
+            r.commits.check(commit)?;
+            r.path.clone()
+        };
+        git::read(&git::Repo::open(&root)?, commit, paths)
+    }
+
+    /// set_scope keeps what of root id the page reads, which the watcher
+    /// filters its changes by: each a clean project-relative path (`.`, a
+    /// folder, for the whole root).
+    fn set_scope(&self, id: u32, dirs: Vec<String>, files: Vec<String>) -> Result<(), Refusal> {
+        if dirs.len() + files.len() > MAX_SCOPE {
+            return Err(Refusal::new(
+                "InvalidArgument",
+                format!("a scope names at most {MAX_SCOPE} folders and files"),
+            ));
+        }
+        for d in dirs.iter().filter(|d| d.as_str() != ".") {
+            check_rel(d)?;
+        }
+        for f in &files {
+            check_rel(f)?;
+        }
+        let roots = self.lock();
+        let r = roots.get(id)?;
+        *r.scope.lock().unwrap_or_else(|e| e.into_inner()) = Some(Scope::new(dirs, files));
+        Ok(())
+    }
+}
+
+fn files_changed<R: Runtime>(app: &tauri::AppHandle<R>, e: FilesChanged) {
+    if let Err(err) = app.emit(FILES_CHANGED, e) {
+        eprintln!("airframe: could not emit {FILES_CHANGED}: {err}");
+    }
+}
+
+/// sink is where the watcher's news goes: an event to the page.
+fn sink<R: Runtime>(app: &tauri::AppHandle<R>) -> Sink {
+    let app = app.clone();
+    Arc::new(move |e| files_changed(&app, e))
+}
+
+/// opened starts watching the root just opened, and gives it to the page.
+fn opened<R: Runtime>(app: &tauri::AppHandle<R>, desktop: &Desktop, o: Opened) -> Reply<Opened> {
+    desktop.watch(o.root_id, &sink(app))?;
+    Ok(o)
+}
+
+// ---------------------------------------------------------------------
+// The commands. Each is async, so Tauri runs it off the main thread and
+// file I/O never stalls the window.
+
+type Reply<T> = Result<T, Refusal>;
+
+#[tauri::command]
+async fn open_dialog<R: Runtime>(
+    app: tauri::AppHandle<R>,
+    desktop: tauri::State<'_, Desktop>,
+) -> Reply<Option<Opened>> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_title("Open an Airframe project")
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let path = picked
+        .into_path()
+        .map_err(|e| Refusal::new("IoError", e.to_string()))?;
+    opened(&app, &desktop, desktop.open(&path)?).map(Some)
+}
+
+#[tauri::command]
+async fn open_recent<R: Runtime>(
+    app: tauri::AppHandle<R>,
+    desktop: tauri::State<'_, Desktop>,
+    path: String,
+) -> Reply<Opened> {
+    opened(&app, &desktop, desktop.open_recent(&path)?)
+}
+
+#[tauri::command]
+async fn recents(desktop: tauri::State<'_, Desktop>) -> Reply<Vec<Recent>> {
+    Ok(desktop.recents())
+}
+
+#[tauri::command]
+async fn walk(desktop: tauri::State<'_, Desktop>, root_id: u32, dir: String) -> Reply<Vec<String>> {
+    desktop.walk(root_id, &dir)
+}
+
+#[tauri::command]
+async fn read_text(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    path: String,
+) -> Reply<Option<String>> {
+    desktop.read_text(root_id, &path)
+}
+
+#[tauri::command]
+async fn stat(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    path: String,
+) -> Reply<Option<fsops::Stamp>> {
+    desktop.stat(root_id, &path)
+}
+
+#[tauri::command]
+async fn write(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    changes: BTreeMap<String, Option<String>>,
+) -> Reply<Vec<String>> {
+    desktop.write(root_id, &changes)
+}
+
+#[tauri::command]
+async fn set_scope(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    dirs: Vec<String>,
+    files: Vec<String>,
+) -> Reply<()> {
+    desktop.set_scope(root_id, dirs, files)
+}
+
+#[tauri::command]
+async fn git_refs(desktop: tauri::State<'_, Desktop>, root_id: u32) -> Reply<git::Refs> {
+    desktop.git_refs(root_id)
+}
+
+#[tauri::command]
+async fn git_list(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    name: String,
+) -> Reply<git::Tree> {
+    desktop.git_list(root_id, &name)
+}
+
+#[tauri::command]
+async fn git_read(
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+    commit: String,
+    paths: Vec<String>,
+) -> Reply<git::Blobs> {
+    desktop.git_read(root_id, &commit, &paths)
+}
+
+/// refresh asks for the check of the files on disk: it emits files-changed for root_id, naming no path.
+#[tauri::command]
+async fn refresh<R: Runtime>(
+    app: tauri::AppHandle<R>,
+    desktop: tauri::State<'_, Desktop>,
+    root_id: u32,
+) -> Reply<()> {
+    desktop.root(root_id)?;
+    files_changed(
+        &app,
+        FilesChanged {
+            root_id,
+            paths: Vec::new(),
+            truncated: false,
+        },
+    );
+    Ok(())
+}
+
+// ---------------------------------------------------------------------
+// Serving the PWA build.
+
+/// pwa_key maps a request for the PWA's base path, /app/…, to the file in
+/// web/app/dist-desktop: the build is made for the web, where it is served
+/// from /app/, and Tauri serves the build itself from /. None for any other path.
+fn pwa_key(key: &str) -> Option<String> {
+    key.strip_prefix("/app/").map(|rest| format!("/{rest}"))
+}
+
+/// strip_csp_meta takes the PWA's own Content-Security-Policy meta tag out
+/// of its page. The web deployment's policy allows no IPC, and a page with
+/// two policies is held to both; under Tauri the policy is the one
+/// tauri.conf.json gives, which Tauri sends with the page.
+fn strip_csp_meta(html: &str) -> Cow<'_, str> {
+    const OPEN: &str = "<meta http-equiv=\"Content-Security-Policy\"";
+    let Some(start) = html.find(OPEN) else {
+        return Cow::Borrowed(html);
+    };
+    let Some(len) = html[start..].find('>') else {
+        return Cow::Borrowed(html);
+    };
+    let mut end = start + len + 1;
+    // The line it stood on goes too.
+    if html[end..].starts_with('\n') {
+        end += 1;
+    }
+    let line_start = html[..start].rfind('\n').map_or(start, |i| {
+        if html[i + 1..start].trim().is_empty() {
+            i + 1
+        } else {
+            start
+        }
+    });
+    Cow::Owned(format!("{}{}", &html[..line_start], &html[end..]))
+}
+
+/// PwaAssets is web/app/dist-desktop as Tauri embeds it, served under the
+/// /app/ base the build expects, its page without the web's CSP meta tag.
+struct PwaAssets<R: Runtime> {
+    inner: Box<dyn Assets<R>>,
+}
+
+impl<R: Runtime> PwaAssets<R> {
+    fn key(key: &AssetKey) -> AssetKey {
+        pwa_key(key.as_ref()).map_or_else(|| key.clone(), AssetKey::from)
+    }
+}
+
+impl<R: Runtime> Assets<R> for PwaAssets<R> {
+    fn setup(&self, app: &tauri::App<R>) {
+        self.inner.setup(app);
+    }
+
+    fn get(&self, key: &AssetKey) -> Option<Cow<'_, [u8]>> {
+        let key = Self::key(key);
+        let bytes = self.inner.get(&key)?;
+        if key.as_ref() != "/index.html" {
+            return Some(bytes);
+        }
+        let html = String::from_utf8_lossy(&bytes);
+        Some(Cow::Owned(strip_csp_meta(&html).into_owned().into_bytes()))
+    }
+
+    fn iter(&self) -> Box<AssetsIter<'_>> {
+        self.inner.iter()
+    }
+
+    fn csp_hashes(&self, html_path: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
+        self.inner.csp_hashes(&Self::key(html_path))
+    }
+}
+
+/// Empty stands in for the assets while PwaAssets takes them over.
+struct Empty;
+
+impl<R: Runtime> Assets<R> for Empty {
+    fn get(&self, _: &AssetKey) -> Option<Cow<'_, [u8]>> {
+        None
+    }
+    fn iter(&self) -> Box<AssetsIter<'_>> {
+        Box::new(std::iter::empty())
+    }
+    fn csp_hashes(&self, _: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
+        Box::new(std::iter::empty())
+    }
+}
+
+// ---------------------------------------------------------------------
+// The window's navigation guard.
+
+/// navigation_allowed reports whether the window may go to url: the app's
+/// own origin alone, as each OS's webview serves it (`tauri://localhost`
+/// on macOS and Linux, `http(s)://tauri.localhost` on Windows), or, in a
+/// debug build that has one, the dev server's origin. Anything else (a
+/// link or a redirect to the web, a file, another scheme) is refused, so
+/// the window never leaves the app's page, whose policy allows no network.
+fn navigation_allowed(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
+    let own = match url.scheme() {
+        "tauri" => url.host_str() == Some("localhost") && url.port().is_none(),
+        "http" | "https" => url.host_str() == Some("tauri.localhost") && url.port().is_none(),
+        _ => false,
+    };
+    own || dev.is_some_and(|d| d.origin() == url.origin())
+}
+
+/// context is the app's Tauri context, its assets served as PwaAssets.
+fn context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    let inner = context.set_assets(Box::new(Empty));
+    context.set_assets(Box::new(PwaAssets { inner }));
+    context
+}
+
+fn main() {
+    let context = context();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Desktop::new(recents::recents_file()))
+        // The window is made here (tauri.conf.json's has "create": false),
+        // so it carries the navigation guard from its first page.
+        .setup(|app| {
+            let dev = if cfg!(debug_assertions) {
+                app.config().build.dev_url.clone()
+            } else {
+                None
+            };
+            for config in app.config().app.windows.clone() {
+                let dev = dev.clone();
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                    .on_navigation(move |url| {
+                        let ok = navigation_allowed(url, dev.as_ref());
+                        if !ok {
+                            eprintln!("airframe: refused to navigate the window to {url}");
+                        }
+                        ok
+                    })
+                    .build()?;
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            open_dialog,
+            open_recent,
+            recents,
+            walk,
+            read_text,
+            stat,
+            write,
+            refresh,
+            set_scope,
+            git_refs,
+            git_list,
+            git_read
+        ])
+        .run(context)
+        .expect("error while running Airframe");
+}
+
+#[cfg(test)]
+pub mod testdir {
+    //! TestDir is a fresh folder under the system's temporary folder,
+    //! removed when it is dropped.
+
+    use std::path::{Path, PathBuf};
+
+    pub struct TestDir(PathBuf);
+
+    impl Default for TestDir {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
+
+    impl TestDir {
+        pub fn new() -> Self {
+            use std::hash::{BuildHasher, Hasher};
+            let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+            h.write_u32(std::process::id());
+            let dir =
+                std::env::temp_dir().join(format!("airframe-desktop-test-{:016x}", h.finish()));
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        pub fn path(&self) -> &Path {
+            &self.0
+        }
+
+        pub fn write(&self, rel: &str, text: &str) {
+            let p = self.0.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+
+        pub fn read(&self, rel: &str) -> String {
+            std::fs::read_to_string(self.0.join(rel)).unwrap()
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testdir::TestDir;
+    use std::time::{Duration, Instant};
+
+    fn project(d: &TestDir, name: &str) -> PathBuf {
+        d.write(&format!("{name}/airframe.yaml"), "version: 1\n");
+        d.path().join(name)
+    }
+
+    fn changes(items: &[(&str, Option<&str>)]) -> BTreeMap<String, Option<String>> {
+        items
+            .iter()
+            .map(|(p, v)| (p.to_string(), v.map(str::to_string)))
+            .collect()
+    }
+
+    #[test]
+    fn opening_a_project_gives_a_root_id_and_remembers_it() {
+        let d = TestDir::new();
+        let desk = Desktop::new(Some(d.path().join("cfg/recents.json")));
+        let a = desk.open(&project(&d, "alpha")).unwrap();
+        assert_eq!(
+            a,
+            Opened {
+                root_id: 0,
+                name: "alpha".into()
+            }
+        );
+        let b = desk.open(&project(&d, "beta")).unwrap();
+        assert_eq!(b.root_id, 1);
+        // The same folder again keeps its id.
+        assert_eq!(desk.open(&d.path().join("alpha")).unwrap().root_id, 0);
+        let names: Vec<String> = desk.recents().into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["alpha", "beta"]);
+        let canonical = std::fs::canonicalize(d.path().join("alpha")).unwrap();
+        assert_eq!(desk.recents()[0].path, canonical.to_string_lossy());
+    }
+
+    #[test]
+    fn a_folder_without_airframe_yaml_is_refused_and_not_remembered() {
+        let d = TestDir::new();
+        d.write("plain/readme.md", "x");
+        let desk = Desktop::new(Some(d.path().join("recents.json")));
+        assert_eq!(
+            desk.open(&d.path().join("plain")).unwrap_err().name,
+            "NoProjectError"
+        );
+        assert_eq!(
+            desk.open(&d.path().join("missing")).unwrap_err().name,
+            "IoError"
+        );
+        assert!(desk.recents().is_empty());
+        assert!(desk.walk(0, ".").is_err());
+    }
+
+    #[test]
+    fn open_recent_takes_only_a_listed_path() {
+        let d = TestDir::new();
+        let desk = Desktop::new(Some(d.path().join("recents.json")));
+        let p = project(&d, "alpha");
+        project(&d, "other");
+        assert_eq!(
+            desk.open_recent(&p.to_string_lossy()).unwrap_err().name,
+            "NotRecentError"
+        );
+        desk.open(&p).unwrap();
+        let listed = desk.recents()[0].path.clone();
+        // A fresh session: the list is read from the file.
+        let later = Desktop::new(Some(d.path().join("recents.json")));
+        assert_eq!(later.open_recent(&listed).unwrap().name, "alpha");
+        for bad in [
+            d.path().join("other").to_string_lossy().into_owned(),
+            "/".into(),
+            "".into(),
+            format!("{listed}/.."),
+        ] {
+            assert_eq!(
+                later.open_recent(&bad).unwrap_err().name,
+                "NotRecentError",
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_root_id_is_refused_by_every_command() {
+        let d = TestDir::new();
+        let desk = Desktop::new(None);
+        desk.open(&project(&d, "alpha")).unwrap();
+        assert_eq!(desk.walk(7, ".").unwrap_err().name, "UnknownRootError");
+        assert!(desk.read_text(7, "airframe.yaml").is_err());
+        assert!(desk.stat(7, "airframe.yaml").is_err());
+        assert!(desk.write(7, &changes(&[("a.json", Some("x"))])).is_err());
+        assert!(desk.set_scope(7, vec![], vec![]).is_err());
+    }
+
+    /// Review focus: a request for ../x, /etc/hosts or a link out of the
+    /// root is refused by every command.
+    #[test]
+    fn every_command_refuses_a_path_that_escapes_the_root() {
+        let d = TestDir::new();
+        d.write("secret.txt", "secret");
+        let desk = Desktop::new(None);
+        let p = project(&d, "alpha");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(d.path().join("secret.txt"), p.join("link.txt")).unwrap();
+        let id = desk.open(&p).unwrap().root_id;
+        let mut bad = vec![
+            "../secret.txt",
+            "/etc/hosts",
+            "C:\\x",
+            "\\\\?\\C:\\x",
+            "..",
+            "a/../../secret.txt",
+        ];
+        if cfg!(unix) {
+            bad.push("link.txt");
+        }
+        for bad in bad {
+            assert!(desk.read_text(id, bad).is_err(), "{bad}");
+            assert!(desk.stat(id, bad).is_err(), "{bad}");
+            assert!(desk.walk(id, bad).is_err(), "{bad}");
+            assert!(
+                desk.write(id, &changes(&[(bad, Some("x"))])).is_err(),
+                "{bad}"
+            );
+            // A scope only names paths (the watcher filters by them), so
+            // it refuses the unclean ones; a link is a clean name.
+            if bad != "link.txt" {
+                assert!(
+                    desk.set_scope(id, vec![bad.to_string()], vec![]).is_err(),
+                    "{bad}"
+                );
+                assert!(
+                    desk.set_scope(id, vec![], vec![bad.to_string()]).is_err(),
+                    "{bad}"
+                );
+            }
+        }
+        assert_eq!(d.read("secret.txt"), "secret");
+    }
+
+    #[test]
+    fn writes_never_delete_nor_touch_git() {
+        let d = TestDir::new();
+        let p = project(&d, "alpha");
+        d.write("alpha/.git/config", "[core]\n");
+        d.write("alpha/design-system/a.json", "keep");
+        let desk = Desktop::new(None);
+        let id = desk.open(&p).unwrap().root_id;
+        for (path, value) in [
+            (".git/config", Some("pwned")),
+            (".GIT/config", Some("pwned")),
+            ("design-system/a.json", None),
+        ] {
+            assert!(
+                desk.write(id, &changes(&[(path, value)])).is_err(),
+                "{path}"
+            );
+        }
+        assert_eq!(
+            desk.write(id, &changes(&[("design-system/a.json", None)]))
+                .unwrap_err()
+                .name,
+            "DeletionRefusedError"
+        );
+        assert_eq!(d.read("alpha/.git/config"), "[core]\n");
+        assert_eq!(d.read("alpha/design-system/a.json"), "keep");
+        assert_eq!(
+            desk.write(
+                id,
+                &changes(&[
+                    ("design-system/a.json", Some("new")),
+                    ("web/out.css", Some("x"))
+                ])
+            )
+            .unwrap(),
+            vec!["design-system/a.json", "web/out.css"]
+        );
+        assert_eq!(d.read("alpha/web/out.css"), "x");
+    }
+
+    #[test]
+    fn walk_reads_the_folders_scope_names() {
+        let d = TestDir::new();
+        let p = project(&d, "alpha");
+        d.write("alpha/design-system/tokens/a.json", "{}");
+        d.write("alpha/web/src/app.css", "x");
+        let desk = Desktop::new(None);
+        let id = desk.open(&p).unwrap().root_id;
+        assert_eq!(
+            desk.walk(id, "design-system").unwrap(),
+            vec!["design-system/tokens/a.json"]
+        );
+        assert_eq!(
+            desk.walk(id, ".").unwrap(),
+            vec![
+                "airframe.yaml",
+                "design-system/tokens/a.json",
+                "web/src/app.css"
+            ]
+        );
+        assert_eq!(
+            desk.read_text(id, "web/src/app.css").unwrap().as_deref(),
+            Some("x")
+        );
+        assert_eq!(desk.stat(id, "web/src/app.css").unwrap().unwrap().size, 1);
+    }
+
+    #[test]
+    fn set_scope_takes_clean_paths_and_a_bounded_count() {
+        let d = TestDir::new();
+        let desk = Desktop::new(None);
+        let id = desk.open(&project(&d, "alpha")).unwrap().root_id;
+        desk.set_scope(
+            id,
+            vec![".".into(), "design-system".into()],
+            vec!["airframe.yaml".into()],
+        )
+        .unwrap();
+        assert!(desk.set_scope(id, vec![".git".into()], vec![]).is_err());
+        let many: Vec<String> = (0..=MAX_SCOPE).map(|i| format!("f{i}")).collect();
+        assert_eq!(
+            desk.set_scope(id, vec![], many).unwrap_err().name,
+            "InvalidArgument"
+        );
+    }
+
+    /// Review focus: an outside edit in scope reaches the page within
+    /// about a second; one out of scope, and the app's own write, do not.
+    #[test]
+    fn the_watcher_follows_the_scope_and_passes_over_the_apps_own_write() {
+        let d = TestDir::new();
+        let p = project(&d, "alpha");
+        d.write("alpha/design-system/a.json", "{}");
+        d.write("alpha/README.md", "x");
+        let desk = Desktop::new(None);
+        let id = desk.open(&p).unwrap().root_id;
+        desk.set_scope(
+            id,
+            vec!["design-system".into()],
+            vec!["airframe.yaml".into()],
+        )
+        .unwrap();
+        let got = Arc::new(Mutex::new(Vec::new()));
+        let g = got.clone();
+        let sink: Sink = Arc::new(move |e| g.lock().unwrap().push(e));
+        desk.watch(id, &sink).unwrap();
+        // FSEvents can deliver the writes made just before the watch began:
+        // wait for a quiet second (at most ten), then forget them.
+        let start = Instant::now();
+        let (mut seen, mut quiet) = (usize::MAX, Instant::now());
+        while start.elapsed().as_secs() < 10 {
+            let n = got.lock().unwrap().len();
+            if n != seen {
+                (seen, quiet) = (n, Instant::now());
+            } else if quiet.elapsed().as_secs() >= 1 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        got.lock().unwrap().clear();
+        desk.write(
+            id,
+            &changes(&[("design-system/a.json", Some("{\"mine\":1}"))]),
+        )
+        .unwrap();
+        d.write("alpha/README.md", "changed");
+        std::thread::sleep(Duration::from_millis(900));
+        assert!(got.lock().unwrap().is_empty(), "{:?}", got.lock().unwrap());
+        let start = Instant::now();
+        d.write("alpha/design-system/a.json", "{\"theirs\":1}");
+        while got.lock().unwrap().is_empty() && start.elapsed().as_secs() < 10 {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            start.elapsed() < Duration::from_millis(1500),
+            "{:?}",
+            start.elapsed()
+        );
+        assert_eq!(
+            got.lock().unwrap().first(),
+            Some(&FilesChanged {
+                root_id: id,
+                paths: vec!["design-system/a.json".into()],
+                truncated: false
+            })
+        );
+    }
+
+    /// The smoke test: the context the app runs with embeds the PWA's
+    /// desktop build, served under /app/ without the web's CSP meta tag,
+    /// with its core, and nothing a release does not need (Review Focus 5).
+    #[test]
+    fn the_embedded_pwa_has_its_page_and_core_and_no_source_maps() {
+        let context = context();
+        let assets = context.assets();
+        let page = assets
+            .get(&AssetKey::from("/app/index.html"))
+            .expect("the page");
+        let page = String::from_utf8_lossy(&page);
+        assert!(page.contains("<div id=\"app\">"), "{page}");
+        assert!(!page.contains("Content-Security-Policy"), "{page}");
+        for core in ["/app/core/airframe.wasm", "/app/core/wasm_exec.js"] {
+            assert!(
+                assets
+                    .get(&AssetKey::from(core))
+                    .is_some_and(|b| !b.is_empty()),
+                "{core}"
+            );
+        }
+        let keys: Vec<String> = assets.iter().map(|(k, _)| k.to_string()).collect();
+        assert!(
+            keys.iter()
+                .any(|k| k.starts_with("/assets/") && k.ends_with(".js")),
+            "{keys:?}"
+        );
+        for k in &keys {
+            assert!(!k.ends_with(".map"), "a source map is embedded: {k}");
+            assert!(
+                !k.starts_with("/.vite/"),
+                "a build manifest is embedded: {k}"
+            );
+            assert!(
+                !k.ends_with("sw.js") && !k.contains("workbox"),
+                "a service worker is embedded: {k}"
+            );
+        }
+    }
+
+    /// Review focus: git reads only a branch or tag the repository lists,
+    /// and only a commit it resolved for this root, and writes nothing.
+    #[test]
+    fn git_reads_only_listed_refs_and_resolved_commits() {
+        let d = TestDir::new();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git")
+                .args(args)
+                .current_dir(d.path())
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", d.path().join("no-gitconfig"))
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@example.com")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@example.com")
+                .output();
+            out.is_ok_and(|o| o.status.success())
+        };
+        if !git(&["-c", "init.defaultBranch=main", "init", "-q"]) {
+            return; // no git here
+        }
+        d.write("airframe.yaml", "version: 1\n");
+        d.write("ds/a.tokens.json", "{}\n");
+        assert!(
+            git(&["add", "-A"])
+                && git(&["-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"])
+        );
+        let desk = Desktop::new(None);
+        let id = desk.open(d.path()).unwrap().root_id;
+        let refs = desk.git_refs(id).unwrap();
+        assert_eq!(refs.branches[0].name, "refs/heads/main");
+        assert_eq!(
+            desk.git_list(id, "--output=x").unwrap_err().name,
+            "RefError"
+        );
+        assert_eq!(desk.git_list(id, "HEAD:ds").unwrap_err().name, "RefError");
+        let tree = desk.git_list(id, "refs/heads/main").unwrap();
+        assert_eq!(
+            tree.files
+                .iter()
+                .map(|f| f.path.as_str())
+                .collect::<Vec<_>>(),
+            ["airframe.yaml", "ds/a.tokens.json"]
+        );
+        let other = "0123456789abcdef0123456789abcdef01234567";
+        assert_eq!(desk.git_read(id, other, &[]).unwrap_err().name, "RefError");
+        let got = desk
+            .git_read(id, &tree.commit, &["ds/a.tokens.json".into()])
+            .unwrap();
+        assert_eq!(got.files["ds/a.tokens.json"], "{}\n");
+        assert!(desk.git_read(id, &tree.commit, &["../x".into()]).is_err());
+        assert!(desk.git_read(9, &tree.commit, &[]).is_err());
+    }
+
+    /// Review fix: the window goes nowhere but the app's own page. A link,
+    /// a redirect or a script taking it to the web, a file or another
+    /// scheme is refused; the dev URL is allowed only when one is given (a
+    /// debug build's).
+    #[test]
+    fn navigation_stays_on_the_apps_own_origin() {
+        let url = |s: &str| tauri::Url::parse(s).unwrap();
+        for ok in [
+            "tauri://localhost/app/index.html",
+            "tauri://localhost/app/#/tokens",
+            "http://tauri.localhost/app/index.html",
+            "https://tauri.localhost/app/",
+        ] {
+            assert!(navigation_allowed(&url(ok), None), "{ok}");
+        }
+        for bad in [
+            "https://github.com/c65llc/airframe",
+            "https://airframe.c65llc.com/rules/contrast-below/",
+            "http://localhost:1420/",
+            "tauri://evil.example/",
+            "http://tauri.localhost.evil.example/",
+            "http://tauri.localhost:8080/",
+            "file:///etc/hosts",
+            "data:text/html,hi",
+            "javascript:alert(1)",
+            "ftp://tauri.localhost/",
+        ] {
+            assert!(!navigation_allowed(&url(bad), None), "{bad}");
+        }
+        let dev = url("http://localhost:1420/");
+        assert!(navigation_allowed(
+            &url("http://localhost:1420/app/"),
+            Some(&dev)
+        ));
+        assert!(!navigation_allowed(
+            &url("http://localhost:1421/app/"),
+            Some(&dev)
+        ));
+    }
+
+    #[test]
+    fn pwa_paths_map_to_dist() {
+        assert_eq!(
+            pwa_key("/app/assets/index.js").as_deref(),
+            Some("/assets/index.js")
+        );
+        assert_eq!(pwa_key("/app/index.html").as_deref(), Some("/index.html"));
+        assert_eq!(
+            pwa_key("/app/core/airframe.wasm").as_deref(),
+            Some("/core/airframe.wasm")
+        );
+        assert_eq!(pwa_key("/index.html"), None);
+        assert_eq!(pwa_key("/application.js"), None);
+    }
+
+    #[test]
+    fn the_web_csp_meta_tag_is_taken_out() {
+        let html = "<head>\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; connect-src 'self'\" />\n    <meta charset=\"utf-8\" />\n</head>";
+        assert_eq!(
+            strip_csp_meta(html),
+            "<head>\n    <meta charset=\"utf-8\" />\n</head>"
+        );
+        let none = "<head><meta charset=\"utf-8\" /></head>";
+        assert_eq!(strip_csp_meta(none), none);
+    }
+
+    #[test]
+    fn refusals_and_answers_serialize_as_the_page_reads_them() {
+        let v = serde_json::to_value(Refusal::deletion_refused("a.json")).unwrap();
+        assert_eq!(v["name"], "DeletionRefusedError");
+        assert!(v["message"]
+            .as_str()
+            .unwrap()
+            .contains("a.json was not deleted"));
+        let o = serde_json::to_value(Opened {
+            root_id: 3,
+            name: "x".into(),
+        })
+        .unwrap();
+        assert_eq!(o, serde_json::json!({"rootId": 3, "name": "x"}));
+        let c = serde_json::to_value(FilesChanged {
+            root_id: 1,
+            paths: vec!["a".into()],
+            truncated: false,
+        })
+        .unwrap();
+        assert_eq!(
+            c,
+            serde_json::json!({"rootId": 1, "paths": ["a"], "truncated": false})
+        );
+    }
+}

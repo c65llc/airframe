@@ -430,8 +430,7 @@ func (x *xamler) file(items []xamlItem, o Output) ([]byte, error) {
 					if err != nil {
 						return nil, err
 					}
-					r, g, bl := oc.ToSRGB(x.gamut)
-					c = fmt.Sprintf("#%02X%02X%02X%02X", byte8(oc.Alpha), byte8(r), byte8(g), byte8(bl))
+					c = xamlColor(oc, x.gamut)
 				}
 				fmt.Fprintf(&b, "            <SolidColorBrush x:Key=\"%s\" Color=\"%s\" />\n", it.Key, xmlEscape(c))
 			}
@@ -448,6 +447,12 @@ func (x *xamler) file(items []xamlItem, o Output) ([]byte, error) {
 	}
 	b.WriteString("</ResourceDictionary>\n")
 	return b.Bytes(), nil
+}
+
+// xamlColor is c as a XAML Color: sRGB #AARRGGBB, mapped into gamut by g.
+func xamlColor(c color.OKLCH, g color.Gamut) string {
+	r, gr, b := c.ToSRGB(g)
+	return fmt.Sprintf("#%02X%02X%02X%02X", byte8(c.Alpha), byte8(r), byte8(gr), byte8(b))
 }
 
 // colour resolves brush it in output o at appearance value av.

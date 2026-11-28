@@ -132,9 +132,19 @@ function chunkModules(): Plugin {
   };
 }
 
+// AIRFRAME_DESKTOP=1 builds the page the desktop app (web/desktop) embeds,
+// into dist-desktop (make desktop-app): the same app, without what only a
+// web deployment needs, only the budget test reads or only the e2e tests
+// run. No source maps, no manifest or chunk sizes under .vite/, no service
+// worker (the app serves its own bundle, so it never registers one:
+// src/pwa.ts), and no e2e hook (__E2E_HOOK__).
+const desktop = process.env["AIRFRAME_DESKTOP"] === "1";
+
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
+  // __E2E_HOOK__ is false in the desktop build, so the e2e hook and its
+  // stand-in for Rust are left out of it whole.
+  define: { __APP_VERSION__: JSON.stringify(appVersion()), __E2E_HOOK__: JSON.stringify(!desktop) },
   // testdata/consumers (the example) and site/assets (the fonts) are bundled from outside web/app.
   server: { fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] } },
   preview: { headers: { "Content-Security-Policy": CSP } },
@@ -143,12 +153,15 @@ export default defineConfig({
   // font-src 'self' would refuse. The manifest (dist/.vite/manifest.json)
   // and chunkModules are what test/unit/budget.test.ts measures; neither
   // is precached (the service worker's globPatterns skip .vite/).
-  build: { target: "es2022", sourcemap: true, assetsInlineLimit: 0, manifest: true },
+  build: desktop
+    ? { target: "es2022", sourcemap: false, assetsInlineLimit: 0, manifest: false, outDir: "dist-desktop" }
+    : { target: "es2022", sourcemap: true, assetsInlineLimit: 0, manifest: true },
   plugins: [
     cspMeta(),
     coreAssets(),
-    chunkModules(),
+    ...(desktop ? [] : [chunkModules()]),
     VitePWA({
+      disable: desktop,
       registerType: "prompt",
       injectRegister: false,
       includeAssets: ["favicon.svg", "airframe-mark.svg", "icons/*.png"],

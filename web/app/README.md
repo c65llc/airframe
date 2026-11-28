@@ -23,7 +23,8 @@ The app chooses by feature detection, never by user agent.
 ## Layout
 
 - `src/host/`: `Host`, the only way to files (`fsaccess.ts`, `readonly.ts`,
-  `memory.ts`). `host.ts` holds the shared read logic: `core.scope` says
+  `memory.ts`, and `desktop.ts` with its guards in `desktop-messages.ts`,
+  loaded only in the desktop app's window, `web/desktop`). `host.ts` holds the shared read logic: `core.scope` says
   which directories to list, which files to look for and which to read
   (airframe.yaml, the content root, the consumer files, gantry.yaml and its
   rulings, the build outputs), asked again as more is read. `.git` and

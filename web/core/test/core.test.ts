@@ -7,7 +7,7 @@
 // files map. Needs `make build wasm` (web/core/dist/ and bin/airframe).
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +36,8 @@ import {
   DIFF_VALUE,
   EDIT,
   FORMAT,
+  GAMUT,
+  GAMUT_ROW,
   HIT,
   keysMatch,
   LINT,
@@ -388,6 +390,39 @@ describe("airframe.wasm", () => {
     const all = await core.scope(files);
     expect(all.read).toContain("web/src/app.css");
     expect(all.outputs).toContain("web/src/generated/tokens.css");
+  });
+
+  it("gamut gives what each platform writes for a colour, as the CLI's build writes it", async () => {
+    const red = { colorSpace: "oklch", components: [0.7, 0.35, 30] };
+    const got = await core.gamut(files, red);
+    expect(keysMatch(got, GAMUT)).toEqual(none);
+    for (const r of got.platforms) expect(keysMatch(r, GAMUT_ROW)).toEqual(none);
+    expect(got).toMatchObject({ oklch: "oklch(70% 0.35 30)", value: red, inSRGB: false, inP3: false });
+    expect(got.platforms.map((r) => `${r.platform}.${r.format}`)).toEqual(["web.css", "apple.colorsets", "android.kotlin", "windows.xaml"]);
+    // A copy whose blue.500 holds the colour, built by the CLI.
+    const dir = copy(consumersDir);
+    const tokens = join(dir, "design-system", "tokens", "primitive.tokens.json");
+    writeFileSync(tokens, readFileSync(tokens, "utf8").replace('"components": [0.55, 0.2, 260]', '"components": [0.7, 0.35, 30]'));
+    run(dir, "build");
+    const byFormat = new Map(got.platforms.map((r) => [r.format, r]));
+    expect(readFileSync(join(dir, "web/src/generated/tokens.css"), "utf8")).toContain(`--blue-500: ${byFormat.get("css")?.written};`);
+    expect(readFileSync(join(dir, "android/generated/DesignTokens.kt"), "utf8")).toContain(`blue500 = ${byFormat.get("kotlin")?.written},`);
+    expect(readFileSync(join(dir, "windows/Generated/DesignTokens.xaml"), "utf8")).toContain(`x:Key="DesignBlue500" Color="${byFormat.get("xaml")?.written}"`);
+    const set = JSON.parse(readFileSync(join(dir, "apple/Generated/Assets.xcassets/Tokens/Blue500.colorset/Contents.json"), "utf8")) as {
+      colors: { color: { components: Record<string, string> } }[];
+    };
+    const c = set.colors[0]?.color.components ?? {};
+    expect(byFormat.get("colorsets")?.written).toBe(`red ${c["red"]} green ${c["green"]} blue ${c["blue"]} alpha ${c["alpha"]}`);
+    for (const f of ["colorsets", "kotlin", "xaml"]) {
+      expect(byFormat.get(f)?.clipped).toBe(true);
+      expect(byFormat.get(f)?.deltaE).toBeGreaterThan(0);
+    }
+    // A CSS colour string is read too; one inside sRGB is clipped nowhere.
+    const hex = await core.gamut(files, "#3366cc");
+    expect(hex.inSRGB).toBe(true);
+    expect(hex.platforms.find((r) => r.format === "xaml")?.written).toBe("#FF3366CC");
+    expect(hex.platforms.every((r) => !r.clipped && r.deltaE === undefined)).toBe(true);
+    await expect(core.gamut(files, "{blue.500}")).rejects.toThrow("gamut: color:");
   });
 
   it("an error is a rejected promise, and the worker carries on", async () => {

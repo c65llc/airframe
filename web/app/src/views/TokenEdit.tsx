@@ -16,7 +16,8 @@ import { useCoreCall } from "../use-core.ts";
 export function TokenEdit({ route }: { route: Route }) {
   const files = app.files.value;
   const name = route.name === "tokenEdit" ? route.token : "";
-  const { value, error } = useCoreCall(() => getCore().values(files), [files]);
+  // The base context alone: the colour picker starts from a token's base value.
+  const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
   const token = value?.tokens.find((t) => t.name === name || t.path.join(".") === name);
   return (
     <main id="main" class="view edit" aria-labelledby="edit-title">

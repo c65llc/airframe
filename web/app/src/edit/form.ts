@@ -27,6 +27,10 @@ export interface Field {
   /** Emptying it removes the key; false for $value, which every token has. */
   removable: boolean;
   hint?: string;
+  /** A colour token's value field ($value, or a mode's): the form offers the colour picker for it. */
+  color?: boolean;
+  /** The token's resolved base value, as the core spells it (oklch()): where the picker starts when the field holds an alias. */
+  resolved?: string;
 }
 
 /** The axis whose values get a field each, whether or not the token has one yet. */
@@ -61,8 +65,12 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
     removable: true,
     ...extra,
   });
+  // A colour token's value fields get the colour picker, which starts from
+  // the field's literal or, for an alias, the token's resolved base value.
+  const color: Partial<Field> =
+    t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {};
   const fields: Field[] = [
-    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: JSON_HINT }),
+    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: JSON_HINT, ...color }),
     f("$type", "Type", "text", t.type),
     f("$description", "Description", "text", t.set["$description"]),
     f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
@@ -78,12 +86,12 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
     for (const v of density.values) {
       if (v === density.base) continue;
       const key = `modes.${DENSITY}:${v}`;
-      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: JSON_HINT }));
+      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: JSON_HINT, ...color }));
     }
   }
   for (const key of modeKeys) {
     if (fields.some((x) => x.key === key)) continue;
-    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: JSON_HINT }));
+    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: JSON_HINT, ...color }));
   }
   return fields;
 }

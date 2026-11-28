@@ -372,12 +372,12 @@ func (cs *colorsetter) colorset(light color.OKLCH, dark []color.OKLCH) ([]byte, 
 }
 
 func (cs *colorsetter) entry(c color.OKLCH, dark bool) *object {
-	r, g, b := c.ToP3(cs.gamut)
+	ch := colorsetChannels(c, cs.gamut)
 	comps := &object{}
-	comps.set("alpha", component(c.Alpha))
-	comps.set("blue", component(b))
-	comps.set("green", component(g))
-	comps.set("red", component(r))
+	comps.set("alpha", ch[3])
+	comps.set("blue", ch[2])
+	comps.set("green", ch[1])
+	comps.set("red", ch[0])
 	col := &object{}
 	col.set("color-space", "display-p3")
 	col.set("components", comps)
@@ -391,6 +391,14 @@ func (cs *colorsetter) entry(c color.OKLCH, dark bool) *object {
 	e.set("color", col)
 	e.set("idiom", "universal")
 	return e
+}
+
+// colorsetChannels is c as a colorset writes its components: Display P3
+// red, green and blue, mapped into gamut by g, then alpha, each a
+// 4-decimal string.
+func colorsetChannels(c color.OKLCH, g color.Gamut) [4]string {
+	r, gr, b := c.ToP3(g)
+	return [4]string{component(r), component(gr), component(b), component(c.Alpha)}
 }
 
 // component is a colour channel as a 4-decimal string, never "-0.0000".

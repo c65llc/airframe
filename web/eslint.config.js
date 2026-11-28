@@ -8,6 +8,9 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/",
+      "app/dist-desktop/",
+      "desktop/src-tauri/target/",
+      "desktop/src-tauri/gen/",
       "**/node_modules/",
       "**/dev-dist/",
       "**/test-results/",

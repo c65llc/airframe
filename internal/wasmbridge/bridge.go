@@ -20,8 +20,10 @@
 // and canRead for every token at once, in the contexts asked for, which the
 // app's token table needs in one call. refs, complete and literals have
 // none either: they are the VS Code extension's questions about one
-// consumer file (editor.go). The bridge never writes: tokenSet and
-// componentSet return the files an edit would write, for the app to write.
+// consumer file (editor.go). gamut has none: it is the colour picker's
+// question, what each platform writes for one colour (gamut.go). The
+// bridge never writes: tokenSet and componentSet return the files an edit
+// would write, for the app to write.
 package wasmbridge
 
 import (
@@ -46,7 +48,7 @@ import (
 )
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -225,6 +227,7 @@ var funcs = map[string]func(arg []byte) (any, error){
 		})
 	},
 	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
+	"gamut": gamut,
 	"values": func(arg []byte) (any, error) {
 		var a struct {
 			Files    Files            `json:"files"`

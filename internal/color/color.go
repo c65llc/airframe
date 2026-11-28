@@ -128,8 +128,10 @@ func toGamma(xyzToRGB mat3, c OKLCH) (float64, float64, float64) {
 	return encode(r), encode(g), encode(bl)
 }
 
-func inGamut(xyzToRGB mat3, c OKLCH) bool {
-	const e = 1e-9
+func inGamut(xyzToRGB mat3, c OKLCH) bool { return within(xyzToRGB, c, 1e-9) }
+
+// within reports whether each gamma-encoded channel of c lies within e of [0,1].
+func within(xyzToRGB mat3, c OKLCH, e float64) bool {
 	r, g, b := toGamma(xyzToRGB, c)
 	in := func(v float64) bool { return v >= -e && v <= 1+e }
 	return in(r) && in(g) && in(b)
@@ -209,6 +211,11 @@ func (c OKLCH) ToP3(gamut Gamut) (r, g, b float64) {
 // normalised to [0,360) and is 0 when chroma is below 1e-9.
 func FromSRGB(r, g, b, alpha float64) OKLCH {
 	l, a, bb := rgbToOKLab(srgbToXYZ, r, g, b)
+	return fromOKLab(l, a, bb, alpha)
+}
+
+// fromOKLab is OKLab in polar form, hue normalised as FromSRGB says.
+func fromOKLab(l, a, bb, alpha float64) OKLCH {
 	c := math.Hypot(a, bb)
 	h := 0.0
 	if c >= 1e-9 {
@@ -221,6 +228,29 @@ func FromSRGB(r, g, b, alpha float64) OKLCH {
 		}
 	}
 	return OKLCH{L: l, C: c, H: h, Alpha: alpha}
+}
+
+// FromP3 converts gamma-encoded Display-P3 channels (0-1) to OKLCH, as
+// FromSRGB does for sRGB.
+func FromP3(r, g, b, alpha float64) OKLCH {
+	l, a, bb := rgbToOKLab(p3ToXYZ, r, g, b)
+	return fromOKLab(l, a, bb, alpha)
+}
+
+// InSRGB reports whether c lies within sRGB, each gamma-encoded channel
+// at most tol outside [0,1]: tol is the precision a channel is written
+// to, so a colour that rounds into gamut there counts as in it.
+func InSRGB(c OKLCH, tol float64) bool { return within(xyzToSRGB, c, tol) }
+
+// InP3 is InSRGB for Display-P3.
+func InP3(c OKLCH, tol float64) bool { return within(xyzToP3, c, tol) }
+
+// DeltaE is the OKLab colour difference (deltaEOK, CSS Color 4) between a
+// and b, alpha aside.
+func DeltaE(a, b OKLCH) float64 {
+	l1, a1, b1 := polar(a)
+	l2, a2, b2 := polar(b)
+	return deltaEOK(l1, a1, b1, l2, a2, b2)
 }
 
 func luminance(r, g, b float64) float64 {
