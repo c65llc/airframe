@@ -4,10 +4,11 @@
 // Hash routes, ported from Starboard's, so the app works from any static
 // host and offline:
 //   #/                   Open a project
-//   #/tokens             The tier browser
+//   #/tokens[/<name>]    The tier browser, with a token's inspector open
 //   #/tokens/<name>/edit Edit one token
 //   #/contrast           The contrast matrix
 //   #/components[/<id>]  The component inventory, or one component
+//   #/components/<id>/edit Edit one component
 //   #/usages/<token>     A token's usages
 //   #/diff               Compare with another checkout
 //   #/lint               The lint findings
@@ -17,10 +18,11 @@ import { signal } from "@preact/signals";
 
 export type Route =
   | { name: "open" }
-  | { name: "tokens" }
+  | { name: "tokens"; token?: string }
   | { name: "tokenEdit"; token: string }
   | { name: "contrast" }
   | { name: "components"; component?: string }
+  | { name: "componentEdit"; component: string }
   | { name: "usages"; token: string }
   | { name: "diff" }
   | { name: "lint" }
@@ -30,7 +32,7 @@ export type Route =
 export type RouteName = Route["name"];
 
 /** The routes whose page is one word, with nothing after it. */
-const plain = ["tokens", "contrast", "diff", "lint", "specimen"] as const;
+const plain = ["contrast", "diff", "lint", "specimen"] as const;
 
 /** parseRoute reads a location hash such as "#/components/button". */
 export function parseRoute(hash: string): Route {
@@ -43,14 +45,15 @@ export function parseRoute(hash: string): Route {
     return { name: "notFound" };
   }
   const [head, id, ...rest] = parts;
-  if (head === "tokens" && id !== undefined && id !== "" && rest.length === 1 && rest[0] === "edit") {
-    return { name: "tokenEdit", token: id };
-  }
+  const edit = id !== undefined && id !== "" && rest.length === 1 && rest[0] === "edit";
+  if (head === "tokens" && edit) return { name: "tokenEdit", token: id };
+  if (head === "components" && edit) return { name: "componentEdit", component: id };
   if (rest.length > 0) return { name: "notFound" };
   if (head === undefined) return { name: "open" };
   if ((plain as readonly string[]).includes(head)) {
     return id === undefined ? { name: head as (typeof plain)[number] } : { name: "notFound" };
   }
+  if (head === "tokens") return id === undefined || id === "" ? { name: "tokens" } : { name: "tokens", token: id };
   if (head === "components") return id === undefined ? { name: "components" } : { name: "components", component: id };
   if (head === "usages" && id !== undefined && id !== "") return { name: "usages", token: id };
   return { name: "notFound" };
@@ -69,6 +72,10 @@ export function hrefFor(route: Route): string {
       return `#/usages/${e(route.token)}`;
     case "tokenEdit":
       return `#/tokens/${e(route.token)}/edit`;
+    case "tokens":
+      return route.token === undefined ? "#/tokens" : `#/tokens/${e(route.token)}`;
+    case "componentEdit":
+      return `#/components/${e(route.component)}/edit`;
     default:
       return `#/${route.name}`;
   }

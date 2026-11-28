@@ -21,14 +21,16 @@ describe("parseRoute", () => {
       ["#/lint", { name: "lint" }],
       ["#/specimen", { name: "specimen" }],
       ["#/tokens/", { name: "tokens" }],
+      ["#/tokens/surface", { name: "tokens", token: "surface" }],
       ["#/tokens/surface/edit", { name: "tokenEdit", token: "surface" }],
+      ["#/components/button/edit", { name: "componentEdit", component: "button" }],
       ["#/tokens/accent.bg/edit", { name: "tokenEdit", token: "accent.bg" }],
     ];
     for (const [hash, want] of cases) expect(parseRoute(hash), hash).toEqual(want);
   });
 
   it("an unknown or malformed route is not found", () => {
-    for (const hash of ["#/nope", "#/tokens/x", "#/tokens/x/view", "#/tokens//edit", "#/tokens/x/edit/y", "#/usages", "#/usages/", "#/components/a/b", "#/lint?x=1", "#/components/%E0%A4%A"]) {
+    for (const hash of ["#/nope", "#/components//edit", "#/tokens/x/view", "#/tokens//edit", "#/tokens/x/edit/y", "#/usages", "#/usages/", "#/components/a/b", "#/lint?x=1", "#/components/%E0%A4%A"]) {
       expect(parseRoute(hash), hash).toEqual({ name: "notFound" });
     }
   });
@@ -47,6 +49,8 @@ describe("hrefFor", () => {
       { name: "lint" },
       { name: "specimen" },
       { name: "tokenEdit", token: "accent-bg" },
+      { name: "tokens", token: "accent-bg" },
+      { name: "componentEdit", component: "tab-strip" },
     ];
     for (const r of routes) expect(parseRoute(hrefFor(r))).toEqual(r);
   });

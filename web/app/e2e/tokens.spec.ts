@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { cspViolations, expectNoAxeViolations, openExample, openFiles } from "./helpers.ts";
+import { cspViolations, expectNoAxeViolations, openExample, openFiles, toDarkTheme } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
@@ -152,7 +152,7 @@ test.describe("Tokens", () => {
   test("axe finds nothing in either theme", async ({ page }) => {
     await openTokens(page);
     await expectNoAxeViolations(page);
-    await page.emulateMedia({ colorScheme: "dark" });
+    await toDarkTheme(page);
     await expectNoAxeViolations(page);
   });
 
@@ -198,7 +198,7 @@ test.describe("Specimen", () => {
     await expect(sheet).toHaveAttribute("aria-label", "Spacing sheet");
     await expect(sheet.locator("script, foreignObject")).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.emulateMedia({ colorScheme: "dark" });
+    await toDarkTheme(page);
     await expectNoAxeViolations(page);
     expect(csp).toEqual([]);
   });

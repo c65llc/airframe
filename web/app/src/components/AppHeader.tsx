@@ -41,7 +41,7 @@ export function lintSummary(lint: LintReport | null): { text: string; label: str
 const tabs: { label: string; to: Route; match: RouteName[] }[] = [
   { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit", "usages"] },
   { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
-  { label: "Components", to: { name: "components" }, match: ["components"] },
+  { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
   { label: "Diff", to: { name: "diff" }, match: ["diff"] },
   { label: "Specimen", to: { name: "specimen" }, match: ["specimen"] },
 ];

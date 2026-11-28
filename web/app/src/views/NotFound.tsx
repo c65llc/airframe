@@ -22,6 +22,7 @@ export function NotFound() {
 const titles: Partial<Record<Route["name"], string>> = {
   tokens: "Tokens",
   tokenEdit: "Edit token",
+  componentEdit: "Edit component",
   contrast: "Contrast",
   components: "Components",
   usages: "Usages",

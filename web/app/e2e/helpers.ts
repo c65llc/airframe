@@ -34,6 +34,15 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/**
+ * toDarkTheme switches the page to the dark theme, as axe should see it:
+ * with reduced motion, so no button is caught mid-transition between the
+ * two themes' colours.
+ */
+export async function toDarkTheme(page: Page): Promise<void> {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+}
+
 /** The example's lint summary, as the header links it: testdata/consumers has findings by design. */
 export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?$/;
 

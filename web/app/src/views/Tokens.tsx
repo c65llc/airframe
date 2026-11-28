@@ -11,7 +11,7 @@
 // Every value is the core's: the values bridge call resolves each token in
 // each column's context. This view only lays the answers out.
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ValuesResult, ValuesToken } from "@c65llc/airframe-core";
 
 import { TokenInspector } from "../components/TokenInspector.tsx";
@@ -19,6 +19,8 @@ import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle } from "../tokens/browse.ts";
 import type { Column, Selection } from "../tokens/browse.ts";
+import { replaceRoute } from "../router.ts";
+import type { Route } from "../router.ts";
 import { app } from "../store.ts";
 import "./tier-browser.css";
 
@@ -168,7 +170,7 @@ function Row({
   );
 }
 
-export function Tokens() {
+export function Tokens({ route }: { route: Route }) {
   const files = app.files.value;
   const { meta, error: metaError } = useMeta();
   const layout = useMemo(() => layoutAxes(meta?.axes ?? []), [meta]);
@@ -182,8 +184,9 @@ export function Tokens() {
   const [onlyReadable, setOnlyReadable] = useState(true);
   const [grid, setGrid] = useState<{ result: ValuesResult; columns: Column[] } | null>(null);
   const [gridError, setGridError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const opener = useRef<string | null>(null);
+  // The inspected token is the route's (#/tokens/<name>), so a link from
+  // elsewhere (a component's owned tokens) opens it.
+  const selected = route.name === "tokens" ? (route.token ?? null) : null;
 
   // Keep the switcher's choice while the axes allow it.
   const sel = useMemo(() => defaultSelection(layout.switches, selection), [layout, selection]);
@@ -254,13 +257,12 @@ export function Tokens() {
   }
 
   function open(name: string) {
-    opener.current = name;
-    setSelected((cur) => (cur === name ? null : name));
+    replaceRoute(selected === name ? { name: "tokens" } : { name: "tokens", token: name });
   }
 
   function close() {
-    const name = opener.current;
-    setSelected(null);
+    const name = inspected?.name;
+    replaceRoute({ name: "tokens" });
     if (name) {
       setTimeout(() => document.querySelector<HTMLButtonElement>(`button[data-token="${CSS.escape(name)}"]`)?.focus(), 0);
     }
@@ -272,7 +274,7 @@ export function Tokens() {
   const rows = grid ? filterRows(grid.result.tokens, { hits: hits?.names ?? null, readable: why && onlyReadable }) : [];
   const sections = groupRows(rows);
   const total = grid?.result.tokens.length ?? 0;
-  const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected) : undefined;
+  const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
   return (
     <main id="main" class="view tokens" aria-labelledby="tokens-title">
@@ -339,6 +341,11 @@ export function Tokens() {
           {error}
         </p>
       ) : null}
+      {selected && grid && !inspected ? (
+        <p class="alert" role="alert">
+          There is no token {selected} in this project.
+        </p>
+      ) : null}
 
       <div class={inspected ? "tokens__body tokens__body--inspecting" : "tokens__body"}>
         <div class="tokens__tables">
@@ -360,7 +367,7 @@ export function Tokens() {
                         </th>
                       </tr>
                       {g.tokens.map((t) => (
-                        <Row key={t.name} token={t} columns={shownColumns} why={why} selected={t.name === selected} open={open} />
+                        <Row key={t.name} token={t} columns={shownColumns} why={why} selected={t.name === inspected?.name} open={open} />
                       ))}
                     </tbody>
                   ))}
