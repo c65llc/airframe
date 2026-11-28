@@ -24,7 +24,8 @@ import (
 // token its path, the axes it varies on, its emitted names and, for a
 // file, whether that file may read it. It is the batch form of show and
 // can_read, for a whole project at once; the PWA's token table reads it.
-// Each token also carries its base file and Set, its own fields as
+// Each token also carries its base file and line (where an editor's
+// go-to-definition lands) and Set, its own fields as
 // token_set takes them, so an edit form starts from what is there.
 type ValuesReport struct {
 	Axes   []ValuesAxis  `json:"axes"`
@@ -57,6 +58,7 @@ type ValuesToken struct {
 	Description string            `json:"description"`
 	Retired     bool              `json:"retired"`
 	File        string            `json:"file"`
+	Line        int               `json:"line"`
 	Set         map[string]any    `json:"set"`
 	Varies      []string          `json:"varies"`
 	Values      []tokendiff.Value `json:"values"`
@@ -134,7 +136,7 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		vt := ValuesToken{
 			Name: t.Name, Path: append([]string{}, t.Path...), Tier: t.Tier, Component: t.Component,
 			Type: t.Type, Description: t.Description, Retired: t.Retired,
-			File: t.File, Set: tokenSetFields(p.Tokens, t),
+			File: t.File, Line: t.Line, Set: tokenSetFields(p.Tokens, t),
 			Varies: varies(p, t.Name), Values: make([]tokendiff.Value, len(contexts)),
 			Names: names[t.Name],
 		}

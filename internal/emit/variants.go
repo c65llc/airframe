@@ -214,3 +214,21 @@ func (r vrefs) kotlin(k *kotliner) {
 		r.symbolIdent(kotlinEnum(a), kotlinProp(a))
 	}
 }
+
+// XAMLThemed is the set of pl's XAML resource keys that sit in its theme
+// dictionaries (every brush, and every other resource varying on
+// appearance), which markup reads with ThemeResource; every other key is
+// read with StaticResource.
+func XAMLThemed(p *project.Project, pl config.Platform) (map[string]bool, error) {
+	_, _, items, err := buildXAML(p, pl)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, it := range items {
+		if it.inThemes() {
+			out[it.Key] = true
+		}
+	}
+	return out, nil
+}

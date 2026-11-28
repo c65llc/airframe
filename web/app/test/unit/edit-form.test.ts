@@ -20,6 +20,7 @@ const surface: ValuesToken = {
   description: "",
   retired: false,
   file: "ds/semantic.tokens.json",
+  line: 2,
   set: { $value: "{gray.50}", "modes.appearance:dark": "{gray.900}", "modes.density:compact": "{gray.100}" },
   varies: ["appearance"],
   values: [],

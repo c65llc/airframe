@@ -347,6 +347,8 @@ export interface ValuesToken {
   retired: boolean;
   /** The file of its base declaration. */
   file: string;
+  /** The 1-based line of its base declaration in file. */
+  line: number;
   /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, names.<format>); $type and tier, which may be inherited, are left out. */
   set: Record<string, unknown>;
   /** The axes a mode key it can reach names, in config order. */
@@ -383,4 +385,56 @@ export interface FindOptions {
   type?: string;
   limit?: number;
   retired?: boolean;
+}
+
+/**
+ * refs: one token reference in a consumer file, as the consumer scanner
+ * finds it. line is 1-based; col and endCol are 1-based UTF-16 columns (an
+ * editor's unit), endCol just past raw. token is "" when the reference
+ * resolves to none; via is "direct" or "wrapper:<root>".
+ */
+export interface Ref {
+  line: number;
+  col: number;
+  endCol: number;
+  /** The text as written: --accent, DesignTokens.accent, DesignAccent, theme.space.small. */
+  raw: string;
+  token: string;
+  via: string;
+  platform: string;
+}
+
+/**
+ * complete: a token the file may read (canRead), written as the file's
+ * adapter reads it. spelling is the whole reference (var(--x),
+ * DesignTokens.x, {ThemeResource X}, Resources["X"], root.member) and
+ * stems the text that opens one, which a completion follows.
+ */
+export interface Completion {
+  token: string;
+  spelling: string;
+  stems: string[];
+  /** "direct", or "wrapper:<root>" for a read through a wrapper root. */
+  via: string;
+  tier: string;
+  type: string;
+  description: string;
+  /** Its base value, in CSS spelling, as values gives it. */
+  value: string;
+  /** A colour's sRGB hex. */
+  hex?: string;
+}
+
+/**
+ * literals: a token whose base value equals the literal asked about (by
+ * the equality fallback-literal uses), with the reference that would
+ * replace it in the file; those the file may read come first.
+ */
+export interface Literal {
+  token: string;
+  spelling: string;
+  tier: string;
+  value: string;
+  hex?: string;
+  readable: CanReadResult;
 }

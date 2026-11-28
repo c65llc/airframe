@@ -10,6 +10,7 @@
 import type {
   BuildResult,
   CanReadResult,
+  Completion,
   Component,
   ComponentToken,
   ComponentsResult,
@@ -26,6 +27,8 @@ import type {
   Hit,
   LintDelta,
   LintReport,
+  Literal,
+  Ref,
   Ruling,
   ScopeResult,
   ShownToken,
@@ -174,12 +177,29 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   description: true,
   retired: true,
   file: true,
+  line: true,
   set: true,
   varies: true,
   values: true,
   names: true,
   readable: false,
 };
+
+export const REF: Fields<Ref> = { line: true, col: true, endCol: true, raw: true, token: true, via: true, platform: true };
+
+export const COMPLETION: Fields<Completion> = {
+  token: true,
+  spelling: true,
+  stems: true,
+  via: true,
+  tier: true,
+  type: true,
+  description: true,
+  value: true,
+  hex: false,
+};
+
+export const LITERAL: Fields<Literal> = { token: true, spelling: true, tier: true, value: true, hex: false, readable: true };
 
 export const EMIT_NAME: Fields<EmitName> = { platform: true, format: true, key: true, name: true };
 

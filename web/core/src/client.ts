@@ -10,6 +10,7 @@ import type { FnName, FromWorker, ToWorker } from "./protocol.ts";
 import type {
   BuildResult,
   CanReadResult,
+  Completion,
   ComponentsResult,
   ComponentSetArgs,
   ContrastCell,
@@ -20,6 +21,8 @@ import type {
   FormatResult,
   Hit,
   LintReport,
+  Literal,
+  Ref,
   Sheet,
   ScopeResult,
   Shown,
@@ -65,6 +68,12 @@ export interface AirframeCore {
   scope(files: Files): Promise<ScopeResult>;
   /** Every token resolved in each of opts.contexts, as show resolves it, with canRead for opts.file (ValuesResult). */
   values(files: Files, opts?: ValuesOptions): Promise<ValuesResult>;
+  /** Every token reference in the consumer file (from the root), as lint's scanner finds it; none for a file no platform scans. */
+  refs(files: Files, file: string): Promise<Ref[]>;
+  /** The tokens the consumer file may read (canRead), each as its adapter spells a reference. */
+  complete(files: Files, file: string): Promise<Completion[]>;
+  /** The tokens whose base value equals text (as fallback-literal compares), readable from file first, each with its replacement there. */
+  literals(files: Files, file: string, text: string): Promise<Literal[]>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -232,6 +241,9 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     componentSet: (files, args) => call("componentSet", { files, ...args }),
     scope: (files) => call("scope", { files }),
     values: (files, opts = {}) => call("values", { files, ...opts }),
+    refs: (files, file) => call("refs", { files, file }),
+    complete: (files, file) => call("complete", { files, file }),
+    literals: (files, file, text) => call("literals", { files, file, text }),
     close: () => stop(new Error("airframe core closed")),
   };
 }

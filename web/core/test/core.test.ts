@@ -22,6 +22,7 @@ import type { Component, Files, ShownToken } from "../src/types.ts";
 import {
   BUILD,
   CAN_READ,
+  COMPLETION,
   COMPONENT,
   COMPONENTS,
   COMPONENT_TOKEN,
@@ -39,6 +40,8 @@ import {
   keysMatch,
   LINT,
   LINT_DELTA,
+  LITERAL,
+  REF,
   RULING,
   SCOPE,
   SHOWN_TOKEN,
@@ -337,6 +340,43 @@ describe("airframe.wasm", () => {
     expect(at(surface.values, 1).hex).toMatch(/^#[0-9a-f]{6}$/);
     // readable is canRead's.
     expect(surface.readable).toEqual(await core.canRead(files, "web/src/page.tsx", "surface"));
+  });
+
+  it("refs are the scanner's references in one file, as usages reports them", async () => {
+    const refs = await core.refs(files, "web/src/app.css");
+    for (const r of refs) expect(keysMatch(r, REF)).toEqual(none);
+    const surface = refs.find((r) => r.token === "surface");
+    if (!surface) throw new Error("no surface ref");
+    expect(surface).toMatchObject({ raw: "--surface", via: "direct", platform: "web" });
+    expect(surface.endCol - surface.col).toBe("--surface".length);
+    // The same place usages gives for it.
+    const usages = json(consumersDir, "usages", "--json", "surface") as { references: { file: string; line: number; col: number }[] };
+    expect(usages.references).toContainEqual(expect.objectContaining({ file: "web/src/app.css", line: surface.line, col: surface.col }));
+    // An undeclared reference is one too, with no token.
+    expect(refs).toContainEqual(expect.objectContaining({ raw: "--accnet", token: "" }));
+    expect(await core.refs(files, "README.md")).toEqual([]);
+  });
+
+  it("complete offers what canRead allows, spelt for the file's adapter", async () => {
+    const app = await core.complete(files, "web/src/app.css");
+    for (const c of app) expect(keysMatch(c, COMPLETION)).toEqual(none);
+    const names = app.filter((c) => c.via === "direct").map((c) => c.token);
+    expect(names).toContain("surface");
+    expect(names).not.toContain("button-bg");
+    expect(names).not.toContain("gray-50");
+    for (const c of app) expect((await core.canRead(files, "web/src/app.css", c.token)).allowed).toBe(true);
+    expect(app.find((c) => c.token === "surface")?.spelling).toBe("var(--surface)");
+    const owner = await core.complete(files, "web/src/button/Button.tsx");
+    expect(owner.map((c) => c.token)).toContain("button-bg");
+    const swift = await core.complete(files, "apple/Sources/ContentView.swift");
+    expect(swift.find((c) => c.token === "ink" && c.via === "direct")?.spelling).toBe("DesignTokens.ink");
+  });
+
+  it("literals lists the tokens a literal equals, readable first", async () => {
+    const got = await core.literals(files, "web/src/app.css", "1px");
+    for (const l of got) expect(keysMatch(l, LITERAL)).toEqual(none);
+    expect(at(got, 0)).toMatchObject({ token: "hairline", spelling: "var(--hairline)", readable: { allowed: true } });
+    expect(await core.literals(files, "web/src/app.css", "")).toEqual([]);
   });
 
   it("scope names what the project reaches, more as more is read", async () => {
