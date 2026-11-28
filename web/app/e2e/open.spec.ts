@@ -98,18 +98,18 @@ test.describe("Open a project", () => {
     expect(csp).toEqual([]);
   });
 
-  test("the routes later views fill say they are coming, and Home goes back", async ({ page }) => {
+  test("each route has its view, and Home goes back", async ({ page }) => {
     await openExample(page);
     for (const [hash, heading] of [
       ["#/tokens", "Tokens"],
       ["#/contrast", "Contrast"],
       ["#/components", "Components"],
       ["#/components/button", "Component button"],
-      ["#/components/button/edit", "Edit component"],
+      ["#/components/button/edit", "Edit component button"],
       ["#/usages/surface", "Usages of surface"],
       ["#/diff", "Diff"],
       ["#/specimen", "Specimen"],
-      ["#/tokens/surface/edit", "Edit token"],
+      ["#/tokens/surface/edit", "Edit token surface"],
       ["#/nope", "Not found"],
     ] as const) {
       // In-page, as a link would: a goto to the address already shown

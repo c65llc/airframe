@@ -25,6 +25,8 @@ function tok(name: string, over: Partial<ValuesToken> = {}): ValuesToken {
     type: "color",
     description: "",
     retired: false,
+    file: "ds/a.tokens.json",
+    set: {},
     varies: [],
     values: [],
     names: [],

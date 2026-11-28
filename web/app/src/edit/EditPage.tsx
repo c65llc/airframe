@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// One record's edit page, shared by the token and component editors: a
+// form of the record's fields, Preview (the core's tokenSet or
+// componentSet: the unified diff of every file it would write, and how
+// lint's findings would change, or why it is refused), and Save.
+//
+// Save writes nothing if the record's source changed since the preview
+// read it (state.applyRecordEdit: "changed on disk; reload"); otherwise it
+// runs the edit again on the files as they are and writes the sources and
+// the outputs through the host. A view-only host keeps them for download.
+// Every string from the project is rendered as text.
+
+import { useState } from "preact/hooks";
+import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
+
+import { SourceEditor } from "../components/SourceEditor.tsx";
+import { app } from "../store.ts";
+import { changedSet, diffLines } from "./form.ts";
+import type { Field } from "./form.ts";
+import "../views/lint-panel.css";
+import "./edit.css";
+
+interface Props {
+  /** What is edited, such as "token surface". */
+  what: string;
+  fields: Field[];
+  /** The record's source file, shown read-only. */
+  source: string | null;
+  /** The core's edit of files with set, computed and not written. */
+  run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
+}
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function FieldInput({ field, value, set }: { field: Field; value: string; set(v: string): void }) {
+  const id = `field-${field.key}`;
+  const hint = field.hint ? `${id}-hint` : undefined;
+  if (field.kind === "bool") {
+    return (
+      <label class="radio edit__field">
+        <input type="checkbox" checked={value === "true"} onChange={(e) => set(e.currentTarget.checked ? "true" : "false")} />{" "}
+        {field.label}
+      </label>
+    );
+  }
+  const multi = field.kind === "json" || field.kind === "lines";
+  return (
+    <div class="field edit__field">
+      <label for={id}>
+        {field.label} <code class="edit__key">{field.key}</code>
+      </label>
+      {multi ? (
+        <textarea
+          id={id}
+          class="mono"
+          rows={field.kind === "lines" ? 4 : 2}
+          value={value}
+          aria-describedby={hint}
+          spellcheck={false}
+          onInput={(e) => set(e.currentTarget.value)}
+        />
+      ) : (
+        <input id={id} type="text" value={value} aria-describedby={hint} spellcheck={false} onInput={(e) => set(e.currentTarget.value)} />
+      )}
+      {hint ? (
+        <small id={hint} class="field__hint">
+          {field.hint}
+        </small>
+      ) : null}
+    </div>
+  );
+}
+
+function Findings({ title, list }: { title: string; list: Diagnostic[] }) {
+  if (list.length === 0) return null;
+  return (
+    <>
+      <h4 class="edit__delta-title">{title}</h4>
+      <ul class="edit__findings">
+        {list.map((d, i) => (
+          <li key={`${d.rule}:${d.file}:${d.path}:${i}`}>
+            <span class={`finding__severity finding__severity--${d.severity}`}>{d.severity === "warn" ? "warning" : d.severity}</span>{" "}
+            <code>{d.rule}</code> {d.message}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** FileDiff is one file's unified diff as the core wrote it, each line as text. */
+function FileDiff({ path, diff }: { path: string; diff: string }) {
+  return (
+    <figure class="edit__diff">
+      <figcaption>
+        <code>{path}</code>
+      </figcaption>
+      <pre class="edit__diff-text" tabIndex={0} aria-label={`Changes to ${path}`}>
+        {diffLines(diff).map((l, i) => (
+          <span key={i} class={`edit__line edit__line--${l.kind}`}>
+            {l.text}
+            {"\n"}
+          </span>
+        ))}
+      </pre>
+    </figure>
+  );
+}
+
+/** Preview is the core's answer: why it is refused, how lint's findings change, and each source's unified diff, the regenerated outputs' folded away. */
+export function Preview({ result }: { result: EditResult }) {
+  const sources = Object.keys(result.files).sort();
+  const outputs = Object.keys(result.generated).sort();
+  const paths = [...sources, ...outputs];
+  const { added, removed } = result.lintDelta;
+  return (
+    <section class="edit__preview" aria-labelledby="preview-title">
+      <h2 id="preview-title">Preview</h2>
+      {result.refused ? (
+        <p class="alert" role="alert">
+          {result.refused}
+        </p>
+      ) : null}
+      <h3>Lint</h3>
+      {added.length === 0 && removed.length === 0 ? (
+        <p class="view__note">No finding changes.</p>
+      ) : (
+        <>
+          <Findings title={`${added.length} new ${added.length === 1 ? "finding" : "findings"}`} list={added} />
+          <Findings title={`${removed.length} ${removed.length === 1 ? "finding" : "findings"} resolved`} list={removed} />
+        </>
+      )}
+      <h3>
+        {paths.length} {paths.length === 1 ? "file" : "files"}
+      </h3>
+      {paths.length === 0 ? <p class="view__note">The edit changes no file.</p> : null}
+      {sources.map((p) => (
+        <FileDiff key={p} path={p} diff={result.diffs[p] ?? ""} />
+      ))}
+      {outputs.length > 0 ? (
+        <details class="edit__outputs">
+          <summary>
+            {outputs.length} regenerated {outputs.length === 1 ? "output" : "outputs"}
+          </summary>
+          {outputs.map((p) => (
+            <FileDiff key={p} path={p} diff={result.diffs[p] ?? ""} />
+          ))}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+export function EditPage({ what, fields, source, run }: Props) {
+  const files = app.files.value;
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<{ result: EditResult; base: Record<string, string | null>; set: Record<string, unknown> } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
+
+  const value = (f: Field) => texts[f.key] ?? f.initial;
+  const set = (key: string, v: string) => {
+    setTexts((t) => ({ ...t, [key]: v }));
+    setPreview(null);
+    setStatus(null);
+  };
+
+  async function doPreview(e: Event) {
+    e.preventDefault();
+    const changed = changedSet(fields, texts);
+    setProblems(changed.problems);
+    setStatus(null);
+    setPreview(null);
+    if (changed.problems.length > 0) return;
+    if (Object.keys(changed.set).length === 0) {
+      setStatus("Nothing has changed yet: change a field, then preview.");
+      return;
+    }
+    setBusy(true);
+    const at = files;
+    try {
+      const result = await run(at, changed.set);
+      const base: Record<string, string | null> = {};
+      for (const p of Object.keys(result.files)) base[p] = Object.hasOwn(at, p) ? (at[p] as string) : null;
+      setPreview({ result, base, set: changed.set });
+    } catch (err) {
+      setStatus(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!preview || preview.result.refused) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const outcome = await app.applyRecordEdit(preview.base, async (f) => {
+        const r = await run(f, preview.set);
+        if (r.refused) throw new Error(r.refused);
+        return { ...r.files, ...r.generated };
+      });
+      const n = Object.keys(preview.result.files).length + Object.keys(preview.result.generated).length;
+      const files = `${n} ${n === 1 ? "file" : "files"}`;
+      switch (outcome) {
+        case "saved":
+          setStatus(`Saved: wrote ${files}.`);
+          setTexts({});
+          setPreview(null);
+          break;
+        case "pending":
+          setStatus(`Kept for download: ${files}. Download them from “Not saved to disk” in the header.`);
+          setTexts({});
+          setPreview(null);
+          break;
+        case "refused":
+          setStatus("Not written: the record changed on disk since the preview read it. Reload, then make the edit again.");
+          break;
+        case "reloaded":
+          setStatus("Not written: a file changed on disk, so the project was reloaded. Make the edit again.");
+          setPreview(null);
+          break;
+        case "failed":
+          setStatus("Not written; the notice says why.");
+          break;
+        case "discarded":
+          setStatus("Not written: another project was opened.");
+          break;
+      }
+    } catch (err) {
+      setStatus(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const groups: { id: Field["group"]; title: string }[] = [
+    { id: "fields", title: "Fields" },
+    { id: "density", title: "Density values" },
+    { id: "modes", title: "Mode values" },
+  ];
+  return (
+    <>
+      <form class="edit__form" aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
+        {groups.map((g) => {
+          const list = fields.filter((f) => f.group === g.id);
+          if (list.length === 0) return null;
+          return (
+            <fieldset key={g.id} class="edit__group">
+              <legend>{g.title}</legend>
+              {list.map((f) => (
+                <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} />
+              ))}
+            </fieldset>
+          );
+        })}
+        {problems.length > 0 ? (
+          <ul class="alert edit__problems" role="alert">
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        ) : null}
+        <div class="edit__actions">
+          <button type="submit" class="button" disabled={busy}>
+            Preview
+          </button>
+          <button
+            type="button"
+            class="button button--primary"
+            disabled={busy || !preview || preview.result.refused !== undefined}
+            onClick={() => void save()}
+          >
+            Save
+          </button>
+        </div>
+      </form>
+      <p role="status" class="edit__status">
+        {status}
+      </p>
+      {preview ? <Preview result={preview.result} /> : null}
+      {source && Object.hasOwn(files, source) ? (
+        <details class="edit__source">
+          <summary>
+            Source: <code>{source}</code>
+          </summary>
+          <SourceEditor path={source} text={files[source] ?? ""} editable={false} onSave={() => undefined} />
+        </details>
+      ) : null}
+    </>
+  );
+}

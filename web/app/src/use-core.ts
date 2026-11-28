@@ -3,7 +3,9 @@
 
 // useCoreCall runs one core call for a view and keeps its latest answer:
 // the value, or the core's error message, never an older call's answer
-// after a newer one has started.
+// after a newer one has started. While a new call runs, the last value
+// stays, so a view (an edit form, say) is not torn down and rebuilt each
+// time the project changes under it.
 
 import { useEffect, useState } from "preact/hooks";
 
@@ -16,7 +18,7 @@ export function useCoreCall<T>(call: () => Promise<T>, deps: unknown[]): CoreAns
   const [answer, setAnswer] = useState<CoreAnswer<T>>({ value: null, error: null });
   useEffect(() => {
     let live = true;
-    setAnswer({ value: null, error: null });
+    setAnswer((a) => ({ value: a.value, error: null }));
     call().then(
       (value) => {
         if (live) setAnswer({ value, error: null });

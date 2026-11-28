@@ -80,6 +80,9 @@ function RecentRow({ entry, onOpen }: { entry: RecentEntry; onOpen: (entry: Rece
   );
 }
 
+/** Makes the picker pick a folder, from its first render (webkitdirectory is not in Preact's JSX types). */
+const DIRECTORY = { webkitdirectory: true } as Record<string, unknown>;
+
 export function Open() {
   const inPlace = canOpenInPlace();
   const [recent, setRecent] = useState<RecentEntry[]>([]);
@@ -115,10 +118,6 @@ export function Open() {
   const reopen = (entry: RecentEntry) => {
     void openRecent(entry).finally(refreshRecent);
   };
-
-  useEffect(() => {
-    if (picker.current) picker.current.webkitdirectory = true;
-  }, []);
 
   const error = openError.value;
   const busy = opening.value;
@@ -176,6 +175,7 @@ export function Open() {
             ref={picker}
             type="file"
             hidden
+            {...DIRECTORY}
             onChange={(e) => {
               const files = e.currentTarget.files;
               if (files && files.length > 0) void openViewOnly(files);

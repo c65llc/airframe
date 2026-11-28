@@ -146,7 +146,7 @@ test.describe("Tokens", () => {
     await row(page, "surface").getByRole("button", { name: "surface" }).click();
     await page.getByRole("link", { name: "Edit surface" }).click();
     await expect(page).toHaveURL(/#\/tokens\/surface\/edit$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit token");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit token surface");
   });
 
   test("axe finds nothing in either theme", async ({ page }) => {

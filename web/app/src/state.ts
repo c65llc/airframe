@@ -26,14 +26,19 @@ export type StateCore = Pick<AirframeCore, "lint">;
 
 export const RELOADED_NOTICE = "Reloaded: changed on disk";
 
+/** The notice when a record's source changed under an edit: nothing was written (applyRecordEdit). */
+export const CHANGED_NOTICE = "Not written: the record changed on disk; reload, then make the edit again.";
+
 /**
  * saved: written. pending: kept for download (view-only host). reloaded: a
  * file had changed on disk, nothing written. failed: the host refused the
  * write, or a stat before or after it threw (the notice says whether the
  * write landed); the change stays in files, dirty and unsaved for retrySave.
  * discarded: another project was opened before the edit finished.
+ * refused: the record's source changed since the edit read it; nothing was
+ * applied or written (applyRecordEdit).
  */
-export type EditOutcome = "saved" | "pending" | "reloaded" | "failed" | "discarded";
+export type EditOutcome = "saved" | "pending" | "reloaded" | "failed" | "discarded" | "refused";
 
 function reason(err: unknown): string {
   return err instanceof Error && err.message ? err.message : String(err);
@@ -281,11 +286,63 @@ export function createState(core: StateCore) {
    * given outright. The host refuses a null (Airframe never deletes).
    */
   function applyEdit(make: (f: Files) => Promise<Record<string, string | null>>): Promise<EditOutcome> {
+    return edit(make, null);
+  }
+
+  /**
+   * applyRecordEdit is applyEdit for an edit made from one record's source
+   * files as base holds them (null: a file the edit creates). Before
+   * anything is applied, it reads each again through the host, and from
+   * the app's own files: if either differs from base, someone changed the
+   * record since the edit read it, so it writes nothing, says so
+   * (CHANGED_NOTICE) and leaves the reload to the user, whose form was
+   * filled from the old record.
+   */
+  function applyRecordEdit(
+    base: Record<string, string | null>,
+    make: (f: Files) => Promise<Record<string, string | null>>,
+  ): Promise<EditOutcome> {
+    return edit(make, base);
+  }
+
+  /** sourceNow is each of paths as the host has it now, null when absent. */
+  async function sourceNow(h: Host, paths: string[]): Promise<Record<string, string | null>> {
+    const out: Record<string, string | null> = {};
+    if (h.read) {
+      for (const p of paths) out[p] = await h.read(p);
+      return out;
+    }
+    const all = await h.readAll();
+    for (const p of paths) out[p] = Object.hasOwn(all, p) ? (all[p] as string) : null;
+    return out;
+  }
+
+  function edit(
+    make: (f: Files) => Promise<Record<string, string | null>>,
+    base: Record<string, string | null> | null,
+  ): Promise<EditOutcome> {
     const h = host.value;
     if (!h) return Promise.reject(new Error("No project is open; open one, then edit it."));
     const gen = generation;
     return serial(async () => {
       if (gen !== generation) return "discarded";
+      if (base) {
+        const paths = Object.keys(base);
+        let disk: Record<string, string | null>;
+        try {
+          disk = await sourceNow(h, paths);
+        } catch (err) {
+          if (gen !== generation) return "discarded";
+          notice.value = notSavedNotice(err);
+          return "failed";
+        }
+        if (gen !== generation) return "discarded";
+        const read = (p: string) => (Object.hasOwn(files.value, p) ? (files.value[p] as string) : null);
+        if (paths.some((p) => disk[p] !== base[p] || read(p) !== base[p])) {
+          notice.value = CHANGED_NOTICE;
+          return "refused";
+        }
+      }
       const changes = await make(files.value);
       if (gen !== generation) return "discarded";
       batch(() => {
@@ -371,6 +428,7 @@ export function createState(core: StateCore) {
     open,
     reload,
     applyEdit,
+    applyRecordEdit,
     applyChanges,
     retrySave,
     checkDisk,

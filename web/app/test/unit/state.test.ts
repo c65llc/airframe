@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Host } from "../../src/host/host.ts";
 import { createMemoryHost } from "../../src/host/memory.ts";
-import { createState, needsRetry, RELOADED_NOTICE } from "../../src/state.ts";
+import { CHANGED_NOTICE, createState, needsRetry, RELOADED_NOTICE } from "../../src/state.ts";
 import type { AppState, StateCore } from "../../src/state.ts";
 
 const project: Files = {
@@ -605,5 +605,65 @@ describe("empty files", () => {
     await state.open(host);
     expect(log).not.toContain("stat app/HomeView.swift");
     expect(log).toContain("stat docs/flows/screens.yaml");
+  });
+});
+
+// Review Focus 4: a save that races an outside edit of the record it edits
+// is refused, not written over it, and not silently reloaded either: the
+// form the user filled is of the old record, so they reload and edit again.
+describe("applyRecordEdit", () => {
+  const source = "docs/flows/screens.yaml";
+
+  it("TestSaveRefusesChangedSource: refuses when the record's source changed on disk since the edit read it", async () => {
+    const log: string[] = [];
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore(log));
+    await state.open(spy(host, log));
+    const base = { [source]: state.files.value[source] ?? null };
+    host.put(source, "screens: {fromAgent: 1}\n"); // an agent or editor wrote it
+    log.length = 0;
+
+    const result = await state.applyRecordEdit(base, () => Promise.resolve({ [source]: "screens: {mine: 1}\n" }));
+    expect(result).toBe("refused");
+    expect(log.some((l) => l.startsWith("write"))).toBe(false);
+    expect((await host.readAll())[source]).toBe("screens: {fromAgent: 1}\n");
+    // Nothing applied: the files are still as read, and the user is told to reload.
+    expect(state.files.value[source]).toBe(project[source]);
+    expect(state.dirty.value.size).toBe(0);
+    expect(state.notice.value).toBe(CHANGED_NOTICE);
+    expect(CHANGED_NOTICE).toMatch(/changed on disk; reload/);
+    expect(needsRetry(state.notice.value)).toBe(false);
+  });
+
+  it("refuses when the app read the source again since the edit was made from it", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: "screens: {stale: 1}\n" };
+    expect(await state.applyRecordEdit(base, () => Promise.resolve({ [source]: "x\n" }))).toBe("refused");
+    expect((await host.readAll())[source]).toBe(project[source]);
+  });
+
+  it("saves when the source is as the edit read it, and a new file that is still absent", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: state.files.value[source] ?? null, "docs/new.yaml": null };
+    const result = await state.applyRecordEdit(base, () =>
+      Promise.resolve({ [source]: "screens: {mine: 1}\n", "docs/new.yaml": "a: 1\n" }),
+    );
+    expect(result).toBe("saved");
+    expect((await host.readAll())[source]).toBe("screens: {mine: 1}\n");
+    expect((await host.readAll())["docs/new.yaml"]).toBe("a: 1\n");
+  });
+
+  it("checks against the whole project when the host cannot read one file", async () => {
+    const inner = createMemoryHost(project, { name: "p" });
+    const host: Host = { kind: "memory", name: "p", canWrite: true, readAll: () => inner.readAll(), stat: (p) => inner.stat(p), write: (c) => inner.write(c) };
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: state.files.value[source] ?? null };
+    inner.put(source, "screens: {fromAgent: 1}\n");
+    expect(await state.applyRecordEdit(base, () => Promise.resolve({ [source]: "x\n" }))).toBe("refused");
   });
 });

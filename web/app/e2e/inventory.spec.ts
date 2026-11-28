@@ -168,7 +168,7 @@ test.describe("Components", () => {
     await expect(page.getByRole("complementary", { name: "button-bg" })).toBeVisible({ timeout: 30_000 });
     await page.goBack();
     await page.getByRole("link", { name: "Edit button" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit component");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit component button");
   });
 });
 

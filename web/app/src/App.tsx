@@ -12,23 +12,26 @@ import { route } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
 import { app } from "./store.ts";
 import { LintPanel } from "./views/LintPanel.tsx";
-import { ComingSoon, NotFound } from "./views/NotFound.tsx";
+import { NotFound } from "./views/NotFound.tsx";
+import { ComponentEdit } from "./views/ComponentEdit.tsx";
 import { Components } from "./views/Components.tsx";
 import { Contrast } from "./views/Contrast.tsx";
+import { Diff } from "./views/Diff.tsx";
 import { Open } from "./views/Open.tsx";
 import { Specimen } from "./views/Specimen.tsx";
+import { TokenEdit } from "./views/TokenEdit.tsx";
 import { Tokens } from "./views/Tokens.tsx";
 import { Usages } from "./views/Usages.tsx";
 
-/** The view for each route inside a project. The later views (plan 8a, Task 6) are placeholders until they land. */
+/** The view for each route inside a project. */
 const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>> = {
   tokens: Tokens,
-  tokenEdit: ComingSoon,
+  tokenEdit: TokenEdit,
   contrast: Contrast,
   components: Components,
-  componentEdit: ComingSoon,
+  componentEdit: ComponentEdit,
   usages: Usages,
-  diff: ComingSoon,
+  diff: Diff,
   specimen: Specimen,
   lint: LintPanel,
   notFound: NotFound,

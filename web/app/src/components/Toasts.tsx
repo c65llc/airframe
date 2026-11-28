@@ -2,12 +2,13 @@
 // Copyright 2026 C65 LLC
 
 // Polite announcements in the corner: "Reloaded: changed on disk", a save
-// the folder refused (with Save again), and the service worker's "Update
+// the folder refused (with Save again), an edit refused because its record
+// changed on disk (with Reload), and the service worker's "Update
 // available".
 
 import { app } from "../store.ts";
 import { applyUpdate, dismissUpdate, updateAvailable } from "../pwa.ts";
-import { needsRetry } from "../state.ts";
+import { CHANGED_NOTICE, needsRetry } from "../state.ts";
 
 export function Toasts() {
   const notice = app.notice.value;
@@ -19,6 +20,11 @@ export function Toasts() {
           {needsRetry(notice) ? (
             <button type="button" class="button button--small button--primary" onClick={() => void app.retrySave()}>
               Save again
+            </button>
+          ) : null}
+          {notice === CHANGED_NOTICE ? (
+            <button type="button" class="button button--small button--primary" onClick={() => void app.reload()}>
+              Reload
             </button>
           ) : null}
           <button
