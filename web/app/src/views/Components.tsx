@@ -20,14 +20,10 @@ import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
 
-/** The components and the configured platforms, which the coverage columns follow. */
+/** The components and the configured platforms, which the coverage columns follow: one call. */
 function useInventory() {
   const files = app.files.value;
-  return useCoreCall(async () => {
-    const core = getCore();
-    const [components, values] = await Promise.all([core.components(files), core.values(files)]);
-    return { components, platforms: values.platforms };
-  }, [files]);
+  return useCoreCall(() => getCore().components(files), [files]);
 }
 
 function CoverageCell({ c }: { c: Coverage }) {

@@ -120,6 +120,12 @@ export interface Component {
   consumers: Record<string, ConsumerFile[]>;
 }
 
+/** components: every component as show --component prints it, and the configured platforms in config order. */
+export interface ComponentsResult {
+  platforms: string[];
+  components: Component[];
+}
+
 /** show's result, as MCP's airframe_show: the record, then its recordVersion. */
 export type Shown = (ShownToken | Component) & { recordVersion: string };
 
@@ -180,6 +186,8 @@ export interface ContrastCell {
   /** The mode key of the invariant's forEach axes, such as "appearance:dark"; "" for none. */
   context: string;
   ratio: number;
+  /** The ratio as contrast-below's finding writes it, such as "2.04:1". */
+  ratioText: string;
   min: number;
   pass: boolean;
 }
@@ -330,14 +338,12 @@ export interface ValuesToken {
 }
 
 /**
- * values: every token resolved in each requested context, with the axes, the platforms,
+ * values: every token resolved in each requested context, with the axes,
  * the specimen sheet sets (the variant specimen takes; "" when the project
  * does not fan out) and, for a file, whether it may read each token.
  */
 export interface ValuesResult {
   axes: ValuesAxis[];
-  /** The configured platforms, in config order. */
-  platforms: string[];
   sheets: string[];
   tokens: ValuesToken[];
 }

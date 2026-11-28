@@ -9,7 +9,7 @@
 
 import { useState } from "preact/hooks";
 
-import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText, ratioText } from "../contrast/matrix.ts";
+import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
 import type { ContrastColumn } from "../contrast/matrix.ts";
 import { getCore } from "../core.ts";
 import { hrefFor } from "../router.ts";
@@ -132,7 +132,7 @@ export function Contrast() {
                         }
                         return (
                           <td key={c.key} class={cell.pass ? "contrast__cell contrast__cell--pass" : "contrast__cell contrast__cell--fail"}>
-                            <span class="contrast__ratio">{ratioText(cell.ratio)}</span>
+                            <span class="contrast__ratio">{cell.ratioText}</span>
                             <span class="contrast__verdict">
                               <span aria-hidden="true">{cell.pass ? "✓" : "✗"}</span> {cell.pass ? "pass" : "fail"}
                             </span>

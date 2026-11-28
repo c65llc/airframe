@@ -210,6 +210,7 @@ func TestMatrix(t *testing.T) {
 	var cells []struct {
 		Invariant, FG, BG, Context string
 		Ratio, Min                 float64
+		RatioText                  string
 		Pass                       bool
 	}
 	mustCall(t, "matrix", map[string]any{"files": readFiles(t, "testdata/minimal")}, &cells)
@@ -228,13 +229,26 @@ func TestMatrix(t *testing.T) {
 	mustCall(t, "matrix", map[string]any{"files": f}, &cells)
 	require.NotEmpty(t, cells)
 	failing := 0
+	var lint struct {
+		Errors []struct{ Rule, Message string }
+	}
+	mustCall(t, "lint", map[string]any{"files": f}, &lint)
 	for _, c := range cells {
 		if !c.Pass {
 			failing++
 			assert.Less(t, c.Ratio, c.Min)
+			// The text is the very string lint's finding writes.
+			found := false
+			for _, d := range lint.Errors {
+				if d.Rule == "contrast-below" && strings.Contains(d.Message, " is "+c.RatioText) {
+					found = true
+				}
+			}
+			assert.True(t, found, "a contrast-below finding says %s", c.RatioText)
 		}
 	}
 	assert.Positive(t, failing)
+	assert.Regexp(t, `^\d+\.\d\d:1$`, cells[0].RatioText)
 
 	// No invariants: an empty matrix, not null.
 	value := mustCall(t, "matrix", map[string]any{"files": consumers(t)}, nil)
@@ -282,12 +296,16 @@ func TestValues(t *testing.T) {
 }
 
 func TestComponents(t *testing.T) {
-	var cs []map[string]any
-	mustCall(t, "components", map[string]any{"files": consumers(t)}, &cs)
-	require.Len(t, cs, 1)
-	assert.Equal(t, "button", cs[0]["id"])
-	assert.Contains(t, cs[0], "ruling")
-	assert.Contains(t, cs[0], "consumers")
+	var r struct {
+		Platforms  []string         `json:"platforms"`
+		Components []map[string]any `json:"components"`
+	}
+	mustCall(t, "components", map[string]any{"files": consumers(t)}, &r)
+	assert.Equal(t, []string{"web", "apple", "android", "windows"}, r.Platforms, "the configured platforms, in config order")
+	require.Len(t, r.Components, 1)
+	assert.Equal(t, "button", r.Components[0]["id"])
+	assert.Contains(t, r.Components[0], "ruling")
+	assert.Contains(t, r.Components[0], "consumers")
 }
 
 func TestDiff(t *testing.T) {

@@ -41,7 +41,7 @@ func TestMatrix(t *testing.T) {
 	assert.Equal(t, "4.99", fmt.Sprintf("%.2f", cells[0].Ratio))
 	assert.False(t, cells[0].Pass)
 	assert.True(t, cells[1].Pass, "the tasks ink is dark enough")
-	assert.Equal(t, ContrastCell{Invariant: "flat", FG: "accent-ink", BG: "accent-soft", Context: "", Ratio: cells[0].Ratio, Min: 3, Pass: true}, cells[4])
+	assert.Equal(t, ContrastCell{Invariant: "flat", FG: "accent-ink", BG: "accent-soft", Context: "", Ratio: cells[0].Ratio, RatioText: "4.99:1", Min: 3, Pass: true}, cells[4])
 
 	// Every failing cell is a contrast-below finding with the same ratio.
 	ds, _ := ruleFindings(t, p, "contrast-below")
@@ -49,7 +49,8 @@ func TestMatrix(t *testing.T) {
 		if c.Pass {
 			continue
 		}
-		want := fmt.Sprintf("%s: %s on %s is %.2f:1", c.Invariant, c.FG, c.BG, c.Ratio)
+		want := fmt.Sprintf("%s: %s on %s is %s", c.Invariant, c.FG, c.BG, c.RatioText)
+		assert.Equal(t, fmt.Sprintf("%.2f:1", c.Ratio), c.RatioText)
 		assert.Condition(t, func() bool {
 			for _, m := range messages(ds) {
 				if len(m) >= len(want) && m[:len(want)] == want {

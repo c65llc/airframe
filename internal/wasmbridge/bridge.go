@@ -180,7 +180,20 @@ var funcs = map[string]func(arg []byte) (any, error){
 		if err != nil {
 			return nil, err
 		}
-		return report.Components(p)
+		cs, err := report.Components(p)
+		if err != nil {
+			return nil, err
+		}
+		// The configured platforms come with them, so a coverage table has
+		// a column for a platform no component implements or reads on.
+		platforms := []string{}
+		for _, pl := range p.Config.Platforms {
+			platforms = append(platforms, pl.Name)
+		}
+		return struct {
+			Platforms  []string           `json:"platforms"`
+			Components []report.Component `json:"components"`
+		}{platforms, cs}, nil
 	}),
 	"diff": func(arg []byte) (any, error) {
 		var a struct {

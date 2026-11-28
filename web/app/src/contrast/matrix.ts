@@ -3,8 +3,8 @@
 
 // The contrast matrix's view logic: rows are the declared pairs, columns
 // the contexts, both in the order the core's matrix gives them. Every
-// ratio and verdict is the core's (lint's own contrast evaluation); this
-// only places them and writes them as lint writes them.
+// ratio, its text and the verdict are the core's (lint's own contrast
+// evaluation and wording); this only places them.
 
 import type { ContrastCell } from "@c65llc/airframe-core";
 
@@ -82,11 +82,6 @@ export interface ContrastFilter {
 /** filterContrast keeps the cells the filter asks for; rows and columns follow from what is kept. */
 export function filterContrast(cells: ContrastCell[], f: ContrastFilter): ContrastCell[] {
   return cells.filter((c) => (!f.failingOnly || !c.pass) && (f.invariant === "" || c.invariant === f.invariant));
-}
-
-/** ratioText writes a ratio as lint's contrast-below finding does: two decimal places, then ":1". */
-export function ratioText(ratio: number): string {
-  return `${ratio.toFixed(2)}:1`;
 }
 
 /** minText writes a minimum as lint does: its shortest form. */

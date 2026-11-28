@@ -18,16 +18,14 @@ import (
 )
 
 // ValuesReport is every token's value in each of a list of contexts, with what a
-// tier browser needs around it: the axes, the platforms (in config order),
-// the specimen sheet sets, and per
+// tier browser needs around it: the axes, the specimen sheet sets, and per
 // token its path, the axes it varies on, its emitted names and, for a
 // file, whether that file may read it. It is the batch form of show and
 // can_read, for a whole project at once; the PWA's token table reads it.
 type ValuesReport struct {
-	Axes      []ValuesAxis  `json:"axes"`
-	Platforms []string      `json:"platforms"`
-	Sheets    []string      `json:"sheets"`
-	Tokens    []ValuesToken `json:"tokens"`
+	Axes   []ValuesAxis  `json:"axes"`
+	Sheets []string      `json:"sheets"`
+	Tokens []ValuesToken `json:"tokens"`
 }
 
 // ValuesAxis is one configured axis: its values in order, its base (the
@@ -108,10 +106,9 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 			return ValuesReport{}, err
 		}
 	}
-	out := ValuesReport{Axes: []ValuesAxis{}, Platforms: []string{}, Sheets: specimen.Sets(p), Tokens: []ValuesToken{}}
+	out := ValuesReport{Axes: []ValuesAxis{}, Sheets: specimen.Sets(p), Tokens: []ValuesToken{}}
 	fanOut := map[string]bool{}
 	for _, pl := range p.Config.Platforms {
-		out.Platforms = append(out.Platforms, pl.Name)
 		if pl.FanOut != "" {
 			fanOut[pl.FanOut] = true
 		}

@@ -94,10 +94,12 @@ func TestScopeReadsWhatLintNeeds(t *testing.T) {
 	want := mustCall(t, "lint", map[string]any{"files": withoutNodeModules(all)}, nil)
 	got := mustCall(t, "lint", map[string]any{"files": files}, nil)
 	assert.JSONEq(t, string(want), string(got))
-	var c []json.RawMessage
+	var c struct {
+		Components []json.RawMessage `json:"components"`
+	}
 	mustCall(t, "components", map[string]any{"files": files}, &c)
-	require.Len(t, c, 1)
-	assert.Contains(t, string(c[0]), `"status":"ruled"`, "the ruling resolves against the Gantry project")
+	require.Len(t, c.Components, 1)
+	assert.Contains(t, string(c.Components[0]), `"status":"ruled"`, "the ruling resolves against the Gantry project")
 
 	assert.Contains(t, full, "gantry.yaml")
 	assert.Contains(t, full, "docs/design/rulings/tab-strip.md")

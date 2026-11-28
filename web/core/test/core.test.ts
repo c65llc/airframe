@@ -23,6 +23,7 @@ import {
   BUILD,
   CAN_READ,
   COMPONENT,
+  COMPONENTS,
   COMPONENT_TOKEN,
   CONSUMER_FILE,
   CONTRAST_CELL,
@@ -235,13 +236,16 @@ describe("airframe.wasm", () => {
     expect(bad.length).toBeGreaterThan(0);
     const messages = (await core.lint(failing)).errors.filter((d) => d.rule === "contrast-below").map((d) => d.message);
     for (const c of bad) {
-      expect(messages.some((m) => m.startsWith(`${c.invariant}: ${c.fg} on ${c.bg} is ${c.ratio.toFixed(2)}:1`))).toBe(true);
+      expect(messages.some((m) => m.startsWith(`${c.invariant}: ${c.fg} on ${c.bg} is ${c.ratioText}`))).toBe(true);
     }
     expect(await core.matrix(files)).toEqual([]); // no invariants declared
   });
 
-  it("components is show --component --json for each component", async () => {
-    const all = await core.components(files);
+  it("components is show --component --json for each component, with the configured platforms", async () => {
+    const res = await core.components(files);
+    expect(keysMatch(res, COMPONENTS)).toEqual(none);
+    expect(res.platforms).toEqual(["web", "apple", "android", "windows"]);
+    const all = res.components;
     expect(all.map((c) => c.id)).toEqual(["button"]);
     const button: Component = at(all, 0);
     expect(button).toEqual(json(consumersDir, "show", "--json", "--component", "button"));
@@ -318,7 +322,6 @@ describe("airframe.wasm", () => {
     expect(keysMatch(res, VALUES)).toEqual(none);
     for (const a of res.axes) expect(keysMatch(a, VALUES_AXIS)).toEqual(none);
     expect(res.sheets).toEqual([""]);
-    expect(res.platforms).toEqual(["web", "apple", "android", "windows"]);
     const surface = res.tokens.find((t) => t.name === "surface");
     if (!surface) throw new Error("no surface");
     expect(keysMatch(surface, VALUES_TOKEN)).toEqual(none);
@@ -362,11 +365,11 @@ describe("a crashed worker", () => {
     const core = createClient(nodeTransport((w) => workers.push(w)));
     try {
       const files = read(consumersDir);
-      expect(await core.components(files)).toHaveLength(1);
+      expect((await core.components(files)).components).toHaveLength(1);
       const inFlight = core.lint(files);
       await at(workers, 0).terminate();
       await expect(inFlight).rejects.toBeInstanceOf(AirframeCrashError);
-      expect(await core.components(files)).toHaveLength(1);
+      expect((await core.components(files)).components).toHaveLength(1);
       expect(workers).toHaveLength(2);
     } finally {
       core.close();

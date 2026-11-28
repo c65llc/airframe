@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { Component, ContrastCell, UsageRef } from "@c65llc/airframe-core";
 
-import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText, ratioText } from "../../src/contrast/matrix.ts";
+import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../../src/contrast/matrix.ts";
 import { coverage } from "../../src/inventory/coverage.ts";
 import { byPlatform, readerLabel, viaLabel } from "../../src/usages/group.ts";
 
@@ -18,6 +18,7 @@ const cell = (over: Partial<ContrastCell>): ContrastCell => ({
   bg: "surface",
   context: "appearance:light",
   ratio: 12.3456,
+  ratioText: "12.35:1",
   min: 4.5,
   pass: true,
   ...over,
@@ -85,9 +86,7 @@ describe("contrast matrix", () => {
     expect(filterContrast(cells, { failingOnly: true, invariant: "ink-on-surface" })).toEqual([]);
   });
 
-  it("writes the ratio as lint does (two places, :1) and the minimum as given", () => {
-    expect(ratioText(1.0812)).toBe("1.08:1");
-    expect(ratioText(21)).toBe("21.00:1");
+  it("writes the minimum as given", () => {
     expect(minText(4.5)).toBe("4.5");
     expect(minText(3)).toBe("3");
   });

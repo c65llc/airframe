@@ -350,23 +350,29 @@ func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 				continue
 			}
 			seen[valuePair{"", e.fv, e.bv}] = true
-			out = append(out, finding(id, fg, fmt.Sprintf("%s: %s on %s is %.2f:1%s (min %s)",
-				inv.ID, fg.Name, bg.Name, e.ratio, at(shownKey(e.ctx, axes, vary...)), num(inv.Min))))
+			out = append(out, finding(id, fg, fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
+				inv.ID, fg.Name, bg.Name, RatioText(e.ratio), at(shownKey(e.ctx, axes, vary...)), num(inv.Min))))
 		}
 	}
 	return out, k.tally()
 }
 
+// RatioText writes a contrast ratio as contrast-below's finding does: two
+// decimal places, then ":1".
+func RatioText(ratio float64) string { return fmt.Sprintf("%.2f:1", ratio) }
+
 // ContrastCell is one cell of the contrast matrix: a declared contrast
 // invariant, fg over bg, in one context over its forEach axes, with the
-// ratio contrast-below measures there. Context is the canonical mode key
-// of the iterated axes, "" for an invariant with no forEach.
+// ratio contrast-below measures there, and that ratio as its finding
+// writes it (RatioText). Context is the canonical mode key of the iterated
+// axes, "" for an invariant with no forEach.
 type ContrastCell struct {
 	Invariant string  `json:"invariant"`
 	FG        string  `json:"fg"`
 	BG        string  `json:"bg"`
 	Context   string  `json:"context"`
 	Ratio     float64 `json:"ratio"`
+	RatioText string  `json:"ratioText"`
 	Min       float64 `json:"min"`
 	Pass      bool    `json:"pass"`
 }
@@ -394,7 +400,7 @@ func Matrix(p *project.Project) []ContrastCell {
 			}
 			out = append(out, ContrastCell{
 				Invariant: inv.ID, FG: fg.Name, BG: bg.Name, Context: fullKey(shown),
-				Ratio: e.ratio, Min: inv.Min, Pass: e.ratio >= inv.Min,
+				Ratio: e.ratio, RatioText: RatioText(e.ratio), Min: inv.Min, Pass: e.ratio >= inv.Min,
 			})
 		}
 	}

@@ -12,6 +12,7 @@ import type {
   CanReadResult,
   Component,
   ComponentToken,
+  ComponentsResult,
   ConsumerFile,
   ContrastCell,
   Diagnostic,
@@ -84,6 +85,8 @@ export const COMPONENT: Fields<Component> = {
   consumers: true,
 };
 
+export const COMPONENTS: Fields<ComponentsResult> = { platforms: true, components: true };
+
 export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false };
 
 export const COMPONENT_TOKEN: Fields<ComponentToken> = { name: true, tier: true };
@@ -123,6 +126,7 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   bg: true,
   context: true,
   ratio: true,
+  ratioText: true,
   min: true,
   pass: true,
 };
@@ -147,7 +151,7 @@ export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
 
 export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
 
-export const VALUES: Fields<ValuesResult> = { axes: true, platforms: true, sheets: true, tokens: true };
+export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
   name: true,

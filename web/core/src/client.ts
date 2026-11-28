@@ -10,7 +10,7 @@ import type { FnName, FromWorker, ToWorker } from "./protocol.ts";
 import type {
   BuildResult,
   CanReadResult,
-  Component,
+  ComponentsResult,
   ComponentSetArgs,
   ContrastCell,
   DiffReport,
@@ -51,8 +51,8 @@ export interface AirframeCore {
   canRead(files: Files, file: string, token: string): Promise<CanReadResult>;
   /** Every declared contrast pair in each of its contexts, as contrast-below measures it. */
   matrix(files: Files): Promise<ContrastCell[]>;
-  /** `airframe show --component --json` for every component, by ID. */
-  components(files: Files): Promise<Component[]>;
+  /** `airframe show --component --json` for every component, by ID, with the configured platforms. */
+  components(files: Files): Promise<ComponentsResult>;
   /** How the tokens changed from base to head, as `airframe diff --format json`. */
   diff(base: Files, head: Files): Promise<DiffReport>;
   /** One specimen sheet's SVG; variant is the fan-out value, for a project that fans out. */

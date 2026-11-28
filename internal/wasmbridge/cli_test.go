@@ -152,10 +152,12 @@ func TestBridgeMatchesCLI(t *testing.T) {
 	})
 
 	t.Run("components", func(t *testing.T) {
-		var got []json.RawMessage
+		var got struct {
+			Components []json.RawMessage `json:"components"`
+		}
 		mustCall(t, "components", map[string]any{"files": files}, &got)
-		require.Len(t, got, 1)
-		assert.JSONEq(t, runCLI(t, dir, "show", "--json", "--component", "button"), string(got[0]))
+		require.Len(t, got.Components, 1)
+		assert.JSONEq(t, runCLI(t, dir, "show", "--json", "--component", "button"), string(got.Components[0]))
 	})
 
 	t.Run("find", func(t *testing.T) {
