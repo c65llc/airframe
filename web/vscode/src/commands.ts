@@ -4,8 +4,8 @@
 // The commands. airframe.usages lists a token's usages (the core's
 // usages) in a quick pick and opens the one chosen; airframe.showToken
 // opens a token as `airframe show <token> --json` prints it (the core's
-// show), in a read-only document; airframe.openApp opens the app's guide,
-// as the app itself is not hosted yet. Each takes a token name, or uses
+// show), in a read-only document; airframe.openApp opens the web app
+// at airframe.c65llc.com/app/. Each takes a token name, or uses
 // the reference under the cursor, or asks.
 
 import * as vscode from "vscode";
@@ -21,8 +21,8 @@ export const OPEN_APP = "airframe.openApp";
 /** The read-only documents showToken opens: airframe-token:/<project root path>/<token>.json. */
 export const TOKEN_SCHEME = "airframe-token";
 
-/** Where openApp goes: the app's guide on the website, until the app is hosted. */
-export const APP_GUIDE = "https://airframe.c65llc.com/guides/app/";
+/** Where openApp goes: the web app, hosted on the website. */
+export const APP_URL = "https://airframe.c65llc.com/app/";
 
 /** label is s as a quick pick shows it: a quick pick renders $(name) as an icon, so "$(" is broken. */
 export function label(s: string): string {
@@ -46,7 +46,7 @@ export class Commands implements vscode.Disposable {
     this.subscriptions = [
       vscode.commands.registerCommand(USAGES, (token?: unknown) => this.usages(token)),
       vscode.commands.registerCommand(SHOW_TOKEN, (token?: unknown) => this.showToken(token)),
-      vscode.commands.registerCommand(OPEN_APP, () => vscode.env.openExternal(vscode.Uri.parse(APP_GUIDE))),
+      vscode.commands.registerCommand(OPEN_APP, () => vscode.env.openExternal(vscode.Uri.parse(APP_URL))),
       vscode.workspace.registerTextDocumentContentProvider(TOKEN_SCHEME, { provideTextDocumentContent: (uri) => this.tokenText(uri) }),
     ];
   }
