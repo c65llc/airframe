@@ -43,7 +43,8 @@ const LAZY_APP_GZIP_LIMIT = 250_000;
 const LAZY_LIBRARIES = /^(@codemirror\/.*|@lezer\/.*)$/;
 
 /** Every dynamic import the app makes, by source path (a library by package name). */
-const EXPECTED_LAZY_ENTRIES = ["src/e2e-hook.ts", "src/example.ts", "src/source/codemirror.ts", "workbox-window"];
+// src/host/desktop.ts loads only in the desktop app, with @tauri-apps/api.
+const EXPECTED_LAZY_ENTRIES = ["src/e2e-hook.ts", "src/example.ts", "src/host/desktop.ts", "src/source/codemirror.ts", "workbox-window"];
 
 interface ManifestChunk {
   file: string;

@@ -3,10 +3,11 @@
 
 // A Host is where a project's files live, ported from Starboard's.
 // Everything in the app that reads or writes a file goes through one, so
-// other shells (Tauri) can supply their own. Three ship here: fsaccess (a
-// folder opened with the File System Access API, read and write), readonly
-// (a folder picked or dropped where that API is missing; edits collect as
-// downloads) and memory (tests and the bundled example).
+// other shells can supply their own. Four ship here: fsaccess (a folder
+// opened with the File System Access API, read and write), readonly (a
+// folder picked or dropped where that API is missing; edits collect as
+// downloads), memory (tests and the bundled example) and desktop (the
+// desktop app's window, web/desktop: read and write through its Rust side).
 
 import type { Files, ScopeResult } from "@c65llc/airframe-core";
 
@@ -19,7 +20,7 @@ export interface Stamp {
 }
 
 export interface Host {
-  kind: "fsaccess" | "readonly" | "memory";
+  kind: "fsaccess" | "readonly" | "memory" | "desktop";
   /** The project folder's name, shown in the header. */
   name: string;
   /** Whether write changes the files themselves; false collects them for download. */
@@ -49,6 +50,22 @@ export interface Host {
    * never writes and so need no stamp; absent when every file is read in full.
    */
   listedOnly?(): ReadonlySet<string>;
+  /**
+   * Asks the host to have the app check the files on disk (the desktop
+   * app's Rust side answers with files-changed); absent where the app
+   * checks them itself, on focus.
+   */
+  refresh?(): Promise<void>;
+}
+
+/**
+ * What of a folder the project reaches, as scope last said: the folders
+ * it walks ("." for all of it) and every file it names or lists, there or
+ * not. A host that watches the folder (desktop) watches these alone.
+ */
+export interface Watched {
+  dirs: string[];
+  files: string[];
 }
 
 /** Asks core which of a folder's files the project reaches (AirframeCore.scope). */
@@ -151,9 +168,13 @@ const MAX_ROUNDS = 8;
  * then asks again, as each answer can name more (the rulings once
  * gantry.yaml is read, the outputs once the tokens load), until nothing new
  * comes. Files scope says are only checked to exist are given as "". It
- * returns the files and those names (listedOnly).
+ * returns the files, those names (listedOnly), and what it walked and was
+ * named (watched), for a host that watches the folder.
  */
-export async function selectFiles(tree: Tree, scope: ScopeFn): Promise<{ files: Files; listedOnly: ReadonlySet<string> }> {
+export async function selectFiles(
+  tree: Tree,
+  scope: ScopeFn,
+): Promise<{ files: Files; listedOnly: ReadonlySet<string>; watched: Watched }> {
   const files: Files = { [CONFIG_FILE]: await tree.read(CONFIG_FILE) };
   const listed = new Set<string>();
   const walked = new Set<string>();
@@ -197,5 +218,6 @@ export async function selectFiles(tree: Tree, scope: ScopeFn): Promise<{ files: 
   }
   const present = answer.present.filter((p) => listed.has(p) && !(p in files));
   for (const p of present) files[p] = "";
-  return { files, listedOnly: new Set(present) };
+  const named = new Set([CONFIG_FILE, ...answer.named, ...answer.read, ...answer.present, ...answer.outputs]);
+  return { files, listedOnly: new Set(present), watched: { dirs: [...walked].sort(), files: [...named].sort() } };
 }

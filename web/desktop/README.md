@@ -1,0 +1,60 @@
+# @c65llc/airframe-desktop
+
+Airframe's desktop app: a [Tauri v2](https://v2.tauri.app) window around the
+PWA (`web/app`), for macOS, Windows and Linux. It gives every platform,
+Safari's and Firefox's users included, in-place editing through native file
+access confined to the project folder the user opened. Ported from
+Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
+
+## How it fits together
+
+- **The page is the PWA's own build.** `make desktop-app` builds
+  `web/app/dist-desktop` (`AIRFRAME_DESKTOP=1`: no source maps, build
+  manifest or service worker), and Tauri embeds it, serving it under the
+  `/app/` base the build expects (`PwaAssets` in `src-tauri/src/main.rs`),
+  without the web deployment's CSP meta tag: the policy is
+  `tauri.conf.json`'s, the PWA's own plus IPC. The service worker is not
+  registered in the app (`web/app/src/pwa.ts`).
+- **The `desktop` host** (`web/app/src/host/desktop.ts`), chosen by
+  feature detection (Tauri's own global), reads and writes through the Rust
+  commands; `desktop-messages.ts` guards every argument and answer. Core
+  runs in the page's worker, as in the PWA: scope, lint, edit, build and
+  diff are all the wasm core's.
+- **Rust** (`src-tauri/src/`) does file I/O, watching and windowing, and
+  nothing else.
+  - `confine.rs`: the one guard every path goes through. A path is
+    project-relative, written with `/`; `..`, absolute paths, backslashes,
+    drive and verbatim prefixes, symbolic links that lead out of the root,
+    and anything in a `.git` folder (in any case) are refused.
+  - `fsops.rs`: walk, read, stat and atomic writes (a temporary file
+    beside the target, synced, then renamed). Nothing is ever deleted.
+  - `recents.rs`: the ten most recent checkouts, in
+    `<config dir>/airframe/recents.json`.
+  - `watch.rs`: the watcher, on `notify`, for the root the window has
+    open. It emits `files-changed {rootId, paths, truncated}` after 300 ms
+    of quiet (at least every 2 s while changes keep coming) for paths in
+    the project's scope alone, which the page sends after each read
+    (`set_scope`: the folders core.scope walks and the files it names),
+    passing over `.git`, `node_modules` and the paths the app's own write
+    just wrote. On Linux it registers folder by folder, so `.git` and
+    `node_modules` are never watched at all.
+  - `main.rs`: the commands. A page names a root only by the id
+    `open_dialog` (the native folder dialog) or `open_recent` (a path
+    already in the recents) gave it.
+- On `files-changed`, the page stats what it has read and reloads, and so
+  lints again, when one moved; a file it had not read that is there now (a
+  new token file) reloads the project. The window regaining focus asks
+  Rust for the same check (`refresh`).
+
+## Commands
+
+From the repository root:
+
+- `make desktop-test`: builds the PWA, then runs `cargo test` and `cargo
+  clippy` here and the desktop host's Vitest in `web/app`.
+- `make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=x.y.z`: one
+  bundle for this OS (`pnpm tauri build`), unsigned.
+
+Every crate is pinned exactly (`=x.y.z`) and locked in the committed
+`Cargo.lock`, each version published at least three days before it was
+added; the only Tauri plugin is `tauri-plugin-dialog`.

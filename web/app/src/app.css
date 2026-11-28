@@ -644,3 +644,12 @@ a.pill--ok:hover {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+/* A desktop checkout's path: long, so it is cut at the end rather than wrapped. */
+.recent__path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}

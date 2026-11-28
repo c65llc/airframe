@@ -8,20 +8,34 @@
 // no other host's), changes one of them underneath the app as an outside
 // editor would (put, again only on a memory host), and runs core.format, so
 // a test can compare what the app wrote with core's canonical form. It
-// reaches no file a page script could not already have handed the app.
+// also opens files on the desktop app's path, over a stand-in for its Rust
+// side (e2e-desktop.ts), and changes a file there as an outside editor
+// would. It reaches no file a page script could not already have handed
+// the app.
 
 import type { Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
+import { StubDesktop } from "./e2e-desktop.ts";
 import { MemoryHost } from "./host/memory.ts";
-import { app, openMemory } from "./store.ts";
+import { app, openDesktopOn, openMemory } from "./store.ts";
 
 export interface E2EHook {
   open(files: Files, name: string): Promise<void>;
   files(): Promise<Files | null>;
   format(files: Files): Promise<Files>;
   put(path: string, text: string): Promise<void>;
+  /** Opens files in the desktop app's host, over a stand-in for Rust. */
+  desktopOpen(files: Files, name: string): Promise<void>;
+  /** Changes a file under the desktop stand-in, as an outside editor would. */
+  desktopChange(path: string, text: string): void;
+  /** A file's text under the desktop stand-in. */
+  desktopText(path: string): string | null;
+  /** The commands the page sent the desktop stand-in. */
+  desktopCalls(): string[];
 }
+
+let desktop: StubDesktop | null = null;
 
 export function install(): void {
   const hook: E2EHook = {
@@ -37,6 +51,13 @@ export function install(): void {
       host.put(path, text);
       return Promise.resolve();
     },
+    desktopOpen: (files, name) => {
+      desktop = new StubDesktop(files, name);
+      return openDesktopOn(desktop.bridge());
+    },
+    desktopChange: (path, text) => desktop?.change(path, text),
+    desktopText: (path) => desktop?.text(path) ?? null,
+    desktopCalls: () => desktop?.calls.map(([c]) => c) ?? [],
   };
   (globalThis as unknown as { __airframeE2E: E2EHook }).__airframeE2E = hook;
 }

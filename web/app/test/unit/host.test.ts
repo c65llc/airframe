@@ -44,6 +44,15 @@ describe("selectFiles", () => {
     expect(t.probes).toContain("impl/Gone.tsx");
   });
 
+  it("gives what it walked and was named, for a host that watches the folder", async () => {
+    const { watched } = await selectFiles(tree(folder), fakeScope);
+    expect(watched.dirs).toEqual(["docs/rulings", "ds", "web/src"]);
+    expect(watched.files).toContain("airframe.yaml");
+    expect(watched.files).toContain("gantry.yaml");
+    expect(watched.files).toContain("out/tokens.css");
+    expect(watched.files).not.toContain("notes/todo.txt");
+  });
+
   it("leaves out an output over 1 MiB, and never reads it", async () => {
     const t = tree(folder);
     const { files } = await selectFiles(t, fakeScope);
