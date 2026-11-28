@@ -6,9 +6,9 @@ Airframe is a Go CLI. It is a sibling of Starboard (screens and flows) and Gantr
 
 ## Status
 
-v0.11.1 is the current release: the core, the CSS importer, the Apple, Android and Windows emitters, the consumer rules, components and retired treatments, every reference command (find, usages, diff, rename, retire and specimen), agent skills with an MCP server, and a local-first web app. Nothing here is stable yet.
+v0.12.0 is the current release: the core, the CSS importer, the Apple, Android and Windows emitters, the consumer rules, components and retired treatments, every reference command (find, usages, diff, rename, retire and specimen), agent skills with an MCP server, a local-first web app, and a VS Code extension. Nothing here is stable yet.
 
-**What v0.11.1 does**
+**What v0.12.0 does**
 
 - **Emits CSS and JSON.** `airframe build` writes CSS custom properties with one scope per mode (media queries, `:root` selectors and data attributes, as `airframe.yaml` spells them) and a neutral JSON contract of every token's resolved value per mode key. Output is byte-stable.
 - **Emits Apple outputs** (since v0.3.0). The `apple` platform writes an asset catalog of Display P3 colorsets (light and dark, one catalog per app target) and a SwiftUI `DesignTokens` file naming every token as a typed member. See [Apple: Swift and asset catalogs](docs/guides/apple.md).
@@ -30,9 +30,9 @@ v0.11.1 is the current release: the core, the CSS importer, the Apple, Android a
 
 - **Runs in the browser** (new in v0.11.0). A local-first web app opens a project folder and shows exactly what the CLI computes, running Airframe's own core compiled to WebAssembly: the tokens by tier with every appearance and density side by side, the contrast pairs, the component inventory, each token's usages, a diff against another checkout, and the specimen sheets. It edits tokens and components with a preview of every file the edit writes, in place in Chromium browsers and as a download in Firefox and Safari, and never writes over a file that changed on disk. It works offline and sends nothing anywhere. The website publishes it at `https://airframe.c65llc.com/app/` with each release after v0.11.0; you can also run it from this repository. See [The web app](docs/guides/app.md).
 
-- **Works in VS Code** (next release). The `airframe-vscode` extension, attached to each release as a `.vsix` with its SHA-256, runs the same WebAssembly core in the editor: hover on any token reference (CSS, Swift, Kotlin, XAML, C# or a wrapper read) shows its value per appearance and density with a swatch, its tier, its owner and ruling; colour references get swatches; completion offers only the tokens the file may read; lint runs as you type, on unsaved edits; a quick fix replaces a literal with the token it equals; and go to definition opens the token's declaration. It works in Restricted Mode, never runs a program or writes a file itself, and sends nothing anywhere. See [VS Code](docs/guides/vscode.md).
+- **Works in VS Code** (new in v0.12.0). The `airframe-vscode` extension, attached to each release as a `.vsix` with its SHA-256, runs the same WebAssembly core in the editor: hover on any token reference (CSS, Swift, Kotlin, XAML, C# or a wrapper read) shows its value per appearance and density with a swatch, its tier, its owner and ruling; colour references get swatches; completion offers only the tokens the file may read; lint runs as you type, on unsaved edits; a quick fix replaces a literal with the token it equals; and go to definition opens the token's declaration. It works in Restricted Mode, never runs a program or writes a file itself, and sends nothing anywhere. See [VS Code](docs/guides/vscode.md).
 
-**Planned (not in v0.11.1)**
+**Planned (not in v0.12.0)**
 
 - The desktop surface for asking which token to use and whether a file may read it where you work: the Tauri desktop app.
 
@@ -75,7 +75,7 @@ A mode key never names a base value (`mode-base-value`), and lint checks the bas
 ```yaml
 - uses: c65llc/airframe@v0
   with:
-    version: v0.11.1
+    version: v0.12.0
     args: lint --format gate
 ```
 

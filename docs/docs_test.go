@@ -147,14 +147,14 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.11.1",
-		"**Planned (not in v0.11.1)**",
+		"uses: c65llc/airframe@v0", "version: v0.12.0",
+		"**Planned (not in v0.12.0)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.11.1)**")
+	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.12.0)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.11.1)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not in v0.12.0)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
@@ -225,9 +225,9 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	assert.Contains(t, built, "`https://airframe.c65llc.com/app/`")
 	assert.NotContains(t, built, "not hosted yet")
 	assert.NotContains(t, planned, "PWA", "the web app is built, not planned")
-	// The VS Code extension is built, for the next release, with its
+	// The VS Code extension is new in v0.12.0, with its
 	// guide; the desktop app stays planned.
-	assert.Contains(t, built, "**Works in VS Code** (next release)")
+	assert.Contains(t, built, "**Works in VS Code** (new in v0.12.0)")
 	assert.Contains(t, built, "(docs/guides/vscode.md)")
 	assert.NotContains(t, planned, "VS Code", "the extension is built, not planned")
 	assert.Contains(t, planned, "Tauri", "the desktop surface stays planned")

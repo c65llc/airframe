@@ -13,7 +13,7 @@ matches are all the core's, never a second implementation in TypeScript.
 It never runs a program, never writes a file itself, and sends nothing
 anywhere.
 
-The extension ships with the next release, attached to it as
+The extension ships with v0.12.0, attached to it as
 `airframe-vscode-<version>.vsix`.
 
 ## Install
