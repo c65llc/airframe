@@ -42,6 +42,10 @@ export interface Diagnostic {
   fix?: Fix;
   /** The rule's page, https://airframe.c65llc.com/rules/<rule>/; absent on some build findings. */
   docs?: string;
+  /** The component the finding is about, for one in its components/<id>.yaml. */
+  component?: string;
+  /** The token the finding is about, for one at its declaration in a token file. */
+  token?: string;
 }
 
 /** The report `airframe lint --json` prints (diag.WriteJSON). */

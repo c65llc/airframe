@@ -1,0 +1,67 @@
+{
+  "surface": {
+    "$type": "color",
+    "$value": "{gray.50}",
+    "$description": "The page and card background.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "appearance:dark": "{gray.900}"
+        }
+      }
+    }
+  },
+  "ink": {
+    "$type": "color",
+    "$value": "{gray.900}",
+    "$description": "Body text on the surface.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "appearance:dark": "{gray.50}"
+        }
+      }
+    }
+  },
+  "ink-faint": {
+    "$type": "color",
+    "$value": "{gray.400}",
+    "$description": "Placeholder text: too faint for body text, which the contrast matrix shows.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "appearance:dark": "{gray.600}"
+        }
+      }
+    }
+  },
+  "accent": {
+    "$type": "color",
+    "$value": "{blue.600}",
+    "$description": "The brand colour, for primary actions.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "appearance:dark": "{blue.300}"
+        }
+      }
+    }
+  },
+  "gap": {
+    "$type": "dimension",
+    "$value": "{space.2}",
+    "$description": "Space between related items.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "density:compact": "{space.1}"
+        }
+      }
+    }
+  }
+}

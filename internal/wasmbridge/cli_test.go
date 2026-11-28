@@ -342,3 +342,53 @@ func keys[V any](m map[string]V) []string {
 	}
 	return out
 }
+
+// TestDemoProject keeps testdata/demo, the app's "Explore the example",
+// what a newcomer should see: lint finds only the contrast pair it fails on
+// purpose (ink-faint on surface, in each appearance), build --check finds
+// every output current, and its component is ruled, with one platform
+// implemented and one n/a.
+func TestDemoProject(t *testing.T) {
+	files := readFiles(t, "testdata/demo")
+	dir := writeProject(t, files)
+
+	var report struct {
+		Errors   []struct{ Rule, Message string }
+		Warnings []struct{ Rule, Message string }
+	}
+	require.NoError(t, json.Unmarshal([]byte(runCLI(t, dir, "lint", "--json")), &report))
+	assert.Empty(t, report.Warnings)
+	require.Len(t, report.Errors, 2, "the one failing pair, in light and dark")
+	for _, d := range report.Errors {
+		assert.Equal(t, "contrast-below", d.Rule)
+		assert.True(t, strings.HasPrefix(d.Message, "faint-on-surface: ink-faint on surface is "), d.Message)
+	}
+
+	var out, errOut bytes.Buffer
+	code := cli.Main([]string{"--root", dir, "build", "--check"}, strings.NewReader(""), &out, &errOut)
+	assert.Equal(t, 0, code, "build --check: %s%s", out.String(), errOut.String())
+
+	var cs struct {
+		Components []struct {
+			ID              string
+			Ruling          struct{ Status string }
+			Implementations map[string]string
+		}
+	}
+	mustCall(t, "components", map[string]any{"files": files}, &cs)
+	require.Len(t, cs.Components, 1)
+	assert.Equal(t, "ruled", cs.Components[0].Ruling.Status)
+	assert.Equal(t, "web/src/button/Button.tsx", cs.Components[0].Implementations["web"])
+	assert.True(t, strings.HasPrefix(cs.Components[0].Implementations["apple"], "n/a: "))
+
+	var cells []struct{ Pass bool }
+	mustCall(t, "matrix", map[string]any{"files": files}, &cells)
+	passing := 0
+	for _, c := range cells {
+		if c.Pass {
+			passing++
+		}
+	}
+	assert.Equal(t, 2, passing, "ink on surface passes in light and dark")
+	assert.Len(t, cells, 4)
+}

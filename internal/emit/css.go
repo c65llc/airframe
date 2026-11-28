@@ -327,7 +327,11 @@ func CSSValue(v *tokens.Value) string {
 	return ""
 }
 
-// oklch is c as oklch(L% C H), with " / A" when alpha is not 1.
+// OKLCH is c as the CSS emitter writes it: oklch(L% C H), with " / A"
+// when alpha is not 1. show, values and the specimen sheets spell it so too.
+func OKLCH(c color.OKLCH) string { return oklch(c) }
+
+// oklch is OKLCH.
 func oklch(c color.OKLCH) string {
 	s := "oklch(" + num(c.L*100) + "% " + num(c.C) + " " + num(c.H)
 	if a := num(c.Alpha); a != "1" {

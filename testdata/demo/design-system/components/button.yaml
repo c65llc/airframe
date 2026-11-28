@@ -1,0 +1,10 @@
+id: button
+noun: Button
+ruling: "@ruling:button"
+tokens: [button-bg, button-ink]
+owners:
+  - web/src/button/**
+  - apple/Sources/Button*.swift
+implementations:
+  web: web/src/button/Button.tsx
+  apple: "n/a: the app uses the system button, tinted with the accent"

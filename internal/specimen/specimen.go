@@ -291,13 +291,8 @@ func hex(c color.OKLCH) string {
 	return fmt.Sprintf("#%02x%02x%02x", ch(r), ch(g), ch(b))
 }
 
-func oklchText(c color.OKLCH) string {
-	s := fmt.Sprintf("oklch(%s %s %s", num(c.L), num(c.C), num(c.H))
-	if c.Alpha != 1 {
-		s += " / " + num(c.Alpha)
-	}
-	return s + ")"
-}
+// oklchText is c as the CSS emitter (and show) spell it.
+func oklchText(c color.OKLCH) string { return emit.OKLCH(c) }
 
 // ordered lists the tokens of the given types in Set order.
 func ordered(p *project.Project, keep func(*tokens.Token) bool) []*tokens.Token {

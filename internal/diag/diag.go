@@ -53,6 +53,12 @@ type Diagnostic struct {
 	Message  string   `json:"message"`
 	Fix      *Fix     `json:"fix,omitempty"`
 	Docs     string   `json:"docs,omitempty"`
+	// Component and Token name the record the finding is about, when it is
+	// one: a component, for a finding in its components/<id>.yaml, or a
+	// token, for one at its declaration in a token file. report.Lint sets
+	// them; a client links to the record without parsing File or Path.
+	Component string `json:"component,omitempty"`
+	Token     string `json:"token,omitempty"`
 }
 
 // Tally records what one rule scanned, so a clean run never reads as "did

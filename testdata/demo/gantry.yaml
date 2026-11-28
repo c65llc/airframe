@@ -1,0 +1,5 @@
+version: 1
+content: docs/design
+platforms:
+  web: {label: Web}
+  apple: {label: Apple}
