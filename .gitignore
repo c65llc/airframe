@@ -14,3 +14,15 @@ node_modules/
 /web/app/dev-dist/
 /web/app/test-results/
 /web/app/playwright-report/
+
+# web/vscode: the bundle, the bundled integration tests, VS Code downloaded
+# to run them, their VS Code profiles and logs, the perf fixture, and
+# packaged extensions
+/web/vscode/dist/
+/web/vscode/dist-test/
+/web/vscode/.vscode-test/
+/web/vscode/test-results/
+/web/vscode/*.vsix
+/web/vscode/airframe-vscode.sha256
+# The root LICENSE, copied in by make vscode-package so the .vsix carries it.
+/web/vscode/LICENSE

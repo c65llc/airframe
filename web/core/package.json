@@ -13,7 +13,12 @@
     },
     "./airframe.wasm": "./dist/airframe.wasm",
     "./wasm_exec.js": "./dist/wasm_exec.js",
-    "./worker.js": "./dist/worker.js"
+    "./worker.js": "./dist/worker.js",
+    "./serve": {
+      "source": "./src/serve.ts",
+      "types": "./dist/serve.d.ts",
+      "default": "./dist/serve.js"
+    }
   },
   "files": [
     "dist"

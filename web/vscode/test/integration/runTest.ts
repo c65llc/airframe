@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Ported from Gantry's web/vscode. Runs the integration suites in VS Code
+// 1.105.0, the oldest version engines.vscode allows, downloaded by
+// @vscode/test-electron, so a run is the same on every machine. Each suite
+// opens its own workspace, built fresh from testdata/.
+
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
+import type { TestOptions } from "@vscode/test-electron";
+
+import { buildFixtures } from "../fixtures/fixtures.ts";
+
+const VERSION = "1.105.0";
+
+// Bundled into dist-test/, so the package is one folder up.
+const extension = resolve(__dirname, "..");
+const testdata = resolve(extension, "../../testdata");
+// Each suite's VS Code profile, logs included, kept for CI to upload when a run fails.
+const results = join(extension, "test-results");
+
+async function main(): Promise<void> {
+  const out = mkdtempSync(join(tmpdir(), "airframe-vscode-"));
+  rmSync(results, { recursive: true, force: true });
+  try {
+    const fixtures = buildFixtures(testdata, out);
+    for (const [suite, workspace, trusted] of [
+      ["diagnostics", fixtures.single, true],
+      ["restricted", fixtures.restricted, false],
+    ] as const) {
+      // AIRFRAME_SUITES=a,b runs only those suites, for a quick loop on one.
+      const only = process.env["AIRFRAME_SUITES"]?.split(",");
+      if (only && !only.includes(suite)) continue;
+      console.log(`suite ${suite}: ${workspace}`);
+      const profile = join(results, suite);
+      // Restricted Mode: trust stays on, and the folder, never trusted
+      // before, opens untrusted with no prompt to ask.
+      mkdirSync(join(profile, "User"), { recursive: true });
+      writeFileSync(
+        join(profile, "User", "settings.json"),
+        JSON.stringify({
+          "security.workspace.trust.startupPrompt": "never",
+          "security.workspace.trust.banner": "never",
+          "workbench.startupEditor": "none",
+        }),
+      );
+      await (trusted ? runTests : runUntrusted)({
+        version: VERSION,
+        extensionDevelopmentPath: extension,
+        extensionTestsPath: join(extension, "dist-test", "suite", "index.js"),
+        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace },
+        launchArgs: [
+          workspace,
+          "--disable-extensions",
+          "--skip-welcome",
+          "--skip-release-notes",
+          `--user-data-dir=${profile}`,
+          // Ubuntu 24.04 restricts unprivileged user namespaces through
+          // AppArmor, which kills Electron's sandbox on CI's Linux runners.
+          ...(process.platform === "linux" ? ["--no-sandbox"] : []),
+        ],
+      });
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
+/**
+ * runUntrusted is runTests without the --disable-workspace-trust that
+ * runTests always adds (which makes every workspace trusted), so the
+ * workspace opens in Restricted Mode. The rest of its arguments are
+ * runTests' own.
+ */
+async function runUntrusted(options: TestOptions & { version: string; launchArgs: string[] }): Promise<void> {
+  const exe = await downloadAndUnzipVSCode(options.version);
+  const args = [
+    ...options.launchArgs,
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--disable-updates",
+    "--no-cached-data",
+    `--extensions-dir=${join(results, "extensions")}`,
+    `--extensionTestsPath=${options.extensionTestsPath}`,
+    `--extensionDevelopmentPath=${String(options.extensionDevelopmentPath)}`,
+  ];
+  const code = await new Promise<number | null>((resolve) => {
+    const child = spawn(exe, args, { env: { ...process.env, ...options.extensionTestsEnv }, stdio: "inherit" });
+    child.on("exit", (c) => resolve(c));
+  });
+  console.log(`Exit code:   ${code}`);
+  if (code !== 0) throw new Error(`the untrusted suite failed with code ${code}`);
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});
