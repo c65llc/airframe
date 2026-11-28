@@ -144,14 +144,14 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.11.0",
-		"**Planned (not in v0.11.0)**",
+		"uses: c65llc/airframe@v0", "version: v0.11.1",
+		"**Planned (not in v0.11.1)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.11.0)**")
+	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.11.1)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.11.0)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not in v0.11.1)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
