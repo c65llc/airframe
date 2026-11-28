@@ -271,6 +271,21 @@ export interface ComponentSetArgs {
   create?: boolean;
 }
 
+/**
+ * wasmbridge.Scope: which of a folder's files the project reaches, asked
+ * with airframe.yaml in full and every other listed path (read, or ""). A
+ * host lists walk's directories, looks for named, reads read in full (an
+ * output of outputs may be skipped when large), gives present as "", and
+ * asks again until nothing new comes.
+ */
+export interface ScopeResult {
+  walk: string[];
+  named: string[];
+  read: string[];
+  present: string[];
+  outputs: string[];
+}
+
 /** find's options, as airframe_find takes them. */
 export interface FindOptions {
   /** A consumer file, from the project root: keep only the tokens it may read. */

@@ -295,3 +295,14 @@ func TestResolveRefusesSymlinks(t *testing.T) {
 		})
 	}
 }
+
+func TestRulingsDir(t *testing.T) {
+	dir, ok := RulingsDir("gantry.yaml", []byte("version: 1\ncontent: docs/design\n"))
+	assert.True(t, ok)
+	assert.Equal(t, "docs/design/rulings", dir)
+	dir, ok = RulingsDir("tools/gantry.yaml", []byte(""))
+	assert.True(t, ok)
+	assert.Equal(t, "tools/docs/design/rulings", dir, "Gantry's default content root, beside gantry.yaml")
+	_, ok = RulingsDir("gantry.yaml", []byte("content: ../out\n"))
+	assert.False(t, ok)
+}

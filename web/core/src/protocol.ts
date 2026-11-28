@@ -17,7 +17,8 @@ export type FnName =
   | "diff"
   | "specimen"
   | "tokenSet"
-  | "componentSet";
+  | "componentSet"
+  | "scope";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

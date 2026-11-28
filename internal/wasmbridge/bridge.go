@@ -42,7 +42,7 @@ import (
 )
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -206,6 +206,7 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return edited(mcp.PlanTokenSet(m, a.TokenSetArgs))
 		})
 	},
+	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
 	"componentSet": func(arg []byte) (any, error) {
 		var a struct {
 			Files Files `json:"files"`

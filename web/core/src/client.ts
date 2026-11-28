@@ -21,6 +21,7 @@ import type {
   Hit,
   LintReport,
   Sheet,
+  ScopeResult,
   Shown,
   TokenSetArgs,
   Usages,
@@ -58,6 +59,8 @@ export interface AirframeCore {
   tokenSet(files: Files, args: TokenSetArgs): Promise<EditResult>;
   /** A component edit, computed and not written. */
   componentSet(files: Files, args: ComponentSetArgs): Promise<EditResult>;
+  /** Which of a folder's files the project reaches (ScopeResult). */
+  scope(files: Files): Promise<ScopeResult>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -223,6 +226,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),
     tokenSet: (files, args) => call("tokenSet", { files, ...args }),
     componentSet: (files, args) => call("componentSet", { files, ...args }),
+    scope: (files) => call("scope", { files }),
     close: () => stop(new Error("airframe core closed")),
   };
 }

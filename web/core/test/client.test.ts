@@ -86,6 +86,7 @@ describe("createClient", () => {
     void core.tokenSet(files, { name: "new", set: { $value: "1px" }, create: true, path: "new", file: "ds/a.tokens.json" });
     void core.componentSet(files, { id: "button", set: { noun: "Button" } });
     void core.componentSet(files, { id: "chip", set: { noun: "Chip" }, create: true });
+    void core.scope(files);
     expect(calls(at(spawned, 0)).map(({ fn, arg }) => ({ fn, arg }))).toEqual([
       { fn: "lint", arg: { files, strict: false } },
       { fn: "format", arg: { files } },
@@ -106,6 +107,7 @@ describe("createClient", () => {
       { fn: "tokenSet", arg: { files, name: "new", set: { $value: "1px" }, create: true, path: "new", file: "ds/a.tokens.json" } },
       { fn: "componentSet", arg: { files, id: "button", set: { noun: "Button" } } },
       { fn: "componentSet", arg: { files, id: "chip", set: { noun: "Chip" }, create: true } },
+      { fn: "scope", arg: { files } },
     ]);
   });
 

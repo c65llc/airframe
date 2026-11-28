@@ -38,6 +38,7 @@ import {
   keysMatch,
   LINT,
   RULING,
+  SCOPE,
   SHOWN_TOKEN,
   SHOWN_VALUE,
   USAGE_ALIAS,
@@ -306,6 +307,17 @@ describe("airframe.wasm", () => {
     expect(res.files["design-system/components/button.yaml"]).toContain("noun: Button");
     const made = await core.componentSet(files, { id: "chip", set: { noun: "Chip" }, create: true });
     expect(made.files["design-system/components/chip.yaml"]).toBe("id: chip\nnoun: Chip\n");
+  });
+
+  it("scope names what the project reaches, more as more is read", async () => {
+    const first = await core.scope({ "airframe.yaml": files["airframe.yaml"] ?? "" });
+    expect(keysMatch(first, SCOPE)).toEqual(none);
+    expect(first.walk).toContain("design-system");
+    expect(first.walk).toContain("web/src");
+    expect(first.named).toContain("gantry.yaml");
+    const all = await core.scope(files);
+    expect(all.read).toContain("web/src/app.css");
+    expect(all.outputs).toContain("web/src/generated/tokens.css");
   });
 
   it("an error is a rejected promise, and the worker carries on", async () => {

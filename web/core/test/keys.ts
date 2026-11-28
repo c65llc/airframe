@@ -25,6 +25,7 @@ import type {
   Hit,
   LintReport,
   Ruling,
+  ScopeResult,
   ShownToken,
   ShownValue,
   UsageAlias,
@@ -139,6 +140,8 @@ export const DIFF_VALUE: Fields<DiffValue> = { value: false, hex: false, error: 
 export const DIFF_RENAME: Fields<DiffRename> = { from: true, to: true };
 
 export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
+
+export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
 
 export const EDIT: Fields<EditResult> = { files: true, generated: true, lint: true, refused: false };
 
