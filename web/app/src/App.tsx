@@ -7,6 +7,7 @@
 import type { ComponentType } from "preact";
 
 import { OpenHeader, ProjectHeader } from "./components/AppHeader.tsx";
+import { Footer } from "./components/Footer.tsx";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route } from "./router.ts";
@@ -37,16 +38,6 @@ const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>>
   lint: LintPanel,
   notFound: NotFound,
 };
-
-function Footer() {
-  return (
-    <footer class="app-footer">
-      <a href="https://airframe.c65llc.com/guides/app/">Docs</a>
-      <a href="https://github.com/c65llc/airframe">Source (AGPL-3.0)</a>
-      <span>No account, no server, no telemetry.</span>
-    </footer>
-  );
-}
 
 export function App() {
   const r = route.value;

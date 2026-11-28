@@ -101,7 +101,7 @@ desktop-app: wasm web-install
 desktop-test: desktop-app ## Test the desktop app: cargo test and clippy in web/desktop/src-tauri, then the desktop host's Vitest in web/app
 	cargo test --locked --manifest-path $(DESKTOP_CRATE)
 	cargo clippy --locked --manifest-path $(DESKTOP_CRATE) --all-targets -- -D warnings
-	cd web/app && pnpm exec vitest run test/unit/host-desktop.test.ts test/unit/desktop-messages.test.ts
+	cd web/app && pnpm exec vitest run test/unit/host-desktop.test.ts test/unit/desktop-messages.test.ts test/unit/external-links.test.ts
 
 # One bundle kind (BUNDLES: dmg, nsis or appimage) at VERSION (bare, no v),
 # which overrides tauri.conf.json's version for this build only, so a

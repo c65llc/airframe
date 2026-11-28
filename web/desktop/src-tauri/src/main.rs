@@ -573,6 +573,24 @@ impl<R: Runtime> Assets<R> for Empty {
     }
 }
 
+// ---------------------------------------------------------------------
+// The window's navigation guard.
+
+/// navigation_allowed reports whether the window may go to url: the app's
+/// own origin alone, as each OS's webview serves it (`tauri://localhost`
+/// on macOS and Linux, `http(s)://tauri.localhost` on Windows), or, in a
+/// debug build that has one, the dev server's origin. Anything else (a
+/// link or a redirect to the web, a file, another scheme) is refused, so
+/// the window never leaves the app's page, whose policy allows no network.
+fn navigation_allowed(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
+    let own = match url.scheme() {
+        "tauri" => url.host_str() == Some("localhost") && url.port().is_none(),
+        "http" | "https" => url.host_str() == Some("tauri.localhost") && url.port().is_none(),
+        _ => false,
+    };
+    own || dev.is_some_and(|d| d.origin() == url.origin())
+}
+
 /// context is the app's Tauri context, its assets served as PwaAssets.
 fn context() -> tauri::Context<tauri::Wry> {
     let mut context = tauri::generate_context!();
@@ -586,6 +604,28 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Desktop::new(recents::recents_file()))
+        // The window is made here (tauri.conf.json's has "create": false),
+        // so it carries the navigation guard from its first page.
+        .setup(|app| {
+            let dev = if cfg!(debug_assertions) {
+                app.config().build.dev_url.clone()
+            } else {
+                None
+            };
+            for config in app.config().app.windows.clone() {
+                let dev = dev.clone();
+                tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                    .on_navigation(move |url| {
+                        let ok = navigation_allowed(url, dev.as_ref());
+                        if !ok {
+                            eprintln!("airframe: refused to navigate the window to {url}");
+                        }
+                        ok
+                    })
+                    .build()?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             open_dialog,
             open_recent,
@@ -1036,6 +1076,46 @@ mod tests {
         assert_eq!(got.files["ds/a.tokens.json"], "{}\n");
         assert!(desk.git_read(id, &tree.commit, &["../x".into()]).is_err());
         assert!(desk.git_read(9, &tree.commit, &[]).is_err());
+    }
+
+    /// Review fix: the window goes nowhere but the app's own page. A link,
+    /// a redirect or a script taking it to the web, a file or another
+    /// scheme is refused; the dev URL is allowed only when one is given (a
+    /// debug build's).
+    #[test]
+    fn navigation_stays_on_the_apps_own_origin() {
+        let url = |s: &str| tauri::Url::parse(s).unwrap();
+        for ok in [
+            "tauri://localhost/app/index.html",
+            "tauri://localhost/app/#/tokens",
+            "http://tauri.localhost/app/index.html",
+            "https://tauri.localhost/app/",
+        ] {
+            assert!(navigation_allowed(&url(ok), None), "{ok}");
+        }
+        for bad in [
+            "https://github.com/c65llc/airframe",
+            "https://airframe.c65llc.com/rules/contrast-below/",
+            "http://localhost:1420/",
+            "tauri://evil.example/",
+            "http://tauri.localhost.evil.example/",
+            "http://tauri.localhost:8080/",
+            "file:///etc/hosts",
+            "data:text/html,hi",
+            "javascript:alert(1)",
+            "ftp://tauri.localhost/",
+        ] {
+            assert!(!navigation_allowed(&url(bad), None), "{bad}");
+        }
+        let dev = url("http://localhost:1420/");
+        assert!(navigation_allowed(
+            &url("http://localhost:1420/app/"),
+            Some(&dev)
+        ));
+        assert!(!navigation_allowed(
+            &url("http://localhost:1421/app/"),
+            Some(&dev)
+        ));
     }
 
     #[test]

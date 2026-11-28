@@ -38,7 +38,11 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     passing over `.git`, `node_modules` and the paths the app's own write
     just wrote. On Linux it registers folder by folder, so `.git` and
     `node_modules` are never watched at all.
-  - `main.rs`: the commands. A page names a root only by the id
+  - `main.rs`: the commands, and the window's navigation guard: it may
+    go to the app's own origin alone (`tauri://localhost`,
+    `http(s)://tauri.localhost`, a debug build's dev URL), so it never
+    leaves its page; the page shows links to the web as text
+    (`web/app/src/components/ExternalLink.tsx`). A page names a root only by the id
     `open_dialog` (the native folder dialog) or `open_recent` (a path
     already in the recents) gave it.
 - On `files-changed`, the page stats what it has read and reloads, and so

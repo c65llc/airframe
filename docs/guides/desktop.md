@@ -148,7 +148,10 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
   never reaches git. It writes nothing to `.git`. Opening a project runs
   nothing.
 - It **makes no network request.** Its page security policy allows none,
-  and it has no auto-update.
+  its window cannot leave the app's own page (a navigation anywhere else
+  is refused), and it has no auto-update. Links to the web (the docs, the
+  source, each finding's rule page) show as their address in plain text,
+  for you to open in your browser; the app opens nothing itself.
 
 ## Build it yourself
 

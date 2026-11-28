@@ -11,6 +11,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Airframe",
         "url": "app/index.html",
         "width": 1280,
