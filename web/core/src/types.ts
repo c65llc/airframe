@@ -252,10 +252,22 @@ export type Sheet = "colors" | "type" | "spacing";
  * empty).
  */
 export interface EditResult {
+  /** The sources the edit changes, whole. */
   files: Files;
+  /** The outputs build would regenerate, whole. */
   generated: Files;
+  /** The core's unified diff of each file in files and generated, from what is there now (from /dev/null for a new file). */
+  diffs: Files;
   lint: LintReport;
+  /** How the edit changes lint's findings. */
+  lintDelta: LintDelta;
   refused?: string;
+}
+
+/** The findings an edit would add, and those it would remove (a finding is the same by rule, severity, file, path and message). */
+export interface LintDelta {
+  added: Diagnostic[];
+  removed: Diagnostic[];
 }
 
 /** A token edit, as airframe_token_set takes it without preview, format and baseVersion. */
@@ -329,6 +341,10 @@ export interface ValuesToken {
   type: string;
   description: string;
   retired: boolean;
+  /** The file of its base declaration. */
+  file: string;
+  /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, names.<format>); $type and tier, which may be inherited, are left out. */
+  set: Record<string, unknown>;
   /** The axes a mode key it can reach names, in config order. */
   varies: string[];
   values: DiffValue[];

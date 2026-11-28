@@ -74,6 +74,11 @@ func checkFormat(preview bool, format string) error {
 	return nil
 }
 
+// PreviewDiffs is previewDiffs, for a client that renders a preview itself.
+func PreviewDiffs(current, files map[string][]byte) map[string]string {
+	return previewDiffs(current, files)
+}
+
 // previewDiffs is a diff preview's diffs: for each file the edit would
 // write, the unified diff (3 lines of context) from its current content,
 // or from /dev/null for a new file, to the content it would have.

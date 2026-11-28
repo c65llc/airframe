@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/emit"
@@ -15,6 +16,7 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // ValuesReport is every token's value in each of a list of contexts, with what a
@@ -22,6 +24,8 @@ import (
 // token its path, the axes it varies on, its emitted names and, for a
 // file, whether that file may read it. It is the batch form of show and
 // can_read, for a whole project at once; the PWA's token table reads it.
+// Each token also carries its base file and Set, its own fields as
+// token_set takes them, so an edit form starts from what is there.
 type ValuesReport struct {
 	Axes   []ValuesAxis  `json:"axes"`
 	Sheets []string      `json:"sheets"`
@@ -52,6 +56,8 @@ type ValuesToken struct {
 	Type        string            `json:"type"`
 	Description string            `json:"description"`
 	Retired     bool              `json:"retired"`
+	File        string            `json:"file"`
+	Set         map[string]any    `json:"set"`
 	Varies      []string          `json:"varies"`
 	Values      []tokendiff.Value `json:"values"`
 	Names       []EmitName        `json:"names"`
@@ -128,6 +134,7 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		vt := ValuesToken{
 			Name: t.Name, Path: append([]string{}, t.Path...), Tier: t.Tier, Component: t.Component,
 			Type: t.Type, Description: t.Description, Retired: t.Retired,
+			File: t.File, Set: tokenSetFields(p.Tokens, t),
 			Varies: varies(p, t.Name), Values: make([]tokendiff.Value, len(contexts)),
 			Names: names[t.Name],
 		}
@@ -203,4 +210,48 @@ func emitNames(p *project.Project) map[string][]EmitName {
 		})
 	}
 	return out
+}
+
+// tokenSetFields is t's own fields as token_set's set takes them: $value
+// and each mode value as DTCG JSON (an alias as "{dotted.path}"),
+// $description, component, emit, retired and names.<format>. Setting them
+// all back changes no source. $type and tier are left out: either may be
+// inherited from a group or the file, and setting one would write it onto
+// the token.
+func tokenSetFields(s *tokens.Set, t *tokens.Token) map[string]any {
+	out := map[string]any{}
+	if t.Default != nil {
+		out["$value"] = dtcg(s, t.Default)
+	}
+	for k, v := range t.Modes {
+		out["modes."+string(k)] = dtcg(s, v)
+	}
+	if t.Description != "" {
+		out["$description"] = t.Description
+	}
+	if t.Component != "" {
+		out["component"] = t.Component
+	}
+	if len(t.Emit) > 0 {
+		out["emit"] = append([]string{}, t.Emit...)
+	}
+	if t.Retired {
+		out["retired"] = true
+	}
+	for format, name := range t.Names {
+		out["names."+format] = name
+	}
+	return out
+}
+
+// dtcg is v as a token file writes it: an alias as "{dotted.path}" of the
+// token it names (its name when it names none), a literal in DTCG form.
+func dtcg(s *tokens.Set, v *tokens.Value) any {
+	if v.Alias == "" {
+		return emit.DTCGValue(v.Lit)
+	}
+	if target := s.Tokens[v.Alias]; target != nil && len(target.Path) > 0 {
+		return "{" + strings.Join(target.Path, ".") + "}"
+	}
+	return "{" + v.Alias + "}"
 }

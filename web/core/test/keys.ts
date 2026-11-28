@@ -24,6 +24,7 @@ import type {
   EditResult,
   FormatResult,
   Hit,
+  LintDelta,
   LintReport,
   Ruling,
   ScopeResult,
@@ -170,6 +171,8 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   type: true,
   description: true,
   retired: true,
+  file: true,
+  set: true,
   varies: true,
   values: true,
   names: true,
@@ -178,7 +181,16 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
 
 export const EMIT_NAME: Fields<EmitName> = { platform: true, format: true, key: true, name: true };
 
-export const EDIT: Fields<EditResult> = { files: true, generated: true, lint: true, refused: false };
+export const EDIT: Fields<EditResult> = {
+  files: true,
+  generated: true,
+  diffs: true,
+  lint: true,
+  lintDelta: true,
+  refused: false,
+};
+
+export const LINT_DELTA: Fields<LintDelta> = { added: true, removed: true };
 
 /**
  * keysMatch reports how value's keys differ from fields: the keys Go sent

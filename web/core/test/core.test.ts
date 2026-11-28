@@ -38,6 +38,7 @@ import {
   HIT,
   keysMatch,
   LINT,
+  LINT_DELTA,
   RULING,
   SCOPE,
   SHOWN_TOKEN,
@@ -297,6 +298,8 @@ describe("airframe.wasm", () => {
     expect(Object.keys(res.files)).toEqual(["design-system/tokens/semantic.tokens.json"]);
     expect(res.files["design-system/tokens/semantic.tokens.json"]).toContain('"$description": "The accent."');
     expect(Object.keys(res.generated)).toContain("web/src/generated/tokens.css");
+    expect(keysMatch(res.lintDelta, LINT_DELTA)).toEqual(none);
+    expect(res.diffs["design-system/tokens/semantic.tokens.json"]).toContain("+++ b/design-system/tokens/semantic.tokens.json");
     expect(keysMatch(res.lint, LINT)).toEqual(none);
     expect(files).toEqual(before);
 

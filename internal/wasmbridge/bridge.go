@@ -218,7 +218,8 @@ var funcs = map[string]func(arg []byte) (any, error){
 			mcp.TokenSetArgs
 		}
 		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) {
-			return edited(mcp.PlanTokenSet(m, a.TokenSetArgs))
+			pl, err := mcp.PlanTokenSet(m, a.TokenSetArgs)
+			return edited(m, pl, err)
 		})
 	},
 	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
@@ -250,7 +251,8 @@ var funcs = map[string]func(arg []byte) (any, error){
 			mcp.ComponentSetArgs
 		}
 		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) {
-			return edited(mcp.PlanComponentSet(m, a.ComponentSetArgs))
+			pl, err := mcp.PlanComponentSet(m, a.ComponentSetArgs)
+			return edited(m, pl, err)
 		})
 	},
 }
@@ -389,18 +391,110 @@ func runDiff(base, head Files) (any, error) {
 }
 
 // edited is an edit's plan as tokenSet and componentSet return it: the
-// sources it changes and the outputs build would regenerate, whole, the
-// lint report they would give, and why it would be refused, if it would.
-func edited(pl *mcp.Plan, err error) (any, error) {
+// sources it changes and the outputs build would regenerate, whole; the
+// unified diff of each from what is there now (from /dev/null for a new
+// file), as the MCP preview's diff format gives it; the lint report they
+// would give, and how its findings differ from the project's now
+// (lintDelta); and why it would be refused, if it would.
+func edited(m fs.FS, pl *mcp.Plan, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	written := map[string][]byte{}
+	current := map[string][]byte{}
+	for name, data := range pl.Sources {
+		written[name] = data
+		if old, ok := pl.Current[name]; ok {
+			current[name] = old
+		}
+	}
+	for name, data := range pl.Outputs {
+		written[name] = data
+		if old, err := fs.ReadFile(m, name); err == nil {
+			current[name] = old
+		}
+	}
+	changes, err := lintDelta(m, pl.Lint)
 	if err != nil {
 		return nil, err
 	}
 	return struct {
 		Files     map[string]string `json:"files"`
 		Generated map[string]string `json:"generated"`
+		Diffs     map[string]string `json:"diffs"`
 		Lint      json.RawMessage   `json:"lint"`
+		LintDelta delta             `json:"lintDelta"`
 		Refused   string            `json:"refused,omitempty"`
-	}{stringsOf(pl.Sources), stringsOf(pl.Outputs), pl.Lint, pl.Refused}, nil
+	}{stringsOf(pl.Sources), stringsOf(pl.Outputs), mcp.PreviewDiffs(current, written), pl.Lint, changes, pl.Refused}, nil
+}
+
+// delta is how an edit changes lint's findings: those it would add and
+// those it would remove. A finding is the same finding when its rule,
+// severity, file, path and message are; its line may move.
+type delta struct {
+	Added   []json.RawMessage `json:"added"`
+	Removed []json.RawMessage `json:"removed"`
+}
+
+// lintDelta compares the project's lint report now with after, the one
+// the edit would give. A refused edit that was not linted has no after,
+// and so no delta.
+func lintDelta(m fs.FS, after json.RawMessage) (delta, error) {
+	out := delta{Added: []json.RawMessage{}, Removed: []json.RawMessage{}}
+	if len(after) == 0 {
+		return out, nil
+	}
+	p, ds, err := project.Load(m)
+	if err != nil {
+		return out, err
+	}
+	res := report.Lint(p, ds, lint.Options{})
+	if res.Err != nil {
+		return out, res.Err
+	}
+	type finding struct {
+		Rule     string `json:"rule"`
+		Severity string `json:"severity"`
+		File     string `json:"file"`
+		Path     string `json:"path"`
+		Message  string `json:"message"`
+	}
+	findings := func(doc []byte) ([]json.RawMessage, []finding, error) {
+		var r struct {
+			Errors   []json.RawMessage `json:"errors"`
+			Warnings []json.RawMessage `json:"warnings"`
+		}
+		if err := json.Unmarshal(doc, &r); err != nil {
+			return nil, nil, err
+		}
+		raw := append(r.Errors, r.Warnings...)
+		keys := make([]finding, len(raw))
+		for i, d := range raw {
+			if err := json.Unmarshal(d, &keys[i]); err != nil {
+				return nil, nil, err
+			}
+		}
+		return raw, keys, nil
+	}
+	beforeRaw, beforeKeys, err := findings(lintReport(res.Diagnostics))
+	if err != nil {
+		return out, err
+	}
+	afterRaw, afterKeys, err := findings(after)
+	if err != nil {
+		return out, err
+	}
+	for i, k := range afterKeys {
+		if !slices.Contains(beforeKeys, k) {
+			out.Added = append(out.Added, afterRaw[i])
+		}
+	}
+	for i, k := range beforeKeys {
+		if !slices.Contains(afterKeys, k) {
+			out.Removed = append(out.Removed, beforeRaw[i])
+		}
+	}
+	return out, nil
 }
 
 // errArgs marks an argument that is not the JSON object a function takes.

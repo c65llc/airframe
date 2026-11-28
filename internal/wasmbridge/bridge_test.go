@@ -6,6 +6,7 @@ package wasmbridge
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -293,6 +294,103 @@ func TestValues(t *testing.T) {
 	ok, _, msg = call(t, "values", map[string]any{"files": consumers(t), "file": "/abs.tsx"})
 	assert.False(t, ok)
 	assert.Contains(t, msg, "is absolute")
+}
+
+// TestValuesSetIsTheTokenAsTokenSetTakesIt sets each token's set, its
+// fields as values reports them, back onto it: no token's value changes in
+// any context, and the token reads back with the same set. (A literal may
+// be respelled in its canonical DTCG form, 44 as {"value": 44, "unit":
+// "px"}; the app's form sends only the fields the user changes.)
+func TestValuesSetIsTheTokenAsTokenSetTakesIt(t *testing.T) {
+	type token struct {
+		Name   string                     `json:"name"`
+		File   string                     `json:"file"`
+		Set    map[string]json.RawMessage `json:"set"`
+		Values []json.RawMessage          `json:"values"`
+	}
+	for _, dir := range []string{"testdata/consumers", "testdata/apple", "testdata/minimal"} {
+		files := readFiles(t, dir)
+		var axes struct {
+			Axes []struct {
+				Name   string   `json:"name"`
+				Values []string `json:"values"`
+			} `json:"axes"`
+		}
+		mustCall(t, "values", map[string]any{"files": files}, &axes)
+		contexts := []map[string]string{{}}
+		for _, a := range axes.Axes {
+			for _, v := range a.Values {
+				contexts = append(contexts, map[string]string{a.Name: v})
+			}
+		}
+		read := func(f map[string]string) map[string]token {
+			var v struct {
+				Tokens []token `json:"tokens"`
+			}
+			mustCall(t, "values", map[string]any{"files": f, "contexts": contexts}, &v)
+			out := map[string]token{}
+			for _, tok := range v.Tokens {
+				out[tok.Name] = tok
+			}
+			return out
+		}
+		before := read(files)
+		require.NotEmpty(t, before, dir)
+		for name, tok := range before {
+			assert.Contains(t, files, tok.File, "%s %s: file is the token's base file", dir, name)
+			assert.Contains(t, tok.Set, "$value", name)
+			var r struct {
+				Files   map[string]string `json:"files"`
+				Refused string            `json:"refused"`
+			}
+			mustCall(t, "tokenSet", map[string]any{"files": files, "name": name, "set": tok.Set}, &r)
+			require.Empty(t, r.Refused, "%s %s", dir, name)
+			edited := maps.Clone(files)
+			maps.Copy(edited, r.Files)
+			after := read(edited)
+			for other, a := range after {
+				assert.Equal(t, before[other].Values, a.Values, "%s: setting %s back changes %s", dir, name, other)
+			}
+			assert.Equal(t, tok.Set, after[name].Set, "%s %s reads back with the same set", dir, name)
+		}
+	}
+}
+
+// TestEditDiffsAndLintDelta: an edit's result carries the core's unified
+// diff of each file it writes, and how lint's findings change.
+func TestEditDiffsAndLintDelta(t *testing.T) {
+	files := consumers(t)
+	var r struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+		Diffs     map[string]string `json:"diffs"`
+		LintDelta struct {
+			Added   []map[string]any `json:"added"`
+			Removed []map[string]any `json:"removed"`
+		} `json:"lintDelta"`
+	}
+	mustCall(t, "tokenSet", map[string]any{"files": files, "name": "accent", "set": map[string]any{"$value": "{gray.900}"}}, &r)
+	require.NotEmpty(t, r.Files)
+	for name := range r.Files {
+		assert.Contains(t, r.Diffs[name], "--- a/"+name+"\n+++ b/"+name+"\n", name)
+		assert.Contains(t, r.Diffs[name], `+    "$value": "{gray.900}"`, name)
+	}
+	for name := range r.Generated {
+		assert.Contains(t, r.Diffs, name, "outputs have diffs too")
+	}
+	assert.NotNil(t, r.LintDelta.Added)
+	assert.NotNil(t, r.LintDelta.Removed)
+
+	// Giving button a noun fixes nothing lint reports, but a change to
+	// its file is diffed; a lint error it resolves is in removed.
+	mustCall(t, "componentSet", map[string]any{"files": files, "id": "button", "set": map[string]any{"noun": "Button"}}, &r)
+	assert.NotEmpty(t, r.Diffs["design-system/components/button.yaml"])
+	mustCall(t, "tokenSet", map[string]any{"files": files, "name": "accent", "set": map[string]any{"$value": "{nope.x}"}}, &r)
+	assert.NotEmpty(t, r.LintDelta.Added, "an alias to nothing adds findings")
+
+	// A new file diffs from /dev/null.
+	mustCall(t, "componentSet", map[string]any{"files": files, "id": "chip", "set": map[string]any{"noun": "Chip"}, "create": true}, &r)
+	assert.Contains(t, r.Diffs["design-system/components/chip.yaml"], "--- /dev/null\n")
 }
 
 func TestComponents(t *testing.T) {
