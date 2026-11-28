@@ -54,6 +54,10 @@ From the repository root:
   clippy` here and the desktop host's Vitest in `web/app`.
 - `make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=x.y.z`: one
   bundle for this OS (`pnpm tauri build`), unsigned.
+  `scripts/check-desktop-bundles.sh` checks the page it embeds (`--app`:
+  the app and the core, and no source map, manifest, service worker or e2e
+  hook), the app it wraps (`--exe`: the same, by the paths the binary
+  embeds), and the bundles a release attaches (by name).
 
 Every crate is pinned exactly (`=x.y.z`) and locked in the committed
 `Cargo.lock`, each version published at least three days before it was

@@ -32,11 +32,13 @@ v0.12.0 is the current release: the core, the CSS importer, the Apple, Android a
 
 - **Works in VS Code** (new in v0.12.0). The `airframe-vscode` extension, attached to each release as a `.vsix` with its SHA-256, runs the same WebAssembly core in the editor: hover on any token reference (CSS, Swift, Kotlin, XAML, C# or a wrapper read) shows its value per appearance and density with a swatch, its tier, its owner and ruling; colour references get swatches; completion offers only the tokens the file may read; lint runs as you type, on unsaved edits; a quick fix replaces a literal with the token it equals; and go to definition opens the token's declaration. It works in Restricted Mode, never runs a program or writes a file itself, and sends nothing anywhere. See [VS Code](docs/guides/vscode.md).
 
+- **Runs on the desktop** (next release). A desktop app for macOS (Apple silicon), Windows and Linux, attached to each release as unsigned bundles with their SHA-256, is the web app in a window of its own with native access to the project folder, so Safari and Firefox users edit in place too: it opens a checkout by its path, remembers the recent ones, and lints again as soon as a file the project reaches changes on disk. It compares any two git refs, or a ref and the working tree, reading them with git's read-only plumbing without checking anything out, and its token editor's colour picker (in the web app too) writes OKLCH and warns, per platform, where a colour is out of gamut, with the value each platform writes and the colour difference. Every path is confined to the opened project, nothing is ever deleted, and it makes no network request. See [The desktop app](docs/guides/desktop.md).
+
 **Planned (not in v0.12.0)**
 
-- The desktop surface for asking which token to use and whether a file may read it where you work: the Tauri desktop app.
+- Nothing more for plan 8: every surface it planned is built.
 
-These land in a later plan (8); until then, no part of this README describes them as working.
+Later plans are listed in the design spec; until they land, no part of this README describes them as working.
 
 ## Install
 
@@ -86,7 +88,7 @@ The action downloads that release's binary for the runner, verifies it against t
 The website publishes the docs with each release, built from [docs/](docs/) and this README:
 
 - [Start](https://airframe.c65llc.com/start/): install, the quick start and the GitHub Action.
-- [Guides](https://airframe.c65llc.com/guides/apple/): the platforms ([Apple](https://airframe.c65llc.com/guides/apple/), [Android](https://airframe.c65llc.com/guides/android/), [Windows](https://airframe.c65llc.com/guides/windows/)), [consumers](https://airframe.c65llc.com/guides/consumers/), [components and retired treatments](https://airframe.c65llc.com/guides/components/), [importing CSS](https://airframe.c65llc.com/guides/importing/), [the reference commands](https://airframe.c65llc.com/guides/reference/), [coding agents](https://airframe.c65llc.com/guides/agents/), [the web app](https://airframe.c65llc.com/guides/app/) and [VS Code](https://airframe.c65llc.com/guides/vscode/).
+- [Guides](https://airframe.c65llc.com/guides/apple/): the platforms ([Apple](https://airframe.c65llc.com/guides/apple/), [Android](https://airframe.c65llc.com/guides/android/), [Windows](https://airframe.c65llc.com/guides/windows/)), [consumers](https://airframe.c65llc.com/guides/consumers/), [components and retired treatments](https://airframe.c65llc.com/guides/components/), [importing CSS](https://airframe.c65llc.com/guides/importing/), [the reference commands](https://airframe.c65llc.com/guides/reference/), [coding agents](https://airframe.c65llc.com/guides/agents/), [the web app](https://airframe.c65llc.com/guides/app/), [VS Code](https://airframe.c65llc.com/guides/vscode/) and [the desktop app](https://airframe.c65llc.com/guides/desktop/).
 - [Rules](https://airframe.c65llc.com/rules/): one page per rule, the page every finding links to.
 - [The design spec](https://airframe.c65llc.com/spec/) and [the JSON Schemas](https://airframe.c65llc.com/schemas/).
 - [The web app](https://airframe.c65llc.com/app/), which runs in the browser and works offline.

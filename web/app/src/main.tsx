@@ -29,7 +29,8 @@ addEventListener("focus", () => {
 
 // Under browser automation only (Playwright sets navigator.webdriver), a
 // hook lets the e2e tests open fixtures and read the memory host.
-if (navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
+// The desktop app's build leaves it out (__E2E_HOOK__).
+if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
 
 const root = document.getElementById("app");
 if (root) render(<App />, root);

@@ -107,6 +107,22 @@ density, and its other mode values. A component's
 shared flag and an implementation for each platform. Values are DTCG JSON:
 an alias in quotes, such as `"{gray.50}"`, or a literal object.
 
+### The colour picker
+
+A colour token's value fields (its value, and each density and mode
+value) have **Pick a colour**. The picker starts from the field's OKLCH
+literal or, for an alias, the token's resolved value. Set lightness,
+chroma, hue and alpha, or take a colour from your system's picker (sRGB).
+It shows the colour's OKLCH, whether it fits sRGB and Display P3, and a
+row for each platform format that writes a colour (CSS, Apple colorsets,
+Kotlin, XAML): the gamut option that maps it, the value exactly as
+`airframe build` would write it, and, where the colour lies outside the
+space that format writes, a warning with the colour difference (ΔE, in
+OKLab) between your colour and what is written. **Use this colour** puts
+the colour into the field as a DTCG OKLCH object; Preview and Save as for
+any edit. Every conversion is the core's (its `gamut` function): the
+picker computes no colour itself. The desktop app has the same picker.
+
 The form starts from the record as it is, and an edit changes only the
 fields you change. **Preview** shows what the edit would do, as the CLI's
 `airframe mcp` tools compute it: the unified diff of every file it writes,
@@ -155,7 +171,8 @@ other version:
 
 A browser cannot read git, so comparing with a git ref is the CLI's:
 `airframe diff main`, or `airframe diff main --format json > diff.json` to
-import the result here.
+import the result here. The [desktop app](desktop.md) compares git refs
+itself.
 
 ## Offline and privacy
 
