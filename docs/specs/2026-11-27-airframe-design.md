@@ -299,7 +299,7 @@ All surfaces share the Go core through its wasm build. `cmd/airframe-wasm` expos
 5. **Components and retired treatments** (done, v0.7.0: the inventory, `component-unruled`, `component-incomplete`, `retired-used` and `show <component>`; see `docs/guides/components.md`).
 6. **Reference commands** (done: `find`, `usages` and `diff` in v0.8.0, with `airframe schema find|usages|diff`; `rename`, `retire` and `specimen` in v0.9.0; see `docs/guides/reference.md`).
 7. **Skills and MCP** (done, v0.10.0: the four skills, `skills install|list|hooks|mcp`, the `hook claude-code` command and `airframe mcp` with eight read and two write tools; see `docs/guides/agents.md`).
-8. **PWA** (done in v0.11.0; see `docs/guides/app.md`), and the **website** that hosts it at `/app/` (built in v0.11.1; see `docs/releasing.md`), then **VS Code** (built in v0.12.0; see `docs/guides/vscode.md`), then **Tauri** (done: built for the release after v0.12.0; see `docs/guides/desktop.md`).
+8. **PWA** (done in v0.11.0; see `docs/guides/app.md`), and the **website** that hosts it at `/app/` (built in v0.11.1; see `docs/releasing.md`), then **VS Code** (built in v0.12.0; see `docs/guides/vscode.md`), then **Tauri** (done in v0.13.0; see `docs/guides/desktop.md`).
 
 All of it is in scope for 1.0.
 
