@@ -28,12 +28,11 @@ v0.11.0 is the current release: the core, the CSS importer, the Apple, Android a
 - **Renames, retires and draws tokens** (since v0.9.0). `airframe rename <old> <new>` is a codemod: it renames a token in its token files, `airframe.yaml`, components and invariants and in every platform's consumer code, suffixed and slot names included, then rebuilds; a rename that would not load or build, or would leave a reference reading the old name, is refused, and `--dry-run` prints the plan. Renames ship with a codemod, never with compatibility aliases. What it cannot rewrite safely (a wrapper pattern, an invariant glob) is left as a manual item, which refuses the rename unless `--allow-manual`. `airframe retire <token>` marks a token retired and lists the reads and aliases lint will then report; with `--treatment` it records a retired treatment and its spellings in `retired.yaml`. `airframe specimen` writes colour, type and spacing sheets as SVG, one set per fan-out value. Each works out its edits before it writes any; `rename` then rebuilds the outputs from what it wrote. See [The reference commands](docs/guides/reference.md).
 - **Works with coding agents** (since v0.10.0). `airframe skills install` installs four agent skills (`airframe`, `airframe-add-token`, `airframe-component` and `airframe-adopt`) for Claude Code, Cursor, Copilot, Codex, Gemini and Aider, detecting which the project uses; a file you have edited is kept and the new version staged under `.airframe/pending/`. `airframe skills hooks` prints the configuration that checks every agent edit with `fmt` and `lint`, and `airframe skills mcp` the client configuration for `airframe mcp`, an MCP server whose tools find, show and check tokens, lint, diff and draw the project, and edit tokens and components with a preview, record versions that refuse a conflicting edit, and the outputs rebuilt; `--read-only` offers only the reads. See [Working with coding agents](docs/guides/agents.md).
 
-- **Runs in the browser** (new in v0.11.0). A local-first web app opens a project folder and shows exactly what the CLI computes, running Airframe's own core compiled to WebAssembly: the tokens by tier with every appearance and density side by side, the contrast pairs, the component inventory, each token's usages, a diff against another checkout, and the specimen sheets. It edits tokens and components with a preview of every file the edit writes, in place in Chromium browsers and as a download in Firefox and Safari, and never writes over a file that changed on disk. It works offline and sends nothing anywhere. It is not hosted yet: run it from this repository. See [The web app](docs/guides/app.md).
+- **Runs in the browser** (new in v0.11.0). A local-first web app opens a project folder and shows exactly what the CLI computes, running Airframe's own core compiled to WebAssembly: the tokens by tier with every appearance and density side by side, the contrast pairs, the component inventory, each token's usages, a diff against another checkout, and the specimen sheets. It edits tokens and components with a preview of every file the edit writes, in place in Chromium browsers and as a download in Firefox and Safari, and never writes over a file that changed on disk. It works offline and sends nothing anywhere. The website publishes it at `https://airframe.c65llc.com/app/` with each release after v0.11.0; you can also run it from this repository. See [The web app](docs/guides/app.md).
 
 **Planned (not in v0.11.0)**
 
 - The surfaces for asking which token to use and whether a file may read it where you work: the VS Code extension and the Tauri desktop app.
-- The website at airframe.c65llc.com: the docs, the rule pages every lint finding links to, and the web app hosted at `/app/`.
 
 These land in a later plan (8); until then, no part of this README describes them as working.
 
@@ -79,6 +78,16 @@ A mode key never names a base value (`mode-base-value`), and lint checks the bas
 ```
 
 The action downloads that release's binary for the runner, verifies it against the release checksums and runs it.
+
+## Docs
+
+The website publishes the docs with each release, built from [docs/](docs/) and this README:
+
+- [Start](https://airframe.c65llc.com/start/): install, the quick start and the GitHub Action.
+- [Guides](https://airframe.c65llc.com/guides/apple/): the platforms ([Apple](https://airframe.c65llc.com/guides/apple/), [Android](https://airframe.c65llc.com/guides/android/), [Windows](https://airframe.c65llc.com/guides/windows/)), [consumers](https://airframe.c65llc.com/guides/consumers/), [components and retired treatments](https://airframe.c65llc.com/guides/components/), [importing CSS](https://airframe.c65llc.com/guides/importing/), [the reference commands](https://airframe.c65llc.com/guides/reference/), [coding agents](https://airframe.c65llc.com/guides/agents/) and [the web app](https://airframe.c65llc.com/guides/app/).
+- [Rules](https://airframe.c65llc.com/rules/): one page per rule, the page every finding links to.
+- [The design spec](https://airframe.c65llc.com/spec/) and [the JSON Schemas](https://airframe.c65llc.com/schemas/).
+- [The web app](https://airframe.c65llc.com/app/), which runs in the browser and works offline.
 
 ## License
 
