@@ -1,0 +1,25 @@
+---
+title: Airframe — Design tokens with structure
+description: Airframe is a Go CLI for defining, checking, and building design tokens from a typed source.
+hero:
+  heading: Design tokens
+  continuation: with
+  emphasis: structure.
+  diagramAlt: Airframe’s three token tiers. Component tokens reference semantic tokens, which reference primitives.
+features:
+  heading: A single source for
+  continuation: your design tokens.
+  source:
+    title: Define the source
+    summary: Write typed tokens in DTCG JSON. Organize them into primitive, semantic, and component tiers, with explicit axes for modes like appearance and density.
+  checks:
+    title: Catch drift in CI
+    summary: Check tier boundaries, alias types, contrast floors, and stale generated files. Use a machine-readable verdict to gate changes in CI. Every rule has a page, like
+  platforms:
+    title: Build for every platform
+    summary: Generate CSS custom properties scoped to each mode and a JSON contract with resolved values, and Swift, Kotlin and XAML for native apps, all from the same source.
+workflow:
+  heading: From source
+  continuation: to build.
+  summary: Initialize a starter project, check the token source, and generate CSS, JSON, Swift, Kotlin and XAML. Install with Go or download a release.
+---

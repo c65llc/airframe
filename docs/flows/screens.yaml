@@ -1,0 +1,37 @@
+screens:
+  site.app:
+    title: Airframe web app
+    area: site
+    purpose: Open a project or try the example to explore and edit its design tokens.
+    presentation: route
+    files:
+      web: [web/app/src/App.tsx, web/app/src/views/Open.tsx]
+    layout:
+      - {region: projects, kind: header, label: Open an Airframe project}
+      - {region: open-folder, kind: primary-action, label: Open folder…}
+      - {region: example, kind: action, label: Explore the example}
+  site.home:
+    title: Airframe homepage
+    area: site
+    purpose: Explain design tokens and direct visitors to the docs and web app.
+    presentation: root
+    files:
+      web: [website/src/pages/index.astro]
+    layout:
+      - region: navigation
+        kind: nav
+        items:
+          - {label: Docs, to: site.start}
+          - {label: Web app, to: site.app}
+      - {region: intro, kind: header, label: Design tokens with structure}
+      - {region: get-started, kind: primary-action, label: Get started, to: site.start}
+  site.start:
+    title: Start
+    area: site
+    purpose: Show how to install Airframe, start a project, and use the GitHub Action.
+    presentation: route
+    files:
+      web: [README.md]
+    layout:
+      - {region: install, kind: text, label: Install}
+      - {region: quick-start, kind: text, label: Quick start}

@@ -44,6 +44,24 @@ test("on a phone every link of the main navigation is visible and inside the pag
   }
 });
 
+test("the landing page links to the start guide and the web app", async ({ page }) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/start/");
+  await expect(nav.getByRole("link", { name: "Web app" })).toHaveAttribute("href", "/app/");
+  const startLinks = page.getByRole("link", { name: "Get started", exact: true });
+  await expect(startLinks).toHaveCount(2);
+  for (const link of await startLinks.all()) await expect(link).toHaveAttribute("href", "/start/");
+});
+
+test("Get started links use the button minimum heights", async ({ page }) => {
+  await page.goto("/");
+  const header = page.getByRole("banner").getByRole("link", { name: "Get started" });
+  const hero = page.getByRole("main").getByRole("link", { name: "Get started" });
+  await expect(header).toHaveCSS("min-height", "44px");
+  await expect(hero).toHaveCSS("min-height", "52px");
+});
+
 test("keyboard focus is visible on the landing page's links and buttons", async ({ page }) => {
   await page.goto("/");
   // The first Tab reaches the skip link, the next ones the header.

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 C65 LLC
 #
-# CI. test: vet, gofmt and the Go tests on Linux, macOS and Windows. web:
+# CI. test: vet, gofmt and the Go tests on Linux, macOS and Windows. design:
+# Airframe, Gantry and Starboard lint this repository's design records. web:
 # the web workspace (`make web-test web-e2e` locally). vscode: the VS Code
 # extension's integration suites and its .vsix (`make vscode-test
 # vscode-package` locally). desktop: the desktop app's Rust tests, clippy
@@ -43,6 +44,24 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: test
         run: go test ./...
+
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check tokens, rulings and flows
+        env:
+          GOBIN: ${{ runner.temp }}/design-tools
+        run: |
+          go install github.com/c65llc/gantry/cmd/gantry@v0.9.2
+          go install github.com/c65llc/starboard/cmd/starboard@v0.3.2
+          PATH="$GOBIN:$PATH" make design-check
 
   # The web workspace (ported from Starboard's web job): the wasm build's
   # vet, the CLI and airframe.wasm, then web/'s lint, build, unit tests
@@ -347,14 +366,14 @@ jobs:
   # ruleset one stable check name across matrix changes and path routing.
   ci-gate:
     name: CI Gate
-    needs: [test, web, vscode, desktop, desktop-bundle, changes, site]
+    needs: [test, design, web, vscode, desktop, desktop-bundle, changes, site]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail unless every job succeeded
         env:
-          LANE_RESULTS: ${{ needs.test.result }} ${{ needs.web.result }} ${{ needs.vscode.result }} ${{ needs.desktop.result }} ${{ needs.changes.result }}
+          LANE_RESULTS: ${{ needs.test.result }} ${{ needs.design.result }} ${{ needs.web.result }} ${{ needs.vscode.result }} ${{ needs.desktop.result }} ${{ needs.changes.result }}
           BUNDLE_RESULT: ${{ needs.desktop-bundle.result }}
           BUNDLES_WANTED: ${{ needs.changes.outputs.desktop }}
           SITE_RESULT: ${{ needs.site.result }}

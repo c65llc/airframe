@@ -6,12 +6,27 @@
 // release it came in and, once retired, the release that retired it.
 
 import { defineCollection, z } from "astro:content";
+import { glob } from "astro/loaders";
 import { docsLoader } from "@astrojs/starlight/loaders";
 import { docsSchema } from "@astrojs/starlight/schema";
+
+import { landingLocation, landingSchema } from "../sagegrouse.config";
 
 const release = z.string().regex(/^v\d+\.\d+\.\d+$/);
 
 export const collections = {
+  site: defineCollection({
+    loader: glob({ base: landingLocation, pattern: "*/index.md" }),
+    // Astro generates schemas with Zod 4. Sagegrouse 0.1 uses Zod 3.
+    schema: z.unknown().transform((value, context) => {
+      const result = landingSchema.safeParse(value);
+      if (result.success) return result.data;
+      for (const { message, path } of result.error.issues) {
+        context.addIssue({ code: "custom", message, path });
+      }
+      return z.NEVER;
+    }),
+  }),
   docs: defineCollection({
     loader: docsLoader(),
     schema: docsSchema({

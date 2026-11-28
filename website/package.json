@@ -8,9 +8,9 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "predev": "bash scripts/sync-content.sh",
+    "predev": "bash scripts/sync-content.sh && sagegrouse check",
     "dev": "astro dev",
-    "prebuild": "bash scripts/sync-content.sh",
+    "prebuild": "bash scripts/sync-content.sh && sagegrouse check",
     "build": "astro build",
     "postbuild": "node scripts/csp-postbuild.mjs",
     "preview": "node e2e/server.mjs",
@@ -25,12 +25,14 @@
     "@astrojs/starlight": "0.43.1",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/jetbrains-mono": "5.3.0",
+    "@sagegrouse/core": "0.1.0",
     "astro": "7.4.13",
     "sharp": "0.35.5",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.1",
+    "@sagegrouse/cli": "0.1.0"
   }
 }
