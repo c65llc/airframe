@@ -141,11 +141,14 @@ func load(fsys fs.FS) (*project.Project, []diag.Diagnostic, error) {
 	if p == nil {
 		switch {
 		case slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Rule == "config-missing" }):
-			return nil, nil, failf("no airframe.yaml in the project directory; run `airframe init` there, then restart the server")
+			return nil, nil, voiced("no airframe.yaml in the project directory; run `airframe init` there",
+				"no airframe.yaml in the project directory; run `airframe init` there, then restart the server")
 		case slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Rule == "no-tokens" }):
-			return nil, nil, failf("the project has no token files yet; airframe_lint reports where they go")
+			return nil, nil, voiced("the project has no token files yet; run lint to see where they go",
+				"the project has no token files yet; airframe_lint reports where they go")
 		}
-		return nil, nil, failf("airframe.yaml does not load; airframe_lint reports why: fix it, then retry")
+		return nil, nil, voiced("the project does not load; run lint for details",
+			"airframe.yaml does not load; airframe_lint reports why: fix it, then retry")
 	}
 	return p, ds, nil
 }

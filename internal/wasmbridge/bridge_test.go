@@ -347,12 +347,33 @@ func TestNoConfigIsAnError(t *testing.T) {
 	}
 }
 
+// A project that does not load gets the core's neutral message, which
+// names no MCP tool, from every function that needs one.
 func TestConfigThatDoesNotLoadIsAnError(t *testing.T) {
-	for _, fn := range []string{"format", "matrix", "components"} {
-		ok, _, msg := call(t, fn, map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}})
+	bad := map[string]string{"airframe.yaml": "version: 2\n"}
+	for fn, args := range map[string]map[string]any{
+		"format":       {},
+		"matrix":       {},
+		"components":   {},
+		"show":         {"name": "surface"},
+		"find":         {"query": "surface"},
+		"usages":       {"token": "surface"},
+		"canRead":      {"file": "web/src/page.tsx", "token": "surface"},
+		"specimen":     {"sheet": "colors"},
+		"tokenSet":     {"name": "surface", "set": map[string]any{"$description": "x"}},
+		"componentSet": {"id": "button", "set": map[string]any{"noun": "B"}},
+	} {
+		args["files"] = bad
+		ok, _, msg := call(t, fn, args)
 		assert.False(t, ok, fn)
-		assert.Equal(t, fn+": airframe.yaml does not load; lint reports why", msg)
+		assert.Equal(t, fn+": the project does not load; run lint for details", msg)
+		assert.NotContains(t, msg, "airframe_")
 	}
+
+	// Other refusals speak neutrally too.
+	ok, _, msg := call(t, "show", map[string]any{"files": consumers(t), "name": "nope"})
+	assert.False(t, ok)
+	assert.Equal(t, `show: unknown token or component "nope"; find finds tokens`, msg)
 }
 
 func TestBuildWarnsOfAStaleColorset(t *testing.T) {

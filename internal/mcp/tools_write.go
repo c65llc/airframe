@@ -209,7 +209,8 @@ func (e *tokenEdit) doc(file string) (*ojson.Node, error) {
 	if src, ok := e.p.Sources[file]; ok {
 		var err error
 		if d, err = ojson.Parse(bytes.TrimPrefix(src, bom)); err != nil || d.Kind != ojson.Object {
-			return nil, failf("a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
+			return nil, voiced("a token file the edit needs does not parse; run lint for details",
+				"a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	e.docs[file] = d
@@ -565,7 +566,7 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	e, err := prepareTokenSet(s.fsys, a.TokenSetArgs, a.BaseVersion)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return s.commit(e.p, e.changed, a.Preview, a.Format, e.check, e.versionOf)
 }
@@ -637,14 +638,16 @@ func prepareTokenSet(fsys fs.FS, a TokenSetArgs, baseVersion string) (prepared, 
 		node = newObject()
 		setField(parent, e.path[len(e.path)-1], node)
 	case t == nil:
-		return prepared{}, failf("unknown token %q; airframe_find finds tokens, and create: true adds one", a.Name)
+		return prepared{}, voiced(fmt.Sprintf("unknown token %q; find finds tokens, and create: true adds one", a.Name),
+			fmt.Sprintf("unknown token %q; airframe_find finds tokens, and create: true adds one", a.Name))
 	default:
 		e.name, e.path, e.file = t.Name, t.Path, t.File
 		if node, err = e.node(t.File, false); err != nil {
 			return prepared{}, err
 		}
 		if node == nil {
-			return prepared{}, failf("a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
+			return prepared{}, voiced("a token file the edit needs does not parse; run lint for details",
+				"a token file the edit needs does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	for _, k := range keys {
@@ -820,7 +823,7 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	e, err := prepareComponentSet(s.fsys, a.ComponentSetArgs, a.BaseVersion)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return s.commit(e.p, e.changed, a.Preview, a.Format, e.check, e.versionOf)
 }
@@ -872,7 +875,8 @@ func prepareComponentSet(fsys fs.FS, a ComponentSetArgs, baseVersion string) (pr
 		return prepared{}, failf("unknown component %q; pass create: true to add one", a.ID)
 	default:
 		if yaml.Unmarshal(p.Sources[file], &doc) != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-			return prepared{}, failf("the component file does not parse; airframe_lint reports why: fix it, then retry")
+			return prepared{}, voiced("the component file does not parse; run lint for details",
+				"the component file does not parse; airframe_lint reports why: fix it, then retry")
 		}
 	}
 	m := doc.Content[0]

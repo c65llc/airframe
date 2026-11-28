@@ -6,6 +6,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -107,7 +108,7 @@ var readTools = []tool{
 func lookup(p *project.Project, name string) (*tokens.Token, error) {
 	t := report.LookupToken(p.Tokens, name)
 	if t == nil {
-		return nil, failf("unknown token %q; airframe_find finds tokens", name)
+		return nil, voiced(fmt.Sprintf("unknown token %q; find finds tokens", name), fmt.Sprintf("unknown token %q; airframe_find finds tokens", name))
 	}
 	return t, nil
 }
@@ -161,7 +162,7 @@ func findTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	hits, err := Find(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	// The fenced text is find --json's array; structuredContent, which MCP
 	// makes an object, holds it as hits.
@@ -238,7 +239,8 @@ func Show(fsys fs.FS, a ShowArgs) (Shown, error) {
 	case a.Component:
 		return Shown{}, failf("unknown component %q; components are the files in <content>/components", a.Name)
 	}
-	return Shown{}, failf("unknown token or component %q; airframe_find finds tokens", a.Name)
+	return Shown{}, voiced(fmt.Sprintf("unknown token or component %q; find finds tokens", a.Name),
+		fmt.Sprintf("unknown token or component %q; airframe_find finds tokens", a.Name))
 }
 
 func showTool(s *server, raw json.RawMessage) (toolResult, error) {
@@ -248,7 +250,7 @@ func showTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	shown, err := Show(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return fencedJSON(encodeJSON(shown)), nil
 }
@@ -285,7 +287,7 @@ func usagesTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	u, err := Usages(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return fencedJSON(encodeJSON(u)), nil
 }
@@ -330,7 +332,7 @@ func canReadTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	r, err := CanRead(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return fencedJSON(encodeJSON(r)), nil
 }
@@ -397,7 +399,8 @@ func Specimen(fsys fs.FS, a SpecimenArgs) (string, error) {
 	}
 	// As the CLI: drawing a partly read project would leave tokens out.
 	if hasErrors(ds) {
-		return "", failf("the project has load errors, so no sheet was drawn; airframe_lint reports them: fix them, then retry")
+		return "", voiced("the project has load errors, so no sheet was drawn; run lint for details",
+			"the project has load errors, so no sheet was drawn; airframe_lint reports them: fix them, then retry")
 	}
 	drawn, err := specimen.Render(p)
 	if err != nil {
@@ -427,7 +430,7 @@ func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	svg, err := Specimen(s.fsys, a)
 	if err != nil {
-		return toolResult{}, err
+		return toolResult{}, forMCP(err)
 	}
 	return fencedSVG(svg), nil
 }

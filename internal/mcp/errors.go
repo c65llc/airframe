@@ -29,6 +29,27 @@ func (e toolError) Error() string { return string(e) }
 // failf is a toolError.
 func failf(format string, args ...any) error { return toolError(fmt.Sprintf(format, args...)) }
 
+// twoVoiced is an error of the functions this package exports for other
+// callers (Find, Show, PlanTokenSet, …): Error is neutral, naming no MCP
+// tool, and inMCP is what the MCP tools say instead, pointing at their own
+// tools. forMCP picks the MCP voice.
+type twoVoiced struct{ neutral, inMCP string }
+
+func (e twoVoiced) Error() string { return e.neutral }
+
+// voiced is a twoVoiced error: the neutral message, then the MCP one.
+func voiced(neutral, inMCP string) error { return twoVoiced{neutral, inMCP} }
+
+// forMCP is err as an MCP tool returns it: a twoVoiced error in its MCP
+// voice, any other unchanged.
+func forMCP(err error) error {
+	var v twoVoiced
+	if errors.As(err, &v) {
+		return toolError(v.inMCP)
+	}
+	return err
+}
+
 // public is the text of err that may go to the model.
 func public(err error) string {
 	var (

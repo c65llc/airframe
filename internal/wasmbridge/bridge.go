@@ -83,7 +83,7 @@ func (f Files) load() (*project.Project, []diag.Diagnostic, error) {
 		return nil, nil, err
 	}
 	if p == nil {
-		return nil, nil, fmt.Errorf("%s does not load; lint reports why", config.File)
+		return nil, nil, errors.New("the project does not load; run lint for details")
 	}
 	return p, ds, nil
 }
