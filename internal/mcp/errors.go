@@ -8,9 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/c65llc/airframe/internal/gitfs"
-	"github.com/c65llc/airframe/internal/report"
 )
 
 // Error results are not fenced, so their text must never carry project
@@ -50,28 +47,17 @@ func forMCP(err error) error {
 	return err
 }
 
-// public is the text of err that may go to the model.
-func public(err error) string {
-	var (
-		te          toolError
-		refErr      *gitfs.RefError
-		notLoaded   *report.NotLoadedError
-		notWorkTree *report.NotWorkTreeError
-		bothMissing *report.BothMissingError
-	)
-	switch {
-	case errors.As(err, &te):
+// public is the text of err that may go to the model; git, when not nil,
+// gives the text of airframe_diff's own errors.
+func public(err error, git Git) string {
+	var te toolError
+	if errors.As(err, &te) {
 		return te.Error()
-	case errors.As(err, &refErr):
-		return refErr.Error() // it quotes the caller's ref, and says what is wrong with it
-	case errors.As(err, &notLoaded):
-		return notLoaded.Error() + "; airframe_lint reports why"
-	case errors.As(err, &notWorkTree):
-		return "the project is not inside a git work tree; airframe_diff compares git refs"
-	case errors.As(err, &bothMissing):
-		return "neither ref has airframe.yaml at the project's directory; check the refs, or the server's project root"
-	case errors.Is(err, gitfs.ErrNoGit):
-		return "git is not installed (no git on PATH); airframe_diff needs it"
+	}
+	if git != nil {
+		if text, ok := git.Public(err); ok {
+			return text
+		}
 	}
 	return "the server could not read or write the project's files; check that the project directory is readable and writable, then retry"
 }

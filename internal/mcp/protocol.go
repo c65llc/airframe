@@ -28,6 +28,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/c65llc/airframe/internal/report"
 )
 
 // versions are the protocol versions the server speaks, newest first.
@@ -52,10 +54,24 @@ const (
 )
 
 // Options configure a server. ReadOnly leaves the write tools out.
-// Version is the server version initialize reports.
+// Version is the server version initialize reports. Git is airframe_diff's
+// access to git; left nil, airframe_diff refuses.
 type Options struct {
 	ReadOnly bool
 	Version  string
+	Git      Git
+}
+
+// Git is what airframe_diff needs from git: internal/mcp/mcpgit's Git. It
+// is passed in, not imported, so that this package, which the WebAssembly
+// bridge links, never links git or os/exec.
+type Git interface {
+	// Diff compares the project's tokens in work, at dir, between refs, as
+	// airframe diff does.
+	Diff(dir string, work fs.FS, refs []string) (report.Compared, error)
+	// Public is the text of an error of Diff that may go to the model, and
+	// whether err is one of those.
+	Public(err error) (string, bool)
 }
 
 // instructions is what initialize tells the client about the server.
@@ -295,7 +311,7 @@ func (s *server) callTool(params json.RawMessage) (any, *rpcError) {
 	start := s.now()
 	out, err := t.run(s, p.Arguments)
 	if err != nil {
-		out = toolResult{Content: []content{{Type: "text", Text: public(err)}}, IsError: true, audit: out.audit}
+		out = toolResult{Content: []content{{Type: "text", Text: public(err, s.opts.Git)}}, IsError: true, audit: out.audit}
 	}
 	if s.version < structuredSince {
 		out.Structured = nil

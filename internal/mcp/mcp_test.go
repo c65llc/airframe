@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/mcp/mcpgit"
 	"github.com/c65llc/airframe/internal/project"
 )
 
@@ -126,7 +127,7 @@ func unfence(t *testing.T, r result, kind string) string {
 // the same document compacted.)
 func ok(t *testing.T, root *os.Root, name string, args, v any) string {
 	t.Helper()
-	r := callTool(t, root, Options{}, name, args)
+	r := callTool(t, root, Options{Git: mcpgit.Git{}}, name, args)
 	require.False(t, r.IsError, r.Content[0].Text)
 	payload := unfence(t, r, "json")
 	if strings.HasPrefix(payload, "[") {
@@ -143,7 +144,7 @@ func ok(t *testing.T, root *os.Root, name string, args, v any) string {
 // fails calls a tool that must fail and returns its message.
 func fails(t *testing.T, root *os.Root, name string, args any) string {
 	t.Helper()
-	r := callTool(t, root, Options{}, name, args)
+	r := callTool(t, root, Options{Git: mcpgit.Git{}}, name, args)
 	require.True(t, r.IsError, r.Content[0].Text)
 	assert.Empty(t, r.Structured)
 	require.Len(t, r.Content, 1, "an error is one unfenced text item")
@@ -449,8 +450,8 @@ func TestErrorsNeverQuoteTheProject(t *testing.T) {
 		msg := fails(t, root, name, args)
 		assert.Equal(t, "airframe.yaml does not load; airframe_lint reports why: fix it, then retry", msg, name)
 	}
-	assert.Contains(t, public(errors.New("open SYSTEM: denied")), "could not read or write the project")
-	assert.NotContains(t, public(errors.New("open SYSTEM: denied")), "SYSTEM")
+	assert.Contains(t, public(errors.New("open SYSTEM: denied"), mcpgit.Git{}), "could not read or write the project")
+	assert.NotContains(t, public(errors.New("open SYSTEM: denied"), mcpgit.Git{}), "SYSTEM")
 }
 
 // A project whose airframe.yaml does not parse: every tool that needs the
