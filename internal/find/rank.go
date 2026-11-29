@@ -120,12 +120,51 @@ func best(w string, words []string, whole, start int) int {
 	return 0
 }
 
-// wordScore is w's score: its direct score, or a synonym's, one lower,
-// whichever is more.
+// minStem is the shortest stem stems offers: a shorter one would start too
+// many words to mean anything.
+const minStem = 3
+
+// stems are the singulars a plural w may stand for, most likely first: y
+// for ies, then w without its s, then without its es. Rather than guess
+// which ending is the plural one, it offers each, and the caller keeps the
+// best match, so "sizes" finds "size" and "boxes" finds "box" without a
+// dictionary. Words ending in ss, us or is (glass, radius, axis) are not
+// plurals and are left alone.
+func stems(w string) []string {
+	if !strings.HasSuffix(w, "s") {
+		return nil
+	}
+	for _, end := range []string{"ss", "us", "is"} {
+		if strings.HasSuffix(w, end) {
+			return nil
+		}
+	}
+	var out []string
+	add := func(s string) {
+		if len(s) >= minStem {
+			out = append(out, s)
+		}
+	}
+	if strings.HasSuffix(w, "ies") && len(w) > 4 {
+		add(strings.TrimSuffix(w, "ies") + "y")
+	}
+	add(strings.TrimSuffix(w, "s"))
+	if strings.HasSuffix(w, "es") {
+		add(strings.TrimSuffix(w, "es"))
+	}
+	return out
+}
+
+// wordScore is w's score: the most it earns directly or through one of its
+// stems, or through a synonym of either, one lower. A stem is the same word
+// as w, so it scores in full.
 func (x text) wordScore(w string) int {
-	s := x.score(w, 0)
-	for _, syn := range synonyms[w] {
-		s = max(s, x.score(syn, 1))
+	s := 0
+	for _, v := range append([]string{w}, stems(w)...) {
+		s = max(s, x.score(v, 0))
+		for _, syn := range synonyms[v] {
+			s = max(s, x.score(syn, 1))
+		}
 	}
 	return s
 }

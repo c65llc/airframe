@@ -45,8 +45,8 @@ func TestMarkdownEscapesLinks(t *testing.T) {
 	assert.NotContains(t, md, "[the docs]")
 }
 
-// Past 50 changed tokens the per-token tables fold into one <details>; the
-// added and removed lists stay as they are.
+// Past 50 changed tokens the per-token tables fold into one <details>; a
+// short added list stays open.
 func TestMarkdownFoldsManyChanges(t *testing.T) {
 	changed := func(n int) Diff {
 		d := Diff{Added: []Token{{Name: "new", Type: "dimension", Value: Value{Value: "1px"}}}}
@@ -64,4 +64,29 @@ func TestMarkdownFoldsManyChanges(t *testing.T) {
 	assert.Contains(t, md, "### Changed (51)\n\n<details><summary>51 changed tokens</summary>\n\n#### `t000`\n")
 	assert.True(t, strings.HasSuffix(md, "| base | `1px` | `2px` |\n\n</details>\n"), md[len(md)-80:])
 	assert.Less(t, strings.Index(md, "### Added (1)"), strings.Index(md, "<details>"))
+}
+
+// Past 50 added or removed tokens, that group's table folds into its own
+// <details>, so an adoption pull request (every token added) stays well
+// under the job summary's size limit. A group of 50 stays open.
+func TestMarkdownFoldsManyAddedAndRemoved(t *testing.T) {
+	toks := func(prefix string, n int) []Token {
+		var out []Token
+		for i := range n {
+			out = append(out, Token{Name: fmt.Sprintf("%s%03d", prefix, i), Type: "dimension", Tier: "semantic", Value: Value{Value: "1px"}})
+		}
+		return out
+	}
+	md := markdown(t, Diff{Added: toks("a", 50), Removed: toks("r", 50)})
+	assert.NotContains(t, md, "<details>")
+
+	md = markdown(t, Diff{Added: toks("a", 51), Removed: toks("r", 3)})
+	assert.Contains(t, md, "### Added (51)\n\n<details><summary>51 added tokens</summary>\n\n| token | type | tier | value |\n")
+	assert.Contains(t, md, "| `a050` | dimension | semantic | `1px` |\n\n</details>\n\n### Removed (3)\n\n| token |")
+	assert.Equal(t, 1, strings.Count(md, "<details>"), "the short removed list stays open")
+
+	md = markdown(t, Diff{Added: toks("a", 2), Removed: toks("r", 51)})
+	assert.Contains(t, md, "### Removed (51)\n\n<details><summary>51 removed tokens</summary>\n\n| token |")
+	assert.True(t, strings.HasSuffix(md, "| `r050` | dimension | semantic | `1px` |\n\n</details>\n"), md[len(md)-80:])
+	assert.Equal(t, 1, strings.Count(md, "<details>"), "the short added list stays open")
 }

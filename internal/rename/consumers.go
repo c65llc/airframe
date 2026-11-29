@@ -71,8 +71,13 @@ func Codemod(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 		}
 	}
 	// Plan reports every pattern that can make old; keep those some read
-	// resolves through.
-	pl.Manual = slices.DeleteFunc(pl.Manual, func(m Manual) bool { return m.pattern != nil && !c.patternReads[*m.pattern] })
+	// resolves through. It reports every pattern that can make new too;
+	// drop those, since validate refuses any read the rename would make
+	// resolve to new, and that read is the only thing such an item asks
+	// the user to check.
+	pl.Manual = slices.DeleteFunc(pl.Manual, func(m Manual) bool {
+		return m.makesNew || (m.pattern != nil && !c.patternReads[*m.pattern])
+	})
 	pl.Consumers, pl.ConsumerSources = map[string][]byte{}, map[string][]byte{}
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
 		src, err := fs.ReadFile(p.FS, f)

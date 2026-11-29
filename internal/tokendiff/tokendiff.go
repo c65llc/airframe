@@ -182,6 +182,15 @@ func changes(as *tokens.Set, ta *tokens.Token, bs *tokens.Set, tb *tokens.Token)
 	return out
 }
 
+// renameKey is what a removed and an added token must share to be a
+// rename pair: type, tier, component and base value. Each is necessary, so
+// renames compares only tokens of one key, and sameEverywhere, which
+// resolves every mode context, runs on a few pairs instead of all of them.
+type renameKey struct {
+	typ, tier, component string
+	value                Value
+}
+
 // renames pairs removed tokens with added ones. A pair needs the same
 // type, tier and component, and the same value in every context. Among
 // the candidates, pairs sharing more name segments go first, then by From
@@ -191,12 +200,24 @@ func renames(as, bs *tokens.Set, removed, added []Token) []Rename {
 		from, to string
 		shared   int
 	}
+	// A token with no base value pairs with nothing, as sameEverywhere
+	// refuses an error in any context, so it is not bucketed.
+	key := func(t Token) renameKey { return renameKey{t.Type, t.Tier, t.Component, t.Value} }
+	buckets := map[renameKey][]Token{}
+	for _, n := range added {
+		if n.Value.Error == "" {
+			buckets[key(n)] = append(buckets[key(n)], n)
+		}
+	}
 	var cands []candidate
 	for _, r := range removed {
+		if r.Value.Error != "" {
+			continue
+		}
 		ta := as.Tokens[r.Name]
-		for _, n := range added {
+		for _, n := range buckets[key(r)] {
 			tb := bs.Tokens[n.Name]
-			if ta.Type != tb.Type || ta.Tier != tb.Tier || ta.Component != tb.Component || !sameEverywhere(as, ta, bs, tb) {
+			if !sameEverywhere(as, ta, bs, tb) {
 				continue
 			}
 			cands = append(cands, candidate{r.Name, n.Name, sharedSegments(ta, tb)})

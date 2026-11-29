@@ -81,7 +81,7 @@ A mode key never names a base value (`mode-base-value`), and lint checks the bas
     args: lint --format gate
 ```
 
-The action downloads that release's binary for the runner, verifies it against the release checksums and runs it.
+The action downloads that release's binary for the runner, verifies it against the release checksums and runs it. Its other inputs are `working-directory` and `diff-base`: set `diff-base: origin/${{ github.base_ref }}` and, on pull requests, it also writes `airframe diff --format md` to the job summary, so reviewers see what the pull request does to the tokens (see [the reference commands](docs/guides/reference.md#in-ci-a-job-summary-on-every-pull-request)).
 
 ## Docs
 
