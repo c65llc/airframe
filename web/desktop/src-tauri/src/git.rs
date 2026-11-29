@@ -127,7 +127,8 @@ pub struct Refs {
 }
 
 /// One file of a commit's tree, under the project: its project-relative
-/// path and size in bytes.
+/// path and size in bytes (0 for a blob a partial clone does not have,
+/// which git_read then refuses with PartialCloneError).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TreeFile {
     pub path: String,
@@ -341,8 +342,11 @@ impl Repo {
 
     /// tree lists commit's files under the project, paths relative to the
     /// root, regular files only (a link or submodule is left out), each a
-    /// clean project-relative path.
-    pub fn tree(&self, commit: &str) -> Result<BTreeMap<String, (String, u64)>, Refusal> {
+    /// clean project-relative path, with its blob and size. The size is None
+    /// for a blob this clone does not have (a partial clone's, which
+    /// `ls-tree -l` reports as BAD with lazy fetching off): Airframe never
+    /// fetches, so such a file is listed and refused only if it is read.
+    pub fn tree(&self, commit: &str) -> Result<BTreeMap<String, (String, Option<u64>)>, Refusal> {
         if !is_sha(commit) {
             return Err(bad_ref(commit, "is not a commit SHA"));
         }
@@ -380,9 +384,13 @@ impl Repo {
             if check_rel(rel).is_err() {
                 continue;
             }
-            let size: u64 = size
-                .parse()
-                .map_err(|_| Refusal::new("GitError", format!("a bad size in {rec:?}")))?;
+            let size = match size {
+                "BAD" => None,
+                n => Some(
+                    n.parse::<u64>()
+                        .map_err(|_| Refusal::new("GitError", format!("a bad size in {rec:?}")))?,
+                ),
+            };
             files.insert(rel.to_string(), (oid.to_string(), size));
         }
         Ok(files)
@@ -421,6 +429,9 @@ impl Repo {
                 out.read_line(&mut header)
                     .map_err(|e| fail(e.to_string()))?;
                 let fields: Vec<&str> = header.split_whitespace().collect();
+                if fields[..] == [oid.as_str(), "missing"] {
+                    return Err(not_in_clone(1));
+                }
                 let [got, "blob", size] = fields[..] else {
                     return Err(fail(format!(
                         "an unexpected reply {:?} for {oid}",
@@ -457,6 +468,23 @@ impl Repo {
         let _ = writer.join();
         result.map(|_| blobs)
     }
+}
+
+/// not_in_clone is the refusal for reading n files whose blobs a partial
+/// clone does not have: Airframe never fetches, so git must first.
+fn not_in_clone(n: usize) -> Refusal {
+    let files = if n == 1 {
+        "a file".to_string()
+    } else {
+        format!("{n} files")
+    };
+    Refusal::new(
+        "PartialCloneError",
+        format!(
+            "This repository is a partial clone without {files} the comparison needs at this ref, and Airframe never fetches. \
+             Fetch them with git first (for example, check the ref out once, or clone without --filter), then compare again."
+        ),
+    )
 }
 
 /// at_least reports whether `git version` output names major.minor or later.
@@ -501,6 +529,10 @@ pub fn read(repo: &Repo, commit: &str, paths: &[String]) -> Result<Blobs, Refusa
         } else {
             missing.push(p.clone());
         }
+    }
+    let absent = found.iter().filter(|p| tree[**p].1.is_none()).count();
+    if absent > 0 {
+        return Err(not_in_clone(absent));
     }
     let oids: Vec<String> = found.iter().map(|p| tree[*p].0.clone()).collect();
     let blobs = repo.cat(&oids)?;
@@ -836,6 +868,90 @@ mod tests {
             !b.join("PWNED").exists(),
             "git ran the repository's core.sshCommand"
         );
+    }
+
+    /// #51: a partial clone lists every ref (ls-tree -l reports an absent
+    /// blob's size as BAD), reads the blobs it has, and refuses a read of
+    /// one it lacks with PartialCloneError, fetching nothing.
+    #[test]
+    fn a_partial_clone_lists_reads_what_it_has_and_names_what_it_lacks() {
+        let Some(r) = TestRepo::new() else { return };
+        let a = r.d.path().join("a");
+        r.d.write("a/airframe.yaml", "version: 1\n");
+        r.d.write("a/ds/a.tokens.json", "{}\n");
+        let git = |dir: &Path, args: &[&str]| {
+            let out = Command::new(find_git().unwrap())
+                .args(args)
+                .current_dir(dir)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", r.d.path().join("no-gitconfig"))
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@example.com")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@example.com")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        let commit = |dir: &Path, msg: &str| {
+            git(dir, &["add", "-A"]);
+            git(
+                dir,
+                &["-c", "commit.gpgsign=false", "commit", "-q", "-m", msg],
+            );
+            git(dir, &["rev-parse", "HEAD"])
+        };
+        git(&a, &["-c", "init.defaultBranch=main", "init", "-q"]);
+        let old = commit(&a, "one");
+        r.d.write("a/ds/a.tokens.json", "{\"changed\": true}\n");
+        let new = commit(&a, "two");
+        git(&a, &["config", "uploadpack.allowFilter", "true"]);
+        let slashed = a.display().to_string().replace('\\', "/");
+        let url = if slashed.starts_with('/') {
+            format!("file://{slashed}")
+        } else {
+            format!("file:///{slashed}")
+        };
+        git(
+            r.d.path(),
+            &[
+                "clone",
+                "-q",
+                "--no-checkout",
+                "--filter=blob:none",
+                &url,
+                "b",
+            ],
+        );
+        let b = r.d.path().join("b");
+        // The newest commit's blobs come down, as a checkout would fetch them.
+        git(&b, &["cat-file", "-p", &format!("{new}:airframe.yaml")]);
+        git(&b, &["cat-file", "-p", &format!("{new}:ds/a.tokens.json")]);
+
+        let repo = Repo::open(&std::fs::canonicalize(&b).unwrap()).unwrap();
+        let listed = repo.tree(&old).expect("a partial clone's tree lists");
+        assert_eq!(
+            listed["ds/a.tokens.json"].1, None,
+            "an absent blob has no size"
+        );
+        assert_eq!(
+            listed["airframe.yaml"].1,
+            Some(11),
+            "the shared blob is here"
+        );
+        let files = ["airframe.yaml".to_string(), "ds/a.tokens.json".to_string()];
+        let got = read(&repo, &new, &files).expect("the blobs it has read");
+        assert_eq!(got.files["ds/a.tokens.json"], "{\"changed\": true}\n");
+        let err = read(&repo, &old, &files).unwrap_err();
+        assert_eq!(err.name, "PartialCloneError");
+        assert!(err.message.contains("without a file"), "{}", err.message);
+        let oid = listed["ds/a.tokens.json"].0.clone();
+        assert_eq!(repo.cat(&[oid]).unwrap_err().name, "PartialCloneError");
     }
 
     #[test]
