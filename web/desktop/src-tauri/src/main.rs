@@ -302,7 +302,10 @@ impl Desktop {
         let files = repo
             .tree(&commit)?
             .into_iter()
-            .map(|(path, (_, size))| git::TreeFile { path, size })
+            .map(|(path, (_, size))| git::TreeFile {
+                path,
+                size: size.unwrap_or(0),
+            })
             .collect();
         self.lock().get_mut(id)?.commits.note(&commit);
         Ok(git::Tree { commit, files })

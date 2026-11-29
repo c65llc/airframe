@@ -117,6 +117,12 @@ swatches. A comparison with the working tree follows your edits. A ref from
 before the project had `airframe.yaml` is an empty set of tokens, as in the
 CLI.
 
+The app never fetches. In a partial clone (`git clone --filter=blob:none`)
+a ref whose files were never fetched still lists, and the app reads the
+files the clone has; if the comparison needs one it lacks, it says so
+instead of comparing, and you fetch it with git first (checking the ref
+out once is enough), then compare again.
+
 Comparing with a second folder, or importing a diff JSON, works as in the
 web app.
 
