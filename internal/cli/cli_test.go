@@ -60,6 +60,28 @@ func TestGateFailedSelftestExits1(t *testing.T) {
 	assert.Equal(t, 6, doc.Scanned.Files)
 }
 
+// TestGateCountsConsumerFiles: scanned.files counts the consumer files the
+// consumer rules read as well as the files the project loaded (#16), each
+// once however many platforms read it.
+func TestGateCountsConsumerFiles(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		"airframe.yaml": "version: 1\ncontent: design-system\nplatforms:\n" +
+			"  web:\n    emit: [css]\n    out: {css: web/generated/tokens.css}\n    consumers: [\"web/**/*.css\"]\n" +
+			"  docs:\n    emit: [css]\n    out: {css: docs/generated/tokens.css}\n    consumers: [\"web/a.css\"]\n",
+		"design-system/a.tokens.json": `{ "gap": { "$type": "number", "$value": 4, "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } } }` + "\n",
+		"web/a.css":                   ".a { margin: var(--gap); }\n",
+		"web/b.css":                   ".b { padding: var(--gap); }\n",
+	} {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644))
+	}
+	_, stdout, stderr := run("--root", dir, "lint", "--format", "gate")
+	var doc gateDoc
+	require.NoError(t, json.Unmarshal([]byte(stdout), &doc), stdout+stderr)
+	assert.Equal(t, 4, doc.Scanned.Files, "airframe.yaml, the token file and the two stylesheets")
+}
+
 func TestGateWithoutProject(t *testing.T) {
 	dir := t.TempDir()
 	code, stdout, _ := run("--root", dir, "lint", "--format", "gate")

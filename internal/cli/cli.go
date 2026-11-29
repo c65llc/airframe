@@ -704,7 +704,17 @@ func runLint(inv *invocation) int {
 			files = 1
 		}
 	} else {
-		files = len(p.Sources)
+		// The consumer files are read by the consumer rules, not loaded
+		// with the project, so they are counted apart: a file both hold
+		// counts once.
+		read := map[string]bool{}
+		for f := range p.Sources {
+			read[f] = true
+		}
+		for _, f := range res.ConsumerFiles {
+			read[f] = true
+		}
+		files = len(read)
 	}
 	switch form {
 	case "json":

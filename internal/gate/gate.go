@@ -75,7 +75,8 @@ type document struct {
 // rules that are applicable (scanned something, or reported a finding), in
 // r's tally order; every other rule is in notApplicable with its tally's
 // reason, so each rule is in exactly one. scanned.files is files, the
-// number of files the project loaded; scanned.items sums every rule's
+// number of files the project loaded and the consumer rules read (the
+// caller counts r.ConsumerFiles in); scanned.items sums every rule's
 // items. Findings are every reported diagnostic; exemptions come from r,
 // which already leaves out those of rules set off. Empty lists are written
 // as [], never null. st.Failures is written only when there are some.
