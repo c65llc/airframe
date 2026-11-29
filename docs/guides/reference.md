@@ -203,8 +203,15 @@ has no noun):
 A word earns the best of the two name rows, plus the best of the two
 description rows, plus the noun row. "Starts" means the query word is
 the beginning of a longer word (`back` starts `background`), not the
-other way round: there is no stemming, so `backgrounds` does not match
-`background`.
+other way round.
+
+A plural query word also matches as its singular, in full: `borders`
+matches `border` and `colours` matches `colour`. The singular is found by
+dropping the ending, with no dictionary: `ies` becomes `y`, and a final
+`s` or `es` is dropped, keeping whichever matches best, so `sizes` finds
+`size` and `boxes` finds `box`. Words ending in `ss`, `us` or `is`
+(`glass`, `radius`, `axis`) are not plurals and are left alone, and no
+other ending (`-ing`, `-ed`) is stripped.
 
 A word also matches through its **synonyms**: role words that stand for
 one another. A match through a synonym earns one point less in each row
