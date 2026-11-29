@@ -501,9 +501,10 @@ func underRoot(key, v, at string, line int) (string, *buildError) {
 	return clean, nil
 }
 
-// outUnderRoot is underRoot for format's out. Every format but colorsets
-// (a catalog folder) writes one file, so its out may not end in "/".
-func outUnderRoot(format, v, at string, line int) (string, *buildError) {
+// outUnderRoot is underRoot for format's out on p. Every format but
+// colorsets (a catalog folder) writes one file, so its out may not end in
+// "/", and the only placeholder it may hold is p's fanOut axis.
+func outUnderRoot(p Platform, format, v, at string, line int) (string, *buildError) {
 	clean, err := underRoot("out", v, at, line)
 	if err != nil {
 		return "", err
@@ -511,7 +512,42 @@ func outUnderRoot(format, v, at string, line int) (string, *buildError) {
 	if format != "colorsets" && strings.HasSuffix(clean, "/") {
 		return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; %s writes one file", v, format), path: at, line: line}
 	}
+	if err := outPlaceholders(p, format, clean, at, line); err != nil {
+		return "", err
+	}
 	return clean, nil
+}
+
+// fanOutFormats are the emit formats that write one output set per value
+// of the platform's fanOut axis, filling {axis} in their out path. css and
+// json write one file that carries every mode, so they fill nothing.
+var fanOutFormats = []string{"swift", "colorsets", "kotlin", "xaml"}
+
+// outPlaceholders refuses a brace in format's out that is not the fanOut
+// placeholder of a format that fans out. The emitters fill only that one,
+// so any other {x}, or a stray brace, would be written literally: a file
+// named {x}.css.
+func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
+	rest, why := out, ""
+	switch {
+	case p.FanOut == "":
+		why = fmt.Sprintf("platform %s has no fanOut axis", p.Name)
+	case !slices.Contains(fanOutFormats, format):
+		why = fmt.Sprintf("%s writes one file and does not fan out", format)
+	default:
+		rest = strings.ReplaceAll(out, "{"+p.FanOut+"}", "")
+		why = fmt.Sprintf("the only one is {%s}, the fanOut axis", p.FanOut)
+	}
+	if !strings.ContainsAny(rest, "{}") {
+		return nil
+	}
+	// Name the first placeholder-shaped part, or the first stray brace when
+	// there is none.
+	bad := placeholder.FindString(rest)
+	if bad == "" {
+		bad = "a stray " + string(rest[strings.IndexAny(rest, "{}")])
+	}
+	return &buildError{msg: fmt.Sprintf("platform %s: %s out %s: %s is not a placeholder; %s", p.Name, format, out, bad, why), path: at, line: line}
 }
 
 // Formats are the emit formats airframe.yaml may name: css, json, swift,
@@ -568,20 +604,8 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	}
 	if o := field(n, "options"); o != nil {
 		p.Options = decodeMap(o)
-		if p.Name == "apple" {
-			if err := checkAppleOptions(o); err != nil {
-				return p, err
-			}
-		}
-		if slices.Contains(p.Emit, "kotlin") {
-			if err := checkKotlinOptions(p, o); err != nil {
-				return p, err
-			}
-		}
-		if slices.Contains(p.Emit, "xaml") {
-			if err := checkXAMLOptions(p, o); err != nil {
-				return p, err
-			}
+		if err := checkOptions(p, o); err != nil {
+			return p, err
 		}
 	} else if slices.Contains(p.Emit, "kotlin") {
 		return p, &buildError{msg: fmt.Sprintf("platform %s: options.package is required for kotlin", p.Name),
@@ -610,7 +634,7 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 					path: "platforms." + p.Name + ".out", line: o.Line,
 				}
 			}
-			clean, err := outUnderRoot(p.Emit[0], o.Value, "platforms."+p.Name+".out", o.Line)
+			clean, err := outUnderRoot(p, p.Emit[0], o.Value, "platforms."+p.Name+".out", o.Line)
 			if err != nil {
 				return p, err
 			}
@@ -625,7 +649,7 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 						path: "platforms." + p.Name + ".out." + k.Value, line: k.Line,
 					}
 				}
-				clean, err := outUnderRoot(k.Value, vs[i].Value, "platforms."+p.Name+".out."+k.Value, vs[i].Line)
+				clean, err := outUnderRoot(p, k.Value, vs[i].Value, "platforms."+p.Name+".out."+k.Value, vs[i].Line)
 				if err != nil {
 					return p, err
 				}
@@ -674,24 +698,84 @@ func decodeValue(n *yaml.Node) any {
 	return n.Value
 }
 
-var appleGamuts = []string{"css-color-4", "clip-p3"}
+// formatOptions lists, per emit format, the options its emitter reads, in
+// the order a diagnostic lists them. css, json and swift read none: swift
+// takes its colours from the colorsets catalog, whose emitter reads gamut.
+var formatOptions = map[string][]string{
+	"colorsets": {"gamut", "accentColor"},
+	"kotlin":    {"package", "sharedOut", "colorSpace", "gamut", "material3Scheme"},
+	"xaml":      {"gamut", "highContrast"},
+}
 
-// checkAppleOptions validates the apple platform's options mapping.
-func checkAppleOptions(o *yaml.Node) *buildError {
+// checkOptions validates p's options by the formats p emits, not by its
+// name. An option no emitted format reads would be silently ignored, so it
+// is refused; then each format that reads options checks the ones it
+// knows. An option two formats read (gamut) must suit both.
+func checkOptions(p Platform, o *yaml.Node) *buildError {
+	var known, takers []string
+	for _, f := range Formats {
+		if _, ok := formatOptions[f]; ok {
+			takers = append(takers, f)
+		}
+		if slices.Contains(p.Emit, f) {
+			for _, k := range formatOptions[f] {
+				if !slices.Contains(known, k) {
+					known = append(known, k)
+				}
+			}
+		}
+	}
+	ks, _ := mapping(o)
+	for _, k := range ks {
+		if slices.Contains(known, k.Value) {
+			continue
+		}
+		at := "platforms." + p.Name + ".options." + k.Value
+		if len(known) == 0 {
+			emits := "none"
+			if len(p.Emit) > 0 {
+				emits = strings.Join(p.Emit, ", ")
+			}
+			return &buildError{msg: fmt.Sprintf("platform %s: option %s is not read by any format it emits (%s); only %s take options",
+				p.Name, k.Value, emits, strings.Join(takers, ", ")), path: at, line: k.Line}
+		}
+		return &buildError{msg: fmt.Sprintf("platform %s: unknown option %s; known: %s", p.Name, k.Value, strings.Join(known, ", ")), path: at, line: k.Line}
+	}
+	if slices.Contains(p.Emit, "colorsets") {
+		if err := checkColorsetsOptions(p, o); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(p.Emit, "kotlin") {
+		if err := checkKotlinOptions(p, o); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(p.Emit, "xaml") {
+		if err := checkXAMLOptions(p, o); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+var colorsetsGamuts = []string{"css-color-4", "clip-p3"}
+
+// checkColorsetsOptions validates the colorsets options of a platform that
+// emits colorsets; checkOptions has already refused unknown keys.
+func checkColorsetsOptions(p Platform, o *yaml.Node) *buildError {
 	ks, vs := mapping(o)
 	for i, k := range ks {
-		at := "platforms.apple.options." + k.Value
+		at := "platforms." + p.Name + ".options." + k.Value
 		switch k.Value {
 		case "gamut":
-			if !slices.Contains(appleGamuts, vs[i].Value) {
-				return &buildError{msg: fmt.Sprintf("platform apple: gamut %s is not one of %s", vs[i].Value, strings.Join(appleGamuts, ", ")), path: at, line: vs[i].Line}
+			if !slices.Contains(colorsetsGamuts, vs[i].Value) {
+				return &buildError{msg: fmt.Sprintf("platform %s: gamut %s is not one of %s", p.Name, vs[i].Value, strings.Join(colorsetsGamuts, ", ")), path: at, line: vs[i].Line}
 			}
 		case "accentColor":
 			if vs[i].Kind != yaml.ScalarNode || vs[i].Value == "" {
-				return &buildError{msg: "platform apple: accentColor must be a non-empty string", path: at, line: vs[i].Line}
+				return &buildError{msg: fmt.Sprintf("platform %s: accentColor must be a non-empty string", p.Name), path: at, line: vs[i].Line}
 			}
-		default:
-			return &buildError{msg: fmt.Sprintf("platform apple: unknown option %s; known: gamut, accentColor", k.Value), path: at, line: k.Line}
 		}
 	}
 	return nil
@@ -746,7 +830,8 @@ var (
 	kotlinIdent       = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
-// checkKotlinOptions validates the options of a platform that emits kotlin.
+// checkKotlinOptions validates the kotlin options of a platform that emits
+// kotlin; checkOptions has already refused unknown keys.
 func checkKotlinOptions(p Platform, o *yaml.Node) *buildError {
 	base := "platforms." + p.Name + ".options."
 	bad := func(key string, line int, format string, a ...any) *buildError {
@@ -822,8 +907,6 @@ func checkKotlinOptions(p Platform, o *yaml.Node) *buildError {
 					return bad("material3Scheme."+rk.Value, rvs[j].Line, "material3Scheme role %s must be a string naming a token", rk.Value)
 				}
 			}
-		default:
-			return bad(k.Value, k.Line, "unknown option %s; known: package, sharedOut, colorSpace, gamut, material3Scheme", k.Value)
 		}
 	}
 	if !hasPkg {
@@ -858,7 +941,8 @@ func (p Platform) HighContrast() [][2]string {
 
 var xamlGamuts = []string{"css-color-4", "clip-srgb"}
 
-// checkXAMLOptions validates the options of a platform that emits xaml.
+// checkXAMLOptions validates the xaml options of a platform that emits
+// xaml; checkOptions has already refused unknown keys.
 func checkXAMLOptions(p Platform, o *yaml.Node) *buildError {
 	base := "platforms." + p.Name + ".options."
 	bad := func(key string, line int, format string, a ...any) *buildError {
@@ -892,8 +976,6 @@ func checkXAMLOptions(p Platform, o *yaml.Node) *buildError {
 					return bad("highContrast."+tk.Value, tv.Line, "highContrast token %s: %s is not one of %s", tk.Value, tv.Value, strings.Join(SystemColors, ", "))
 				}
 			}
-		default:
-			return bad(k.Value, k.Line, "unknown option %s; known: gamut, highContrast", k.Value)
 		}
 	}
 	return nil

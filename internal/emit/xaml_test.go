@@ -458,10 +458,23 @@ func TestXAMLFanOut(t *testing.T) {
 	out := xamlOf(t, loadFS(t, fsys))
 	assert.Equal(t, []string{"windows/DesignTokens.xaml"}, slices.Sorted(maps.Keys(out)))
 
+	// A placeholder that is not the fan-out axis is refused at load, so it
+	// never reaches the emitter.
 	other := func(y string) string {
 		return strings.Replace(y, `out: "windows/{app}/DesignTokens.xaml"`, `out: "windows/{channel}/DesignTokens.xaml"`, 1)
 	}
-	assert.Contains(t, xamlErr(t, windowsFS(t, other)), "has a placeholder that is not the fan-out axis")
+	_, ds, err := project.Load(windowsFS(t, other))
+	require.NoError(t, err)
+	require.Len(t, ds, 1, "%v", ds)
+	assert.Equal(t, "platforms.windows.out", ds[0].Path)
+	assert.Contains(t, ds[0].Message, "{channel} is not a placeholder")
+	// The emitter still refuses one in a platform built by hand.
+	p := loadFS(t, os.DirFS(windowsDir))
+	pl := xamlPlatform(t, p)
+	pl.Out = map[string]string{"xaml": "windows/{channel}/DesignTokens.xaml"}
+	_, err = XAML(p, pl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "has a placeholder that is not the fan-out axis")
 }
 
 // TestXAMLAppearanceNonColour: a non-colour token, or a shadow's
