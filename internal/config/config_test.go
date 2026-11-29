@@ -491,7 +491,7 @@ func TestFanOutDeferredAxisRejected(t *testing.T) {
 }
 
 func TestAppleOptions(t *testing.T) {
-	pre := "version: 1\nplatforms:\n  apple:\n    emit: [swift]\n    out: x.swift\n    options: "
+	pre := "version: 1\nplatforms:\n  apple:\n    emit: [colorsets]\n    out: A.xcassets/Tokens/\n    options: "
 	c := mustLoad(t, pre+"{ gamut: clip-p3, accentColor: AccentColor }\n")
 	v, ok := c.Platforms[0].Option("gamut")
 	assert.True(t, ok)
@@ -567,8 +567,9 @@ func TestKotlinOptions(t *testing.T) {
 	assert.Equal(t, [][2]string{{"primary", "a"}, {"onPrimary", "b"}, {"surfaceDim", "c"}}, p.Material3Roles())
 	assert.Nil(t, mustLoad(t, pre+"{ package: a.b }\n").Platforms[0].Material3Roles())
 	assert.Equal(t, "DesignTokens.{camel}", c.NamingFor("kotlin"))
-	// Other platforms' kotlin-ish options are not checked.
-	mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n    options: { package: 1 }\n")
+	// A platform that does not emit kotlin does not take its options.
+	d := loadErr(t, "version: 1\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n    options: { package: 1 }\n")
+	assert.Equal(t, "platforms.web.options.package", d.Path)
 }
 
 func TestNamingTemplates(t *testing.T) {
@@ -647,8 +648,115 @@ func TestXAMLOptions(t *testing.T) {
 	// No options key at all is fine: xaml has no required option.
 	c := mustLoad(t, "version: 1\nplatforms:\n  windows:\n    emit: xaml\n    out: x.xaml\n")
 	assert.Nil(t, c.Platforms[0].HighContrast())
-	// Other platforms' options are not checked as xaml's.
-	mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n    options: { highContrast: 1 }\n")
+	// A platform that does not emit xaml does not take its options.
+	d := loadErr(t, "version: 1\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n    options: { highContrast: 1 }\n")
+	assert.Equal(t, "platforms.web.options.highContrast", d.Path)
+}
+
+// TestOptionsByEmittedFormat: options are checked by the formats a
+// platform emits, not by its name. css, json and swift read none, so an
+// option on a platform emitting only those would be silently ignored; it
+// is refused instead, naming the platform and the option.
+func TestOptionsByEmittedFormat(t *testing.T) {
+	for _, tc := range []struct{ label, platform, path, msg string }{
+		{
+			"css and json", "  web:\n    emit: [css, json]\n    out: { css: x.css, json: x.json }\n    options: { material3Scheme: { primary: accent } }\n",
+			"platforms.web.options.material3Scheme",
+			"platform web: option material3Scheme is not read by any format it emits (css, json); only colorsets, kotlin, xaml take options",
+		},
+		{
+			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
+			"platforms.apple.options.gamut",
+			"platform apple: option gamut is not read by any format it emits (swift); only colorsets, kotlin, xaml take options",
+		},
+		{
+			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
+			"platforms.bare.options.gamut",
+			"platform bare: option gamut is not read by any format it emits (none); only colorsets, kotlin, xaml take options",
+		},
+		{
+			// colorsets options are checked whatever the platform is called.
+			"colorsets not named apple", "  ios:\n    emit: [swift, colorsets]\n    options: { gamut: wide }\n",
+			"platforms.ios.options.gamut", "platform ios: gamut wide is not one of css-color-4, clip-p3",
+		},
+		{
+			"colorsets unknown", "  ios:\n    emit: [swift, colorsets]\n    options: { bogus: 1 }\n",
+			"platforms.ios.options.bogus", "platform ios: unknown option bogus; known: gamut, accentColor",
+		},
+		{
+			// Two formats that read options take the options of both, and
+			// one both read (gamut) must be a value each accepts.
+			"two families unknown", "  mixed:\n    emit: [colorsets, xaml]\n    options: { package: a.b }\n",
+			"platforms.mixed.options.package", "platform mixed: unknown option package; known: gamut, accentColor, highContrast",
+		},
+		{
+			"two families gamut", "  mixed:\n    emit: [colorsets, xaml]\n    options: { gamut: clip-p3 }\n",
+			"platforms.mixed.options.gamut", "platform mixed: gamut clip-p3 is not one of css-color-4, clip-srgb",
+		},
+	} {
+		d := loadErr(t, "version: 1\nplatforms:\n"+tc.platform)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Equal(t, tc.msg, d.Message, tc.label)
+		assert.NotZero(t, d.Line, tc.label)
+	}
+	c := mustLoad(t, "version: 1\nplatforms:\n  mixed:\n    emit: [colorsets, xaml]\n    options: { gamut: css-color-4, accentColor: accent, highContrast: { ink: SystemColorWindowTextColor } }\n")
+	v, _ := c.Platforms[0].Option("accentColor")
+	assert.Equal(t, "accent", v)
+	// An empty options mapping sets nothing, so it is fine anywhere.
+	mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: [css]\n    options: {}\n")
+}
+
+// TestOutPlaceholderMustBeTheFanOut: a {placeholder} in an out path is
+// filled only when it is the fanOut axis of a format that fans out (swift,
+// colorsets, kotlin, xaml). Anything else, any stray brace included, used
+// to be written literally, as a file named {x}.css; it is refused at load,
+// in every format alike, naming the platform and the placeholder.
+func TestOutPlaceholderMustBeTheFanOut(t *testing.T) {
+	for _, tc := range []struct{ label, platform, path, msg string }{
+		{
+			"css, no fanOut", "  web:\n    emit: css\n    out: \"dist/{x}.css\"\n",
+			"platforms.web.out", "platform web: css out dist/{x}.css: {x} is not a placeholder; platform web has no fanOut axis",
+		},
+		{
+			"json in a map", "  data:\n    emit: [css, json]\n    out: { css: x.css, json: \"dist/{x}.json\" }\n",
+			"platforms.data.out.json", "platform data: json out dist/{x}.json: {x} is not a placeholder; platform data has no fanOut axis",
+		},
+		{
+			// css and json write one file holding every mode, so even the
+			// fanOut axis is not a placeholder for them.
+			"css, the fanOut axis", "  web:\n    emit: css\n    fanOut: app\n    out: \"dist/{app}.css\"\n",
+			"platforms.web.out", "platform web: css out dist/{app}.css: {app} is not a placeholder; css writes one file and does not fan out",
+		},
+		{
+			"swift, another axis", "  apple:\n    emit: [swift]\n    fanOut: app\n    out: \"{app}/{density}.swift\"\n",
+			"platforms.apple.out", "platform apple: swift out {app}/{density}.swift: {density} is not a placeholder; the only one is {app}, the fanOut axis",
+		},
+		{
+			"colorsets, no fanOut", "  apple:\n    emit: [colorsets]\n    out: \"{app}/A.xcassets/Tokens/\"\n",
+			"platforms.apple.out", "platform apple: colorsets out {app}/A.xcassets/Tokens/: {app} is not a placeholder; platform apple has no fanOut axis",
+		},
+		{
+			"kotlin, another axis", "  droid:\n    emit: [kotlin]\n    fanOut: app\n    out: { kotlin: \"{app}/{x}.kt\" }\n    options: { package: a.b, sharedOut: s.kt }\n",
+			"platforms.droid.out.kotlin", "platform droid: kotlin out {app}/{x}.kt: {x} is not a placeholder; the only one is {app}, the fanOut axis",
+		},
+		{
+			"xaml, stray brace", "  win:\n    emit: xaml\n    fanOut: app\n    out: \"w/{app}/x}.xaml\"\n",
+			"platforms.win.out", "platform win: xaml out w/{app}/x}.xaml: a stray } is not a placeholder; the only one is {app}, the fanOut axis",
+		},
+		{
+			"empty braces", "  web:\n    emit: css\n    out: \"dist/{}.css\"\n",
+			"platforms.web.out", "platform web: css out dist/{}.css: {} is not a placeholder; platform web has no fanOut axis",
+		},
+	} {
+		d := loadErr(t, fanOutBase+"platforms:\n"+tc.platform)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Equal(t, tc.msg, d.Message, tc.label)
+		assert.NotZero(t, d.Line, tc.label)
+	}
+	// The fanOut axis in a format that fans out is the placeholder.
+	c := mustLoad(t, fanOutBase+"platforms:\n  apple:\n    emit: [swift, colorsets]\n    fanOut: app\n    out: { swift: \"{app}/T.swift\", colorsets: \"{app}/A.xcassets/Tokens/\" }\n")
+	assert.Equal(t, "{app}/T.swift", c.Platforms[0].Out["swift"])
+	mustLoad(t, fanOutBase+"platforms:\n  win:\n    emit: xaml\n    fanOut: app\n    out: \"w/{app}/T.xaml\"\n")
 }
 
 func TestWrappersConfig(t *testing.T) {

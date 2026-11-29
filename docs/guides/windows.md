@@ -56,7 +56,8 @@ platforms:
 - **`out`** is where each dictionary is written (repo-relative). Without
   it, it goes under the content directory, at
   `generated/windows/DesignTokens.xaml`. `{app}` is a placeholder for a
-  value of the `fanOut` axis; with no placeholder there is one file, and a
+  value of the `fanOut` axis, and the only one: any other `{…}`, or a stray
+  brace, is `schema-invalid`. With no placeholder there is one file, and a
   token that differs per app fails (`token "x" varies per app; put {app}
   in the xaml out path`).
 - **`fanOut`** names a `binding: build` axis (here, which app is being
@@ -79,7 +80,10 @@ platforms:
 | `highContrast` | A map from every colour and shadow token to a WinUI high-contrast system colour: `SystemColorWindowTextColor`, `SystemColorWindowColor`, `SystemColorHighlightColor`, `SystemColorHighlightTextColor`, `SystemColorHotlightColor`, `SystemColorGrayTextColor`, `SystemColorButtonFaceColor` or `SystemColorButtonTextColor`. Writes a `HighContrast` theme dictionary. | none: a `Default` dictionary repeating the base appearance |
 
 An unknown option, an empty `highContrast`, an unknown system colour, or a
-value that is not a string is `schema-invalid`, naming the key.
+value that is not a string is `schema-invalid`, naming the key. Options are
+checked by the formats a platform emits: one that also emits `kotlin` or
+`colorsets` takes their options too, and `gamut`, which all three read, must
+be a value each accepts (`css-color-4`).
 
 Build it:
 

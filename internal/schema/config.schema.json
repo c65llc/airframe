@@ -68,6 +68,7 @@
             "minItems": 1
           },
           "out": {
+            "description": "Output path, or emit format to output path; the only {placeholder} is the fanOut axis, in a format that fans out (swift, colorsets, kotlin, xaml)",
             "type": ["string", "object"],
             "additionalProperties": { "type": "string" }
           },
@@ -78,7 +79,10 @@
             "items": { "type": "string", "pattern": "^--" }
           },
           "fanOut": { "type": "string" },
-          "options": { "type": "object" },
+          "options": {
+            "description": "Checked by the formats the platform emits: colorsets, kotlin and xaml read options; css, json and swift read none",
+            "type": "object"
+          },
           "wrappers": {
             "type": "array",
             "items": {
