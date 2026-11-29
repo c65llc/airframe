@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+import { describe, expect, it } from "vitest";
+
+import type { EditResult } from "@c65llc/airframe-core";
+
+import { csp, HeldEdit, inScope, pageHtml, PanelRefusal } from "../../src/panel.ts";
+import type { Project } from "../../src/projects.ts";
+
+const project = (name: string): Project => ({ name }) as unknown as Project;
+
+const result = (): EditResult =>
+  ({
+    files: { "tokens/color.yaml": "a: 1\n" },
+    generated: { "out/tokens.css": ":root{}\n" },
+    diffs: {},
+    lint: { findings: [] },
+    lintDelta: { added: [], removed: [] },
+  }) as unknown as EditResult;
+
+describe("csp", () => {
+  it("is strict", () => {
+    expect(csp("vscode-webview://x", "n0nce")).toBe(
+      "default-src 'none'; script-src 'nonce-n0nce'; style-src vscode-webview://x; font-src vscode-webview://x; img-src vscode-webview://x blob: data:",
+    );
+    expect(csp("vscode-webview://x", "n0nce")).not.toContain("wasm");
+  });
+});
+
+describe("pageHtml", () => {
+  it("carries its config inertly", () => {
+    const config = { project: "</script><b>", route: "tokens" };
+    const html = pageHtml({ cspSource: "s", nonce: "n", script: "embed.js", style: "embed.css", config });
+    const m = /<script type="application\/json" id="airframe-embed">([\s\S]*?)<\/script>/.exec(html);
+    const text = m?.[1] ?? "";
+    expect(text).not.toBe("");
+    expect(text).not.toContain("</script");
+    expect(JSON.parse(text)).toEqual(config);
+    // Only the config script and the bundle's tag may close a script.
+    expect(html.match(/<\/script/g)).toHaveLength(2);
+  });
+});
+
+describe("HeldEdit", () => {
+  it("only the held result can be taken", () => {
+    const held = new HeldEdit();
+    const p = project("a");
+    const r = result();
+    const base = { "tokens/color.yaml": "a: 0\n", "out/tokens.css": null };
+    const changes = { ...r.files, ...r.generated };
+    held.hold(p, base, r);
+    expect(held.take(p, changes)).toEqual({ base, result: r });
+    expect(() => held.take(p, { ...changes, "tokens/color.yaml": "a: 2\n" })).toThrow(PanelRefusal);
+    expect(() => held.take(p, { ...changes, "extra.yaml": "x" })).toThrow(PanelRefusal);
+    expect(() => held.take(p, { "tokens/color.yaml": "a: 1\n" })).toThrow(PanelRefusal);
+    expect(() => held.take(project("b"), changes)).toThrow(PanelRefusal);
+    // A second hold replaces the first: its changes are then refused.
+    const r2: EditResult = { ...r, files: { "tokens/color.yaml": "a: 3\n" } };
+    held.hold(p, base, r2);
+    expect(() => held.take(p, changes)).toThrow(PanelRefusal);
+    expect(held.take(p, { ...r2.files, ...r2.generated }).result).toBe(r2);
+  });
+
+  it("clear drops the held edit", () => {
+    const held = new HeldEdit();
+    const p = project("a");
+    const r = result();
+    held.hold(p, {}, r);
+    held.clear();
+    expect(() => held.take(p, { ...r.files, ...r.generated })).toThrow(PanelRefusal);
+  });
+});
+
+describe("inScope", () => {
+  it("refuses a path outside scope", () => {
+    const scoped = new Set(["tokens/color.yaml"]);
+    expect(() => inScope(["tokens/color.yaml"], scoped)).not.toThrow();
+    expect(() => inScope(["tokens/color.yaml", ".vscode/settings.json"], scoped)).toThrow(/\.vscode\/settings\.json/);
+    expect(() => inScope(["airframe.yaml"], scoped)).toThrow(PanelRefusal);
+  });
+});
