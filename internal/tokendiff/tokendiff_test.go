@@ -235,3 +235,34 @@ func TestRenamesPreferSharedSegments(t *testing.T) {
 	b = renameProject(t, renameTok("r", "semantic", "", 1), renameTok("s", "semantic", "", 1), renameTok("t", "semantic", "", 1))
 	assert.Equal(t, []Rename{{From: "p", To: "r"}, {From: "q", To: "s"}}, Compare(a, b).Renamed)
 }
+
+func TestCompareXAML(t *testing.T) {
+	// Opting a dimension into a Thickness, switching it to a CornerRadius
+	// and dropping the setting each change the XAML a Windows app binds,
+	// though no value moves, so each is a change of its own.
+	tok := func(gap, radius, pad string) string {
+		ext := func(x string) string {
+			if x == "" {
+				return ""
+			}
+			return `, "$extensions": {"com.c65llc.airframe": {"xaml": "` + x + `"}}`
+		}
+		return `{"$type": "dimension",
+  "gap": {"$value": {"value": 8, "unit": "px"}` + ext(gap) + `},
+  "radius": {"$value": {"value": 4, "unit": "px"}` + ext(radius) + `},
+  "pad": {"$value": {"value": 12, "unit": "px"}` + ext(pad) + `}
+}`
+	}
+	a := load(t, map[string]string{"ds/tokens/base.tokens.json": tok("", "thickness", "thickness")})
+	b := load(t, map[string]string{"ds/tokens/base.tokens.json": tok("thickness", "cornerRadius", "")})
+	d := Compare(a, b)
+	byName := map[string][]Change{}
+	for _, c := range d.Changed {
+		byName[c.Name] = c.Changes
+	}
+	assert.Equal(t, map[string][]Change{
+		"gap":    {{Kind: KindXAML, From: "", To: "thickness"}},
+		"radius": {{Kind: KindXAML, From: "thickness", To: "cornerRadius"}},
+		"pad":    {{Kind: KindXAML, From: "thickness", To: ""}},
+	}, byName)
+}

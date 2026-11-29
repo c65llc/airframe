@@ -226,7 +226,7 @@ export interface DiffRename {
 export type DiffChange =
   | { kind: "value"; context: string; before: DiffValue; after: DiffValue }
   | { kind: "retired"; before: boolean; after: boolean }
-  | { kind: "type" | "tier" | "component" | "description"; before: string; after: string };
+  | { kind: "type" | "tier" | "component" | "xaml" | "description"; before: string; after: string };
 
 /** tokendiff.Changed: a token both sides have, with its changes. */
 export interface DiffChanged {

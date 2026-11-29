@@ -420,7 +420,8 @@ changed (1):
 - **Changed** tokens are those both sides have, with each difference:
   the resolved value in each context (`base`, the value with no mode
   set, then each mode key such as `appearance:dark`), then the type,
-  tier, component, `retired` flag and description. Values are compared
+  tier, component, `retired` flag, `xaml` resource type and
+  description. Values are compared
   resolved, so re-pointing an alias at a token with the same value is no
   change.
 

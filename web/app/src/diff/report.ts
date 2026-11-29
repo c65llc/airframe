@@ -31,7 +31,7 @@ const isToken = (v: unknown) =>
 
 const isRename = (v: unknown) => isObj(v) && isStr(v["from"]) && isStr(v["to"]);
 
-const TEXT_KINDS = ["type", "tier", "component", "description"];
+const TEXT_KINDS = ["type", "tier", "component", "xaml", "description"];
 
 function isChange(v: unknown): boolean {
   if (!isObj(v)) return false;
