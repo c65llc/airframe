@@ -441,8 +441,9 @@ marks that side `"missing": true`.
 `--format text` (the default) is above. `--format md` is the same
 report as Markdown, for a pull request's job summary: tables of tokens,
 with `■` marking a colour and its hex and `oklch()` in separate code
-spans. Past 50 changed tokens, the changed list is folded into a
-`<details>` block.
+spans. A list of more than 50 tokens (added, removed or changed) is
+folded into a `<details>` block, so the pull request that adopts Airframe,
+which adds every token, keeps a short summary.
 
 ```text
 $ airframe diff origin/main --format md

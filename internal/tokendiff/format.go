@@ -219,15 +219,16 @@ func mdValue(v Value) string {
 	return cell(code(v.Value))
 }
 
-// foldChangedOver is how many changed tokens Markdown lists in the open;
-// past it, their tables fold into one <details>.
-const foldChangedOver = 50
+// foldOver is how many tokens of a group (added, removed or changed)
+// Markdown lists in the open; past it, the group folds into one <details>.
+const foldOver = 50
 
 // WriteMarkdown writes d for a pull request's job summary: a heading per
-// group and a context | before | after table per changed token. Past
-// foldChangedOver changed tokens, those tables fold into a <details>, so a
-// large diff stays under the summary's size limit; the other groups stay
-// open.
+// group and a context | before | after table per changed token. A group
+// of more than foldOver tokens (added, removed or changed) folds into a
+// <details>, so a large diff, such as the pull request that adopts Airframe
+// and adds every token, stays under the summary's size limit; a smaller
+// group stays open.
 func WriteMarkdown(w io.Writer, d Diff, from, to Side) error {
 	var b strings.Builder
 	label := func(s Side) string {
@@ -256,9 +257,17 @@ func WriteMarkdown(w io.Writer, d Diff, from, to Side) error {
 		if len(ts) == 0 {
 			return
 		}
-		fmt.Fprintf(&b, "\n### %s (%d)\n\n| token | type | tier | value |\n| --- | --- | --- | --- |\n", title, len(ts))
+		fmt.Fprintf(&b, "\n### %s (%d)\n\n", title, len(ts))
+		fold := len(ts) > foldOver
+		if fold {
+			fmt.Fprintf(&b, "<details><summary>%d %s tokens</summary>\n\n", len(ts), strings.ToLower(title))
+		}
+		b.WriteString("| token | type | tier | value |\n| --- | --- | --- | --- |\n")
 		for _, t := range ts {
 			fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", code(t.Name), mdText(orDash(t.Type)), mdText(orDash(t.Tier)), mdValue(t.Value))
+		}
+		if fold {
+			b.WriteString("\n</details>\n")
 		}
 	}
 	group("Added", d.Added)
@@ -271,7 +280,7 @@ func WriteMarkdown(w io.Writer, d Diff, from, to Side) error {
 	}
 	if len(d.Changed) > 0 {
 		fmt.Fprintf(&b, "\n### Changed (%d)\n", len(d.Changed))
-		fold := len(d.Changed) > foldChangedOver
+		fold := len(d.Changed) > foldOver
 		if fold {
 			fmt.Fprintf(&b, "\n<details><summary>%d changed tokens</summary>\n", len(d.Changed))
 		}
