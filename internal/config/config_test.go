@@ -480,6 +480,16 @@ func TestFanOutMustBeBuildAxis(t *testing.T) {
 	mustLoad(t, fanOutBase+"platforms:\n  apple:\n    emit: [swift]\n    out: x.swift\n    fanOut: app\n")
 }
 
+// TestFanOutDeferredAxisRejected: a deferred axis's values are loaded by a
+// later stage, so there is nothing to fan out over at load. Even one bound
+// at build is refused, at the fanOut's own line.
+func TestFanOutDeferredAxisRejected(t *testing.T) {
+	d := loadErr(t, fanOutBase+"  swatch: { values: from s.tokens.json, binding: build }\nplatforms:\n  apple:\n    emit: [swift]\n    out: x.swift\n    fanOut: swatch\n")
+	assert.Equal(t, "platforms.apple.fanOut", d.Path)
+	assert.Equal(t, 10, d.Line)
+	assert.Equal(t, "platform apple: fanOut swatch is a deferred axis, whose values are not loaded; it must name a build-bound axis", d.Message)
+}
+
 func TestAppleOptions(t *testing.T) {
 	pre := "version: 1\nplatforms:\n  apple:\n    emit: [swift]\n    out: x.swift\n    options: "
 	c := mustLoad(t, pre+"{ gamut: clip-p3, accentColor: AccentColor }\n")
