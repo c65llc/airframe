@@ -229,22 +229,25 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     });
   }
 
+  // Where a call spreads the caller's object into its payload, files comes
+  // last, so an object that carries a files key (a VS Code panel's page,
+  // say) can never replace the files the caller passed.
   return {
     lint: (files, strict = false) => call("lint", { files, strict }),
     format: (files) => call("format", { files }),
     build: (files) => call("build", { files }),
-    show: (files, name, opts = {}) => call("show", { files, name, ...opts }),
-    find: (files, query, opts = {}) => call("find", { files, query, ...opts }),
+    show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
+    find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform) => call("usages", platform ? { files, token, platform } : { files, token }),
     canRead: (files, file, token) => call("canRead", { files, file, token }),
     matrix: (files) => call("matrix", { files }),
     components: (files) => call("components", { files }),
     diff: (base, head) => call("diff", { base, head }),
     specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),
-    tokenSet: (files, args) => call("tokenSet", { files, ...args }),
-    componentSet: (files, args) => call("componentSet", { files, ...args }),
+    tokenSet: (files, args) => call("tokenSet", { ...args, files }),
+    componentSet: (files, args) => call("componentSet", { ...args, files }),
     scope: (files) => call("scope", { files }),
-    values: (files, opts = {}) => call("values", { files, ...opts }),
+    values: (files, opts = {}) => call("values", { ...opts, files }),
     refs: (files, file) => call("refs", { files, file }),
     complete: (files, file) => call("complete", { files, file }),
     literals: (files, file, text) => call("literals", { files, file, text }),
