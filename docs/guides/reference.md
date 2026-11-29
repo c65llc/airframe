@@ -890,7 +890,8 @@ named `colors-<value>.svg`, `type-<value>.svg` and
 
 **Where they go.** The default directory is
 `<content>/generated/specimen/`; `--out D` writes to `D` instead, a
-directory inside the project. A directory outside it, or one with a drive
+directory inside the project, given relative to the project root or as an
+absolute path. A directory outside it, or one with a drive
 letter, is a usage error (exit 2).
 The files are overwritten each run, and the output is byte-stable: the
 same tokens draw the same bytes. `specimen` is not part of `build`, so
