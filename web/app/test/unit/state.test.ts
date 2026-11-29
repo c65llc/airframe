@@ -209,6 +209,16 @@ describe("applyEdit", () => {
     expect(state.notice.value).toBe(RELOADED_NOTICE);
   });
 
+  it("a reload on a host with its own reloadedNotice shows that notice", async () => {
+    const mem = createMemoryHost(project, { name: "p" });
+    const host: Host = Object.assign(mem, { reloadedNotice: "Reloaded: the editor's files changed" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    mem.put("docs/flows/flows/a.md", "# Changed\n");
+    expect(await state.checkDisk()).toBe(true);
+    expect(state.notice.value).toBe("Reloaded: the editor's files changed");
+  });
+
   it("reads counts each fresh read of the host (open, reload), not saves", async () => {
     const host = createMemoryHost(project, { name: "p" });
     const state = createState(fakeCore());

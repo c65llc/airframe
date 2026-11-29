@@ -172,7 +172,7 @@ export function createState(core: StateCore) {
     const h = host.value;
     if (!h || opening !== null) return;
     const gen = ++generation;
-    if (await load(h, gen)) notice.value = RELOADED_NOTICE;
+    if (await load(h, gen)) notice.value = h.reloadedNotice ?? RELOADED_NOTICE;
   }
 
   /**

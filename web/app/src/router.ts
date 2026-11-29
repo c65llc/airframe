@@ -31,6 +31,19 @@ export type Route =
 
 export type RouteName = Route["name"];
 
+/**
+ * The routes this build can show: null for all of them (the PWA), a set
+ * where only some views are reachable (the VS Code panel's). A link to
+ * a route outside it is not drawn.
+ */
+export const availableRoutes = signal<ReadonlySet<RouteName> | null>(null);
+
+/** routeAvailable reports whether this build can show the route name. */
+export function routeAvailable(name: RouteName): boolean {
+  const set = availableRoutes.value;
+  return set === null || set.has(name);
+}
+
 /** The routes whose page is one word, with nothing after it. */
 const plain = ["contrast", "diff", "lint", "specimen"] as const;
 

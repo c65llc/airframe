@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { hrefFor, parseRoute } from "../../src/router.ts";
-import type { Route } from "../../src/router.ts";
+import { availableRoutes, hrefFor, parseRoute, routeAvailable } from "../../src/router.ts";
+import type { Route, RouteName } from "../../src/router.ts";
 
 describe("parseRoute", () => {
   it("reads each of the plan's routes", () => {
@@ -68,5 +68,19 @@ describe("hrefFor", () => {
 
   it("sends not found home", () => {
     expect(hrefFor({ name: "notFound" })).toBe("#/");
+  });
+});
+
+describe("routeAvailable", () => {
+  it("is true for every route while availableRoutes is null, and only for the set's routes otherwise", () => {
+    expect(availableRoutes.value).toBeNull();
+    expect(routeAvailable("usages")).toBe(true);
+    availableRoutes.value = new Set<RouteName>(["tokens", "tokenEdit", "contrast"]);
+    try {
+      expect(routeAvailable("usages")).toBe(false);
+      expect(routeAvailable("contrast")).toBe(true);
+    } finally {
+      availableRoutes.value = null;
+    }
   });
 });

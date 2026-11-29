@@ -8,7 +8,7 @@
 import { Component } from "preact";
 import type { ComponentChildren } from "preact";
 
-import { hrefFor } from "../router.ts";
+import { hrefFor, routeAvailable } from "../router.ts";
 
 interface Props {
   /** The view's route name, for the message. */
@@ -41,8 +41,16 @@ export class ViewBoundary extends Component<Props, State> {
           This view stopped: {error.message || String(error)}
         </p>
         <p class="view__note">
-          Your project is still open and nothing was written. <a href={hrefFor({ name: "lint" })}>See the lint findings</a>,{" "}
-          <a href={hrefFor({ name: "tokens" })}>go to the tokens</a>, or <a href={hrefFor({ name: "open" })}>open another project</a>.
+          Your project is still open and nothing was written. {routeAvailable("lint") ? (
+            <>
+              <a href={hrefFor({ name: "lint" })}>See the lint findings</a>,{" "}
+              <a href={hrefFor({ name: "tokens" })}>go to the tokens</a>, or <a href={hrefFor({ name: "open" })}>open another project</a>.
+            </>
+          ) : (
+            <>
+              <a href={hrefFor({ name: "tokens" })}>Go to the tokens</a>.
+            </>
+          )}
         </p>
       </main>
     );

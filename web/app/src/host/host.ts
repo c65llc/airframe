@@ -20,7 +20,7 @@ export interface Stamp {
 }
 
 export interface Host {
-  kind: "fsaccess" | "readonly" | "memory" | "desktop";
+  kind: "fsaccess" | "readonly" | "memory" | "desktop" | "vscode";
   /** The project folder's name, shown in the header. */
   name: string;
   /** Whether write changes the files themselves; false collects them for download. */
@@ -56,6 +56,10 @@ export interface Host {
    * checks them itself, on focus.
    */
   refresh?(): Promise<void>;
+  /** What the app says when it reloads after the files changed; absent, RELOADED_NOTICE. */
+  reloadedNotice?: string;
+  /** Shows where a token is used in the host's own editor; present where the usages page is not. */
+  showUsages?(token: string): void;
 }
 
 /**
