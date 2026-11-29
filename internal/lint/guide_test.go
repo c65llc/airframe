@@ -48,21 +48,24 @@ func TestGuideConsumers(t *testing.T) {
 		fsys["design-system/tokens/"+e.Name()] = string(data)
 	}
 
+	// A fence without a language (or with one guideBlock does not spell)
+	// would pair up wrongly and drop a block from the checks below.
+	blocks := guideBlock.FindAllStringSubmatch(guide, -1)
+	fences := regexp.MustCompile("(?m)^```").FindAllStringIndex(guide, -1)
+	require.Equal(t, len(fences)/2, len(blocks), "every fenced block of the guide opens with a lowercase language")
+
 	var quoted []string
-	for _, m := range guideBlock.FindAllStringSubmatch(guide, -1) {
+	for _, m := range blocks {
 		lang, body := m[1], m[2]
 		if lang == "text" {
 			quoted = append(quoted, guideFinding.FindAllString(body, -1)...)
 			continue
 		}
 		first, _, _ := strings.Cut(body, "\n")
+		// Every other block is linted, so it names its file: one that did
+		// not would never be linted, and could drift unseen (#17).
 		pm := guidePath.FindStringSubmatch(first)
-		if lang == "yaml" {
-			require.NotNil(t, pm, "every yaml block names its file on its first line: %q", first)
-		}
-		if pm == nil {
-			continue
-		}
+		require.NotNil(t, pm, "every %s block names its file on its first line: %q", lang, first)
 		_, dup := fsys[pm[1]]
 		require.False(t, dup, "the guide writes %s twice", pm[1])
 		fsys[pm[1]] = body
