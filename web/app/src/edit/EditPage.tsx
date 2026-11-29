@@ -18,7 +18,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
-import { changedSet, diffLines } from "./form.ts";
+import { changedSet, diffLines, showsKey } from "./form.ts";
 import type { Field } from "./form.ts";
 import "../views/lint-panel.css";
 import "./edit.css";
@@ -53,7 +53,13 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
   return (
     <div class="field edit__field">
       <label for={id}>
-        {field.label} <code class="edit__key">{field.key}</code>
+        {field.label}
+        {showsKey(field) ? (
+          <>
+            {" "}
+            <code class="edit__key">{field.key}</code>
+          </>
+        ) : null}
       </label>
       {multi ? (
         <textarea

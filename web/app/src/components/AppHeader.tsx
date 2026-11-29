@@ -47,7 +47,7 @@ const tabs: { label: string; to: Route; match: RouteName[] }[] = [
 ];
 
 function Version() {
-  return <span class="app-header__meta">{__APP_VERSION__} · works offline</span>;
+  return <span class="app-header__meta app-header__version">{__APP_VERSION__} · works offline</span>;
 }
 
 export function OpenHeader() {

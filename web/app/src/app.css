@@ -445,12 +445,14 @@ a.pill--ok:hover {
 
 /* --- project views ------------------------------------------------------ */
 
+/* Every view starts on the header's inset (24px, 16px on a phone), so the
+   page's left edge does not move as you change tabs (#35). */
 .view {
   flex: 1;
   width: 100%;
   min-width: 0;
   max-width: 1200px;
-  margin: 0 auto;
+  margin: 0;
   padding: var(--space-8) var(--space-6);
   display: flex;
   flex-direction: column;
@@ -550,6 +552,67 @@ a.pill--ok:hover {
 
   .app-header {
     padding: var(--space-3) var(--space-4);
+  }
+
+  .view {
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .app-footer {
+    padding: var(--space-4);
+  }
+
+  /* A phone's project header is two rows (#37): the brand, project and
+     status, then the tabs, which scroll sideways rather than wrap. The
+     version stays on the Open screen. */
+  .app-header {
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .app-header {
+    justify-content: flex-start;
+  }
+
+  .app-header__start {
+    display: contents;
+  }
+
+  /* The mark alone (its link is still "Airframe home"); a long project
+     name gives way before the status does. */
+  .app-header .brand span {
+    display: none;
+  }
+
+  .app-header__project {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-header__end {
+    margin-left: auto;
+    gap: var(--space-2);
+    flex-wrap: nowrap;
+  }
+
+  .app-header__end .app-header__version {
+    display: none;
+  }
+
+  .project-nav {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4);
+    scrollbar-width: none;
+  }
+
+  .project-nav a {
+    flex: none;
   }
 }
 

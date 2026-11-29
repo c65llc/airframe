@@ -25,7 +25,7 @@ export function LintPanel() {
   return (
     <main id="main" class="view lint-panel" aria-labelledby="lint-title">
       <div class="lint-panel__head">
-        <h1 id="lint-title" class="lint-panel__title">
+        <h1 id="lint-title">
           Lint findings
         </h1>
       </div>

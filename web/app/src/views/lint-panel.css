@@ -3,30 +3,18 @@
 
 /* The lint findings (ported from Starboard's lint panel): its head and the findings. */
 
-.lint-panel {
-  padding: var(--space-8) 0;
-  background: var(--color-surface);
-}
-
+/* A view like the others (#35): the page's inset and background, the
+   findings a bordered list on the surface. */
 .lint-panel__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-}
-
-.lint-panel__title {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
 }
 
 .lint-panel__note {
   margin: 0;
-  padding: 0 var(--space-6) var(--space-4);
-  font-size: var(--text-sm);
   color: var(--color-secondary);
 }
 
@@ -34,6 +22,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.lint-panel__list > :first-child {
+  border-top: 0;
 }
 
 .finding {
@@ -50,7 +45,7 @@
   align-items: baseline;
   gap: var(--space-3);
   width: 100%;
-  padding: var(--space-2) var(--space-6);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   background: none;
   color: var(--color-ink);
@@ -73,7 +68,7 @@
 
 .finding__docs {
   flex: none;
-  padding: var(--space-2) var(--space-6) var(--space-2) 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
   font-size: var(--text-xs);
 }
 
@@ -110,6 +105,6 @@
 }
 
 .lint-panel__more {
-  margin: var(--space-2) var(--space-6) var(--space-4);
+  align-self: flex-start;
   color: var(--color-accent-ink);
 }

@@ -54,6 +54,11 @@ function toText(kind: FieldKind, v: unknown): string {
 
 const JSON_HINT = 'DTCG JSON: an alias in quotes, such as "{gray.50}", or a literal object';
 
+/** showsKey reports whether a field's label shows its key too: only where the key says more than the label ("Value $value", not "Noun noun"). */
+export function showsKey(field: Pick<Field, "key" | "label">): boolean {
+  return field.label.replace(/\s+/g, "").toLowerCase() !== field.key.toLowerCase();
+}
+
 /** tokenFields is a token's form: its fields, a field per density value but the base, and one per other mode value it has. */
 export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({

@@ -130,6 +130,22 @@ describe("groupRows", () => {
   it("groups a token with no path by its name", () => {
     expect(groupRows([tok("x", { path: [] })])[0]?.groups[0]?.name).toBe("x");
   });
+
+  it("heads every group but a lone top-level token's, whose row already names it (#34)", () => {
+    const sections = groupRows([
+      tok("surface", { path: ["surface"] }),
+      tok("ink", { path: ["ink"] }),
+      tok("ink-faint", { path: ["ink", "faint"] }),
+      tok("gray-50", { tier: "primitive", path: ["gray", "50"] }),
+    ]);
+    expect(sections.map((s) => s.groups.map((g) => [g.name, g.heading]))).toEqual([
+      [["gray", true]],
+      [
+        ["surface", false],
+        ["ink", true],
+      ],
+    ]);
+  });
 });
 
 describe("filterRows", () => {
