@@ -33,6 +33,7 @@ const (
 	KindTier        Kind = "tier"
 	KindComponent   Kind = "component"
 	KindRetired     Kind = "retired"
+	KindXAML        Kind = "xaml"
 	KindDescription Kind = "description"
 )
 
@@ -172,6 +173,7 @@ func changes(as *tokens.Set, ta *tokens.Token, bs *tokens.Set, tb *tokens.Token)
 		{KindTier, ta.Tier, tb.Tier},
 		{KindComponent, ta.Component, tb.Component},
 		{KindRetired, strconv.FormatBool(ta.Retired), strconv.FormatBool(tb.Retired)},
+		{KindXAML, ta.XAML, tb.XAML},
 		{KindDescription, ta.Description, tb.Description},
 	}
 	for _, f := range facts {

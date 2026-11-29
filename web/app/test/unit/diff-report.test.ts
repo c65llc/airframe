@@ -56,6 +56,7 @@ describe("parseImported", () => {
           changes: [
             { kind: "value", context: "appearance:dark", before: { value: "1px" }, after: { value: "2px" } },
             { kind: "retired", before: false, after: true },
+            { kind: "xaml", before: "", after: "thickness" },
             { kind: "description", before: "", after: "d" },
           ],
         },
