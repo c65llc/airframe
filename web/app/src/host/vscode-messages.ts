@@ -94,11 +94,65 @@ function checkWrite(changes: unknown): string | undefined {
   for (const path of paths) {
     if (!isPath(path)) return `${JSON.stringify(path)} is not a path inside the project`;
     const text = changes[path];
-    if (typeof text !== "string") return `${path}: Airframe never deletes a file; a change is text`;
+    if (text === null) return `${path}: Airframe never deletes a file`;
+    if (typeof text !== "string") return `${path}: a change is text`;
     size += path.length + text.length;
     if (size > MAX_WRITE_BYTES) return `the write is over ${MAX_WRITE_BYTES} characters`;
   }
   return undefined;
+}
+
+/** The keys core's payload takes from the extension: an argument object must never carry them, or it would override what the extension read. */
+const RESERVED = ["files", "base", "head"] as const;
+
+/** The options values takes (ValuesOptions in core's types.ts). */
+const VALUES_OPTIONS = ["contexts", "file"];
+
+function isPlain(v: unknown): v is Record<string, unknown> {
+  return isObject(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+}
+
+/** reserved names the first of files, base or head that o owns, if any. */
+function reserved(o: Record<string, unknown>): string | undefined {
+  return RESERVED.find((k) => Object.hasOwn(o, k));
+}
+
+/**
+ * checkCoreArgs checks a core call's arguments, which follow the files the
+ * extension supplies. core's client spreads an argument object into the
+ * payload after files, so an object carrying files would replace the
+ * extension's read of the project; each call's shape is held exactly.
+ */
+function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
+  for (const a of args) {
+    if (isObject(a)) {
+      const k = reserved(a);
+      if (k !== undefined) return `core's arguments may not carry ${k}: the extension supplies the project's files`;
+    }
+  }
+  switch (fn) {
+    case "matrix":
+      return args.length === 0 ? undefined : "matrix takes no arguments";
+    case "lint":
+      return args.length === 0 || (args.length === 1 && typeof args[0] === "boolean") ? undefined : "lint takes no arguments or strict, true or false";
+    case "values": {
+      if (args.length === 0) return undefined;
+      const o = args[0];
+      if (args.length !== 1 || !isPlain(o)) return "values takes no arguments or one object of options";
+      const bad = Object.keys(o).find((k) => !VALUES_OPTIONS.includes(k));
+      return bad === undefined ? undefined : `values has no option ${JSON.stringify(bad)}`;
+    }
+    case "tokenSet": {
+      const o = args[0];
+      if (args.length !== 1 || !isPlain(o)) return "tokenSet takes one object, name and set";
+      const extra = Object.keys(o).find((k) => k !== "name" && k !== "set");
+      if (extra !== undefined) return `tokenSet takes only name and set, not ${JSON.stringify(extra)}`;
+      if (typeof o["name"] !== "string" || o["name"] === "") return "tokenSet's name is a non-empty string";
+      return isPlain(o["set"]) ? undefined : "tokenSet's set is an object";
+    }
+    case "gamut":
+      return args.length === 1 && isPlain(args[0]) ? undefined : "gamut takes one colour object";
+  }
 }
 
 /** checkToExtension reads a message from the webview; the extension acts on nothing else. */
@@ -119,7 +173,8 @@ export function checkToExtension(msg: unknown): Checked<ToExtension> {
     case "core": {
       const fn = m["fn"];
       if (!(CORE_FNS as readonly unknown[]).includes(fn)) return withId(`core has no call ${JSON.stringify(fn)} here`);
-      return withId(Array.isArray(m["args"]) ? undefined : "core's args are a list");
+      const args = m["args"];
+      return withId(Array.isArray(args) ? checkCoreArgs(fn as CoreFn, args) : "core's args are a list");
     }
     case "usages":
       return typeof m["token"] === "string" && m["token"] !== ""
