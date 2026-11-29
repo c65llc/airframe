@@ -11,6 +11,7 @@ node_modules/
 
 # @c65llc/airframe-app build and test output
 /web/app/dist/
+/web/app/dist-embed/
 /web/app/dev-dist/
 /web/app/test-results/
 /web/app/playwright-report/

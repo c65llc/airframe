@@ -248,7 +248,12 @@ export function EditPage({ what, fields, source, run }: Props) {
       const files = `${n} ${n === 1 ? "file" : "files"}`;
       switch (outcome) {
         case "saved":
-          setStatus(`Saved: wrote ${files}.`);
+          // In VS Code the files are changed in the editor, not on disk: they are not saved yet.
+          setStatus(
+            app.host.value?.kind === "vscode"
+              ? `Applied: changed ${files}. They are unsaved: save them with File: Save All, or undo.`
+              : `Saved: wrote ${files}.`,
+          );
           setTexts({});
           setPreview(null);
           break;
@@ -315,7 +320,7 @@ export function EditPage({ what, fields, source, run }: Props) {
             disabled={busy || !preview || preview.result.refused !== undefined}
             onClick={() => void save()}
           >
-            Save
+            {app.host.value?.kind === "vscode" ? "Apply" : "Save"}
           </button>
         </div>
       </form>

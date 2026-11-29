@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The embed build's entry (vite.config.embed.ts): the Tokens, Contrast and
+// token-edit views in a VS Code webview. The header keeps the project's
+// name and the two views' tabs; there is no Open screen, footer, lint pill,
+// version or download, as the editor already has the project and its files.
+// The panel's page says which project and view in a JSON script tag before
+// this loads. The project is read and written through the extension
+// (host/vscode.ts), and the extension says when it changed.
+
+import { signal } from "@preact/signals";
+import { render } from "preact";
+import type { ComponentType } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+import "./tokens.css";
+import "./app.css";
+import { Toasts } from "./components/Toasts.tsx";
+import { ViewBoundary } from "./components/ViewBoundary.tsx";
+import { getChannel } from "./embed/channel.ts";
+import { VscodeHost } from "./host/vscode.ts";
+import type { EmbedConfig } from "./host/vscode-messages.ts";
+import { availableRoutes, hrefFor, parseRoute, route, routeAvailable, startRouter } from "./router.ts";
+import type { Route, RouteName } from "./router.ts";
+import { checkFailedNotice } from "./state.ts";
+import { app } from "./store.ts";
+import { Contrast } from "./views/Contrast.tsx";
+import { NotFound } from "./views/NotFound.tsx";
+import { TokenEdit } from "./views/TokenEdit.tsx";
+import { Tokens } from "./views/Tokens.tsx";
+
+/** The routes the panel can show, and no others. */
+const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(["tokens", "tokenEdit", "contrast"]);
+
+const views: Partial<Record<RouteName, ComponentType<{ route: Route }>>> = {
+  tokens: Tokens,
+  tokenEdit: TokenEdit,
+  contrast: Contrast,
+};
+
+const tabs: { label: string; to: Route; match: RouteName[] }[] = [
+  { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit"] },
+  { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
+];
+
+/** The project's name: the host's at the start, then whatever the extension says. */
+const projectName = signal("");
+
+/** readConfig is the panel page's JSON script tag, checked, or null when it is not an EmbedConfig. */
+export function readConfig(text: string | null | undefined): EmbedConfig | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text ?? "");
+  } catch {
+    return null;
+  }
+  if (typeof raw !== "object" || raw === null) return null;
+  const c = raw as Record<string, unknown>;
+  if (typeof c["project"] !== "string" || typeof c["route"] !== "string") return null;
+  return { project: c["project"], route: c["route"] };
+}
+
+/**
+ * themeOf is the app's theme for the classes VS Code puts on the webview's
+ * body: its high-contrast themes are dark unless they say light.
+ */
+export function themeOf(classes: DOMTokenList): "light" | "dark" {
+  if (classes.contains("vscode-light") || classes.contains("vscode-high-contrast-light")) return "light";
+  return "dark";
+}
+
+/** followTheme keeps the page's data-theme (which vite.config.embed.ts's stylesheet reads) the editor's. */
+function followTheme(): void {
+  const set = () => {
+    document.documentElement.dataset["theme"] = themeOf(document.body.classList);
+  };
+  set();
+  // The editor changes the class on the same body when the user changes theme.
+  new MutationObserver(set).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+}
+
+function Header() {
+  const current = route.value.name;
+  return (
+    <header class="app-header">
+      <div class="app-header__start">
+        <span class="app-header__project">{projectName.value}</span>
+        <nav class="project-nav" aria-label="Project">
+          {tabs.map((t) => (
+            <a key={t.label} href={hrefFor(t.to)} aria-current={t.match.includes(current) ? "page" : undefined}>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function Embed({ failed }: { failed: string | null }) {
+  const r = route.value;
+  const View = app.host.value ? (routeAvailable(r.name) ? views[r.name] : NotFound) : undefined;
+  return (
+    <>
+      <Header />
+      {View ? (
+        <ViewBoundary key={r.name === "tokens" ? "tokens" : hrefFor(r)} name={r.name}>
+          <View route={r} />
+        </ViewBoundary>
+      ) : (
+        <main id="main" tabIndex={-1} class="view">
+          <p>{failed ?? "Reading the project…"}</p>
+        </main>
+      )}
+      <Toasts />
+    </>
+  );
+}
+
+function Root({ config, ready }: { config: EmbedConfig; ready: () => void }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    app.open(new VscodeHost(getChannel(), config.project)).catch((err: unknown) => {
+      setFailed(`Airframe could not read the project: ${err instanceof Error ? err.message : String(err)}`);
+    });
+    // The message listeners are in place and the view is mounted: the extension may send.
+    ready();
+  }, []);
+  return <Embed failed={failed} />;
+}
+
+function start(): void {
+  const root = document.getElementById("app");
+  const config = readConfig(document.getElementById("airframe-embed")?.textContent);
+  if (!root || !config) return;
+  const channel = getChannel();
+  projectName.value = config.project;
+  availableRoutes.value = ROUTES;
+  // The view the panel opens; a route the panel cannot show opens the tokens.
+  const wanted = parseRoute(`#/${config.route}`);
+  location.hash = hrefFor(ROUTES.has(wanted.name) ? wanted : { name: "tokens" });
+  startRouter();
+  followTheme();
+  channel.on("reload", () => {
+    app.reload().catch((err: unknown) => {
+      app.notice.value = checkFailedNotice(err);
+    });
+  });
+  channel.on("project", (msg) => {
+    if (msg.type !== "project") return;
+    projectName.value = msg.name;
+    app.reload().catch((err: unknown) => {
+      app.notice.value = checkFailedNotice(err);
+    });
+  });
+  render(<Root config={config} ready={() => channel.post({ type: "ready" })} />, root);
+}
+
+start();

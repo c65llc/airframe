@@ -17,8 +17,12 @@
 
 import { checkPath } from "./host.ts";
 
-/** The core calls the webview may make: those the token views use. Never scope, diff or componentSet. */
-export const CORE_FNS = ["values", "matrix", "lint", "tokenSet", "gamut"] as const;
+/**
+ * The core calls the webview may make: those the token views use (show is
+ * the inspector's resolved chains, find the token search). Never scope,
+ * diff or componentSet.
+ */
+export const CORE_FNS = ["values", "matrix", "lint", "tokenSet", "gamut", "show", "find"] as const;
 export type CoreFn = (typeof CORE_FNS)[number];
 
 /** The most text one write may carry, all its files together, in UTF-16 code units (counted without encoding). */
@@ -108,6 +112,9 @@ const RESERVED = ["files", "base", "head"] as const;
 /** The options values takes (ValuesOptions in core's types.ts). */
 const VALUES_OPTIONS = ["contexts", "file"];
 
+/** The options find takes (FindOptions in core's types.ts). */
+const FIND_OPTIONS = ["file", "type", "limit", "retired"];
+
 function isPlain(v: unknown): v is Record<string, unknown> {
   return isObject(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 }
@@ -149,6 +156,21 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
       if (extra !== undefined) return `tokenSet takes only name and set, not ${JSON.stringify(extra)}`;
       if (typeof o["name"] !== "string" || o["name"] === "") return "tokenSet's name is a non-empty string";
       return isPlain(o["set"]) ? undefined : "tokenSet's set is an object";
+    }
+    case "show":
+      return args.length === 1 && typeof args[0] === "string" && args[0] !== "" ? undefined : "show takes one token name";
+    case "find": {
+      if (args.length < 1 || args.length > 2 || typeof args[0] !== "string") return "find takes a query and, optionally, an object of options";
+      const o = args[1];
+      if (o === undefined) return undefined;
+      if (!isPlain(o)) return "find takes a query and, optionally, an object of options";
+      const bad = Object.keys(o).find((k) => !FIND_OPTIONS.includes(k));
+      if (bad !== undefined) return `find has no option ${JSON.stringify(bad)}`;
+      if (o["limit"] !== undefined && !(typeof o["limit"] === "number" && Number.isSafeInteger(o["limit"]) && o["limit"] >= 0)) return "find's limit is a count";
+      if (o["retired"] !== undefined && typeof o["retired"] !== "boolean") return "find's retired is true or false";
+      if (o["type"] !== undefined && typeof o["type"] !== "string") return "find's type is a string";
+      if (o["file"] !== undefined && !isPath(o["file"])) return "find's file is a path inside the project";
+      return undefined;
     }
     case "gamut":
       return args.length === 1 && isPlain(args[0]) ? undefined : "gamut takes one colour object";
