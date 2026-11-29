@@ -1,7 +1,8 @@
 # The android platform builds Kotlin/Compose sources from the repository's
 # android fixture (copied in by the fixture command): one shared
 # DesignTokens.kt and a DesignColorValues.kt per app. build --check follows
-# it, and a colour edit makes it name the changed values files.
+# it: a colour edit makes it name the changed values files, and a non-colour
+# edit only the shared file.
 fixture android
 
 # Before the first build every output is missing, and build --check says so.
@@ -48,3 +49,17 @@ exec airframe build --check
 ! stdout .
 exec airframe lint
 ! stdout ' error '
+
+# The converse: a non-colour token lives only in the shared file, so editing
+# one makes DesignTokens.kt stale and neither app's values file.
+replace design-system/tokens/scale.tokens.json '"value": 150,' '"value": 200,'
+exits 1 airframe build --check
+stdout '^android/shared/src/main/kotlin/DesignTokens\.kt$'
+! stdout 'DesignColorValues\.kt'
+exits 1 airframe lint
+stdout 'error emitted-stale: android/shared/src/main/kotlin/DesignTokens\.kt'
+! stdout 'emitted-stale: .*DesignColorValues\.kt'
+exec airframe build
+grep 'durationFast: Duration = 200\.milliseconds' android/shared/src/main/kotlin/DesignTokens.kt
+exec airframe build --check
+! stdout .
