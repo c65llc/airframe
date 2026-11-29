@@ -160,8 +160,9 @@ func runRename(inv *invocation) int {
 }
 
 // staleDir is a stale colorset folder: files are the entries airframe may
-// remove with it (its Contents.json and any dotfile, such as Finder's
-// .DS_Store), foreign the entries it did not write.
+// remove with it (its Contents.json, when airframe wrote it, and any
+// dotfile, such as Finder's .DS_Store), foreign the entries it did not
+// write.
 type staleDir struct {
 	dir            string
 	files, foreign []string
@@ -172,8 +173,10 @@ func (s staleDir) kept() string {
 }
 
 // planRemovals reads each stale colorset folder before anything is
-// written. One holding only its Contents.json and dotfiles is to be
-// removed; one holding anything else is kept, untouched.
+// written. One holding only the Contents.json airframe wrote and dotfiles
+// is to be removed; one holding anything else is kept, untouched. A
+// Contents.json airframe did not write (Xcode's, for a colour added by
+// hand to the catalog folder) is the user's, so it keeps its folder.
 func planRemovals(fsys fs.FS, dirs []string) (remove, keep []staleDir, err error) {
 	for _, d := range dirs {
 		entries, err := fs.ReadDir(fsys, d)
@@ -183,7 +186,15 @@ func planRemovals(fsys fs.FS, dirs []string) (remove, keep []staleDir, err error
 		s := staleDir{dir: d}
 		for _, e := range entries {
 			n := e.Name()
-			if e.Type().IsRegular() && (n == "Contents.json" || strings.HasPrefix(n, ".")) {
+			ours := e.Type().IsRegular() && strings.HasPrefix(n, ".")
+			if e.Type().IsRegular() && n == "Contents.json" {
+				b, err := fs.ReadFile(fsys, d+"/"+n)
+				if err != nil {
+					return nil, nil, err
+				}
+				ours = emit.AuthoredByAirframe(b)
+			}
+			if ours {
 				s.files = append(s.files, n)
 			} else {
 				s.foreign = append(s.foreign, n)
@@ -201,8 +212,8 @@ func planRemovals(fsys fs.FS, dirs []string) (remove, keep []staleDir, err error
 // staleByRename lists the colorset folders the rename makes stale: those
 // no token makes once it is applied (pl.After, read over the disk) that
 // were not stale before. They are the old name's, and the rename's to
-// remove: build reports a stale colorset but leaves it, and one left would
-// fail build --check. A colorset stale before the rename is left alone.
+// remove, planned before anything is written so a dry run can list them;
+// the build that follows removes any other stale colorset.
 func staleByRename(p *project.Project, pl *rename.EditPlan) ([]string, error) {
 	gen, _ := emit.Build(p, nil) // it builds: Codemod checked
 	before, err := emit.StaleColorsets(p.FS, gen)

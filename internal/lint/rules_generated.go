@@ -51,8 +51,7 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 			Message: path + " is stale — run `airframe build`", Docs: diag.DocsURL(id),
 		})
 	}
-	// A colorset no token makes any more is stale too; build does not
-	// remove it, so the message says to delete it.
+	// A colorset no token makes any more is stale too; build removes it.
 	stale, err := emit.StaleColorsets(p.FS, gen)
 	if err != nil {
 		out = append(out, diag.Diagnostic{
@@ -69,5 +68,5 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 
 // StaleColorsetMessage says what to do about a colorset no token makes.
 func StaleColorsetMessage(path string) string {
-	return path + " is stale: no token makes this colorset — delete it (airframe build does not remove it)"
+	return path + " is stale: no token makes this colorset — run `airframe build`, which removes it unless it holds files airframe did not write"
 }

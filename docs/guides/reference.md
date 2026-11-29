@@ -649,14 +649,15 @@ design-system/tokens/semantic.tokens.json:4  move ink-muted → ink-subtle
   colour leaves the old name's colorset in each asset catalog; `rename`
   removes the colorsets the rename makes stale, and lists each one
   (`removed <dir>`). Before writing anything it reads each of those
-  folders. One that holds only its `Contents.json` and dotfiles (such as
-  Finder's `.DS_Store`) is removed with them. One that holds anything
-  else is kept whole, nothing in it removed, with the warning `airframe
-  rename: kept <dir>: it holds files airframe did not write (<names>)`;
-  the rename still succeeds, and `build` and lint report the folder as
-  stale until you delete it by hand. If a removal fails once the sources
-  are written, `rename` warns, still rebuilds the outputs, and then
-  exits 2.
+  folders. One that holds only the `Contents.json` airframe wrote and
+  dotfiles (such as Finder's `.DS_Store`) is removed with them. One that
+  holds anything else is kept whole, nothing in it removed, with the
+  warning `airframe rename: kept <dir>: it holds files airframe did not
+  write (<names>)`; the rename still succeeds, and `build` and lint
+  report the folder as stale until you delete it by hand. The rebuild,
+  like `build`, also removes any other stale colorset by the same rule.
+  If a removal fails once the sources are written, `rename` warns, still
+  rebuilds the outputs, and then exits 2.
 
 The token, config, component and invariants files it touches are
 written in canonical form, as `airframe fmt` would.

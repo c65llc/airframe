@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -164,6 +165,63 @@ func TestBuildRefusesSymlinkOutOfRoot(t *testing.T) {
 	ents, err := os.ReadDir(outside)
 	require.NoError(t, err)
 	assert.Empty(t, ents, "nothing written outside the root")
+}
+
+// TestBuildRemovesStaleColorsets: build removes a colorset that no token
+// makes any more from a catalog folder airframe wrote (#3), through the
+// root; build --check names it and removes nothing. A stale colorset
+// holding a file airframe did not write, or whose own Contents.json is not
+// airframe's, is kept whole with a warning, and a catalog folder airframe
+// did not write is never touched.
+func TestBuildRemovesStaleColorsets(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../../testdata/apple")))
+	code, _, stderr := run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+
+	const notes, tasks = "ios/notes/Assets.xcassets/Tokens/", "ios/tasks/Assets.xcassets/Tokens/"
+	write := func(name, data string) {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o644))
+	}
+	xcode := `{ "info": { "author": "xcode", "version": 1 } }` + "\n"
+	write(notes+"Mine.colorset/Contents.json", xcode)
+	write("ios/notes/Assets.xcassets/Brand/Contents.json", xcode)
+	write("ios/notes/Assets.xcassets/Brand/Old.colorset/Contents.json", xcode)
+	for _, f := range []string{"primitive", "semantic"} {
+		name := filepath.Join(dir, "design-system", "tokens", f+".tokens.json")
+		b, err := os.ReadFile(name)
+		require.NoError(t, err)
+		b = []byte(strings.NewReplacer(`"vivid":`, `"brilliant":`, "{vivid}", "{brilliant}").Replace(string(b)))
+		require.NoError(t, os.WriteFile(name, b, 0o644))
+	}
+	write(tasks+"Vivid.colorset/notes.txt", "mine")
+
+	code, stdout, stderr := run("--root", dir, "build", "--check")
+	assert.Equal(t, ExitFindings, code, stderr)
+	for _, d := range []string{notes + "Vivid.colorset", tasks + "Vivid.colorset", notes + "Mine.colorset"} {
+		assert.Contains(t, stdout, d+"\n")
+		assert.DirExists(t, filepath.Join(dir, d), "--check removes nothing")
+	}
+
+	code, stdout, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "removed "+notes+"Vivid.colorset\n")
+	assert.NoDirExists(t, filepath.Join(dir, notes+"Vivid.colorset"))
+	assert.Contains(t, stderr, tasks+"Vivid.colorset is stale: no token makes this colorset, but it holds files airframe did not write (notes.txt), so build keeps it — delete it by hand")
+	assert.FileExists(t, filepath.Join(dir, tasks+"Vivid.colorset/Contents.json"))
+	assert.Contains(t, stderr, notes+"Mine.colorset is stale: no token makes this colorset, but it holds files airframe did not write (Contents.json)")
+	assert.FileExists(t, filepath.Join(dir, notes+"Mine.colorset/Contents.json"))
+	assert.FileExists(t, filepath.Join(dir, "ios/notes/Assets.xcassets/Brand/Old.colorset/Contents.json"))
+	assert.NotContains(t, stdout+stderr, "Brand")
+
+	// Once the kept folders are deleted by hand, the project is clean.
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, tasks+"Vivid.colorset")))
+	require.NoError(t, os.RemoveAll(filepath.Join(dir, notes+"Mine.colorset")))
+	code, stdout, stderr = run("--root", dir, "build", "--check")
+	assert.Equal(t, ExitOK, code, stderr)
+	assert.Empty(t, stdout)
 }
 
 func TestLevenshtein(t *testing.T) {

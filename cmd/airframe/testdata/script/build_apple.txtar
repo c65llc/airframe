@@ -45,22 +45,24 @@ exec airframe build
 exec airframe build --check
 ! stdout .
 
-# Renaming a colour leaves its old colorset behind. build does not delete
-# it (it says so on stderr); build --check and lint report it as stale.
+# Renaming a colour leaves its old colorset behind: build --check and lint
+# report it as stale and delete nothing.
 replace design-system/tokens/primitive.tokens.json '"vivid":' '"brilliant":'
 replace design-system/tokens/semantic.tokens.json '{vivid}' '{brilliant}'
-exec airframe build
-stdout '^wrote ios/notes/Assets\.xcassets/Tokens/Brilliant\.colorset/Contents\.json$'
-stderr 'ios/notes/Assets\.xcassets/Tokens/Vivid\.colorset is stale'
-exists ios/notes/Assets.xcassets/Tokens/Vivid.colorset/Contents.json
 exits 1 airframe build --check
 stdout '^ios/notes/Assets\.xcassets/Tokens/Vivid\.colorset$'
 stdout '^ios/tasks/Assets\.xcassets/Tokens/Vivid\.colorset$'
+exists ios/notes/Assets.xcassets/Tokens/Vivid.colorset/Contents.json
 exits 1 airframe lint
-stdout 'emitted-stale: ios/notes/Assets\.xcassets/Tokens/Vivid\.colorset is stale'
-
-# Deleting the orphans by hand makes the project clean again.
-rm ios/notes/Assets.xcassets/Tokens/Vivid.colorset
-rm ios/tasks/Assets.xcassets/Tokens/Vivid.colorset
+stdout 'emitted-stale: ios/notes/Assets\.xcassets/Tokens/Vivid\.colorset is stale: no token makes this colorset — run `airframe build`'
+# build removes the orphans from the catalog folders airframe wrote, and
+# the project is clean again.
+exec airframe build
+stdout '^wrote ios/notes/Assets\.xcassets/Tokens/Brilliant\.colorset/Contents\.json$'
+stdout '^removed ios/notes/Assets\.xcassets/Tokens/Vivid\.colorset$'
+stdout '^removed ios/tasks/Assets\.xcassets/Tokens/Vivid\.colorset$'
+! stderr 'is stale'
+! exists ios/notes/Assets.xcassets/Tokens/Vivid.colorset
+! exists ios/tasks/Assets.xcassets/Tokens/Vivid.colorset
 exec airframe build --check
 ! stdout .

@@ -13,7 +13,7 @@ Emitted files are committed so consumers need no build step, and so they can dri
 
 **Fix**
 
-Run `airframe build` and commit the result. Never edit a generated file by hand: the next build overwrites it. `airframe build` does not delete anything, so remove a stale colorset folder by hand.
+Run `airframe build` and commit the result. Never edit a generated file by hand: the next build overwrites it. `airframe build` also removes a stale colorset folder, unless it holds files airframe did not write: it keeps that one whole and warns, and you delete it by hand.
 
 **Example**
 

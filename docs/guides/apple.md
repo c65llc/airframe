@@ -217,11 +217,14 @@ airframe build --check        # exit 1, naming each generated file that is stale
 Commit the generated outputs; `emitted-stale` and `build --check` name any
 file that no longer matches the tokens.
 
-**Renamed or removed colours leave their colorset behind.** `airframe
-build` never deletes anything, so after a rename the old
-`Vivid.colorset` stays in the catalog and Xcode still compiles it. In a
-catalog folder airframe wrote (its `Contents.json` says
-`"author": "airframe"`), a `.colorset` that no token makes any more is
-reported: `build` warns, and `build --check` and `emitted-stale` fail
-naming it. Delete it by hand, then rebuild. A folder airframe did not write is never
-scanned, so your own colorsets are safe there.
+**Renamed or removed colours leave their colorset behind** until the
+next build: after a rename the old `Vivid.colorset` is still in the
+catalog, and Xcode still compiles it. In a catalog folder airframe wrote
+(its `Contents.json` says `"author": "airframe"`), a `.colorset` that no
+token makes any more is stale: `build --check` and `emitted-stale` fail
+naming it, and `build` removes it (`removed <dir>`). A stale colorset
+that holds anything but the `Contents.json` airframe wrote and dotfiles
+(such as Finder's `.DS_Store`), a colour you added there in Xcode
+included, is kept whole, and `build` warns so you can delete it by hand.
+A folder airframe did not write is never scanned, so your own colorsets
+are safe there.
