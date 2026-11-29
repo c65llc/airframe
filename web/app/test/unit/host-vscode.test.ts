@@ -82,6 +82,58 @@ describe("VscodeHost", () => {
   });
 });
 
+describe("a malformed message for a pending request", () => {
+  /** pendingStat starts a request and reports whether it has settled. */
+  function pendingStat() {
+    const s = setup();
+    const p = new VscodeHost(s.channel, "proj").stat("a");
+    const state = { settled: false };
+    void p.then(
+      () => (state.settled = true),
+      () => (state.settled = true),
+    );
+    return { ...s, p, state, id: idOf(s.posts) };
+  }
+
+  it("ok that is not a boolean leaves the request pending", async () => {
+    const { dispatch, state, id, p } = pendingStat();
+    dispatch({ type: "reply", id, ok: "yes", value: { mtime: 1, size: 1 } });
+    await Promise.resolve();
+    expect(state.settled).toBe(false);
+    dispatch({ type: "reply", id, ok: true, value: null });
+    expect(await p).toBeNull();
+  });
+
+  it("a failed reply without its name leaves the request pending", async () => {
+    const { dispatch, state, id, p } = pendingStat();
+    dispatch({ type: "reply", id, ok: false, error: "x" });
+    await Promise.resolve();
+    expect(state.settled).toBe(false);
+    dispatch({ type: "reply", id, ok: true, value: null });
+    expect(await p).toBeNull();
+  });
+
+  it("a project push without a string name does not reach the handlers", () => {
+    const { channel, dispatch } = setup();
+    const heard: unknown[] = [];
+    channel.on("project", (m) => heard.push(m));
+    dispatch({ type: "project", name: 7 });
+    dispatch({ type: "project" });
+    expect(heard).toEqual([]);
+    dispatch({ type: "project", name: "p" });
+    expect(heard).toEqual([{ type: "project", name: "p" }]);
+  });
+
+  it("an unknown push type does not reach the handlers", () => {
+    const { channel, dispatch } = setup();
+    let n = 0;
+    channel.on("reload", () => n++);
+    dispatch({ type: "reloadd" });
+    dispatch("reload");
+    expect(n).toBe(0);
+  });
+});
+
 describe("channel.on", () => {
   it("hears its type until stopped", () => {
     const { channel, dispatch } = setup();
