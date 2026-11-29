@@ -23,6 +23,33 @@ import (
 
 func consumers() fs.FS { return os.DirFS("../../testdata/consumers") }
 
+// consumersWith is the consumers fixture in memory, with files replacing
+// or adding to it.
+func consumersWith(t *testing.T, files map[string]string) project.MemFS {
+	t.Helper()
+	fsys := project.MemFS{}
+	require.NoError(t, fs.WalkDir(consumers(), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := fs.ReadFile(consumers(), path)
+		fsys[path] = string(b)
+		return err
+	}))
+	for k, v := range files {
+		fsys[k] = v
+	}
+	return fsys
+}
+
+// button is the fixture's web/src/button/Button.tsx.
+func button(t *testing.T) string {
+	t.Helper()
+	b, err := fs.ReadFile(consumers(), "web/src/button/Button.tsx")
+	require.NoError(t, err)
+	return string(b)
+}
+
 func mustCodemod(t *testing.T, fsys fs.FS, old, new string) *EditPlan {
 	t.Helper()
 	pl, err := Codemod(load(t, fsys), old, new, "")
@@ -148,14 +175,27 @@ func TestRenameWrappers(t *testing.T) {
 		assert.Equal(t, []string{"airframe.yaml:14", "web/src/button/Button.tsx:9"}, at)
 		assert.Contains(t, pl.Manual[1].Message, "theme.space.space2 reads space-2 through a pattern of wrapper theme.space")
 
-		// A pattern that can make new is kept with no read: space-4 → space-8
-		// could now be read as space8 through both patterns.
+		// Both ^space(\d+)$ patterns can make space-8, but no read is of a
+		// member they would now resolve to it, so neither is an item.
 		pl = mustCodemod(t, consumers(), "gap", "space-8")
-		var msgs []string
-		for _, m := range pl.Manual {
-			msgs = append(msgs, m.File+":"+strconv.Itoa(m.Line)+" "+m.Message[:strings.Index(m.Message, ":")])
-		}
-		assert.Equal(t, []string{"airframe.yaml:14 platform web", "airframe.yaml:24 platform apple"}, msgs)
+		assert.Empty(t, pl.Manual)
+
+		// theme.space.space8 reads no token today and would read space-8
+		// after the rename, the case those items warned of: the rename is
+		// refused, naming the read.
+		fsys := consumersWith(t, map[string]string{"web/src/button/Button.tsx": strings.Replace(button(t),
+			"border: theme.space.huge,", "border: theme.space.huge,\n      inset: theme.space.space8,", 1)})
+		_, err := Codemod(load(t, fsys), "gap", "space-8", "")
+		var r *Refusal
+		require.True(t, errors.As(err, &r), "%v", err)
+		require.Len(t, r.Diagnostics, 1)
+		assert.Equal(t, "platform web: theme.space.space8 read no token before the rename and reads space-8 after it", r.Diagnostics[0].Message)
+
+		// theme.space.space7 matches the pattern too, but still reads no
+		// token after the rename: nothing to check.
+		fsys = consumersWith(t, map[string]string{"web/src/button/Button.tsx": strings.Replace(button(t),
+			"border: theme.space.huge,", "border: theme.space.huge,\n      top: theme.space.space7,", 1)})
+		assert.Empty(t, mustCodemod(t, fsys, "gap", "space-8").Manual)
 	})
 }
 

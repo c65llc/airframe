@@ -686,8 +686,10 @@ as **manual items**:
 
 - **Wrapper patterns.** A pattern template in `airframe.yaml` is not
   edited. A read that resolves through a pattern to `old` is a manual
-  item at that read, and so is a pattern that can now produce `new`,
-  since a member that read no token would start reading it.
+  item at that read, and so is the pattern. A pattern that can now
+  produce `new` is not an item: a read of a member that read no token and
+  would start reading `new` refuses the rename, naming the read, and with
+  no such read there is nothing to check.
 - **Invariant globs.** A glob in `match` or `only` that matched `old`
   and does not match `new`, or the reverse, would change what the
   invariant covers.

@@ -58,6 +58,13 @@ type Manual struct {
 	// an airframe.yaml item Plan reports without knowing the reads;
 	// Codemod keeps it only when some read does resolve through it to old.
 	pattern *patternRef
+	// makesNew marks an airframe.yaml item for a pattern that can resolve
+	// a member to new, which Plan reports without knowing the reads.
+	// Codemod drops it, as its scan of the reads answers the item's
+	// question: a read through the pattern that would now read new is a
+	// change of meaning validation refuses by name, and with no such read
+	// there is nothing to check by hand.
+	makesNew bool
 }
 
 // patternRef is a wrapper pattern: platform, wrapper root, and its index
@@ -652,7 +659,8 @@ func pairs(n *yaml.Node) [][2]*yaml.Node {
 // material3Scheme role values, the highContrast keys and wrapper map
 // values. A wrapper pattern that can resolve a member to old, or to new,
 // is a manual item: its template is not edited. (Codemod, which scans the
-// reads, keeps the first only when a read resolves through it to old.)
+// reads, keeps the first only when a read resolves through it to old, and
+// drops the second.)
 func (r *renamer) config() error {
 	d, err := r.yamlDoc(config.File)
 	if err != nil || d == nil {
@@ -697,7 +705,7 @@ func (r *renamer) config() error {
 				if canMake(m.Value, t.Value, r.pl.New) {
 					r.pl.Manual = append(r.pl.Manual, Manual{File: d.file, Line: pe.Line, Message: fmt.Sprintf(
 						"platform %s: wrapper %s pattern %s → %s can resolve a member to %s, which the rename creates, so a member that read no token would now read it; check its members by hand",
-						name, root.Value, m.Value, t.Value, r.pl.New)})
+						name, root.Value, m.Value, t.Value, r.pl.New), makesNew: true})
 				}
 			}
 		}
