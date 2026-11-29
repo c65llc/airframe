@@ -264,9 +264,12 @@ func hostCycles(cs map[string]*component.Component) [][]string {
 // that aliases a retired one directly (at the token, so its exempt map
 // applies); and a retired.yaml spelling matched in a consumer file read by
 // the spelling's adapter. A treatment's marker with a reason escapes its
-// spellings, as airframe-exempt retired-used does. It examines every
-// resolved reference, every token and every (file, treatment) spelling
-// search.
+// spellings, as airframe-exempt retired-used does. It also reports, at its
+// key in retired.yaml, a spellings entry for an adapter that reads none of
+// the consumer files, which is never searched: dead config, as a consumers
+// glob that matches no file is. It examines every resolved reference,
+// every token, every (file, treatment) spelling search and every
+// spellings key.
 func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "retired-used"
 	tally := diag.Tally{Noun: "references, tokens and spelling checks"}
@@ -318,7 +321,34 @@ func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 			out = add(out, c.markedFinding(s, id, markers[pr.Treatment], pr.Platform, pr.File, pr.Line, pr.Col, pr.Detail))
 		}
 	}
-	return out, tally
+	return append(out, unreadSpellings(p, s, &tally)...), tally
+}
+
+// unreadSpellings reports each retired.yaml spellings key whose adapter
+// read no consumer file, so its patterns are never searched. When no
+// adapter read any file the consumers globs are dead, which
+// reference-undeclared reports, and no key is singled out.
+func unreadSpellings(p *project.Project, s *consumer.Result, tally *diag.Tally) []diag.Diagnostic {
+	const id = "retired-used"
+	if len(s.Adapters) == 0 {
+		return nil
+	}
+	var out []diag.Diagnostic
+	for i, t := range p.Retired {
+		for _, a := range slices.Sorted(maps.Keys(t.Spellings)) {
+			tally.Items++
+			if slices.Contains(s.Adapters, a) {
+				continue
+			}
+			out = append(out, diag.Diagnostic{
+				Rule: id, Severity: diag.Error, File: t.File, Path: fmt.Sprintf("%d.spellings.%s", i, a), Line: t.SpellingLines[a],
+				Message: fmt.Sprintf("retired treatment %s: spellings.%s is never searched, because no configured platform's consumers are read by the %s adapter (they are read by: %s); remove it, or declare the consumers it is for",
+					t.ID, a, a, strings.Join(s.Adapters, ", ")),
+				Docs: diag.DocsURL(id),
+			})
+		}
+	}
+	return out
 }
 
 // retiredAliases reports each retired token t aliases directly, on the

@@ -649,14 +649,15 @@ design-system/tokens/semantic.tokens.json:4  move ink-muted → ink-subtle
   colour leaves the old name's colorset in each asset catalog; `rename`
   removes the colorsets the rename makes stale, and lists each one
   (`removed <dir>`). Before writing anything it reads each of those
-  folders. One that holds only its `Contents.json` and dotfiles (such as
-  Finder's `.DS_Store`) is removed with them. One that holds anything
-  else is kept whole, nothing in it removed, with the warning `airframe
-  rename: kept <dir>: it holds files airframe did not write (<names>)`;
-  the rename still succeeds, and `build` and lint report the folder as
-  stale until you delete it by hand. If a removal fails once the sources
-  are written, `rename` warns, still rebuilds the outputs, and then
-  exits 2.
+  folders. One that holds only the `Contents.json` airframe wrote and
+  dotfiles (such as Finder's `.DS_Store`) is removed with them. One that
+  holds anything else is kept whole, nothing in it removed, with the
+  warning `airframe rename: kept <dir>: it holds files airframe did not
+  write (<names>)`; the rename still succeeds, and `build` and lint
+  report the folder as stale until you delete it by hand. The rebuild,
+  like `build`, also removes any other stale colorset by the same rule.
+  If a removal fails once the sources are written, `rename` warns, still
+  rebuilds the outputs, and then exits 2.
 
 The token, config, component and invariants files it touches are
 written in canonical form, as `airframe fmt` would.
@@ -890,7 +891,8 @@ named `colors-<value>.svg`, `type-<value>.svg` and
 
 **Where they go.** The default directory is
 `<content>/generated/specimen/`; `--out D` writes to `D` instead, a
-directory inside the project. A directory outside it, or one with a drive
+directory inside the project, given relative to the project root or as an
+absolute path. A directory outside it, or one with a drive
 letter, is a usage error (exit 2).
 The files are overwritten each run, and the output is byte-stable: the
 same tokens draw the same bytes. `specimen` is not part of `build`, so

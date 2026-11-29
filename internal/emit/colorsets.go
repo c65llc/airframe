@@ -448,9 +448,9 @@ func encodeJSON(v any) ([]byte, error) {
 // makes any more: a *.colorset child of a generated catalog folder (one
 // gen writes a namespace Contents.json for) that gen does not write.
 // Only folders whose Contents.json on disk says author airframe are
-// scanned, so a folder of the user's own colorsets is never touched. A
-// stale colorset is reported, not removed: airframe build does not delete
-// anything yet (removal is deferred), so it is deleted by hand.
+// scanned, so a folder of the user's own colorsets is never touched. It
+// only lists them: build removes each that holds nothing airframe did not
+// write, and lint and build --check report them.
 func StaleColorsets(fsys fs.FS, gen map[string][]byte) ([]string, error) {
 	made := map[string]bool{} // every generated folder, colorsets included
 	var catalogs []string
@@ -460,7 +460,7 @@ func StaleColorsets(fsys fs.FS, gen map[string][]byte) ([]string, error) {
 		}
 		dir := path.Dir(f)
 		made[dir] = true
-		if !strings.HasSuffix(dir, ".colorset") && authoredByAirframe(gen[f]) {
+		if !strings.HasSuffix(dir, ".colorset") && AuthoredByAirframe(gen[f]) {
 			catalogs = append(catalogs, dir)
 		}
 	}
@@ -473,7 +473,7 @@ func StaleColorsets(fsys fs.FS, gen map[string][]byte) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !authoredByAirframe(disk) {
+		if !AuthoredByAirframe(disk) {
 			continue
 		}
 		entries, err := fs.ReadDir(fsys, dir)
@@ -490,9 +490,9 @@ func StaleColorsets(fsys fs.FS, gen map[string][]byte) ([]string, error) {
 	return stale, nil
 }
 
-// authoredByAirframe reports whether a Contents.json carries the info
+// AuthoredByAirframe reports whether a Contents.json carries the info
 // block airframe writes.
-func authoredByAirframe(b []byte) bool {
+func AuthoredByAirframe(b []byte) bool {
 	var doc struct {
 		Info struct {
 			Author string `json:"author"`

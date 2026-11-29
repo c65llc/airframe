@@ -79,13 +79,17 @@ type Options struct {
 // diagnostics are errors and warnings. Err is an I/O failure a rule hit
 // (reading a consumer file): the run's findings are then incomplete, and
 // the caller fails the run (exit 2) instead of reporting them.
+// ConsumerFiles are the consumer files the consumer rules read, sorted and
+// each once however many platforms read it: the project's Sources do not
+// hold them, and the gate counts both as the files it scanned.
 type Result struct {
-	Diagnostics []diag.Diagnostic
-	Tallies     []diag.Tally
-	Exemptions  []Exemption
-	Errors      int
-	Warnings    int
-	Err         error
+	Diagnostics   []diag.Diagnostic
+	Tallies       []diag.Tally
+	Exemptions    []Exemption
+	ConsumerFiles []string
+	Errors        int
+	Warnings      int
+	Err           error
 }
 
 // tokensNoun is the Tally noun of every rule that counts tokens.
@@ -262,6 +266,13 @@ func Run(p *project.Project, loadDiags []diag.Diagnostic, opts Options) Result {
 	}
 	diag.Sort(res.Diagnostics)
 	res.Err = ctx.err
+	if ctx.scan != nil {
+		for _, files := range ctx.scan.Paths {
+			res.ConsumerFiles = append(res.ConsumerFiles, files...)
+		}
+		slices.Sort(res.ConsumerFiles)
+		res.ConsumerFiles = slices.Compact(res.ConsumerFiles)
+	}
 	res.Exemptions = sortedExemptions(slices.DeleteFunc(ctx.exemptions, func(e Exemption) bool { return off[e.Rule] }))
 	return res
 }

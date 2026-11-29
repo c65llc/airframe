@@ -137,9 +137,9 @@ var Commands = []Command{
 	},
 	{
 		Name:    "build",
-		Summary: "Write the generated outputs every platform emits, listing each file written.",
+		Summary: "Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.",
 		Flags: []Flag{
-			{Name: "check", Summary: "list the outputs build would write, change nothing, and exit 1 if any"},
+			{Name: "check", Summary: "list the outputs build would write or remove, change nothing, and exit 1 if any"},
 			{Name: "platform", Arg: "P", Repeat: true, Summary: "build only platform or format P"},
 		},
 	},
@@ -704,7 +704,17 @@ func runLint(inv *invocation) int {
 			files = 1
 		}
 	} else {
-		files = len(p.Sources)
+		// The consumer files are read by the consumer rules, not loaded
+		// with the project, so they are counted apart: a file both hold
+		// counts once.
+		read := map[string]bool{}
+		for f := range p.Sources {
+			read[f] = true
+		}
+		for _, f := range res.ConsumerFiles {
+			read[f] = true
+		}
+		files = len(read)
 	}
 	switch form {
 	case "json":
@@ -793,23 +803,39 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
 	}
-	// A colorset no token makes any more is stale too. build does not
-	// remove it yet (removal is deferred): --check names it, and a build
-	// warns so it can be deleted by hand.
+	// A colorset no token makes any more is stale too. --check names it;
+	// build removes it through the root, unless it holds a file airframe
+	// did not write, which keeps the folder whole and is warned about.
 	stale, err := emit.StaleColorsets(p.FS, gen)
 	if err != nil {
 		return inv.fail(err)
 	}
-	var warns []diag.Diagnostic
-	for _, name := range stale {
-		if check {
+	if check {
+		for _, name := range stale {
 			_, _ = fmt.Fprintln(inv.stdout, name)
 			code = ExitFindings
+		}
+		return code
+	}
+	remove, keep, err := planRemovals(p.FS, stale)
+	if err != nil {
+		return inv.fail(err)
+	}
+	for _, s := range remove {
+		if err := removeStale(root, s.dir, s.files); err != nil {
+			_, _ = fmt.Fprintf(inv.stderr, "airframe %s: remove stale colorset %s: %v; delete it by hand\n", inv.cmd.Name, s.dir, err)
+			code = ExitUsage
 			continue
 		}
+		_, _ = fmt.Fprintln(inv.stdout, "removed", s.dir)
+	}
+	var warns []diag.Diagnostic
+	for _, s := range keep {
 		warns = append(warns, diag.Diagnostic{
-			Rule: "emitted-stale", Severity: diag.Warn, File: name,
-			Message: lint.StaleColorsetMessage(name), Docs: diag.DocsURL("emitted-stale"),
+			Rule: "emitted-stale", Severity: diag.Warn, File: s.dir,
+			Message: fmt.Sprintf("%s is stale: no token makes this colorset, but it holds files airframe did not write (%s), so build keeps it — delete it by hand",
+				s.dir, strings.Join(s.foreign, ", ")),
+			Docs: diag.DocsURL("emitted-stale"),
 		})
 	}
 	if len(warns) > 0 {

@@ -133,7 +133,10 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 	var ds []diag.Diagnostic
 	for _, e := range entries { // ReadDir sorts by name
 		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".md") {
+		// Every .md file directly in rulings/ is a ruling record, as it is
+		// to Gantry, which lints a README.md there as one too; a file named
+		// just ".md" has no id, and Gantry skips it.
+		if e.IsDir() || !strings.HasSuffix(name, ".md") || name == ".md" {
 			continue
 		}
 		id, rf := strings.TrimSuffix(name, ".md"), path.Join(dir, name)
@@ -252,7 +255,8 @@ func parseRuling(file, id string, data []byte) (ruling, *diag.Diagnostic) {
 	data = bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF"))
 	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	if strings.TrimRight(lines[0], " \t") != "---" {
-		return fail(1, "front matter does not start with --- on the first line")
+		// The likeliest such file is a README: say why it is read at all.
+		return fail(1, "front matter does not start with --- on the first line; every .md file in rulings/ is a ruling record")
 	}
 	end := slices.IndexFunc(lines[1:], func(l string) bool { return strings.TrimRight(l, " \t") == "---" })
 	if end < 0 {

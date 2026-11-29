@@ -120,6 +120,16 @@ func rootRelative(dir, file string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	rel, err := projectRelative(dir, abs)
+	if err != nil {
+		return "", fmt.Errorf("--file %s is outside the project root %s", file, dir)
+	}
+	return rel, nil
+}
+
+// projectRelative is abs, an absolute path, relative to the project root
+// dir, or an error when it is outside the project.
+func projectRelative(dir, abs string) (string, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return "", err
@@ -131,7 +141,7 @@ func rootRelative(dir, file string) (string, error) {
 		rel, ok = within(realPath(root), realPath(abs))
 	}
 	if !ok {
-		return "", fmt.Errorf("--file %s is outside the project root %s", file, dir)
+		return "", fmt.Errorf("%s is outside the project %s", abs, dir)
 	}
 	return filepath.ToSlash(rel), nil
 }

@@ -117,7 +117,10 @@ reads the files only; Gantry is not run and not a dependency.
   `schema-invalid`; with no key and no file, resolution is syntax only.
 - **Where the rulings are.** Gantry's `content` (default `docs/design`)
   is relative to the folder holding `gantry.yaml`, and must stay inside
-  it. Each ruling is `<content>/rulings/<id>.md`.
+  it. Each ruling is `<content>/rulings/<id>.md`, and, as to Gantry,
+  every `.md` file directly in `rulings/` is a ruling: a `README.md` there
+  without ruling front matter is a `component-unruled` finding, so keep
+  notes about the rulings elsewhere.
 - **What is read.** The front matter, between `---` lines at the top of
   the file: `id` (equal to the file name), `status` (`proposed`, `ruled`,
   `superseded` or `retired`) and, for a superseded ruling, `supersededBy`.
@@ -382,7 +385,10 @@ is optional, a list of entries:
   [consumers guide](consumers.md#2-what-each-adapter-matches)) to a
   non-empty list of RE2 patterns. Each pattern is matched against the
   consumer files that adapter reads, so a `css` spelling is looked for in
-  stylesheets and in `.tsx`, `.html` and the other web files.
+  stylesheets and in `.tsx`, `.html` and the other web files. An entry
+  for an adapter that reads none of the consumer files (a `kotlin`
+  spelling in a project with no Android consumers) is never searched, and
+  `retired-used` reports it at its key.
   - Spellings are RE2 regexes, not literals: escape `. ( ) [ ] { } * + ? | ^ $ \`
     with `\`, so the Swift `.frame(width: 3)` is the pattern `\.frame\(width: 3\)`.
   - Single-quoted YAML keeps `\` as typed: `swift: ['\.frame\(width: 3\)']`.

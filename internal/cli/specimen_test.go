@@ -45,15 +45,34 @@ func TestSpecimenCommand(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(filepath.Dir(dir), "escape"))
 
 	// So is a drive letter, which on a Unix host would otherwise become a
-	// directory named "C:" inside the project.
+	// directory named "C:" inside the project. On Windows the first two are
+	// absolute paths, and outside the project.
 	for _, out := range []string{`C:\x`, "c:/x", "D:"} {
 		code, stdout, stderr = run("--root", dir, "specimen", "--out", out)
 		assert.Equal(t, ExitUsage, code, out)
 		assert.Empty(t, stdout, out)
-		assert.Contains(t, stderr, "drive letter", out)
+		want := "drive letter"
+		if filepath.IsAbs(out) {
+			want = "outside the project"
+		}
+		assert.Contains(t, stderr, want, out)
 	}
 	assert.NoDirExists(t, filepath.Join(dir, "C:"))
 	assert.NoDirExists(t, filepath.Join(dir, "c:"))
+
+	// An absolute out directory inside the project is taken relative to
+	// the root (#28); one outside it is refused by name, and nothing is
+	// written there.
+	code, stdout, stderr = run("--root", dir, "specimen", "--out", filepath.Join(dir, "abs", "sheets"))
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "wrote abs/sheets/colors-tasks.svg\n")
+	assert.FileExists(t, filepath.Join(dir, "abs", "sheets", "colors-tasks.svg"))
+	elsewhere := filepath.Join(t.TempDir(), "sheets")
+	code, stdout, stderr = run("--root", dir, "specimen", "--out", elsewhere)
+	assert.Equal(t, ExitUsage, code)
+	assert.Empty(t, stdout)
+	assert.Contains(t, stderr, "outside the project")
+	assert.NoDirExists(t, elsewhere)
 
 	code, _, _ = run("--root", dir, "specimen", "extra")
 	assert.Equal(t, ExitUsage, code)

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -38,6 +39,16 @@ func runSpecimen(inv *invocation) int {
 	}
 	out := path.Join(p.Config.Content, "generated", "specimen")
 	if v := inv.value("out"); v != "" {
+		// An absolute directory is taken relative to the project root, as
+		// the root is where the sheets are written through; checked before
+		// the drive letter, since on Windows an absolute path has one.
+		if filepath.IsAbs(v) {
+			rel, err := projectRelative(dir, v)
+			if err != nil {
+				return inv.usageError("--out %v", err)
+			}
+			v = rel
+		}
 		if len(v) >= 2 && v[1] == ':' && (v[0] >= 'A' && v[0] <= 'Z' || v[0] >= 'a' && v[0] <= 'z') {
 			return inv.usageError("--out %s has a drive letter; give a directory inside the project", v)
 		}

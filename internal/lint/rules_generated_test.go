@@ -136,7 +136,7 @@ func TestOffRuleKeepsOtherIDs(t *testing.T) {
 }
 
 // TestEmittedStaleOrphanColorset: a colorset no token makes any more, in a
-// catalog folder airframe wrote, is stale (build does not remove it); in a
+// catalog folder airframe wrote, is stale (build removes it); in a
 // folder airframe did not author it is the user's and is not reported.
 func TestEmittedStaleOrphanColorset(t *testing.T) {
 	dir := filepath.Join("..", "..", "testdata", "apple")
@@ -155,7 +155,7 @@ func TestEmittedStaleOrphanColorset(t *testing.T) {
 	require.Len(t, got, 1, "%v", got)
 	assert.Equal(t, orphan, got[0].File)
 	assert.Equal(t, diag.Error, got[0].Severity)
-	assert.Equal(t, orphan+" is stale: no token makes this colorset — delete it (airframe build does not remove it)", got[0].Message)
+	assert.Equal(t, orphan+" is stale: no token makes this colorset — run `airframe build`, which removes it unless it holds files airframe did not write", got[0].Message)
 
 	fsys["ios/notes/Assets.xcassets/Tokens/Contents.json"] = "{}\n"
 	got = byRule(lintFS(t, fsys, Options{}).Diagnostics, "emitted-stale")

@@ -22,13 +22,15 @@ import (
 const File = "retired.yaml"
 
 // Treatment is one entry of retired.yaml. Spellings maps an adapter name
-// (config.AdapterNames) to its compiled RE2 patterns, in file order. Ruling
-// and Marker are "" when unset. File is the repo-relative path of the file
-// and Line the line of the entry's list item.
+// (config.AdapterNames) to its compiled RE2 patterns, in file order, and
+// SpellingLines maps it to the line of its key. Ruling and Marker are ""
+// when unset. File is the repo-relative path of the file and Line the line
+// of the entry's list item.
 type Treatment struct {
 	ID, Ruling, Marker, File string
 	Line                     int
 	Spellings                map[string][]*regexp.Regexp
+	SpellingLines            map[string]int
 }
 
 var kebab = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
@@ -78,7 +80,7 @@ func Parse(file string, data []byte) ([]Treatment, []diag.Diagnostic) {
 	seen := map[string]int{} // id -> line of its first entry
 	for i, item := range root.Content[0].Content {
 		at := strconv.Itoa(i)
-		t := Treatment{File: file, Line: item.Line, Spellings: map[string][]*regexp.Regexp{}}
+		t := Treatment{File: file, Line: item.Line, Spellings: map[string][]*regexp.Regexp{}, SpellingLines: map[string]int{}}
 		var idNode *yaml.Node
 		for j := 0; j+1 < len(item.Content); j += 2 {
 			k, v := item.Content[j].Value, item.Content[j+1]
@@ -106,6 +108,7 @@ func Parse(file string, data []byte) ([]Treatment, []diag.Diagnostic) {
 			case "spellings":
 				for m := 0; m+1 < len(v.Content); m += 2 {
 					adapter, list := v.Content[m].Value, v.Content[m+1]
+					t.SpellingLines[adapter] = v.Content[m].Line
 					for n, p := range list.Content {
 						pat := at + ".spellings." + adapter + "." + strconv.Itoa(n)
 						if !isString(p) {
