@@ -97,6 +97,11 @@
     <x:Double x:Key="DesignGapRelaxed">8</x:Double>
     <x:Double x:Key="DesignGapStandard">4</x:Double>
     <x:Double x:Key="DesignOpacityMuted">0.6</x:Double>
+    <Thickness x:Key="DesignPanelPadding">4</Thickness>
+    <Thickness x:Key="DesignPanelPaddingCompact">4</Thickness>
+    <Thickness x:Key="DesignPanelPaddingRelaxed">8</Thickness>
+    <Thickness x:Key="DesignPanelPaddingStandard">4</Thickness>
+    <CornerRadius x:Key="DesignPanelRadius">4</CornerRadius>
     <x:Double x:Key="DesignRadius">4</x:Double>
     <x:Double x:Key="DesignShadowSmLayer1Blur">2</x:Double>
     <x:Double x:Key="DesignShadowSmLayer1OffsetX">0</x:Double>

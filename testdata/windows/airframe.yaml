@@ -12,6 +12,7 @@ platforms:
     fanOut: app
     options:
       gamut: clip-srgb
+      dimensionTypes: {panel-padding: Thickness, panel-radius: CornerRadius}
       highContrast:
         accent: SystemColorHighlightColor
         banner: SystemColorButtonFaceColor

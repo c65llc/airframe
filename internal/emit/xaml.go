@@ -26,7 +26,7 @@ import (
 // appearance axis), then HighContrast mapping every brush to the WinUI
 // system colour options.highContrast gives its token, or, with no
 // highContrast, Default repeating the base appearance. Every other token
-// is a typed resource (x:Double, KeySpline or FontFamily): in each theme
+// is a typed resource (x:Double, Thickness, CornerRadius, KeySpline or FontFamily): in each theme
 // dictionary beside the brushes when it varies on appearance (Light and
 // Dark at their values, HighContrast or Default at the base), else after
 // them at the root, sorted by key. A token varying on a runtime axis other than appearance
@@ -48,6 +48,14 @@ func buildXAML(p *project.Project, pl config.Platform) (map[string][]byte, *xaml
 	}
 	if err := x.themes(); err != nil {
 		return nil, nil, nil, err
+	}
+	x.dimensionTypes = map[string]string{}
+	for _, m := range pl.DimensionTypes() {
+		t, ok := p.Tokens.Tokens[m[0]]
+		if !ok || t.Type != "dimension" || !slices.Contains(emitted(p, "xaml"), t) {
+			return nil, nil, nil, fmt.Errorf("dimensionTypes maps token %q, which is not a dimension token emitted to xaml", m[0])
+		}
+		x.dimensionTypes[m[0]] = m[1]
 	}
 	if strings.Contains(header(p), "--") {
 		return nil, nil, nil, fmt.Errorf("the header %q holds \"--\", which an XML comment cannot", header(p))
@@ -95,12 +103,13 @@ func buildXAML(p *project.Project, pl config.Platform) (map[string][]byte, *xaml
 }
 
 type xamler struct {
-	p        *project.Project
-	np       NativePlan
-	template string
-	gamut    color.Gamut
-	light    string // the appearance value of the Light theme, "" for the base
-	dark     string // the appearance value of the Dark theme, "" for the base
+	dimensionTypes map[string]string
+	p              *project.Project
+	np             NativePlan
+	template       string
+	gamut          color.Gamut
+	light          string // the appearance value of the Light theme, "" for the base
+	dark           string // the appearance value of the Dark theme, "" for the base
 }
 
 // xamlTheme is one theme dictionary: its key and the appearance value it
@@ -499,6 +508,13 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 		s, err := xamlEpx(d)
 		if err != nil {
 			return "", fmt.Errorf("token %q: %w", t.Name, err)
+		}
+		switch kind := x.dimensionTypes[t.Name]; kind {
+		case "Thickness", "CornerRadius":
+			if kind == "CornerRadius" && d.V < 0 {
+				return "", fmt.Errorf("token %q%s: CornerRadius cannot be negative", t.Name, inContext(full))
+			}
+			return fmt.Sprintf("<%s x:Key=\"%s\">%s</%s>", kind, it.Key, s, kind), nil
 		}
 		return double(s), nil
 	case "number":

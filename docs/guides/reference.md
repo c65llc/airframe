@@ -599,7 +599,7 @@ design-system/tokens/semantic.tokens.json:4  move ink-muted → ink-subtle
   colour. If the new group would give the token a different inherited
   `$type`, the token gets its own.
 - **`airframe.yaml`.** `options.accentColor`, the `material3Scheme`
-  role values, the `highContrast` keys, wrapper `map` values, and a
+  role values, the `highContrast` and `dimensionTypes` keys, wrapper `map` values, and a
   `names` entry for a fixed-naming format (css, json, colorsets) that
   spells the default name.
 - **Components.** Each `tokens` entry of `components/<id>.yaml`.

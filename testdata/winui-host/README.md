@@ -1,0 +1,23 @@
+# Windows XAML validation host
+
+Run `./scripts/test-winui.ps1` from the repository root on Windows with
+the .NET 8 runtime and a .NET 8 or later SDK. NuGet supplies the pinned
+Windows App SDK 1.8 and Windows SDK build tools; no Visual Studio project
+or system-wide Windows App Runtime installation is required.
+
+The script stages this host under `bin/winui-host/`, extracts the guide's
+App.xaml, C# helpers and every other XML snippet verbatim, and compiles
+them with all three golden dictionaries. It runs a self-contained WinUI
+host with no visible window, merges each compiled dictionary and checks
+every key's type and value under each explicit theme, including system
+colour resolution in HighContrast and fallback colours in Default.
+It also parses the raw dictionaries and guide snippets in WinUI and
+uses the guide's spline helper in two independent key frames.
+
+The result is written to `bin/winui-host/result.json`. Compilation errors,
+runtime errors, missing reports, timeouts and failed checks fail the script.
+The Windows CI matrix runs it after the Go tests.
+
+HighContrast dictionaries are selected explicitly without changing system
+accessibility settings. This verifies the keys and system-colour mappings;
+it does not test a live contrast-theme switch or visual accessibility.

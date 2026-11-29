@@ -44,6 +44,7 @@ platforms:
   windows:
     emit: [xaml]
     options:
+      dimensionTypes: {gap: Thickness}
       highContrast:
         color-ink: SystemColorWindowTextColor
         color-surface: SystemColorWindowColor
@@ -274,6 +275,8 @@ func TestPlanConfigRefs(t *testing.T) {
 	pl = plan(t, fixture(), "gap", "gutter", "")
 	cfg = string(pl.Files["airframe.yaml"])
 	assert.Contains(t, cfg, "wide: gutter", "a wrapper map value")
+	assert.Contains(t, cfg, "gutter: Thickness", "a dimensionTypes key")
+	assert.Equal(t, [][2]string{{"gutter", "Thickness"}}, pl.After.Config.Platforms[3].DimensionTypes())
 	for _, m := range pl.Manual {
 		assert.NotEqual(t, "airframe.yaml", m.File, "no pattern makes gap: %s", m.Message)
 	}
@@ -284,7 +287,10 @@ func TestPlanConfigRefs(t *testing.T) {
 			cfgEdits = append(cfgEdits, e)
 		}
 	}
-	assert.Equal(t, []Edit{{File: "airframe.yaml", Line: 11, Col: 37, Old: "gap", New: "gutter"}}, cfgEdits)
+	assert.Equal(t, []Edit{
+		{File: "airframe.yaml", Line: 11, Col: 37, Old: "gap", New: "gutter"},
+		{File: "airframe.yaml", Line: 26, Col: 24, Old: "gap", New: "gutter"},
+	}, cfgEdits)
 
 	// A pattern that could resolve a member to old is the user's to check.
 	pl = plan(t, fixture(), "space-4", "space-wide", "")

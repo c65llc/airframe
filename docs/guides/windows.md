@@ -32,6 +32,7 @@ platforms:
     fanOut: app
     options:
       gamut: clip-srgb
+      dimensionTypes: { panel-padding: Thickness, panel-radius: CornerRadius }
       highContrast:
         accent: SystemColorHighlightColor
         banner: SystemColorButtonFaceColor
@@ -76,6 +77,7 @@ platforms:
 | Option | Value | Default |
 | --- | --- | --- |
 | `gamut` | How a colour outside sRGB reaches `#AARRGGBB`. `css-color-4`: CSS Color 4 gamut mapping (reduce chroma, keep lightness and hue). `clip-srgb`: clip each channel independently (can shift hue). | `css-color-4` |
+| `dimensionTypes` | A map from dimension token names to `Double`, `Thickness` or `CornerRadius`. The scalar value becomes a uniform thickness or radius in effective pixels (`rem` × 16). Applies to the plain key and every mode variant. Tokens must be dimensions emitted to XAML; negative corner radii fail the build. | `Double` for every dimension |
 | `highContrast` | A map from every colour and shadow token to a WinUI high-contrast system colour: `SystemColorWindowTextColor`, `SystemColorWindowColor`, `SystemColorHighlightColor`, `SystemColorHighlightTextColor`, `SystemColorHotlightColor`, `SystemColorGrayTextColor`, `SystemColorButtonFaceColor` or `SystemColorButtonTextColor`. Writes a `HighContrast` theme dictionary. | none: a `Default` dictionary repeating the base appearance |
 
 An unknown option, an empty `highContrast`, an unknown system colour, or a
@@ -126,7 +128,7 @@ The `ms-appx:///` path is the file's path inside the project: a file in a
 Colours live in `ResourceDictionary.ThemeDictionaries`, so read them with
 **`{ThemeResource}`**: it re-resolves when the user switches between light,
 dark and high contrast. Every other token is at the dictionary's root, so
-**`{StaticResource}`** reads it once. Dimensions are `x:Double`, so bind
+**`{StaticResource}`** reads it once. Dimensions default to `x:Double`, so bind
 them to `double` properties such as `Spacing`, `Height` and `FontSize`:
 
 ```xml
@@ -143,6 +145,18 @@ them to `double` properties such as `Spacing`, `Height` and `FontSize`:
         Fill="{ThemeResource DesignAccent}"
         Height="{StaticResource DesignSpace2}" />
 </StackPanel>
+```
+
+For `Padding`, `Margin` or `BorderThickness`, opt a dimension into
+`Thickness` with `dimensionTypes`; use `CornerRadius` for rounded corners.
+The resource key stays the same, and no converter is needed:
+
+```xml
+<Border
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    Padding="{StaticResource DesignPanelPadding}"
+    CornerRadius="{StaticResource DesignPanelRadius}"
+    Background="{ThemeResource DesignSurface}" />
 ```
 
 A **non-colour token that varies on appearance** (here `hairline`, wider
@@ -183,8 +197,9 @@ With several such axes, the suffixes follow in axis order.
 - **Font weights are `x:Double`** (`DesignWeightStrong` is `650`), because
   XAML has no literal for an arbitrary `FontWeight`. Convert it with
   `new FontWeight((ushort)w)`.
-- **Curves are `KeySpline`** resources, for a `SplineDoubleKeyFrame`'s
-  `KeySpline`.
+- **Curves are `KeySpline`** resources. WinUI does not allow the resource
+  instance to be attached to a `SplineDoubleKeyFrame` directly. Copy its
+  control points into a new spline for each key frame, as below.
 - **Shadows** are one brush per layer (`DesignElevationLayer1`, in the
   theme dictionaries) and its geometry at the root
   (`DesignElevationLayer1OffsetX`, `…OffsetY`, `…Blur`, `…Spread`).
@@ -194,6 +209,7 @@ With several such axes, the suffixes follow in axis order.
 ```csharp
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.UI.Text;
 
 static class Design
@@ -203,8 +219,21 @@ static class Design
     public static TimeSpan DurationFast => TimeSpan.FromMilliseconds(Number("DesignDurationFast"));
 
     public static FontWeight WeightStrong => new FontWeight((ushort)Number("DesignWeightStrong"));
+
+    public static KeySpline EaseStandard
+    {
+        get
+        {
+            var source = (KeySpline)Application.Current.Resources["DesignEaseStandard"];
+            return new KeySpline { ControlPoint1 = source.ControlPoint1, ControlPoint2 = source.ControlPoint2 };
+        }
+    }
 }
 ```
+
+Assign `Design.EaseStandard` to each key frame's `KeySpline` property; each
+call returns a fresh instance. For example,
+`new SplineDoubleKeyFrame { KeySpline = Design.EaseStandard }`.
 
 ## High contrast
 
@@ -244,10 +273,10 @@ The XAML emitter fails closed: a value WinUI cannot express is an
 `emit-failed` error naming the token, never a guess. The other platforms
 still build.
 
-- **Dimensions are `x:Double`.** Thickness and CornerRadius properties
-  (`Padding`, `Margin`, `BorderThickness`, `CornerRadius`) do not take a
-  double, and binding one there throws `XamlParseException` at load, so
-  build the `Thickness` or `CornerRadius` in code or with a converter.
+- **Dimensions default to `x:Double`.** Thickness and CornerRadius
+  properties do not take a double; use `dimensionTypes` to opt in to a
+  uniform `Thickness` or `CornerRadius`. Non-uniform sides and corners
+  still need to be composed in application code.
 - **Curves stay within 0..1.** A `KeySpline`'s control points lie in 0..1,
   so a `cubicBezier` whose y1 or y2 overshoots fails (`token "x":
   cubicBezier y 1.4 is outside 0..1, which a KeySpline takes`).
@@ -268,12 +297,14 @@ still build.
 - **Font weights are 1 to 999**, the range `FontWeight` takes.
 - **Key collisions.** Two tokens that make one key in a dictionary fail
   with both names; rename one, or set `names.xaml`.
-- **Checked, not compiled.** The output is checked structurally with
-  Go's `encoding/xml` (root and namespaces, unique keys, the same brush
-  keys in every theme, only known element types), not compiled by WinUI:
-  that needs a Windows host with the Windows App SDK. `KeySpline` as a
-  shared resource in particular is unverified on a real WinUI build.
-  Report anything WinUI rejects.
+- **WinUI validation needs Windows.** Go tests check the XML structure.
+  `scripts/test-winui.ps1` also compiles the guide's XAML and C# against
+  Windows App SDK 1.8, loads every golden dictionary in WinUI, resolves
+  every key in each explicit theme dictionary (including HighContrast
+  and Default), and exercises typed dimensions and key frames. Explicit
+  HighContrast selection checks resource loading without changing the
+  machine's accessibility settings; it does not replace a visual check
+  under a user's contrast theme.
 
 ## In CI
 

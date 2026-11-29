@@ -625,6 +625,10 @@ func TestXAMLOptions(t *testing.T) {
 			{"scalar highContrast", "{ highContrast: true }", base + "highContrast", "highContrast"},
 			{"bogus system colour", "{ highContrast: { ink: SystemColorBogus } }", base + "highContrast.ink", "SystemColorBogus"},
 			{"number system colour", "{ highContrast: { ink: 5 } }", base + "highContrast.ink", "must be a string"},
+			{"scalar dimensionTypes", "{ dimensionTypes: true }", base + "dimensionTypes", "dimensionTypes maps"},
+			{"empty dimensionTypes", "{ dimensionTypes: {} }", base + "dimensionTypes", "has no tokens"},
+			{"unknown dimension type", "{ dimensionTypes: { gap: Size } }", base + "dimensionTypes.gap", "Size"},
+			{"number dimension type", "{ dimensionTypes: { gap: 5 } }", base + "dimensionTypes.gap", "must be a string"},
 		} {
 			d := loadErr(t, pre+tc.opts+"\n")
 			assert.Equal(t, tc.path, d.Path, tc.label)
@@ -633,6 +637,7 @@ func TestXAMLOptions(t *testing.T) {
 		c := mustLoad(t, pre+"{ gamut: clip-srgb, highContrast: { surface: SystemColorWindowColor, ink: SystemColorWindowTextColor } }\n")
 		assert.Equal(t, [][2]string{{"ink", "SystemColorWindowTextColor"}, {"surface", "SystemColorWindowColor"}}, c.Platforms[0].HighContrast())
 		assert.Nil(t, mustLoad(t, pre+"{ gamut: css-color-4 }\n").Platforms[0].HighContrast())
+		mustLoad(t, pre+"{ dimensionTypes: { gap: Thickness, radius: CornerRadius, space: Double } }\n")
 	}
 	// No options key at all is fine: xaml has no required option.
 	c := mustLoad(t, "version: 1\nplatforms:\n  windows:\n    emit: xaml\n    out: x.xaml\n")

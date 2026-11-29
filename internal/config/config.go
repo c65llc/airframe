@@ -843,20 +843,31 @@ var SystemColors = []string{
 // HighContrast returns the highContrast mapping as (token, system colour)
 // pairs sorted by token; nil when the option is unset.
 func (p Platform) HighContrast() [][2]string {
-	m, ok := p.Options["highContrast"].(map[string]any)
+	return p.stringOptionMap("highContrast")
+}
+
+// DimensionTypes returns XAML dimension resource overrides as (token, type)
+// pairs sorted by token. Unmapped dimensions remain x:Double.
+func (p Platform) DimensionTypes() [][2]string {
+	return p.stringOptionMap("dimensionTypes")
+}
+
+func (p Platform) stringOptionMap(key string) [][2]string {
+	m, ok := p.Options[key].(map[string]any)
 	if !ok {
 		return nil
 	}
 	var out [][2]string
 	for _, tok := range slices.Sorted(maps.Keys(m)) {
-		if sys, ok := m[tok].(string); ok {
-			out = append(out, [2]string{tok, sys})
+		if value, ok := m[tok].(string); ok {
+			out = append(out, [2]string{tok, value})
 		}
 	}
 	return out
 }
 
 var xamlGamuts = []string{"css-color-4", "clip-srgb"}
+var xamlDimensionTypes = []string{"Double", "Thickness", "CornerRadius"}
 
 // checkXAMLOptions validates the options of a platform that emits xaml.
 func checkXAMLOptions(p Platform, o *yaml.Node) *buildError {
@@ -874,6 +885,23 @@ func checkXAMLOptions(p Platform, o *yaml.Node) *buildError {
 			}
 			if !slices.Contains(xamlGamuts, v.Value) {
 				return bad("gamut", v.Line, "gamut %s is not one of %s", v.Value, strings.Join(xamlGamuts, ", "))
+			}
+		case "dimensionTypes":
+			if v.Kind != yaml.MappingNode {
+				return bad("dimensionTypes", v.Line, "dimensionTypes maps token names to Double, Thickness or CornerRadius")
+			}
+			tks, tvs := mapping(v)
+			if len(tks) == 0 {
+				return bad("dimensionTypes", v.Line, "dimensionTypes has no tokens")
+			}
+			for j, tk := range tks {
+				tv := tvs[j]
+				if !isString(tv) {
+					return bad("dimensionTypes."+tk.Value, tv.Line, "dimensionTypes token %s must be a string, one of %s", tk.Value, strings.Join(xamlDimensionTypes, ", "))
+				}
+				if !slices.Contains(xamlDimensionTypes, tv.Value) {
+					return bad("dimensionTypes."+tk.Value, tv.Line, "dimensionTypes token %s: %s is not one of %s", tk.Value, tv.Value, strings.Join(xamlDimensionTypes, ", "))
+				}
 			}
 		case "highContrast":
 			if v.Kind != yaml.MappingNode {
@@ -893,7 +921,7 @@ func checkXAMLOptions(p Platform, o *yaml.Node) *buildError {
 				}
 			}
 		default:
-			return bad(k.Value, k.Line, "unknown option %s; known: gamut, highContrast", k.Value)
+			return bad(k.Value, k.Line, "unknown option %s; known: gamut, highContrast, dimensionTypes", k.Value)
 		}
 	}
 	return nil

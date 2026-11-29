@@ -68,6 +68,27 @@
       }
     }
   },
+  "panel-padding": {
+    "$type": "dimension",
+    "$value": "{space.1}",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "density:relaxed": "{space.2}"
+        }
+      }
+    }
+  },
+  "panel-radius": {
+    "$type": "dimension",
+    "$value": "{radius}",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
   "elevation": {
     "$type": "shadow",
     "$value": "{shadow.sm}",

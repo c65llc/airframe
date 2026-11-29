@@ -71,6 +71,39 @@ func xamlErr(t *testing.T, fsys fs.FS) string {
 	return d.Message
 }
 
+// Dimension resources keep their key and mode variants, but opt in to
+// WinUI value types that can be assigned directly to layout properties.
+func TestXAMLDimensionTypes(t *testing.T) {
+	fsys := windowsFS(t, func(y string) string {
+		return strings.Replace(y, "dimensionTypes: {panel-padding: Thickness, panel-radius: CornerRadius}", "dimensionTypes: { gap: Thickness, radius: CornerRadius, hairline: Thickness }", 1)
+	})
+	for _, b := range xamlOf(t, loadFS(t, fsys)) {
+		s := string(b)
+		assert.Contains(t, s, `<Thickness x:Key="DesignGap">4</Thickness>`)
+		assert.Contains(t, s, `<Thickness x:Key="DesignGapRelaxed">8</Thickness>`)
+		assert.Contains(t, s, `<CornerRadius x:Key="DesignRadius">4</CornerRadius>`)
+		assert.Contains(t, themeDict(t, s, "Light"), `<Thickness x:Key="DesignHairlineCompact">0.5</Thickness>`)
+		assert.Contains(t, themeDict(t, s, "Dark"), `<Thickness x:Key="DesignHairlineCompact">1</Thickness>`)
+		assert.Contains(t, themeDict(t, s, "HighContrast"), `<Thickness x:Key="DesignHairlineCompact">0.5</Thickness>`)
+		assert.Contains(t, s, `<x:Double x:Key="DesignSpace2">8</x:Double>`)
+		checkXAMLStructure(t, "typed dimensions", b)
+	}
+}
+
+func TestXAMLDimensionTypesInvalidToken(t *testing.T) {
+	for _, name := range []string{"missing", "ink"} {
+		fsys := windowsFS(t, func(y string) string {
+			return strings.Replace(y, "dimensionTypes: {panel-padding: Thickness, panel-radius: CornerRadius}", "dimensionTypes: { "+name+": Thickness }", 1)
+		})
+		assert.Contains(t, xamlErr(t, fsys), `dimensionTypes maps token "`+name+`", which is not a dimension token emitted to xaml`)
+	}
+	fsys := windowsFS(t, func(y string) string {
+		return strings.Replace(y, "dimensionTypes: {panel-padding: Thickness, panel-radius: CornerRadius}", "dimensionTypes: { radius: CornerRadius }", 1)
+	})
+	fsys["design-system/tokens/scale.tokens.json"] = strings.Replace(fsys["design-system/tokens/scale.tokens.json"], `"value": 0.25`, `"value": -0.25`, 1)
+	assert.Contains(t, xamlErr(t, fsys), `CornerRadius cannot be negative`)
+}
+
 // windowsFS is the windows fixture as a MemFS with airframe.yaml rewritten
 // by edit.
 func windowsFS(t *testing.T, edit func(yaml string) string) project.MemFS {
@@ -302,6 +335,8 @@ func checkXAMLStructure(t xamlT, file string, b []byte) {
 // xamlTyped reports whether name is a non-colour resource element.
 func xamlTyped(name xml.Name) bool {
 	return name == xml.Name{Space: xamlNS, Local: "Double"} ||
+		name == xml.Name{Space: xamlPresentationNS, Local: "Thickness"} ||
+		name == xml.Name{Space: xamlPresentationNS, Local: "CornerRadius"} ||
 		name == xml.Name{Space: xamlPresentationNS, Local: "KeySpline"} ||
 		name == xml.Name{Space: xamlPresentationNS, Local: "FontFamily"}
 }
@@ -622,13 +657,18 @@ func TestGuideWindowsKeys(t *testing.T) {
 			require.NoError(t, err, "xml block %d", i)
 		}
 	}
-	// Every dimension is an x:Double, which WinUI cannot assign to a
-	// Thickness or CornerRadius property (XamlParseException at load).
-	thick := regexp.MustCompile(`\b(Padding|Margin|BorderThickness|CornerRadius)="\{(?:ThemeResource|StaticResource) Design[A-Za-z0-9]*\}"`)
-	for i, m := range blocks {
-		assert.Empty(t, thick.FindAllString(m[1], -1), "xml block %d binds an x:Double to a Thickness or CornerRadius property", i)
-	}
 	notes := string(xamlGoldenFiles(t, windowsDir)[notesXAML])
+	// Layout properties require typed value resources rather than x:Double.
+	thick := regexp.MustCompile(`\b(Padding|Margin|BorderThickness|CornerRadius)="\{(?:ThemeResource|StaticResource) (Design[A-Za-z0-9]*)\}"`)
+	for i, m := range blocks {
+		for _, binding := range thick.FindAllStringSubmatch(m[1], -1) {
+			kind := "Thickness"
+			if binding[1] == "CornerRadius" {
+				kind = "CornerRadius"
+			}
+			assert.Contains(t, notes, "<"+kind+` x:Key="`+binding[2]+`">`, "xml block %d: %s requires %s", i, binding[1], kind)
+		}
+	}
 	light := themeDict(t, notes, "Light")
 	keys := regexp.MustCompile(`\bDesign[A-Z][A-Za-z0-9]*`).FindAllString(guide, -1)
 	require.NotEmpty(t, keys)

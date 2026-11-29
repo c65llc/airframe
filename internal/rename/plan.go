@@ -649,7 +649,7 @@ func pairs(n *yaml.Node) [][2]*yaml.Node {
 }
 
 // config rewrites airframe.yaml's token references: accentColor, the
-// material3Scheme role values, the highContrast keys and wrapper map
+// material3Scheme role values, highContrast and dimensionTypes keys and wrapper map
 // values. A wrapper pattern that can resolve a member to old, or to new,
 // is a manual item: its template is not edited. (Codemod, which scans the
 // reads, keeps the first only when a read resolves through it to old.)
@@ -665,8 +665,10 @@ func (r *renamer) config() error {
 		for _, kv := range pairs(field(opts, "material3Scheme")) {
 			r.set(d, kv[1])
 		}
-		for _, kv := range pairs(field(opts, "highContrast")) {
-			r.set(d, kv[0])
+		for _, option := range []string{"highContrast", "dimensionTypes"} {
+			for _, kv := range pairs(field(opts, option)) {
+				r.set(d, kv[0])
+			}
 		}
 		ws := field(pn, "wrappers")
 		if ws == nil || ws.Kind != yaml.SequenceNode {
