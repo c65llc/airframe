@@ -20,9 +20,14 @@ design-check: build ## Check the website tokens, design rulings and screen flows
 	starboard lint --strict
 
 # The js/wasm entry point builds only for GOOS=js, so the plain `go vet`
-# never sees it.
-wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm
+# never sees it. The second check keeps git out of airframe.wasm: the
+# browser cannot run it, and it cost the build its size budget (#32).
+# internal/refdiff and internal/mcp/mcpgit hold it apart from the packages
+# the bridge links.
+wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, and check it links no git
 	GOOS=js GOARCH=wasm go vet ./cmd/airframe-wasm/...
+	@! GOOS=js GOARCH=wasm go list -deps ./cmd/airframe-wasm | grep -E '^(os/exec|.*/internal/gitfs)$$' \
+		|| { echo "airframe.wasm links the packages above; keep git behind internal/refdiff and internal/mcp/mcpgit" >&2; exit 1; }
 
 WASM_DIST := web/core/dist
 

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/c65llc/airframe/internal/diag"
-	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/refdiff"
 	"github.com/c65llc/airframe/internal/tokendiff"
 )
 
@@ -56,10 +56,10 @@ func runDiff(inv *invocation) int {
 	if err != nil {
 		return inv.fail(err)
 	}
-	c, err := report.Diff(dir, os.DirFS(dir), inv.args, func(note string) {
+	c, err := refdiff.Diff(dir, os.DirFS(dir), inv.args, func(note string) {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe diff: %s\n", note)
 	})
-	var notLoaded *report.NotLoadedError
+	var notLoaded *refdiff.NotLoadedError
 	if errors.As(err, &notLoaded) {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe diff: the project does not load at %s:\n", notLoaded.Where)
 		diag.WriteText(inv.stderr, notLoaded.Diagnostics, nil)

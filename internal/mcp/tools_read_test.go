@@ -19,6 +19,7 @@ import (
 	"github.com/c65llc/airframe/internal/gittest"
 	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/refdiff"
 	"github.com/c65llc/airframe/internal/report"
 	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
@@ -193,7 +194,7 @@ func TestToolDiff(t *testing.T) {
 	root := openRoot(t, dir)
 
 	want := func(refs ...string) string {
-		c, err := report.Diff(dir, os.DirFS(dir), refs, nil)
+		c, err := refdiff.Diff(dir, os.DirFS(dir), refs, nil)
 		require.NoError(t, err)
 		var b bytes.Buffer
 		require.NoError(t, tokendiff.WriteJSON(&b, c.Diff, c.From, c.To))
@@ -229,6 +230,12 @@ func TestToolDiff(t *testing.T) {
 	// Outside git.
 	assert.Equal(t, "the project is not inside a git work tree; airframe_diff compares git refs",
 		fails(t, fixture(t, "minimal"), "airframe_diff", map[string]any{"base": "HEAD"}))
+
+	// A server started without git (Options.Git nil) refuses rather than
+	// linking it.
+	r0 := callTool(t, root, Options{}, "airframe_diff", map[string]any{"base": "HEAD"})
+	require.True(t, r0.IsError)
+	assert.Equal(t, "airframe_diff is not available in this server: it was started without git", r0.Content[0].Text)
 }
 
 func TestToolSpecimen(t *testing.T) {

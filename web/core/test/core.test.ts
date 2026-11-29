@@ -456,12 +456,14 @@ describe("a crashed worker", () => {
 });
 
 describe("size budget", () => {
-  // Go 1.27's js/wasm output for Airframe's core is 11.4 MB raw and 2.16 MB
-  // with brotli (2026-11-28). Starboard's gates are 8 MB and 2 MB; these
-  // leave Airframe the same headroom over its own size.
-  it("airframe.wasm is at most 12 MiB raw and 2.5 MB with brotli", () => {
+  // Go 1.27's js/wasm output for Airframe's core is 11.39 MB raw and 2.12 MB
+  // with brotli (2026-11-29), down from 11.66 MB and 2.17 MB once git and
+  // os/exec left the bridge's dependencies (#32). Starboard's gates are 8 MB
+  // and 2 MB; these leave Airframe about 6% over its own size, so a heavy
+  // new dependency fails here rather than slipping in.
+  it("airframe.wasm is at most 11.5 MiB raw and 2.25 MB with brotli", () => {
     const bytes = readFileSync(wasm);
-    expect(bytes.length).toBeLessThanOrEqual(12 * 1024 * 1024);
-    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_500_000);
+    expect(bytes.length).toBeLessThanOrEqual(11.5 * 1024 * 1024);
+    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_250_000);
   }, 180_000); // brotli at its default quality 11 takes about a minute on this size
 });

@@ -370,7 +370,10 @@ func diffTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if a.Head != nil {
 		refs = append(refs, *a.Head) // an empty head is refused by the ref checks, as the CLI refuses it
 	}
-	c, err := report.Diff(s.dir, s.fsys, refs, nil)
+	if s.opts.Git == nil {
+		return toolResult{}, failf("airframe_diff is not available in this server: it was started without git")
+	}
+	c, err := s.opts.Git.Diff(s.dir, s.fsys, refs)
 	if err != nil {
 		return toolResult{}, err
 	}
