@@ -292,6 +292,9 @@ func TestSwiftNeedsColorsets(t *testing.T) {
 	fsys := memFS(t, appleDir)
 	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "emit: [swift, colorsets]", "emit: [swift]", 1)
 	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], `, colorsets: "ios/{app}/Assets.xcassets/Tokens/"`, "", 1)
+	// accentColor is a colorsets option, which a swift-only platform does
+	// not take.
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "\n    options: {accentColor: accent}", "", 1)
 	out, ds := Build(loadFS(t, fsys), nil)
 	ds = slices.DeleteFunc(ds, func(d diag.Diagnostic) bool { return d.Rule != "emit-failed" })
 	require.Len(t, ds, 1, "%v", ds)

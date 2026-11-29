@@ -37,7 +37,9 @@ platforms:
   otherwise the build fails and says which token.
 - **`out`** says where each format is written (repo-relative). Without it
   they go under the content directory, in `generated/apple/`. `{app}` is a
-  placeholder for a value of the `fanOut` axis. The colorsets out is a
+  placeholder for a value of the `fanOut` axis, and the only one: any
+  other `{…}`, or a stray brace, is `schema-invalid`, since it would be
+  written literally. The colorsets out is a
   namespace folder *inside* a catalog, as in `App/Assets.xcassets/Tokens`:
   a path whose parent is not an `.xcassets` folder (`Tokens`, or the
   catalog itself) is `emit-failed`.
@@ -49,7 +51,10 @@ platforms:
 - **`options`**: `accentColor: <token>` also writes `AccentColor.colorset`
   at the catalog root from that token (an Xcode target's accent colour
   setting reads it), and `gamut` chooses how an out-of-gamut colour reaches
-  Display P3 (see below).
+  Display P3 (see below). Both are read by `colorsets`, whatever the
+  platform is called; Swift reads none, so a platform that emits only
+  `swift` takes no options. An option no emitted format reads is
+  `schema-invalid`, naming the platform and the option.
 - **`naming`** (top level) sets spellings. The default for Swift is
   `DesignTokens.{camel}`: the token `button-bg` is `DesignTokens.buttonBg`.
   Change the type part to rename the struct; the member part must stay a

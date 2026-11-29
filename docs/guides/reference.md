@@ -203,8 +203,15 @@ has no noun):
 A word earns the best of the two name rows, plus the best of the two
 description rows, plus the noun row. "Starts" means the query word is
 the beginning of a longer word (`back` starts `background`), not the
-other way round: there is no stemming, so `backgrounds` does not match
-`background`.
+other way round.
+
+A plural query word also matches as its singular, in full: `borders`
+matches `border` and `colours` matches `colour`. The singular is found by
+dropping the ending, with no dictionary: `ies` becomes `y`, and a final
+`s` or `es` is dropped, keeping whichever matches best, so `sizes` finds
+`size` and `boxes` finds `box`. Words ending in `ss`, `us` or `is`
+(`glass`, `radius`, `axis`) are not plurals and are left alone, and no
+other ending (`-ing`, `-ed`) is stripped.
 
 A word also matches through its **synonyms**: role words that stand for
 one another. A match through a synonym earns one point less in each row
@@ -434,8 +441,9 @@ marks that side `"missing": true`.
 `--format text` (the default) is above. `--format md` is the same
 report as Markdown, for a pull request's job summary: tables of tokens,
 with `■` marking a colour and its hex and `oklch()` in separate code
-spans. Past 50 changed tokens, the changed list is folded into a
-`<details>` block.
+spans. A list of more than 50 tokens (added, removed or changed) is
+folded into a `<details>` block, so the pull request that adopts Airframe,
+which adds every token, keeps a short summary.
 
 ```text
 $ airframe diff origin/main --format md
@@ -519,8 +527,30 @@ not load exits 1, with or without the flag.
 ### In CI: a job summary on every pull request
 
 The `c65llc/airframe@v0` Action runs `lint` and `build --check`. To show
-reviewers what a pull request does to the tokens, add a step that writes
-`diff --format md` to the job summary:
+reviewers what a pull request does to the tokens, give it `diff-base`,
+the branch the pull request merges into:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: c65llc/airframe@v0
+  with:
+    version: vX.Y.Z
+    args: lint --format gate
+    diff-base: origin/${{ github.base_ref }}
+```
+
+On a `pull_request` event, the Action fetches that branch from `origin`
+and appends `airframe diff <diff-base> --format md` to the job summary
+before it runs `args`; on any other event it writes no summary. The
+value is a branch, written `origin/main` or `main`; `${{ github.base_ref }}`
+is the pull request's base branch. The Action reads it from the
+environment, never splicing it into a script. A summary that cannot be
+written (a branch that does not exist, a side that does not load, a
+release older than `diff`) is a warning, and never changes the Action's
+result: `lint` is what gates.
+
+Without the input, or with `airframe` installed some other way, add the
+step yourself:
 
 ```yaml
 - uses: actions/checkout@v4
@@ -678,8 +708,10 @@ as **manual items**:
 
 - **Wrapper patterns.** A pattern template in `airframe.yaml` is not
   edited. A read that resolves through a pattern to `old` is a manual
-  item at that read, and so is a pattern that can now produce `new`,
-  since a member that read no token would start reading it.
+  item at that read, and so is the pattern. A pattern that can now
+  produce `new` is not an item: a read of a member that read no token and
+  would start reading `new` refuses the rename, naming the read, and with
+  no such read there is nothing to check.
 - **Invariant globs.** A glob in `match` or `only` that matched `old`
   and does not match `new`, or the reverse, would change what the
   invariant covers.

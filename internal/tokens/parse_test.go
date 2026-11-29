@@ -408,21 +408,48 @@ func TestTokenNamesParsed(t *testing.T) {
 }
 
 func TestTokenNamesBadValue(t *testing.T) {
-	for name, names := range map[string]string{
-		"empty":   `{ "swift": "" }`,
-		"number":  `{ "swift": 3 }`,
-		"unknown": `{ "swfit": "x" }`,
-		"notobj":  `["swift"]`,
+	const at = "x.$extensions.com.c65llc.airframe.names"
+	for name, tc := range map[string]struct{ names, path, msg string }{
+		"empty":   {`{ "swift": "" }`, at + ".swift", "names.swift must be a non-empty string"},
+		"number":  {`{ "swift": 3 }`, at + ".swift", "names.swift must be a non-empty string"},
+		"unknown": {`{ "swfit": "x" }`, at + ".swfit", `names key "swfit" is not an emit format; known: css, json, swift, colorsets, kotlin, xaml`},
+		"notobj":  {`["swift"]`, at, "names must be an object"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, ds := parse(t, map[string]string{
-				"a.tokens.json": "{ \"x\": { \"$type\": \"number\", \"$value\": 1,\n  \"$extensions\": { \"com.c65llc.airframe\": { \"names\": " + names + " } } } }",
+				"a.tokens.json": "{ \"x\": { \"$type\": \"number\", \"$value\": 1,\n  \"$extensions\": { \"com.c65llc.airframe\": { \"names\": " + tc.names + " } } } }",
 			})
 			d := only(t, ds, "schema-invalid")
 			assert.Equal(t, 2, d.Line)
+			assert.Equal(t, tc.path, d.Path)
+			assert.Equal(t, tc.msg, d.Message)
 			assert.Empty(t, s.Tokens["x"].Names)
 		})
 	}
+}
+
+// TestSchemaNamesEnumIsFormats: tokens.schema.json spells the names keys
+// out as an enum, a copy of config.Formats that an editor validates
+// against. Parse checks names against config.Formats itself, so nothing
+// else notices when a format is added to one list and not the other.
+func TestSchemaNamesEnumIsFormats(t *testing.T) {
+	src, ok := schema.Source("tokens")
+	require.True(t, ok)
+	var doc struct {
+		Defs struct {
+			Airframe struct {
+				Properties struct {
+					Names struct {
+						PropertyNames struct {
+							Enum []string `json:"enum"`
+						} `json:"propertyNames"`
+					} `json:"names"`
+				} `json:"properties"`
+			} `json:"airframe"`
+		} `json:"$defs"`
+	}
+	require.NoError(t, json.Unmarshal(src, &doc))
+	assert.Equal(t, config.Formats, doc.Defs.Airframe.Properties.Names.PropertyNames.Enum)
 }
 
 func TestTokenNamesOnOverrideRejected(t *testing.T) {

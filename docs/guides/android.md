@@ -44,7 +44,8 @@ platforms:
 - **`out`** is where each app's `DesignColorValues.kt` is written
   (repo-relative). Without it, it goes under the content directory, in
   `generated/android/`. `{app}` is a placeholder for a value of the
-  `fanOut` axis.
+  `fanOut` axis, and the only one: any other `{…}`, or a stray brace, is
+  `schema-invalid`, since it would be written literally.
 - **`fanOut`** names a `binding: build` axis (here, which app is being
   built). The platform writes one `DesignColorValues.kt` per value of that
   axis; a colour that differs per app is how `accent` is `blue.500` in
@@ -72,7 +73,10 @@ platforms:
 | `material3Scheme` | A map from Material 3 `ColorScheme` roles to colour tokens, as in `{primary: accent}`. Writes `lightScheme` and `darkScheme` into each app's `DesignColorValues`. Roles you leave out keep Material's defaults. | none: no schemes |
 
 An unknown option, a role that is not a `ColorScheme` parameter, or a value
-of the wrong kind is `schema-invalid`, naming the key.
+of the wrong kind is `schema-invalid`, naming the key. Options are checked
+by the formats a platform emits: one that also emits `xaml` or `colorsets`
+takes their options too, and `gamut`, which all three read, must be a value
+each accepts (`css-color-4`).
 
 Build it:
 

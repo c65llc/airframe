@@ -113,3 +113,46 @@ func TestRankLimit(t *testing.T) {
 	assert.Len(t, Rank(p, "tie", Options{Limit: 2}), 2)
 	assert.Len(t, Rank(p, "tie muted", Options{}), DefaultLimit) // 11 match
 }
+
+// TestStems: a plural loses its ending, and a word whose s is not a plural
+// one, or that is too short to have one, is left alone.
+func TestStems(t *testing.T) {
+	for _, tc := range []struct {
+		word string
+		want []string
+	}{
+		{"borders", []string{"border"}},
+		{"colours", []string{"colour"}},
+		{"shadows", []string{"shadow"}},
+		{"ties", []string{"tie"}},
+		{"opacities", []string{"opacity", "opacitie", "opaciti"}},
+		{"boxes", []string{"boxe", "box"}},
+		{"sizes", []string{"size", "siz"}},
+		{"radius", nil},
+		{"status", nil},
+		{"focus", nil},
+		{"glass", nil},
+		{"emboss", nil},
+		{"axis", nil},
+		{"gas", nil},
+		{"border", nil},
+		{"muted", nil},
+		{"spacing", nil},
+	} {
+		assert.Equal(t, tc.want, stems(tc.word), tc.word)
+	}
+}
+
+// TestRankStemming: a plural query word matches its singular segment at
+// full weight, and reaches that segment's synonyms one lower, as the
+// singular does.
+func TestRankStemming(t *testing.T) {
+	p := rankProject(t)
+	assert.Equal(t, scores(Rank(p, "muted", Options{Limit: 100})), scores(Rank(p, "muteds", Options{Limit: 100})))
+	assert.Equal(t, map[string]int{
+		"a-tie": wholeSegment, "b-tie": wholeSegment, "tie": wholeSegment,
+		"lone-tie": wholeSegment, "widget-tie": wholeSegment,
+	}, scores(Rank(p, "ties", Options{Limit: 100})))
+	assert.Equal(t, scores(Rank(p, "subtle", Options{Limit: 100})), scores(Rank(p, "subtles", Options{Limit: 100})))
+	assert.Equal(t, wholeSegment-1, scores(Rank(p, "subtles", Options{Limit: 100}))["muted"], "through the stem's synonym")
+}

@@ -11,6 +11,7 @@
 #     with:
 #       version: v0.1.0
 #       args: lint --json
+#       diff-base: origin/${{ github.base_ref }} # optional: a token summary on pull requests
 name: Airframe
 description: Run the Airframe CLI (lint, build, fmt and more) on the repository.
 author: C65 LLC
@@ -33,6 +34,15 @@ inputs:
     description: Directory to run airframe in.
     required: false
     default: .
+  diff-base:
+    description: >-
+      On a pull_request event, the branch to compare the tokens against, as
+      origin/<branch> or <branch>, such as the pull request's base branch.
+      The action fetches it and appends `airframe diff <base> --format md` to
+      the job summary. A diff that fails is a warning and never changes the
+      action's result. Empty (the default) writes no summary.
+    required: false
+    default: ""
 
 outputs:
   path:
@@ -113,6 +123,56 @@ runs:
         fi
         chmod +x "$dir/bin/$exe" || true
         echo "path=$dir/bin/$exe" >> "$GITHUB_OUTPUT"
+
+    # Before the run step, so whatever args does cannot stop the summary,
+    # and the summary, which only ever warns, cannot change the result.
+    - name: Summarise token changes
+      if: inputs.diff-base != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AF_BIN: ${{ steps.install.outputs.path }}
+        AF_DIFF_BASE: ${{ inputs.diff-base }}
+        AF_EVENT: ${{ github.event_name }}
+      run: |
+        set -uo pipefail
+        # Every failure below is a ::warning:: and exit 0: the summary is for
+        # reviewers, and the run step's lint is what gates.
+        warn() { echo "::warning::airframe: diff-base: $*"; }
+        if [ -z "$AF_DIFF_BASE" ]; then exit 0; fi
+        if [ "$AF_EVENT" != pull_request ]; then
+          echo "airframe: diff-base is for pull_request events, and this is $AF_EVENT; no token summary"
+          exit 0
+        fi
+        # origin/main and main both name origin's branch main. A value with
+        # whitespace or a leading dash could be read as more arguments, and
+        # check-ref-format refuses anything else git would not take as a
+        # branch name.
+        branch=${AF_DIFF_BASE#origin/}
+        if [[ "$AF_DIFF_BASE" =~ [[:space:]] || "$branch" == -* ]] || ! git check-ref-format --branch "$branch" >/dev/null 2>&1; then
+          warn "'$AF_DIFF_BASE' is not a branch name (origin/<branch> or <branch>); no token summary"
+          exit 0
+        fi
+        # actions/checkout fetches only the merge commit by default, so fetch
+        # the base into origin/<branch>. Only a shallow clone gets a shallow
+        # fetch: --depth on a full clone would make it shallow for every
+        # later step.
+        depth=()
+        if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then depth=(--depth=1); fi
+        if ! git fetch --quiet --no-tags ${depth[@]+"${depth[@]}"} origin "+refs/heads/$branch:refs/remotes/origin/$branch"; then
+          warn "could not fetch branch $branch from origin; no token summary"
+          exit 0
+        fi
+        # Write to a file first, so a failing diff appends nothing.
+        out=$(mktemp)
+        if ! "$AF_BIN" diff "origin/$branch" --format md > "$out"; then
+          warn "airframe diff origin/$branch failed (above); no token summary"
+          rm -f "$out"
+          exit 0
+        fi
+        cat "$out" >> "$GITHUB_STEP_SUMMARY"
+        rm -f "$out"
+        echo "airframe: token changes against origin/$branch are in the job summary"
 
     - name: Run airframe
       shell: bash

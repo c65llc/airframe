@@ -8,7 +8,9 @@
 #   - the install step's version validation and OS/arch mapping, which refuse
 #     bad input before anything is downloaded;
 #   - the run step, against a snapshot binary built by GoReleaser and put on
-#     PATH, over testdata/minimal (`lint --format github` must exit 0).
+#     PATH, over testdata/minimal (`lint --format github` must exit 0);
+#   - the diff-base summary step, which fetches the base branch, appends the
+#     diff to the job summary on pull_request only, and only ever warns.
 # Then a token in a temp copy is mutated and `build --check` must exit 1.
 # The full download-and-verify path against a real release is covered by
 # action-release-test.yml.
@@ -64,9 +66,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/action"
           extract 'Install airframe' > "$RUNNER_TEMP/action/install.sh"
           extract 'Run airframe' > "$RUNNER_TEMP/action/run.sh"
+          extract 'Summarise token changes' > "$RUNNER_TEMP/action/diff.sh"
           test -s "$RUNNER_TEMP/action/install.sh"
           test -s "$RUNNER_TEMP/action/run.sh"
-          wc -l "$RUNNER_TEMP/action/install.sh" "$RUNNER_TEMP/action/run.sh"
+          test -s "$RUNNER_TEMP/action/diff.sh"
+          wc -l "$RUNNER_TEMP/action/install.sh" "$RUNNER_TEMP/action/run.sh" "$RUNNER_TEMP/action/diff.sh"
 
       - name: Install step refuses an inexact version
         run: |
@@ -151,6 +155,45 @@ jobs:
             echo "::error::multi-line args should have been refused"; exit 1
           fi
           [[ "$out" == *"args must be a single line"* ]] || { echo "::error::$out"; exit 1; }
+
+      - name: The summary step appends the diff against the base branch
+        working-directory: testdata/minimal
+        run: |
+          set -euo pipefail
+          # This checkout is shallow and has no base branch: the step must
+          # fetch it, written either way. workflow_dispatch has no base, so
+          # main stands in.
+          base="${GITHUB_BASE_REF:-main}"
+          for value in "origin/$base" "$base"; do
+            summary="$RUNNER_TEMP/summary-ok.md"
+            : > "$summary"
+            AF_DIFF_BASE="$value" AF_EVENT=pull_request GITHUB_STEP_SUMMARY="$summary" bash "$RUNNER_TEMP/action/diff.sh"
+            grep -q "^## Token changes: \`origin/$base\` → working tree" "$summary" || { echo "::error::no summary for '$value':"; cat "$summary"; exit 1; }
+            echo "summarised against '$value'"
+          done
+
+      - name: The summary step only warns, and writes nothing, when it cannot summarise
+        working-directory: testdata/minimal
+        run: |
+          set -uo pipefail
+          summary="$RUNNER_TEMP/summary-warn.md"
+          check() { # description, expected output, then env assignments
+            local what=$1 want=$2
+            shift 2
+            : > "$summary"
+            out=$(env "$@" GITHUB_STEP_SUMMARY="$summary" bash "$RUNNER_TEMP/action/diff.sh" 2>&1)
+            code=$?
+            [ "$code" -eq 0 ] || { echo "::error::$what: exit $code, want 0: $out"; exit 1; }
+            [[ "$out" == *"$want"* ]] || { echo "::error::$what: want '$want' in: $out"; exit 1; }
+            [ ! -s "$summary" ] || { echo "::error::$what: wrote a summary:"; cat "$summary"; exit 1; }
+            echo "$what: ok"
+          }
+          check "empty diff-base" "" AF_DIFF_BASE= AF_EVENT=pull_request
+          check "push event" "this is push; no token summary" AF_DIFF_BASE=origin/main AF_EVENT=push
+          check "missing branch" "::warning::airframe: diff-base: could not fetch branch no-such-branch-for-airframe" AF_DIFF_BASE=origin/no-such-branch-for-airframe AF_EVENT=pull_request
+          check "leading dash" "::warning::airframe: diff-base: '--upload-pack=x' is not a branch name" AF_DIFF_BASE=--upload-pack=x AF_EVENT=pull_request
+          check "whitespace" "is not a branch name" "AF_DIFF_BASE=main extra" AF_EVENT=pull_request
+          check "failing diff" "::warning::airframe: diff-base: airframe diff origin/main failed" AF_DIFF_BASE=main AF_EVENT=pull_request AF_BIN=false
 
       - name: build --check passes on the clean copy
         run: |
