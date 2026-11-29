@@ -385,7 +385,10 @@ is optional, a list of entries:
   [consumers guide](consumers.md#2-what-each-adapter-matches)) to a
   non-empty list of RE2 patterns. Each pattern is matched against the
   consumer files that adapter reads, so a `css` spelling is looked for in
-  stylesheets and in `.tsx`, `.html` and the other web files.
+  stylesheets and in `.tsx`, `.html` and the other web files. An entry
+  for an adapter that reads none of the consumer files (a `kotlin`
+  spelling in a project with no Android consumers) is never searched, and
+  `retired-used` reports it at its key.
   - Spellings are RE2 regexes, not literals: escape `. ( ) [ ] { } * + ? | ^ $ \`
     with `\`, so the Swift `.frame(width: 3)` is the pattern `\.frame\(width: 3\)`.
   - Single-quoted YAML keeps `\` as typed: `swift: ['\.frame\(width: 3\)']`.

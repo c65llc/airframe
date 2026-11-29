@@ -75,6 +75,10 @@ type Result struct {
 	// retired spellings: each consumer file against every treatment with
 	// a spelling for its adapter.
 	SpellingChecks int `json:"-"`
+	// Adapters are the names (config.AdapterNames) of the adapters that
+	// read at least one consumer file on some platform, sorted: a retired
+	// spelling keyed to any other is never searched.
+	Adapters []string `json:"-"`
 }
 
 // Reference is one token reference in a consumer file. Line and Col are
@@ -343,6 +347,11 @@ func (s *scanner) platform(pl config.Platform, res *Result) error {
 		}
 		adapted[i] = a
 		need[a.format] = true
+		// Recorded before the names render, so a platform whose emitter
+		// fails does not also make its adapters' spellings look dead.
+		if !slices.Contains(res.Adapters, a.name) {
+			res.Adapters = append(res.Adapters, a.name)
+		}
 	}
 	if slices.ContainsFunc(pl.Wrappers, func(w config.Wrapper) bool { return w.Generated }) {
 		for _, f := range append(slices.Clone(nativeFormats), "css") {
@@ -725,6 +734,7 @@ func (r *platformRun) spellings(f *file, adapter string) {
 }
 
 func sortResult(res *Result) {
+	slices.Sort(res.Adapters)
 	slices.SortFunc(res.Refs, func(a, b Reference) int {
 		return cmp.Or(cmp.Compare(a.Platform, b.Platform), cmp.Compare(a.File, b.File),
 			cmp.Compare(a.Line, b.Line), cmp.Compare(a.Col, b.Col),

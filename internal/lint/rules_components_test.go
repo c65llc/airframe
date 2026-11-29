@@ -322,10 +322,12 @@ const flushBar = `- id: flush-left-bar
   marker: audited-bar
 `
 
+// spellingFindings are flush-left-bar's matches in consumer files; its
+// swift key, which no platform here reads, is TestRetiredSpellingUnreadAdapter's.
 func spellingFindings(res Result) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, d := range byRule(res.Diagnostics, "retired-used") {
-		if strings.Contains(d.Message, "flush-left-bar") {
+		if strings.Contains(d.Message, "flush-left-bar") && d.File != "design-system/retired.yaml" {
 			out = append(out, d)
 		}
 	}
@@ -440,6 +442,32 @@ func TestRetiredMarkerScoped(t *testing.T) {
 	}
 	require.Len(t, reads, 1, messages(got))
 	assert.Contains(t, reads[0].Message, "old-accent")
+}
+
+// A spelling keyed to an adapter that reads none of the consumer files is
+// never searched: it is dead config, reported at its key in retired.yaml
+// (#20). flushBar's swift spellings are such a key, as the only platform
+// reads stylesheets and scripts; its css spellings are not.
+func TestRetiredSpellingUnreadAdapter(t *testing.T) {
+	res := lintLoaded(t, retiredFS(flushBar, map[string]string{"web/src/a.css": ".a { color: var(--accent); }\n"}))
+	var got []diag.Diagnostic
+	for _, d := range byRule(res.Diagnostics, "retired-used") {
+		if d.File == "design-system/retired.yaml" {
+			got = append(got, d)
+		}
+	}
+	require.Len(t, got, 1, messages(byRule(res.Diagnostics, "retired-used")))
+	assert.Equal(t, "0.spellings.swift", got[0].Path)
+	assert.Equal(t, 5, got[0].Line)
+	assert.Equal(t, "retired treatment flush-left-bar: spellings.swift is never searched, because no configured platform's consumers are read by the swift adapter (they are read by: css); remove it, or declare the consumers it is for", got[0].Message)
+
+	// With no consumer file read at all, every adapter is unused: the dead
+	// consumers glob is the finding (reference-undeclared), and no spelling
+	// is singled out.
+	res = lintLoaded(t, retiredFS(flushBar, nil))
+	for _, d := range byRule(res.Diagnostics, "retired-used") {
+		assert.NotEqual(t, "design-system/retired.yaml", d.File, d.Message)
+	}
 }
 
 func TestRetiredUsedNotApplicable(t *testing.T) {
