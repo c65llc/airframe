@@ -13,5 +13,11 @@
         250
       ]
     }
+  },
+  "radius": {
+    "$value": {
+      "value": 6,
+      "unit": "px"
+    }
   }
 }

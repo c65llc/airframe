@@ -81,7 +81,9 @@
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "cubicBezier" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/cubicBezier" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "shadow" } } },
-          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/shadow" }] } } } }
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/shadow" }] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "not": { "const": "dimension" } } } },
+          "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } }
       ]
     },
     "airframe": {
@@ -114,7 +116,11 @@
           "propertyNames": { "enum": ["css", "json", "swift", "colorsets", "kotlin", "xaml"] },
           "additionalProperties": { "type": "string", "minLength": 1 }
         },
-        "retired": { "type": "boolean" }
+        "retired": { "type": "boolean" },
+        "xaml": {
+          "description": "The XAML resource type of a dimension token, instead of x:Double: a Thickness or a CornerRadius, for the WinUI properties that take no double. Other platforms ignore it.",
+          "enum": ["thickness", "cornerRadius"]
+        }
       }
     },
     "modeKey": {

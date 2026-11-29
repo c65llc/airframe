@@ -80,6 +80,11 @@
             <SolidColorBrush x:Key="DesignVivid" Color="{ThemeResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+    <Thickness x:Key="DesignCardPadding">4</Thickness>
+    <Thickness x:Key="DesignCardPaddingCompact">4</Thickness>
+    <Thickness x:Key="DesignCardPaddingRelaxed">8</Thickness>
+    <Thickness x:Key="DesignCardPaddingStandard">4</Thickness>
+    <CornerRadius x:Key="DesignCardRadius">4</CornerRadius>
     <x:Double x:Key="DesignCardShadowLayer1Blur">2</x:Double>
     <x:Double x:Key="DesignCardShadowLayer1OffsetX">0</x:Double>
     <x:Double x:Key="DesignCardShadowLayer1OffsetY">1</x:Double>

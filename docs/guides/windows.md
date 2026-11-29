@@ -131,7 +131,9 @@ Colours live in `ResourceDictionary.ThemeDictionaries`, so read them with
 **`{ThemeResource}`**: it re-resolves when the user switches between light,
 dark and high contrast. Every other token is at the dictionary's root, so
 **`{StaticResource}`** reads it once. Dimensions are `x:Double`, so bind
-them to `double` properties such as `Spacing`, `Height` and `FontSize`:
+them to `double` properties such as `Spacing`, `Height` and `FontSize`
+(for `Padding` and `CornerRadius`, see
+[Thickness and CornerRadius](#thickness-and-cornerradius)):
 
 ```xml
 <StackPanel
@@ -155,6 +157,66 @@ Light and Dark at their values and HighContrast (or Default) at the base
 appearance's, beside the brushes. Read it with `{ThemeResource
 DesignHairline}` like a colour, or it will not follow the theme. A shadow
 whose geometry varies on appearance is themed the same way.
+
+### Thickness and CornerRadius
+
+`Padding`, `Margin`, `BorderThickness` and `CornerRadius` take a
+`Thickness` or a `CornerRadius`, not a double. A dimension token that is
+for one of them says so with `xaml` in its Airframe extension, beside
+`tier`:
+
+**`design-system/tokens/semantic.tokens.json`**
+
+```json
+{
+  "card-padding": {"$type": "dimension", "$value": "{gap}", "$extensions": {"com.c65llc.airframe": {"tier": "semantic", "xaml": "thickness"}}},
+  "card-radius": {"$type": "dimension", "$value": "{radius}", "$extensions": {"com.c65llc.airframe": {"tier": "semantic", "xaml": "cornerRadius"}}}
+}
+```
+
+`xaml` is `thickness` or `cornerRadius`, and the token is then written as
+that resource **instead of** an `x:Double` (a key is one resource), with
+the same value on every side or corner, in effective pixels as every
+dimension is (`rem` × 16):
+
+```xml
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Thickness x:Key="DesignCardPadding">4</Thickness>
+    <Thickness x:Key="DesignCardPaddingCompact">4</Thickness>
+    <Thickness x:Key="DesignCardPaddingRelaxed">8</Thickness>
+    <Thickness x:Key="DesignCardPaddingStandard">4</Thickness>
+    <CornerRadius x:Key="DesignCardRadius">4</CornerRadius>
+</ResourceDictionary>
+```
+
+Bind them where the double could not go:
+
+```xml
+<Border
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    Background="{ThemeResource DesignSurface}"
+    Padding="{StaticResource DesignCardPadding}"
+    CornerRadius="{StaticResource DesignCardRadius}">
+    <TextBlock Foreground="{ThemeResource DesignInk}" Text="Notes" />
+</Border>
+```
+
+The choice is the token's own. `card-padding` reads `gap` through an
+alias and is a `Thickness`, while `gap` stays an `x:Double` for
+`Spacing`; a plain token aliasing `card-padding` would be a double too.
+Values follow modes exactly as a double's do: `card-padding` varies on
+density through `gap`, so it has suffixed keys (all `Thickness`), and a
+token that varies on appearance is written into each theme dictionary
+(read it with `{ThemeResource}`). Other platforms ignore `xaml`.
+
+`xaml` on a token that is not a dimension, or with any other value, is a
+`schema-invalid` error when the tokens load (`xaml is for dimension
+tokens; "ink" is a color token`, `xaml must be "thickness" or
+"cornerRadius", not "margin"`). A `cornerRadius` token that resolves
+below zero fails the build: a corner cannot be negative, though a
+negative `Thickness` (a pulled-in margin) is fine.
 
 ### Runtime axes: the suffixed keys
 
@@ -248,10 +310,14 @@ The XAML emitter fails closed: a value WinUI cannot express is an
 `emit-failed` error naming the token, never a guess. The other platforms
 still build.
 
-- **Dimensions are `x:Double`.** Thickness and CornerRadius properties
-  (`Padding`, `Margin`, `BorderThickness`, `CornerRadius`) do not take a
-  double, and binding one there throws `XamlParseException` at load, so
-  build the `Thickness` or `CornerRadius` in code or with a converter.
+- **Dimensions are `x:Double` unless they ask.** Thickness and
+  CornerRadius properties (`Padding`, `Margin`, `BorderThickness`,
+  `CornerRadius`) do not take a double, and binding one there throws
+  `XamlParseException` at load. Give the token `"xaml": "thickness"` or
+  `"cornerRadius"` (see [Thickness and
+  CornerRadius](#thickness-and-cornerradius)). Those are uniform: a
+  `Thickness` with different sides, or a `CornerRadius` with different
+  corners, has no DTCG value, so build it in code from separate tokens.
 - **Curves stay within 0..1.** A `KeySpline`'s control points lie in 0..1,
   so a `cubicBezier` whose y1 or y2 overshoots fails (`token "x":
   cubicBezier y 1.4 is outside 0..1, which a KeySpline takes`).
@@ -275,8 +341,9 @@ still build.
 - **Checked, not compiled.** The output is checked structurally with
   Go's `encoding/xml` (root and namespaces, unique keys, the same brush
   keys in every theme, only known element types), not compiled by WinUI:
-  that needs a Windows host with the Windows App SDK. `KeySpline` as a
-  shared resource in particular is unverified on a real WinUI build.
+  that needs a Windows host with the Windows App SDK. `KeySpline`,
+  `Thickness` and `CornerRadius` as shared resources in particular are
+  unverified on a real WinUI build.
   Report anything WinUI rejects.
 
 ## In CI

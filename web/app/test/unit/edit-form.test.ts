@@ -50,6 +50,15 @@ describe("tokenFields", () => {
     expect(f.find((x) => x.key === "modes.appearance:dark")?.group).toBe("modes");
   });
 
+  it("offers xaml on a dimension token alone, starting from its set", () => {
+    const pad = tokenFields({ ...surface, type: "dimension", set: { $value: "{space.2}", xaml: "thickness" } }, axes);
+    expect(pad.find((x) => x.key === "xaml")).toMatchObject({ kind: "text", initial: "thickness", group: "fields", removable: true });
+    expect(pad.map((x) => x.key).indexOf("xaml")).toBe(pad.map((x) => x.key).indexOf("retired") + 1);
+    expect(tokenFields(surface, axes).some((x) => x.key === "xaml")).toBe(false);
+    // Emptying it removes the key, so the token is an x:Double again.
+    expect(changedSet(pad, { xaml: "" }).set).toEqual({ xaml: null });
+  });
+
   it("offers each density value the token has no value for yet, empty", () => {
     const f = tokenFields({ ...surface, set: { $value: "1px" } }, axes);
     expect(f.find((x) => x.key === "modes.density:compact")).toMatchObject({ initial: "", group: "density" });

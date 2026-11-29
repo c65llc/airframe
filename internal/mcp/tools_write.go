@@ -29,7 +29,7 @@ import (
 var writeTools = []tool{
 	{
 		name: "airframe_token_set", title: "Create or update a token", write: true,
-		description: "Set or remove fields of one token, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: $value, $type, $description, tier, component, emit, retired, density.<value>, modes.<mode key> and names.<format>. A mode value goes where lint loads it: beside the token's existing value for that key, else into the project's mode file for the key, else into a new mode file where the project's layout says one goes, else inline in the token's own modes. The edit is formatted as airframe fmt formats it; it is refused, writing nothing, if the project would not load or build afterwards. A write also regenerates the outputs airframe build writes. The result lists the source files written, the outputs regenerated, the token's new recordVersion and the project's lint report. Renaming is not an edit: use airframe rename.",
+		description: "Set or remove fields of one token, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: $value, $type, $description, tier, component, emit, retired, xaml (thickness or cornerRadius, a dimension token's XAML resource type), density.<value>, modes.<mode key> and names.<format>. A mode value goes where lint loads it: beside the token's existing value for that key, else into the project's mode file for the key, else into a new mode file where the project's layout says one goes, else inline in the token's own modes. The edit is formatted as airframe fmt formats it; it is refused, writing nothing, if the project would not load or build afterwards. A write also regenerates the outputs airframe build writes. The result lists the source files written, the outputs regenerated, the token's new recordVersion and the project's lint report. Renaming is not an edit: use airframe rename.",
 		input: object([]string{"name", "set"}, map[string]any{
 			"name":        str("The token name, with - or the DTCG path's . (accent-bg or accent.bg). With create, the new token's name."),
 			"set":         map[string]any{"type": "object", "description": "Keys to set, such as {\"$value\": \"{gray.700}\", \"modes.appearance:dark\": \"{gray.200}\", \"$description\": null}. A null value removes the key."},
@@ -142,7 +142,7 @@ func stringNode(s string) *ojson.Node { return &ojson.Node{Kind: ojson.String, S
 
 // tokenKeys are the keys set takes as they are; densityKey, modesKey and
 // namesKey take a suffix.
-var tokenKeys = []string{"$value", "$type", "$description", "tier", "component", "emit", "retired"}
+var tokenKeys = []string{"$value", "$type", "$description", "tier", "component", "emit", "retired", "xaml"}
 
 const (
 	densityKey = "density."
@@ -183,7 +183,7 @@ func checkTokenKey(name, key string, raw json.RawMessage) error {
 		}
 	}
 	if !slices.Contains(tokenKeys, key) {
-		return failf("unknown key %q; set takes $value, $type, $description, tier, component, emit, retired, density.<value>, modes.<mode key> and names.<format>", key)
+		return failf("unknown key %q; set takes $value, $type, $description, tier, component, emit, retired, xaml, density.<value>, modes.<mode key> and names.<format>", key)
 	}
 	return nil
 }

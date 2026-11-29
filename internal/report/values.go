@@ -216,7 +216,7 @@ func emitNames(p *project.Project) map[string][]EmitName {
 
 // tokenSetFields is t's own fields as token_set's set takes them: $value
 // and each mode value as DTCG JSON (an alias as "{dotted.path}"),
-// $description, component, emit, retired and names.<format>. Setting them
+// $description, component, emit, retired, xaml and names.<format>. Setting them
 // all back changes no source. $type and tier are left out: either may be
 // inherited from a group or the file, and setting one would write it onto
 // the token.
@@ -239,6 +239,9 @@ func tokenSetFields(s *tokens.Set, t *tokens.Token) map[string]any {
 	}
 	if t.Retired {
 		out["retired"] = true
+	}
+	if t.XAML != "" {
+		out["xaml"] = t.XAML
 	}
 	for format, name := range t.Names {
 		out["names."+format] = name

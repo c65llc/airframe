@@ -278,7 +278,7 @@ export interface LintDelta {
 export interface TokenSetArgs {
   /** The token name, with - or the DTCG path's . */
   name: string;
-  /** Each key to its new value; null removes it ($value, $type, $description, tier, component, emit, retired, density.<v>, modes.<key>, names.<format>). */
+  /** Each key to its new value; null removes it ($value, $type, $description, tier, component, emit, retired, xaml, density.<v>, modes.<key>, names.<format>). */
   set: Record<string, unknown>;
   create?: boolean;
   /** With create: the DTCG path, dotted. */
