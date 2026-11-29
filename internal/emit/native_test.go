@@ -95,6 +95,24 @@ func TestVariesThroughAlias(t *testing.T) {
 	assert.Equal(t, []string{"app", "channel"}, np.Varies(p.Tokens, p.Tokens.Tokens["pinned"]))
 }
 
+// TestVariesOnTwoAxesAlongAChain: button-bg above reaches both of its axes
+// through one alias to one token. Here each axis comes from a different
+// link: ring varies on nothing itself, aliases tint (density), which
+// aliases hue (app); halo reaches a second chain only through its dark
+// value. Varies must walk every link and every mode value, not stop at the
+// first token that varies.
+func TestVariesOnTwoAxesAlongAChain(t *testing.T) {
+	p := specProject(t, `{
+  "hue": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "modes": { "app:tasks": 2 } } } },
+  "tint": { "$type": "number", "$value": "{hue}", "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "modes": { "density:compact": 3 } } } },
+  "ring": { "$type": "number", "$value": "{tint}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "halo": { "$type": "number", "$value": 4, "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "appearance:dark": "{ring}" } } } }
+}`)
+	np := applePlan(t, p)
+	assert.Equal(t, []string{"app", "density"}, np.Varies(p.Tokens, p.Tokens.Tokens["ring"]))
+	assert.Equal(t, []string{"app", "appearance", "density"}, np.Varies(p.Tokens, p.Tokens.Tokens["halo"]))
+}
+
 func TestValueAppliesFanOutAndFixed(t *testing.T) {
 	p := specProject(t, specTokens)
 	np := applePlan(t, p)
