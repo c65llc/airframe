@@ -94,6 +94,8 @@ function tierRank(tier: string): [number, string] {
 export interface Group {
   name: string;
   tokens: ValuesToken[];
+  /** Whether the group gets a heading row: not for a lone top-level token, whose row already says the group's name. */
+  heading: boolean;
 }
 
 export interface Section {
@@ -118,7 +120,10 @@ export function groupRows(tokens: ValuesToken[]): Section[] {
       const [rb, nb] = tierRank(b);
       return ra - rb || na.localeCompare(nb);
     })
-    .map(([tier, groups]) => ({ tier, groups: [...groups.entries()].map(([name, list]) => ({ name, tokens: list })) }));
+    .map(([tier, groups]) => ({
+      tier,
+      groups: [...groups.entries()].map(([name, list]) => ({ name, tokens: list, heading: !(list.length === 1 && (list[0]?.path.length ?? 0) <= 1) })),
+    }));
 }
 
 export interface Filter {

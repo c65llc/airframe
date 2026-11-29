@@ -361,11 +361,13 @@ export function Tokens({ route }: { route: Route }) {
                   <Header columns={shownColumns} why={why} />
                   {s.groups.map((g) => (
                     <tbody key={g.name}>
-                      <tr>
-                        <th scope="rowgroup" colSpan={shownColumns.length + 1 + (why ? 1 : 0)} class="tokens__group">
-                          {g.name}
-                        </th>
-                      </tr>
+                      {g.heading ? (
+                        <tr>
+                          <th scope="rowgroup" colSpan={shownColumns.length + 1 + (why ? 1 : 0)} class="tokens__group">
+                            {g.name}
+                          </th>
+                        </tr>
+                      ) : null}
                       {g.tokens.map((t) => (
                         <Row key={t.name} token={t} columns={shownColumns} why={why} selected={t.name === inspected?.name} open={open} />
                       ))}

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { changedSet, componentFields, diffLines, tokenFields } from "../../src/edit/form.ts";
+import { changedSet, componentFields, diffLines, showsKey, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -167,5 +167,16 @@ describe("diffLines", () => {
       { kind: "add", text: "+<img src=x onerror=alert(1)>" },
       { kind: "same", text: " same" },
     ]);
+  });
+});
+
+describe("showsKey", () => {
+  it("shows a field's key only where it says more than the label (#36)", () => {
+    expect(showsKey({ key: "noun", label: "Noun" })).toBe(false);
+    expect(showsKey({ key: "tier", label: "Tier" })).toBe(false);
+    expect(showsKey({ key: "hostedBy", label: "Hosted by" })).toBe(false);
+    expect(showsKey({ key: "$value", label: "Value" })).toBe(true);
+    expect(showsKey({ key: "modes.density:compact", label: "compact" })).toBe(true);
+    expect(showsKey({ key: "implementations.web", label: "web" })).toBe(true);
   });
 });
