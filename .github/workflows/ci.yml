@@ -44,6 +44,10 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: test
         run: go test ./...
+      - name: Compile and load Windows dictionaries and guide snippets
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-winui.ps1
 
   design:
     runs-on: ubuntu-latest

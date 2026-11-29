@@ -249,8 +249,9 @@ With several such axes, the suffixes follow in axis order.
 - **Font weights are `x:Double`** (`DesignWeightStrong` is `650`), because
   XAML has no literal for an arbitrary `FontWeight`. Convert it with
   `new FontWeight((ushort)w)`.
-- **Curves are `KeySpline`** resources, for a `SplineDoubleKeyFrame`'s
-  `KeySpline`.
+- **Curves are `KeySpline`** resources. WinUI does not allow the resource
+  instance to be attached to a `SplineDoubleKeyFrame` directly. Copy its
+  control points into a new spline for each key frame, as below.
 - **Shadows** are one brush per layer (`DesignElevationLayer1`, in the
   theme dictionaries) and its geometry at the root
   (`DesignElevationLayer1OffsetX`, `…OffsetY`, `…Blur`, `…Spread`).
@@ -260,6 +261,7 @@ With several such axes, the suffixes follow in axis order.
 ```csharp
 using System;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.UI.Text;
 
 static class Design
@@ -269,8 +271,21 @@ static class Design
     public static TimeSpan DurationFast => TimeSpan.FromMilliseconds(Number("DesignDurationFast"));
 
     public static FontWeight WeightStrong => new FontWeight((ushort)Number("DesignWeightStrong"));
+
+    public static KeySpline EaseStandard
+    {
+        get
+        {
+            var source = (KeySpline)Application.Current.Resources["DesignEaseStandard"];
+            return new KeySpline { ControlPoint1 = source.ControlPoint1, ControlPoint2 = source.ControlPoint2 };
+        }
+    }
 }
 ```
+
+Assign `Design.EaseStandard` to each key frame's `KeySpline` property; each
+call returns a fresh instance. For example,
+`new SplineDoubleKeyFrame { KeySpline = Design.EaseStandard }`.
 
 ## High contrast
 
@@ -338,12 +353,16 @@ still build.
 - **Font weights are 1 to 999**, the range `FontWeight` takes.
 - **Key collisions.** Two tokens that make one key in a dictionary fail
   with both names; rename one, or set `names.xaml`.
-- **Checked, not compiled.** The output is checked structurally with
-  Go's `encoding/xml` (root and namespaces, unique keys, the same brush
-  keys in every theme, only known element types), not compiled by WinUI:
-  that needs a Windows host with the Windows App SDK. `KeySpline`,
-  `Thickness` and `CornerRadius` as shared resources in particular are
-  unverified on a real WinUI build.
+- **WinUI validation needs Windows.** Go tests check the XML structure
+  (root and namespaces, unique keys, the same brush keys in every theme,
+  only known element types). `scripts/test-winui.ps1` also compiles the
+  guide's XAML and C# against Windows App SDK 1.8, loads every golden
+  dictionary in WinUI, and resolves every key in each explicit theme
+  dictionary (including HighContrast and Default) as its type: `x:Double`,
+  `FontFamily`, brush, `KeySpline`, `Thickness` and `CornerRadius`, each
+  assigned where WinUI uses it. Explicit HighContrast selection checks
+  resource loading without changing the machine's accessibility settings;
+  it does not replace a visual check under a user's contrast theme.
   Report anything WinUI rejects.
 
 ## In CI
