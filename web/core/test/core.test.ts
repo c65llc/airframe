@@ -460,13 +460,14 @@ describe("size budget", () => {
   // with brotli (2026-11-29), down from 11.38 MB and 2.14 MB once schema
   // validation stopped linking a JSON Schema library and golang.org/x/text,
   // and from 11.66 MB and 2.17 MB before that, when git and os/exec left
-  // the bridge's dependencies (#32). Starboard's gates are 8 MB and 2 MB:
-  // the brotli gate is now Starboard's own, and the raw one sits about 5%
-  // over Airframe's size, so a heavy new dependency fails here rather than
-  // slipping in.
-  it("airframe.wasm is at most 10 MiB raw and 2 MB with brotli", () => {
+  // the bridge's dependencies (#32). The raw gate is 12 MB, not Starboard's
+  // 8 MB: what is left is the Go runtime, YAML, JSON and the emitters, none
+  // of which can go without dropping a feature, so the budget was raised to
+  // leave room to grow (#32). The brotli gate is Starboard's 2 MB, and it is
+  // the one a heavy new dependency will trip first.
+  it("airframe.wasm is at most 12 MB raw and 2 MB with brotli", () => {
     const bytes = readFileSync(wasm);
-    expect(bytes.length).toBeLessThanOrEqual(10 * 1024 * 1024);
+    expect(bytes.length).toBeLessThanOrEqual(12_000_000);
     expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_000_000);
   }, 180_000); // brotli at its default quality 11 takes about a minute on this size
 });
