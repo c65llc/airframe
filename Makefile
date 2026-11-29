@@ -23,11 +23,15 @@ design-check: build ## Check the website tokens, design rulings and screen flows
 # never sees it. The second check keeps git out of airframe.wasm: the
 # browser cannot run it, and it cost the build its size budget (#32).
 # internal/refdiff and internal/mcp/mcpgit hold it apart from the packages
-# the bridge links.
-wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, and check it links no git
+# the bridge links. The third keeps out the JSON Schema library and
+# golang.org/x/text, which together cost about 1.4 MB raw: internal/schema
+# has its own evaluator, and only its differential test imports them.
+wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, and check it links no git and no JSON Schema library
 	GOOS=js GOARCH=wasm go vet ./cmd/airframe-wasm/...
 	@! GOOS=js GOARCH=wasm go list -deps ./cmd/airframe-wasm | grep -E '^(os/exec|.*/internal/gitfs)$$' \
 		|| { echo "airframe.wasm links the packages above; keep git behind internal/refdiff and internal/mcp/mcpgit" >&2; exit 1; }
+	@! GOOS=js GOARCH=wasm go list -deps ./cmd/airframe-wasm | grep -E '^(github\.com/santhosh-tekuri/|golang\.org/x/text/)' \
+		|| { echo "airframe.wasm links the packages above; internal/schema validates with its own evaluator, and they are for its tests only" >&2; exit 1; }
 
 WASM_DIST := web/core/dist
 

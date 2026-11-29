@@ -17,11 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/santhosh-tekuri/jsonschema/v6"
-	jskind "github.com/santhosh-tekuri/jsonschema/v6/kind"
 	"go.yaml.in/yaml/v3"
-	"golang.org/x/text/language"
-	"golang.org/x/text/message"
 
 	"github.com/c65llc/airframe/internal/diag"
 )
@@ -70,12 +66,19 @@ func Source(kind string) ([]byte, bool) {
 	return b, ok
 }
 
+func invalid(msg, path string, line int) diag.Diagnostic {
+	return diag.Diagnostic{
+		Rule: RuleID, Severity: diag.Error, Path: path, Line: line,
+		Message: msg, Docs: diag.DocsURL(RuleID),
+	}
+}
+
 var (
 	mu       sync.Mutex
-	compiled = map[string]*jsonschema.Schema{}
+	compiled = map[string]*node{}
 )
 
-func compile(kind string) (*jsonschema.Schema, error) {
+func compile(kind string) (*node, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if s, ok := compiled[kind]; ok {
@@ -85,28 +88,12 @@ func compile(kind string) (*jsonschema.Schema, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown schema kind %q", kind)
 	}
-	raw, err := jsonschema.UnmarshalJSON(bytes.NewReader(src))
+	s, err := compileSchema(src)
 	if err != nil {
-		return nil, err
-	}
-	url := "airframe://schema/" + kind + ".json"
-	c := jsonschema.NewCompiler()
-	if err := c.AddResource(url, raw); err != nil {
-		return nil, err
-	}
-	s, err := c.Compile(url)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s schema: %w", kind, err)
 	}
 	compiled[kind] = s
 	return s, nil
-}
-
-func invalid(msg, path string, line int) diag.Diagnostic {
-	return diag.Diagnostic{
-		Rule: RuleID, Severity: diag.Error, Path: path, Line: line,
-		Message: msg, Docs: diag.DocsURL(RuleID),
-	}
 }
 
 // Validate checks doc against the schema for kind (one of Kinds). doc is a decoded value or a *yaml.Node; with
@@ -134,45 +121,23 @@ func Validate(kind string, doc any) []diag.Diagnostic {
 			}
 		}
 	}
-	// Round-trip through JSON so the validator sees only JSON types.
+	// Round-trip through JSON so the validator sees only JSON types, with
+	// numbers kept exact.
 	b, err := json.Marshal(value)
 	if err != nil {
 		return []diag.Diagnostic{invalid("document is not JSON-representable: "+err.Error(), "", 0)}
 	}
-	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-	if err != nil {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var inst any
+	if err := dec.Decode(&inst); err != nil {
 		return []diag.Diagnostic{invalid(err.Error(), "", 0)}
 	}
-	verr := s.Validate(inst)
-	if verr == nil {
-		return nil
-	}
-	ve, ok := verr.(*jsonschema.ValidationError)
-	if !ok {
-		return []diag.Diagnostic{invalid(verr.Error(), "", 0)}
-	}
-	p := message.NewPrinter(language.English)
 	var out []diag.Diagnostic
 	seen := map[string]bool{}
-	var walk func(e *jsonschema.ValidationError)
-	walk = func(e *jsonschema.ValidationError) {
-		if len(e.Causes) > 0 {
-			for _, c := range e.Causes {
-				walk(c)
-			}
-			return
-		}
-		loc := e.InstanceLocation
-		// An unknown key is reported at the key itself, one finding per key.
-		if ap, ok := e.ErrorKind.(*jskind.AdditionalProperties); ok {
-			for _, k := range ap.Properties {
-				add(&out, seen, fmt.Sprintf("unknown key %q", k), append(append([]string{}, loc...), k), root)
-			}
-			return
-		}
-		add(&out, seen, e.ErrorKind.LocalizedString(p), loc, root)
+	for _, f := range check(s, inst, nil) {
+		add(&out, seen, f.msg, f.loc, root)
 	}
-	walk(ve)
 	return out
 }
 
