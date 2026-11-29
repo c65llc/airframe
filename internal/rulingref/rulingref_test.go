@@ -73,6 +73,29 @@ func TestResolveConfiguredPath(t *testing.T) {
 	}
 }
 
+// TestResolveReadsRecordsAsGantryDoes: every *.md file directly in rulings/
+// is a ruling record, as it is to Gantry, so a README.md there that is not
+// a ruling is reported; a file named just ".md" has no id, and Gantry
+// skips it, so it is skipped here too (#19).
+func TestResolveReadsRecordsAsGantryDoes(t *testing.T) {
+	fsys := fstest.MapFS{
+		"gantry.yaml":                      file(gantryYAML),
+		"docs/design/rulings/sheet.md":     file("---\nid: sheet\nstatus: ruled\n---\n"),
+		"docs/design/rulings/README.md":    file("# Rulings\n\nOne file per ruling.\n"),
+		"docs/design/rulings/.md":          file("not a record"),
+		"docs/design/rulings/notes.md.txt": file("not a record"),
+	}
+	ix, ds := Resolve(fsys, loadConfig(t, "version: 1\n"))
+	require.NotNil(t, ix)
+	lookup(t, ix, "sheet", "ruled", "")
+	require.Len(t, ds, 1, "only README.md is reported: %v", ds)
+	assert.Equal(t, RulingRule, ds[0].Rule)
+	assert.Equal(t, "docs/design/rulings/README.md", ds[0].File)
+	assert.Contains(t, ds[0].Message, "every .md file in rulings/ is a ruling record")
+	assert.True(t, ix.Unreadable("README"))
+	assert.False(t, ix.Unreadable(""))
+}
+
 func TestResolveContentDefaultsAndMissingRulings(t *testing.T) {
 	// content defaults to Gantry's docs/design; no rulings directory is an
 	// empty project, not an error.

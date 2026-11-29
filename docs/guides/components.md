@@ -117,7 +117,10 @@ reads the files only; Gantry is not run and not a dependency.
   `schema-invalid`; with no key and no file, resolution is syntax only.
 - **Where the rulings are.** Gantry's `content` (default `docs/design`)
   is relative to the folder holding `gantry.yaml`, and must stay inside
-  it. Each ruling is `<content>/rulings/<id>.md`.
+  it. Each ruling is `<content>/rulings/<id>.md`, and, as to Gantry,
+  every `.md` file directly in `rulings/` is a ruling: a `README.md` there
+  without ruling front matter is a `component-unruled` finding, so keep
+  notes about the rulings elsewhere.
 - **What is read.** The front matter, between `---` lines at the top of
   the file: `id` (equal to the file name), `status` (`proposed`, `ruled`,
   `superseded` or `retired`) and, for a superseded ruling, `supersededBy`.
