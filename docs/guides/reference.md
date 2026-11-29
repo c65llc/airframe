@@ -527,8 +527,30 @@ not load exits 1, with or without the flag.
 ### In CI: a job summary on every pull request
 
 The `c65llc/airframe@v0` Action runs `lint` and `build --check`. To show
-reviewers what a pull request does to the tokens, add a step that writes
-`diff --format md` to the job summary:
+reviewers what a pull request does to the tokens, give it `diff-base`,
+the branch the pull request merges into:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: c65llc/airframe@v0
+  with:
+    version: vX.Y.Z
+    args: lint --format gate
+    diff-base: origin/${{ github.base_ref }}
+```
+
+On a `pull_request` event, the Action fetches that branch from `origin`
+and appends `airframe diff <diff-base> --format md` to the job summary
+before it runs `args`; on any other event it writes no summary. The
+value is a branch, written `origin/main` or `main`; `${{ github.base_ref }}`
+is the pull request's base branch. The Action reads it from the
+environment, never splicing it into a script. A summary that cannot be
+written (a branch that does not exist, a side that does not load, a
+release older than `diff`) is a warning, and never changes the Action's
+result: `lint` is what gates.
+
+Without the input, or with `airframe` installed some other way, add the
+step yourself:
 
 ```yaml
 - uses: actions/checkout@v4
