@@ -90,6 +90,10 @@ if (!existsSync(`${embed}embed.js`) && process.env["CI"]) {
       expect(files).toContain("embed.css");
     });
 
+    it("holds exactly one script, which the panel's nonce-only CSP loads", () => {
+      expect(js).toEqual(["embed.js"]);
+    });
+
     it("dist-embed holds no wasm and no service worker", () => {
       expect(files.filter((f) => /\.wasm$|sw\.js|workbox/.test(f))).toEqual([]);
       // Nor does any chunk name one.

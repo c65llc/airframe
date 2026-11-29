@@ -103,7 +103,8 @@ export default defineConfig({
       input: src("embed.tsx"),
       output: {
         entryFileNames: "embed.js",
-        chunkFileNames: "assets/[name]-[hash].js",
+        // One script: the panel's CSP allows only the nonced one, so a lazy chunk would never load.
+        inlineDynamicImports: true,
         assetFileNames: (info) => (info.names.some((n) => n.endsWith(".css")) ? "embed.css" : "assets/[name]-[hash][extname]"),
       },
     },
