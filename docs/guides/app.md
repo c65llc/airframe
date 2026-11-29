@@ -101,8 +101,9 @@ the app's version.
 ## Editing
 
 A token's edit page (`#/tokens/<name>/edit`) has its value, type,
-description, tier, component, emit list, retired flag, a value for each
-density, and its other mode values. A component's
+description, tier, component, emit list, retired flag, for a dimension its
+XAML resource type (`xaml`, see the [Windows guide](windows.md)), a value
+for each density, and its other mode values. A component's
 (`#/components/<id>/edit`) has its noun, ruling, tokens, owners, host,
 shared flag and an implementation for each platform. Values are DTCG JSON:
 an alias in quotes, such as `"{gray.50}"`, or a literal object.

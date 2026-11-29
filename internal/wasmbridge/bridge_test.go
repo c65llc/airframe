@@ -301,6 +301,7 @@ func TestValues(t *testing.T) {
 // any context, and the token reads back with the same set. (A literal may
 // be respelled in its canonical DTCG form, 44 as {"value": 44, "unit":
 // "px"}; the app's form sends only the fields the user changes.)
+// xaml-default holds Thickness and CornerRadius tokens, so xaml is in it.
 func TestValuesSetIsTheTokenAsTokenSetTakesIt(t *testing.T) {
 	type token struct {
 		Name   string                     `json:"name"`
@@ -308,7 +309,7 @@ func TestValuesSetIsTheTokenAsTokenSetTakesIt(t *testing.T) {
 		Set    map[string]json.RawMessage `json:"set"`
 		Values []json.RawMessage          `json:"values"`
 	}
-	for _, dir := range []string{"testdata/consumers", "testdata/apple", "testdata/minimal"} {
+	for _, dir := range []string{"testdata/consumers", "testdata/apple", "testdata/minimal", "testdata/xaml-default"} {
 		files := readFiles(t, dir)
 		var axes struct {
 			Axes []struct {
@@ -336,6 +337,9 @@ func TestValuesSetIsTheTokenAsTokenSetTakesIt(t *testing.T) {
 		}
 		before := read(files)
 		require.NotEmpty(t, before, dir)
+		if dir == "testdata/xaml-default" {
+			assert.JSONEq(t, `"thickness"`, string(before["inset"].Set["xaml"]))
+		}
 		for name, tok := range before {
 			assert.Contains(t, files, tok.File, "%s %s: file is the token's base file", dir, name)
 			assert.Contains(t, tok.Set, "$value", name)

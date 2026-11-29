@@ -245,6 +245,7 @@ type ext struct {
 	emit                    []string
 	exempt                  map[string]string
 	names                   map[string]string
+	xaml                    *ojson.Node // a valid xaml value; merge checks the token's type
 	modes                   *ojson.Node
 	density                 *ojson.Node
 }
@@ -346,6 +347,15 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 				}
 				e.names[f] = nv.Str
 			}
+		case "xaml":
+			switch {
+			case v.Kind != ojson.String:
+				str(k, v)
+			case v.Str != XAMLThickness && v.Str != XAMLCornerRadius:
+				p.invalid(file, at+".xaml", v.Line, "xaml must be %q or %q, not %q", XAMLThickness, XAMLCornerRadius, v.Str)
+			default:
+				e.xaml = v
+			}
 		case "modes":
 			e.modes = object(k, v)
 		case "density":
@@ -425,11 +435,23 @@ func (p *parser) merge(d decl) {
 		}
 	}
 
+	// xaml chooses between XAML resource types a dimension can take; the
+	// type is only known here, as it may be inherited from a group. An
+	// override's xaml is overrideOnly's to report.
+	xaml := ""
+	if e.xaml != nil && tok == nil {
+		if typ == "dimension" {
+			xaml = e.xaml.Str
+		} else {
+			p.invalid(d.file, at+".$extensions."+Namespace+".xaml", e.xaml.Line, "xaml is for dimension tokens; %q is a %s token", d.name, typ)
+		}
+	}
+
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
 			Chrome: e.chrome, Shared: e.shared, Retired: e.retired, Exempt: e.exempt,
-			Emit: e.emit, Names: e.names, File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
+			Emit: e.emit, Names: e.names, XAML: xaml, File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
 		if desc, ok := d.node.Fields["$description"]; ok && desc.Kind == ojson.String {
 			tok.Description = desc.Str
@@ -502,7 +524,7 @@ func (p *parser) merge(d decl) {
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "chrome", "shared", "retired", "emit", "exempt", "names"}
+var metaKeys = []string{"tier", "component", "chrome", "shared", "retired", "emit", "exempt", "names", "xaml"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.

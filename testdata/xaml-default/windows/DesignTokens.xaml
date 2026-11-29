@@ -5,6 +5,7 @@
             <SolidColorBrush x:Key="DesignInk" Color="#FF12171B" />
             <SolidColorBrush x:Key="DesignLiftLayer1" Color="#4012171B" />
             <SolidColorBrush x:Key="DesignLiftLayer2" Color="#1A12171B" />
+            <CornerRadius x:Key="DesignRadius">4</CornerRadius>
             <SolidColorBrush x:Key="DesignSurface" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignSurfaceCompact" Color="#FFDADEE3" />
             <SolidColorBrush x:Key="DesignSurfaceStandard" Color="#FFF6F9FB" />
@@ -13,6 +14,7 @@
             <SolidColorBrush x:Key="DesignInk" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignLiftLayer1" Color="#4012171B" />
             <SolidColorBrush x:Key="DesignLiftLayer2" Color="#1A12171B" />
+            <CornerRadius x:Key="DesignRadius">6</CornerRadius>
             <SolidColorBrush x:Key="DesignSurface" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignSurfaceCompact" Color="#FFDADEE3" />
             <SolidColorBrush x:Key="DesignSurfaceStandard" Color="#FFF6F9FB" />
@@ -21,16 +23,21 @@
             <SolidColorBrush x:Key="DesignInk" Color="#FF12171B" />
             <SolidColorBrush x:Key="DesignLiftLayer1" Color="#4012171B" />
             <SolidColorBrush x:Key="DesignLiftLayer2" Color="#1A12171B" />
+            <CornerRadius x:Key="DesignRadius">4</CornerRadius>
             <SolidColorBrush x:Key="DesignSurface" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignSurfaceCompact" Color="#FFDADEE3" />
             <SolidColorBrush x:Key="DesignSurfaceStandard" Color="#FFF6F9FB" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
+    <Thickness x:Key="DesignCardPadding">8</Thickness>
+    <Thickness x:Key="DesignCardPaddingCompact">4</Thickness>
+    <Thickness x:Key="DesignCardPaddingStandard">8</Thickness>
     <x:Double x:Key="DesignDurationSlow">400</x:Double>
     <FontFamily x:Key="DesignFontMono">Cascadia Code, Consolas &amp; Co</FontFamily>
     <x:Double x:Key="DesignGap">8</x:Double>
     <x:Double x:Key="DesignGapCompact">4</x:Double>
     <x:Double x:Key="DesignGapStandard">8</x:Double>
+    <Thickness x:Key="DesignInset">12</Thickness>
     <x:Double x:Key="DesignLiftLayer1Blur">4</x:Double>
     <x:Double x:Key="DesignLiftLayer1OffsetX">0</x:Double>
     <x:Double x:Key="DesignLiftLayer1OffsetY">2</x:Double>

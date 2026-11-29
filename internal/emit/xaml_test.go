@@ -250,7 +250,7 @@ func parseXAML(t xamlT, b []byte) *xamlElem {
 // its namespaces, the header comment, the theme dictionaries holding the
 // same keys (brushes, and non-colours varying on appearance), no key twice
 // in one dictionary, no themed key at the root, and only x:Double,
-// KeySpline and FontFamily there.
+// KeySpline, FontFamily, Thickness and CornerRadius there.
 func checkXAMLStructure(t xamlT, file string, b []byte) {
 	t.Helper()
 	root := parseXAML(t, b)
@@ -267,7 +267,7 @@ func checkXAMLStructure(t xamlT, file string, b []byte) {
 			themes = c.children
 			continue
 		}
-		assert.True(t, xamlTyped(c.name), "%s: %v is not x:Double, KeySpline or FontFamily", file, c.name)
+		assert.True(t, xamlTyped(c.name), "%s: %v is not x:Double, KeySpline, FontFamily, Thickness or CornerRadius", file, c.name)
 		assert.NotEmpty(t, c.key, file)
 		assert.False(t, rootKeys[c.key], "%s: key %s twice", file, c.key)
 		rootKeys[c.key] = true
@@ -303,7 +303,9 @@ func checkXAMLStructure(t xamlT, file string, b []byte) {
 func xamlTyped(name xml.Name) bool {
 	return name == xml.Name{Space: xamlNS, Local: "Double"} ||
 		name == xml.Name{Space: xamlPresentationNS, Local: "KeySpline"} ||
-		name == xml.Name{Space: xamlPresentationNS, Local: "FontFamily"}
+		name == xml.Name{Space: xamlPresentationNS, Local: "FontFamily"} ||
+		name == xml.Name{Space: xamlPresentationNS, Local: "Thickness"} ||
+		name == xml.Name{Space: xamlPresentationNS, Local: "CornerRadius"}
 }
 
 // TestXAMLWellFormed parses every golden with encoding/xml and checks its
@@ -635,13 +637,23 @@ func TestGuideWindowsKeys(t *testing.T) {
 			require.NoError(t, err, "xml block %d", i)
 		}
 	}
-	// Every dimension is an x:Double, which WinUI cannot assign to a
-	// Thickness or CornerRadius property (XamlParseException at load).
-	thick := regexp.MustCompile(`\b(Padding|Margin|BorderThickness|CornerRadius)="\{(?:ThemeResource|StaticResource) Design[A-Za-z0-9]*\}"`)
-	for i, m := range blocks {
-		assert.Empty(t, thick.FindAllString(m[1], -1), "xml block %d binds an x:Double to a Thickness or CornerRadius property", i)
-	}
 	notes := string(xamlGoldenFiles(t, windowsDir)[notesXAML])
+	// WinUI cannot assign an x:Double to a Thickness or CornerRadius
+	// property (XamlParseException at load), so a key bound to one must be
+	// a resource of that type: a token whose xaml asks for it.
+	thick := regexp.MustCompile(`\b(Padding|Margin|BorderThickness|CornerRadius)="\{(?:ThemeResource|StaticResource) (Design[A-Za-z0-9]*)\}"`)
+	bound := 0
+	for i, m := range blocks {
+		for _, b := range thick.FindAllStringSubmatch(m[1], -1) {
+			el := "Thickness"
+			if b[1] == "CornerRadius" {
+				el = "CornerRadius"
+			}
+			assert.Contains(t, notes, "<"+el+` x:Key="`+b[2]+`"`, "xml block %d binds %s to %s, which needs a %s", i, b[2], b[1], el)
+			bound++
+		}
+	}
+	assert.Positive(t, bound, "the guide shows a Thickness or CornerRadius binding")
 	light := themeDict(t, notes, "Light")
 	keys := regexp.MustCompile(`\bDesign[A-Z][A-Za-z0-9]*`).FindAllString(guide, -1)
 	require.NotEmpty(t, keys)
@@ -655,4 +667,54 @@ func TestGuideWindowsKeys(t *testing.T) {
 		themed := strings.Contains(light, `x:Key="`+m[2]+`"`)
 		assert.Equal(t, m[1] == "ThemeResource", themed, "%s %s", m[1], m[2])
 	}
+}
+
+// TestXAMLThicknessCornerRadius: a dimension token whose xaml is
+// thickness or cornerRadius is that resource instead of an x:Double, at
+// one uniform value in effective pixels, through an alias (card-padding
+// reads gap), a runtime axis (gap varies on density, so card-padding's
+// suffixed keys are Thicknesses too) and appearance (radius is wider in
+// dark, so it is in every theme dictionary).
+func TestXAMLThicknessCornerRadius(t *testing.T) {
+	d := string(xamlOf(t, loadFS(t, os.DirFS(xamlDefaultDir)))[defaultXAML])
+	for _, want := range []string{
+		`    <Thickness x:Key="DesignInset">12</Thickness>`,
+		`    <Thickness x:Key="DesignCardPadding">8</Thickness>`,
+		`    <Thickness x:Key="DesignCardPaddingCompact">4</Thickness>`,
+		`    <Thickness x:Key="DesignCardPaddingStandard">8</Thickness>`,
+	} {
+		assert.Contains(t, d, "\n"+want+"\n")
+	}
+	// gap itself stays a double: the setting is the token's own, not its
+	// alias target's.
+	assert.Contains(t, d, `    <x:Double x:Key="DesignGap">8</x:Double>`)
+	for theme, v := range map[string]string{"Light": "4", "Dark": "6", "Default": "4"} {
+		assert.Contains(t, themeDict(t, d, theme), `            <CornerRadius x:Key="DesignRadius">`+v+"</CornerRadius>\n", theme)
+	}
+	assert.Equal(t, 3, strings.Count(d, `x:Key="DesignRadius"`), "once per theme, never at the root")
+	// One resource per key: never an x:Double beside the Thickness.
+	assert.Equal(t, 1, strings.Count(d, `x:Key="DesignInset"`))
+	assert.NotContains(t, d, `<x:Double x:Key="DesignCardPadding`)
+
+	// A plain token aliasing a Thickness token is a double: the setting
+	// does not follow an alias either way.
+	fsys := memFS(t, xamlDefaultDir)
+	fsys["design-system/tokens/more.tokens.json"] = `{ "gutter": { "$type": "dimension", "$value": "{inset}",
+  "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } } }`
+	assert.Contains(t, string(xamlOf(t, loadFS(t, fsys))[defaultXAML]), `    <x:Double x:Key="DesignGutter">12</x:Double>`+"\n")
+}
+
+// TestXAMLCornerRadiusNegative: a corner radius cannot be negative, so a
+// cornerRadius token that resolves below zero fails, naming it; a negative
+// Thickness is a valid margin and passes.
+func TestXAMLCornerRadiusNegative(t *testing.T) {
+	tok := func(xaml string) string {
+		return `{ "pull": { "$type": "dimension", "$value": { "value": -2, "unit": "px" },
+  "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "xaml": "` + xaml + `" } } } }`
+	}
+	fsys := memFS(t, xamlDefaultDir)
+	fsys["design-system/tokens/pull.tokens.json"] = tok("cornerRadius")
+	assert.Equal(t, `platform windows: xaml: token "pull": corner radius -2 is negative, which a CornerRadius cannot be`, xamlErr(t, fsys))
+	fsys["design-system/tokens/pull.tokens.json"] = tok("thickness")
+	assert.Contains(t, string(xamlOf(t, loadFS(t, fsys))[defaultXAML]), `    <Thickness x:Key="DesignPull">-2</Thickness>`+"\n")
 }

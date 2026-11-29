@@ -61,9 +61,21 @@ type Token struct {
 	// Names maps an emit format to this token's spelling in it, which wins
 	// over the config's naming template.
 	Names map[string]string
-	File  string
-	Line  int
+	// XAML is the resource type the XAML emitter writes this dimension
+	// token as: XAMLThickness, XAMLCornerRadius, or "" for x:Double.
+	// WinUI's Padding, Margin, BorderThickness and CornerRadius take no
+	// double, and one resource per key leaves no room for both, so the
+	// token chooses.
+	XAML string
+	File string
+	Line int
 }
+
+// The values of a token's xaml field.
+const (
+	XAMLThickness    = "thickness"
+	XAMLCornerRadius = "cornerRadius"
+)
 
 // Set is every token parsed from a project's token files. Order lists the
 // token names by file (sorted by path), then declaration order.

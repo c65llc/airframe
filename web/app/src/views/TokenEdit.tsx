@@ -2,8 +2,8 @@
 // Copyright 2026 C65 LLC
 
 // Edit one token (#/tokens/<name>/edit): its value, type, description,
-// tier, component, emit, retired, density values and mode values, through
-// the core's tokenSet. The form starts from the token as values reports it.
+// tier, component, emit, retired, a dimension's xaml, density values and
+// mode values, through the core's tokenSet. The form starts from the token as values reports it.
 
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";

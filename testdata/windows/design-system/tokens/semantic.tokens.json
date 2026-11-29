@@ -68,6 +68,26 @@
       }
     }
   },
+  "card-padding": {
+    "$type": "dimension",
+    "$value": "{gap}",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "xaml": "thickness"
+      }
+    }
+  },
+  "card-radius": {
+    "$type": "dimension",
+    "$value": "{radius}",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "xaml": "cornerRadius"
+      }
+    }
+  },
   "elevation": {
     "$type": "shadow",
     "$value": "{shadow.sm}",

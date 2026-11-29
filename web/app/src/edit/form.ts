@@ -83,6 +83,11 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
     f("emit", "Emit", "list", t.set["emit"], { hint: "Formats it is emitted in, comma separated; empty for all" }),
     f("retired", "Retired", "bool", t.set["retired"]),
   ];
+  // xaml is the XAML resource type of a dimension token, and the core
+  // refuses it on any other, so only a dimension's form offers it.
+  if (t.type === "dimension") {
+    fields.push(f("xaml", "XAML", "text", t.set["xaml"], { hint: "thickness or cornerRadius, for Padding or CornerRadius; empty for x:Double" }));
+  }
   const density = axes.find((a) => a.name === DENSITY);
   const modeKeys = Object.keys(t.set)
     .filter((k) => k.startsWith("modes."))

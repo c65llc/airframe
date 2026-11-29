@@ -26,7 +26,8 @@ import (
 // appearance axis), then HighContrast mapping every brush to the WinUI
 // system colour options.highContrast gives its token, or, with no
 // highContrast, Default repeating the base appearance. Every other token
-// is a typed resource (x:Double, KeySpline or FontFamily): in each theme
+// is a typed resource (x:Double, KeySpline or FontFamily, or for a
+// dimension whose xaml field asks, Thickness or CornerRadius): in each theme
 // dictionary beside the brushes when it varies on appearance (Light and
 // Dark at their values, HighContrast or Default at the base), else after
 // them at the root, sorted by key. A token varying on a runtime axis other than appearance
@@ -500,6 +501,18 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("token %q: %w", t.Name, err)
 		}
+		// A token that asks for a Thickness or CornerRadius is that
+		// instead of a double, uniform on every side or corner: the
+		// properties that take one take no double. The choice is the
+		// token's own, so an alias reads its target's value, not its type.
+		if el, ok := xamlDimElements[t.XAML]; ok {
+			// A negative Thickness is a valid pulled-in margin; a
+			// negative corner is no shape at all.
+			if t.XAML == tokens.XAMLCornerRadius && d.V < 0 {
+				return "", fmt.Errorf("token %q%s: corner radius %s is negative, which a CornerRadius cannot be", t.Name, inContext(full), s)
+			}
+			return fmt.Sprintf("<%s x:Key=\"%s\">%s</%[1]s>", el, it.Key, s), nil
+		}
 		return double(s), nil
 	case "number":
 		f, ok := v.Lit.(float64)
@@ -569,6 +582,9 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 	}
 	return "", fmt.Errorf("token %q: a %s token has no XAML resource", t.Name, t.Type)
 }
+
+// xamlDimElements are the elements a dimension token's xaml field names.
+var xamlDimElements = map[string]string{tokens.XAMLThickness: "Thickness", tokens.XAMLCornerRadius: "CornerRadius"}
 
 // xamlEpx is a dimension in effective pixels: px as is, rem × 16.
 func xamlEpx(d tokens.Dim) (string, error) {

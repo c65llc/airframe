@@ -486,3 +486,83 @@ func TestTokenNamesFixedFormats(t *testing.T) {
 	s = mustParse(t, tok(`{ "css": "--my-ink", "json": "my-ink", "colorsets": "MyInk", "swift": "ink" }`))
 	assert.Equal(t, map[string]string{"css": "--my-ink", "json": "my-ink", "colorsets": "MyInk", "swift": "ink"}, s.Tokens["my-ink"].Names)
 }
+
+// TestXAMLResourceParsed: xaml names the XAML resource type a dimension
+// token is written as, through a group's inherited $type too.
+func TestXAMLResourceParsed(t *testing.T) {
+	s := mustParse(t, map[string]string{
+		"a.tokens.json": `{ "gap": { "$type": "dimension", "$value": { "value": 8, "unit": "px" },
+  "$extensions": { "com.c65llc.airframe": { "xaml": "thickness" } } },
+  "radius": { "$type": "dimension",
+    "md": { "$value": { "value": 4, "unit": "px" },
+      "$extensions": { "com.c65llc.airframe": { "xaml": "cornerRadius" } } } },
+  "plain": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } } }`,
+	})
+	assert.Equal(t, "thickness", s.Tokens["gap"].XAML)
+	assert.Equal(t, "cornerRadius", s.Tokens["radius-md"].XAML)
+	assert.Empty(t, s.Tokens["plain"].XAML)
+}
+
+// TestXAMLResourceBad: xaml on a token that is not a dimension, or any
+// value but thickness and cornerRadius, is schema-invalid at the field,
+// and the token loads without it.
+func TestXAMLResourceBad(t *testing.T) {
+	for name, c := range map[string]struct{ typ, value, msg string }{
+		"type":   {"number", `"thickness"`, `xaml is for dimension tokens; "x" is a number token`},
+		"color":  {"color", `"cornerRadius"`, `xaml is for dimension tokens; "x" is a color token`},
+		"value":  {"dimension", `"margin"`, `xaml must be "thickness" or "cornerRadius", not "margin"`},
+		"case":   {"dimension", `"Thickness"`, `xaml must be "thickness" or "cornerRadius", not "Thickness"`},
+		"string": {"dimension", `true`, `xaml must be a string`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			value := map[string]string{
+				"number":    `1`,
+				"color":     `{ "colorSpace": "oklch", "components": [0.5, 0, 0] }`,
+				"dimension": `{ "value": 8, "unit": "px" }`,
+			}[c.typ]
+			s, ds := parse(t, map[string]string{
+				"a.tokens.json": "{ \"x\": { \"$type\": \"" + c.typ + "\", \"$value\": " + value + ",\n  \"$extensions\": { \"com.c65llc.airframe\": { \"xaml\": " + c.value + " } } } }",
+			})
+			d := only(t, ds, "schema-invalid")
+			assert.Equal(t, c.msg, d.Message)
+			assert.Equal(t, "x.$extensions.com.c65llc.airframe.xaml", d.Path)
+			assert.Equal(t, "a.tokens.json", d.File)
+			assert.Equal(t, 2, d.Line)
+			require.NotNil(t, s.Tokens["x"])
+			assert.Empty(t, s.Tokens["x"].XAML)
+		})
+	}
+}
+
+// TestXAMLResourceOnOverrideRejected: xaml describes the token, so a mode
+// file's override may not set it.
+func TestXAMLResourceOnOverrideRejected(t *testing.T) {
+	s, ds := parse(t, map[string]string{
+		"base.tokens.json": `{ "x": { "$type": "dimension", "$value": { "value": 8, "unit": "px" } } }`,
+		"themes/dark.tokens.json": `{ "$extensions": { "com.c65llc.airframe": { "mode": "appearance:dark" } },
+  "x": { "$value": { "value": 4, "unit": "px" },
+    "$extensions": { "com.c65llc.airframe": { "xaml": "thickness" } } } }`,
+	})
+	d := only(t, ds, "schema-invalid")
+	assert.Equal(t, `only $value, modes and density may appear on an override of "x"`, d.Message)
+	assert.Equal(t, "x.$extensions.com.c65llc.airframe.xaml", d.Path)
+	assert.Empty(t, s.Tokens["x"].XAML)
+}
+
+// TestSchemaXAMLResource: the tokens schema takes xaml's two values on a
+// dimension token and refuses another value, or xaml on a token whose own
+// $type is not dimension.
+func TestSchemaXAMLResource(t *testing.T) {
+	doc := func(typ, value, xaml string) any {
+		var d any
+		require.NoError(t, json.Unmarshal([]byte(`{ "x": { "$type": "`+typ+`", "$value": `+value+`,
+  "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "xaml": `+xaml+` } } } }`), &d))
+		return d
+	}
+	const dim, num = `{ "value": 8, "unit": "px" }`, `1`
+	assert.Empty(t, schema.Validate("tokens", doc("dimension", dim, `"thickness"`)))
+	assert.Empty(t, schema.Validate("tokens", doc("dimension", `"{space.2}"`, `"cornerRadius"`)))
+	assert.NotEmpty(t, schema.Validate("tokens", doc("dimension", dim, `"margin"`)))
+	assert.NotEmpty(t, schema.Validate("tokens", doc("dimension", dim, `1`)))
+	assert.NotEmpty(t, schema.Validate("tokens", doc("number", num, `"thickness"`)))
+}

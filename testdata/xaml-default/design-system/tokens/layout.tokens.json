@@ -1,0 +1,38 @@
+{
+  "card-padding": {
+    "$type": "dimension",
+    "$value": "{gap}",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "xaml": "thickness"
+      }
+    }
+  },
+  "inset": {
+    "$type": "dimension",
+    "$value": {
+      "value": 0.75,
+      "unit": "rem"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "xaml": "thickness"
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "$value": {
+      "value": 4,
+      "unit": "px"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "primitive",
+        "xaml": "cornerRadius"
+      }
+    }
+  }
+}

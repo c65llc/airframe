@@ -663,3 +663,31 @@ func TestComponentCreateTokensFlow(t *testing.T) {
 	}}, &r)
 	assert.Contains(t, r.Files["design-system/components/card.yaml"], "tokens: [button-bg, button-ink]\n")
 }
+
+// TestTokenSetXAML: xaml is set and removed like tier, reads back in the
+// token's set, survives an edit of another field, and on a token that is
+// not a dimension the edit is refused, as the project would not load.
+func TestTokenSetXAML(t *testing.T) {
+	root := fixture(t, "minimal")
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gap-sm", "set": map[string]any{"xaml": "thickness"}}, &r)
+	assert.Equal(t, []string{semanticFile}, r.Written)
+	p := clean(t, root)
+	assert.Equal(t, tokens.XAMLThickness, p.Tokens.Tokens["gap-sm"].XAML)
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gap-sm", "set": map[string]any{"$description": "A small gap."}}, &r)
+	p = clean(t, root)
+	assert.Equal(t, tokens.XAMLThickness, p.Tokens.Tokens["gap-sm"].XAML, "an edit of another field keeps it")
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gap-sm", "set": map[string]any{"xaml": nil}}, &r)
+	p = clean(t, root)
+	assert.Empty(t, p.Tokens.Tokens["gap-sm"].XAML)
+	assert.NotContains(t, extOf(tokenNodeJSON(t, root, semanticFile, "gap", "sm")), "xaml")
+
+	before := snapshot(t, root)
+	assert.Contains(t, fails(t, root, "airframe_token_set", map[string]any{"name": "gap-sm", "set": map[string]any{"xaml": 5}}), "xaml must be a string")
+	msg := fails(t, root, "airframe_token_set", map[string]any{"name": "surface", "set": map[string]any{"xaml": "thickness"}})
+	assert.Contains(t, msg, "refused: the edit would ")
+	assert.Contains(t, msg, "schema-invalid")
+	assert.Equal(t, before, snapshot(t, root))
+}

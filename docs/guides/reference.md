@@ -163,6 +163,27 @@ and every gap token to a minimum size:
   min: 4
 ```
 
+### A field for one platform: `xaml`
+
+Every field above is read by every platform. One is read by Windows
+alone: a dimension token's `xaml`, `"thickness"` or `"cornerRadius"`,
+which writes it into the XAML dictionary as a `Thickness` or
+`CornerRadius` resource instead of an `x:Double`, so it binds to the
+properties that take no double. With
+`"$extensions": {"com.c65llc.airframe": {"tier": "semantic", "xaml": "thickness"}}`
+on `gap`, a Windows platform's dictionary holds
+`<Thickness x:Key="Gap">8</Thickness>` (the key as its naming gives it),
+and a page binds it directly:
+
+```xml
+<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Padding="{StaticResource Gap}" />
+```
+
+`xaml` on a token of any other type, or with any other value, is a
+`schema-invalid` error when the tokens load. The other platforms ignore
+it, and the commands here carry it like any other field. See the
+[Windows guide](windows.md#thickness-and-cornerradius).
+
 ## 2. `airframe find`
 
 `find` takes the words you would use to describe what you are styling and
