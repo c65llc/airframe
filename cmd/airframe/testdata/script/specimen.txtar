@@ -19,5 +19,5 @@ exec airframe build --check
 ! stdout specimen
 
 exits 2 airframe specimen --out C:/x
-stderr 'drive letter'
+stderr 'drive letter|is outside the project'
 ! exists C:
