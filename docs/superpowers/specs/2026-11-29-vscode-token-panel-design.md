@@ -132,12 +132,14 @@ Requests (`ToExtension`, each with an `id`; the extension replies
   builder confirms by tracing the embed bundle's imports; `scope` is not
   needed, the extension selects files itself). Args are checked per fn;
   the `files` argument is capped (`MAX_CORE_CHARS`).
-- `edit {token, set}` → the extension runs `tokenSet` itself on the
-  project's current files (buffers over disk) and holds the result as the
-  panel's pending edit, replying with it for the preview.
-- `apply {base}` → applies the pending edit (below). The page cannot send
-  file text: the extension writes only what its own core produced, as
-  Gantry's panel does (`PendingEdits`, `confine`).
+- Core calls carry no files: the extension runs each on the project's
+  current files (buffers over disk). When the call is `tokenSet`, it also
+  holds the result, with the base text of each source it edits, as the
+  panel's one pending edit.
+- `write {changes}` → applies the pending edit (below), and only if
+  `changes` is exactly that held result. The page's text is never
+  written unless the extension's own core produced it, as Gantry's panel
+  does (`PendingEdits`, `confine`).
 - `usages {token}` → runs the extension's existing Usages command
   (`USAGES_COMMAND`) for that token.
 
@@ -152,13 +154,14 @@ The app's `EditPage` previews `tokenSet`'s result (each source's diff,
 the regenerated outputs listed by path in a folded section) and, on Save,
 calls `app.applyRecordEdit(base, run)`, which re-runs the edit on current
 files and writes `files` ∪ `generated` through the host. In the embed
-build that path goes through the host instead of core plus `host.write`:
-`VscodeHost` gains an optional `edit` hook (as Gantry's host has) that
-`state.applyRecordEdit` and `EditPage` use when present, so the preview
-comes from an `edit` message and Apply is an `apply` message. The PWA and
-desktop hosts are unchanged.
+build that path is unchanged: the preview's `tokenSet` and Apply's re-run
+are core calls the extension answers (holding the result), and the write
+is `host.write`, which the extension accepts only when it equals the held
+result. `state.ts` and the other hosts need no change beyond an optional
+reload notice.
 
-- `base` is each source path's text as the preview read it. The extension
+- `base` is each source path's text when the extension computed the held
+  result. The extension
   compares it with the current text (buffer, or disk when not open); any
   difference refuses the whole apply with the app's existing "changed
   since the preview read it; reload" outcome. Nothing is partly applied.
