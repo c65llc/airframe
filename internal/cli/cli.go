@@ -815,9 +815,9 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
 	}
-	// A lock left behind once extends is dropped is stale too. --check
-	// names it; an unfiltered build removes it when it is airframe's own
-	// and warns about any other file there.
+	// A lock left behind once extends is dropped is stale too. When it is
+	// airframe's own, --check names it and an unfiltered build removes it;
+	// any other file there is only warned about.
 	var warns []diag.Diagnostic
 	if len(filter) == 0 {
 		stale, ours, err := emit.StaleLock(p)
@@ -825,7 +825,7 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 			return inv.fail(err)
 		}
 		switch {
-		case stale && check:
+		case stale && ours && check:
 			_, _ = fmt.Fprintln(inv.stdout, emit.LockFile)
 			code = ExitFindings
 		case stale && ours:
@@ -853,6 +853,9 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		for _, name := range stale {
 			_, _ = fmt.Fprintln(inv.stdout, name)
 			code = ExitFindings
+		}
+		if len(warns) > 0 {
+			diag.WriteText(inv.stderr, warns, nil)
 		}
 		return code
 	}

@@ -107,3 +107,19 @@ func TestBuildRemovesStrayLock(t *testing.T) {
 	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand")
 	assert.FileExists(t, lockPath)
 }
+
+// TestBuildCheckForeignLock: with no extends, a file at airframe.lock.json
+// that is not airframe's lock is not build's to remove, so build --check
+// warns about it and does not fail.
+func TestBuildCheckForeignLock(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../../testdata/minimal")))
+	lockPath := filepath.Join(dir, "airframe.lock.json")
+	require.NoError(t, os.WriteFile(lockPath, []byte("mine\n"), 0o644))
+
+	code, stdout, stderr := run("--root", dir, "build", "--check")
+	assert.Equal(t, ExitOK, code, stderr)
+	assert.Empty(t, stdout)
+	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand")
+	assert.FileExists(t, lockPath)
+}
