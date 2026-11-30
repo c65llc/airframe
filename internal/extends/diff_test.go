@@ -85,7 +85,7 @@ func testApp(t *testing.T) *project.Project {
 
 func TestCompareImpact(t *testing.T) {
 	app := testApp(t)
-	imp, err := Compare(app, pinB, testBases)
+	imp, err := Compare(app, pinB, testBases, "")
 	require.NoError(t, err)
 
 	var added, removed []string
@@ -120,14 +120,14 @@ func TestCompareImpact(t *testing.T) {
 	app2 := imp.App()
 	assert.Equal(t, imp.Readers, app2.Readers)
 
-	same, err := Compare(app, pinA, testBases)
+	same, err := Compare(app, pinA, testBases, "")
 	require.NoError(t, err)
 	assert.True(t, same.Empty(), "%+v", same)
 }
 
 func TestCompareRefuses(t *testing.T) {
 	app := testApp(t)
-	_, err := Compare(app, "cccccccccccccccccccccccccccccccccccccccc", testBases)
+	_, err := Compare(app, "cccccccccccccccccccccccccccccccccccccccc", testBases, "")
 	var nl *NotLoadedError
 	require.True(t, errors.As(err, &nl), "%v", err)
 	assert.Contains(t, err.Error(), "cccccccccccc")
@@ -136,13 +136,13 @@ func TestCompareRefuses(t *testing.T) {
 	info := *app.Base
 	info.Local = "/somewhere"
 	local.Base = &info
-	_, err = Compare(&local, pinB, testBases)
+	_, err = Compare(&local, pinB, testBases, "")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "pin is not in use")
 
 	plain, _, err := project.LoadWith(project.MemFS{"airframe.yaml": "version: 1\n", "design-system/a.tokens.json": `{"x": ` + semantic(`{"colorSpace": "oklch", "components": [0.2, 0, 0]}`, "") + `}`}, testBases, "")
 	require.NoError(t, err)
-	_, err = Compare(plain, pinB, testBases)
+	_, err = Compare(plain, pinB, testBases, "")
 	assert.ErrorContains(t, err, "no extends")
 }
 

@@ -14,6 +14,7 @@ package extends
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -24,6 +25,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/c65llc/airframe/internal/gitfs"
 )
@@ -31,6 +33,19 @@ import (
 // ErrOffline is returned by Fetch when AIRFRAME_OFFLINE=1 and the cache
 // lacks the commit.
 var ErrOffline = errors.New("AIRFRAME_OFFLINE=1 forbids fetching, and the commit is not in the cache")
+
+// errNoFetch is returned when the caller loads offline (Source.Offline)
+// and the cache lacks the commit.
+var errNoFetch = errors.New("this run does not fetch, and the commit is not in the cache; run airframe extends fetch")
+
+// errTimedOut is the cause of a network git command stopped at
+// netTimeout.
+var errTimedOut = errors.New("timed out")
+
+// netTimeout bounds each git command that reaches the network (fetch and
+// ls-remote), so an unreachable host or a prompt nobody answers cannot
+// hang a run. Tests shorten it.
+var netTimeout = 2 * time.Minute
 
 // ErrNotFound is returned by Fetch when the repository was reached but
 // has no such commit.
@@ -76,6 +91,12 @@ func CacheDir(repo string) (string, error) {
 // fetches the commit alone and, if the server refuses that, every branch.
 // A repository that has no such commit gives ErrNotFound.
 func Fetch(repo, commit string) (string, error) {
+	return fetch(repo, commit, false)
+}
+
+// fetch is Fetch; offline also forbids fetching (errNoFetch), as
+// AIRFRAME_OFFLINE=1 does.
+func fetch(repo, commit string, offline bool) (string, error) {
 	if !shaRE.MatchString(commit) {
 		return "", fmt.Errorf("commit %q is not a full lowercase commit SHA", commit)
 	}
@@ -96,12 +117,18 @@ func Fetch(repo, commit string) (string, error) {
 	if os.Getenv("AIRFRAME_OFFLINE") == "1" {
 		return "", ErrOffline
 	}
+	if offline {
+		return "", errNoFetch
+	}
 	if err := initCache(bin, dir); err != nil {
 		return "", err
 	}
-	_, ferr := git(bin, dir, "fetch", "--depth=1", "--no-tags", "--", repo, commit)
+	_, ferr := gitNet(bin, dir, "fetch", "--depth=1", "--no-tags", "--", repo, commit)
 	if ferr == nil && has(bin, dir, commit) {
 		return dir, pin(bin, dir, commit)
+	}
+	if errors.Is(ferr, errTimedOut) {
+		return "", fmt.Errorf("git fetch %s: %w", repo, ferr)
 	}
 	// The server would not serve the commit by its SHA: fetch every
 	// branch, with the whole history a shallow cache has cut off.
@@ -109,7 +136,7 @@ func Fetch(repo, commit string) (string, error) {
 	if _, err := os.Stat(filepath.Join(dir, "shallow")); err == nil {
 		args = append(args, "--unshallow")
 	}
-	if _, err := git(bin, dir, append(args, "--", repo, "+refs/heads/*:refs/remotes/origin/*")...); err != nil {
+	if _, err := gitNet(bin, dir, append(args, "--", repo, "+refs/heads/*:refs/remotes/origin/*")...); err != nil {
 		return "", fmt.Errorf("git fetch %s: %w", repo, err)
 	}
 	if !has(bin, dir, commit) {
@@ -194,6 +221,23 @@ func fetchEnv() []string {
 // transports limited and hooks off, and returns its stdout; the error
 // carries its stderr.
 func git(bin, dir string, args ...string) ([]byte, error) {
+	return runGit(context.Background(), bin, dir, args...)
+}
+
+// gitNet is git for a command that reaches the network: it is stopped
+// after netTimeout, with an error wrapping errTimedOut.
+func gitNet(bin, dir string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), netTimeout)
+	defer cancel()
+	out, err := runGit(ctx, bin, dir, args...)
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, fmt.Errorf("%w after %s", errTimedOut, netTimeout)
+	}
+	return out, err
+}
+
+// runGit is git under ctx.
+func runGit(ctx context.Context, bin, dir string, args ...string) ([]byte, error) {
 	full := append([]string{
 		"--no-pager",
 		"-c", "protocol.allow=never",
@@ -203,11 +247,16 @@ func git(bin, dir string, args ...string) ([]byte, error) {
 		"-c", "core.hooksPath=" + os.DevNull,
 		"--git-dir=" + dir,
 	}, args...)
-	cmd := exec.Command(bin, full...)
+	cmd := exec.CommandContext(ctx, bin, full...)
+	// A process git started (an ssh connection master, say) may outlive
+	// git and hold its output open; stop waiting for it.
+	cmd.WaitDelay = time.Second
 	cmd.Env = fetchEnv()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	// ErrWaitDelay means git itself succeeded and only that process
+	// lingered.
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = err.Error()

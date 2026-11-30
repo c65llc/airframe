@@ -29,6 +29,7 @@ import (
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/emit"
+	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/gate"
 	"github.com/c65llc/airframe/internal/lint"
@@ -241,6 +242,12 @@ type invocation struct {
 	lists          map[string]*[]string
 	stdin          io.Reader // read only by mcp and hook
 	stdout, stderr io.Writer
+	// offline loads the base from the cache only, never fetching it: the
+	// editor hook's loads.
+	offline bool
+	// warned is set once load has printed the load warnings, so a command
+	// that loads twice prints them once.
+	warned bool
 }
 
 // listValue is a flag that collects every value it is given.
@@ -524,28 +531,58 @@ func (inv *invocation) rootDir() (string, error) {
 	}
 }
 
-// load finds the project root and loads the project there.
+// load finds the project root and loads the project there. For every
+// command but lint, which reports them in its output, the load warnings
+// (loadWarnings) are written to stderr, once per run, and left out of
+// the diagnostics returned, so a command that prints those on failure
+// does not print them twice.
 func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, error) {
 	dir, err := inv.rootDir()
 	if err != nil {
 		return "", nil, nil, err
 	}
-	p, ds, err := loadDir(dir)
+	p, ds, err := loadDir(dir, inv.offline)
 	if err != nil {
 		return "", nil, nil, err
+	}
+	if inv.cmd.Name != "lint" {
+		var warns []diag.Diagnostic
+		ds = slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
+			if slices.Contains(loadWarnings, d.Rule) && d.Severity == diag.Warn {
+				warns = append(warns, d)
+				return true
+			}
+			return false
+		})
+		if len(warns) > 0 && !inv.warned {
+			inv.warned = true
+			diag.WriteText(inv.stderr, warns, nil)
+		}
 	}
 	return dir, p, ds, nil
 }
 
+// loadWarnings are the warnings loading reports that hold for every
+// command, not only lint: a base read from AIRFRAME_EXTENDS_DIR in place
+// of its pin, and a declared override the app never uses.
+var loadWarnings = []string{"extends-local", "override-unused"}
+
 // loadDir loads the project rooted at dir through project.DefaultBase,
 // telling the base source dir's absolute path, so a base that is the
-// project itself is refused.
-func loadDir(dir string) (*project.Project, []diag.Diagnostic, error) {
+// project itself is refused and a repo given as a relative path is
+// found. offline, when DefaultBase is the git-backed extends.Source,
+// serves the base from the cache only.
+func loadDir(dir string, offline bool) (*project.Project, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, nil, err
 	}
-	return project.LoadWith(os.DirFS(dir), project.DefaultBase, abs)
+	src := project.DefaultBase
+	if s, ok := src.(extends.Source); ok && offline {
+		s.Offline = true
+		src = s
+	}
+	return project.LoadWith(os.DirFS(dir), src, abs)
 }
 
 // writeFile is project.WriteFile: an atomic write through root.
@@ -633,7 +670,7 @@ func runInit(inv *invocation) int {
 		_, _ = fmt.Fprintln(inv.stdout, name)
 	}
 	// Build once, so the new project starts clean.
-	p, ds, err := loadDir(dir)
+	p, ds, err := loadDir(dir, false)
 	if err != nil {
 		return inv.fail(err)
 	}

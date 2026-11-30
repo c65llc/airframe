@@ -322,3 +322,98 @@ func TestExtendsUpdateDryRun(t *testing.T) {
 	assert.Contains(t, got, "would set extends.commit <A> → <B>")
 	assert.Contains(t, got, "airframe rename --base ink-navigation-muted ink-nav-muted\n")
 }
+
+// localBase writes the base at commit A as a working tree to point
+// AIRFRAME_EXTENDS_DIR at.
+func localBase(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "design-system", "tokens"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "airframe.yaml"), []byte("version: 1\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "design-system", "tokens", "base.tokens.json"), []byte(baseA), 0o600))
+	return dir
+}
+
+// TestLoadWarningsEveryCommand: every command but lint, which reports it
+// in its output, warns once on stderr that the base is read from
+// AIRFRAME_EXTENDS_DIR; stdout and the exit status are as without it.
+func TestLoadWarningsEveryCommand(t *testing.T) {
+	f := newExtendsFixture(t)
+	code, _, stderr := run("--root", f.dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	wantFind, wantShow := map[bool]string{}, map[bool]string{}
+	for _, local := range []bool{false, true} {
+		if local {
+			t.Setenv("AIRFRAME_EXTENDS_DIR", localBase(t))
+		}
+		code, out, stderr := run("--root", f.dir, "find", "inset")
+		require.Equal(t, ExitOK, code, stderr)
+		wantFind[local] = out
+		assert.Equal(t, map[bool]int{false: 0, true: 1}[local], strings.Count(stderr, "extends-local"), "find: %s", stderr)
+		code, out, stderr = run("--root", f.dir, "show", "page-inset")
+		require.Equal(t, ExitOK, code, stderr)
+		wantShow[local] = out
+		assert.Equal(t, map[bool]int{false: 0, true: 1}[local], strings.Count(stderr, "extends-local"), "show: %s", stderr)
+	}
+	assert.Equal(t, wantFind[false], wantFind[true], "find's stdout is unchanged")
+	assert.Equal(t, wantShow[false], wantShow[true], "show's stdout is unchanged")
+
+	code, out, stderr := run("--root", f.dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Equal(t, 1, strings.Count(stderr, "extends-local"), stderr)
+	assert.Contains(t, stderr, "AIRFRAME_EXTENDS_DIR")
+	assert.NotContains(t, out, "extends-local")
+
+	// lint reports it in its output, not again on stderr.
+	_, out, stderr = run("--root", f.dir, "lint")
+	assert.Contains(t, out, "extends-local")
+	assert.NotContains(t, stderr, "extends-local")
+
+	// A load that fails prints it once, with the errors.
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "design-system/tokens/app.tokens.json"), []byte("{"), 0o600))
+	code, _, stderr = run("--root", f.dir, "build")
+	assert.Equal(t, ExitFindings, code)
+	assert.Equal(t, 1, strings.Count(stderr, "extends-local"), stderr)
+}
+
+// TestExtendsRelativeRepo: repo: given as a relative path is the app
+// root's, whatever directory airframe runs from.
+func TestExtendsRelativeRepo(t *testing.T) {
+	f := newExtendsFixture(t)
+	rel, err := filepath.Rel(f.dir, f.base.Dir)
+	require.NoError(t, err)
+	rel = filepath.ToSlash(rel)
+	cfg := strings.Replace(f.config(t), f.url, rel, 1)
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "airframe.yaml"), []byte(cfg), 0o600))
+	sub := filepath.Join(t.TempDir(), "elsewhere", "deeper")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	t.Chdir(sub)
+
+	code, out, stderr := run("--root", f.dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "wrote airframe.lock.json")
+	code, out, stderr = run("--root", f.dir, "extends", "status")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "cached: yes\n")
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--to", "main")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "web/src/Badge.tsx:14")
+}
+
+// TestHookLoadsOffline: the editor hook never fetches a base; one the
+// cache lacks is reported unavailable.
+func TestHookLoadsOffline(t *testing.T) {
+	f := newExtendsFixture(t)
+	code, out, errOut := runIn(editInput(filepath.Join(f.dir, "airframe.yaml")), "--root", f.dir, "hook", "claude-code")
+	assert.Equal(t, ExitUsage, code)
+	assert.Empty(t, out)
+	assert.Contains(t, errOut, "extends-unavailable")
+	assert.Contains(t, errOut, "airframe extends fetch")
+	assert.False(t, extends.Cached(f.url, f.a), "the hook fetched nothing")
+
+	// Once cached, the hook loads the base.
+	code, _, errOut = run("--root", f.dir, "extends", "fetch")
+	require.Equal(t, ExitOK, code, errOut)
+	_, _, errOut = runIn(editInput(filepath.Join(f.dir, "airframe.yaml")), "--root", f.dir, "hook", "claude-code")
+	assert.NotContains(t, errOut, "extends-unavailable")
+}

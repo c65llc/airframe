@@ -86,7 +86,9 @@ func runExtends(inv *invocation) int {
 }
 
 // extendsBlock reads airframe.yaml's extends block, reporting why there
-// is none: a config that does not load exits 1, no extends block 2.
+// is none: a config that does not load exits 1, no extends block 2. Its
+// Repo is where git finds the base (extends.RepoLocation): a relative
+// path is made the project root's.
 func (inv *invocation) extendsBlock() (*config.Extends, int) {
 	dir, err := inv.rootDir()
 	if err != nil {
@@ -106,6 +108,13 @@ func (inv *invocation) extendsBlock() (*config.Extends, int) {
 	}
 	if cfg.Extends == nil {
 		return nil, inv.fail(errors.New("airframe.yaml has no extends block"))
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, inv.fail(err)
+	}
+	if cfg.Extends.Repo, err = extends.RepoLocation(cfg.Extends.Repo, abs); err != nil {
+		return nil, inv.fail(err)
 	}
 	return cfg.Extends, ExitOK
 }
@@ -224,7 +233,7 @@ func (inv *invocation) extendsMove(sub string, rest []string) int {
 		diag.WriteText(inv.stderr, ds, nil)
 		return ExitFindings
 	}
-	imp, err := extends.Compare(p, to, project.DefaultBase)
+	imp, err := extends.Compare(p, to, project.DefaultBase, abs)
 	var notLoaded *extends.NotLoadedError
 	if errors.As(err, &notLoaded) {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe %s: the project does not load with the base at %s (%s); the pin is unchanged:\n", inv.cmd.Name, to, toRef)

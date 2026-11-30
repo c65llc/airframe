@@ -76,10 +76,12 @@ func (a atCommit) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInf
 
 // Compare loads app a second time from its FS with src serving the base
 // at toCommit, and reports how the base alone changed from the commit app
-// was loaded with, and the impact on app. app must extend a base read from
-// its pin, not from AIRFRAME_EXTENDS_DIR. The error is a *NotLoadedError
-// when the app does not load at toCommit, or an I/O failure.
-func Compare(app *project.Project, toCommit string, src project.BaseSource) (Impact, error) {
+// was loaded with, and the impact on app. appDir is the app's absolute
+// root, as project.LoadWith takes it ("" when unknown), so a repo given
+// as a relative path is found. app must extend a base read from its pin,
+// not from AIRFRAME_EXTENDS_DIR. The error is a *NotLoadedError when the
+// app does not load at toCommit, or an I/O failure.
+func Compare(app *project.Project, toCommit string, src project.BaseSource, appDir string) (Impact, error) {
 	e := app.Config.Extends
 	if e == nil || app.Base == nil {
 		return Impact{}, errors.New("airframe.yaml has no extends block")
@@ -87,7 +89,7 @@ func Compare(app *project.Project, toCommit string, src project.BaseSource) (Imp
 	if app.Base.Local != "" {
 		return Impact{}, fmt.Errorf("the base is read from %s (AIRFRAME_EXTENDS_DIR), so the pin is not in use; unset it to compare commits", app.Base.Local)
 	}
-	moved, ds, err := project.LoadWith(app.FS, AtCommit(src, toCommit), "")
+	moved, ds, err := project.LoadWith(app.FS, AtCommit(src, toCommit), appDir)
 	if err != nil {
 		return Impact{}, err
 	}

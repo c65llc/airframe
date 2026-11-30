@@ -93,7 +93,9 @@ func runHookClaudeCode(inv *invocation) int {
 	if !ok {
 		return ExitOK
 	}
-	p, _, _ := loadDir(root)
+	// The hook runs on every edit: it never fetches a base, which could
+	// wait on the network or a prompt (see then).
+	p, _, _ := loadDir(root, true)
 	if !isProjectFile(rel, p) {
 		return ExitOK
 	}
@@ -113,11 +115,12 @@ func runHookClaudeCode(inv *invocation) int {
 
 // then runs the command name's handler in the project root, writing to
 // stdout and stderr, with each boolean flag in set on and every other flag
-// at its default. (Calling dispatch here would make handlers refer to
+// at its default. Its loads never fetch a base: one the cache lacks is
+// extends-unavailable. (Calling dispatch here would make handlers refer to
 // itself.)
 func (inv *invocation) then(name, root string, stdout, stderr io.Writer, set ...string) int {
 	i := slices.IndexFunc(Commands, func(c Command) bool { return c.Name == name })
-	next := &invocation{cmd: Commands[i], root: root, stdout: stdout, stderr: stderr, bools: map[string]*bool{}, lists: map[string]*[]string{}}
+	next := &invocation{cmd: Commands[i], root: root, stdout: stdout, stderr: stderr, bools: map[string]*bool{}, lists: map[string]*[]string{}, offline: true}
 	for _, f := range next.cmd.Flags {
 		if f.Arg == "" {
 			next.bools[f.Name] = new(bool)

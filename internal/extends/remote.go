@@ -66,7 +66,7 @@ func Resolve(repo, ref string) (string, error) {
 		return "", err
 	}
 	// ls-remote lists a tag's peeled line only when a pattern matches it.
-	out, err := git(bin, dir, "ls-remote", "--", repo, ref, ref+"^{}")
+	out, err := gitNet(bin, dir, "ls-remote", "--", repo, ref, ref+"^{}")
 	if err != nil {
 		return "", fmt.Errorf("git ls-remote %s: %w", repo, err)
 	}
