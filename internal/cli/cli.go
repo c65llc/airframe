@@ -889,11 +889,19 @@ func orNone(s string) string {
 	return s
 }
 
+// layerTag is the "  [base]" suffix of a base token's header line, or "".
+func layerTag(layer string) string {
+	if layer == "" {
+		return ""
+	}
+	return "  [" + layer + "]"
+}
+
 // writeShown writes s as show's text output.
 func writeShown(w io.Writer, s report.Token) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\ntier: %s\ncomponent: %s\ntype: %s\ndescription: %s\nvalues:\n",
-		s.Name, orNone(s.Tier), orNone(s.Component), orNone(s.Type), orNone(s.Description))
+	fmt.Fprintf(&b, "%s%s\ntier: %s\ncomponent: %s\ntype: %s\ndescription: %s\nvalues:\n",
+		s.Name, layerTag(s.Layer), orNone(s.Tier), orNone(s.Component), orNone(s.Type), orNone(s.Description))
 	for _, v := range s.Values {
 		fmt.Fprintf(&b, "  %s: %s\n", v.Key, orNone(v.Value))
 		if len(v.Chain) < 2 && v.Problem == "" {
@@ -1029,6 +1037,7 @@ func runShow(inv *invocation) int {
 		_, _ = fmt.Fprintf(inv.stderr, "(also a component: airframe show --component %s)\n", name)
 	}
 	s := report.DescribeToken(p.Tokens, t)
+	s.Layer = p.LayerName(t)
 	if *inv.bools["json"] {
 		enc := json.NewEncoder(inv.stdout)
 		enc.SetIndent("", "  ")
@@ -1053,7 +1062,9 @@ func runExplain(inv *invocation) int {
 	if t == nil {
 		return code
 	}
-	writeShown(inv.stdout, report.DescribeToken(p.Tokens, t))
+	shown := report.DescribeToken(p.Tokens, t)
+	shown.Layer = p.LayerName(t)
+	writeShown(inv.stdout, shown)
 	readers := "- (no tier)"
 	if t.Tier != "" {
 		tier, ok := p.Config.Tiers[t.Tier]

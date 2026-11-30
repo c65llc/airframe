@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -100,4 +101,32 @@ func TestHookIgnoresBaseFile(t *testing.T) {
 	require.NotNil(t, p)
 	assert.False(t, isProjectFile("extends/reef-ui/design-system/tokens/semantic.tokens.json", p))
 	assert.True(t, isProjectFile("design-system/tokens/app.tokens.json", p))
+}
+
+func TestReferenceCommandsMarkBase(t *testing.T) {
+	dir := extendsApp(t)
+
+	_, out, _ := run("--root", dir, "find", "ink")
+	assert.Contains(t, out, "  [reef-ui]\n")
+	_, out, _ = run("--root", dir, "find", "brand")
+	assert.NotContains(t, out, "[reef-ui]")
+
+	_, out, _ = run("--root", dir, "find", "--json", "ink")
+	assert.Contains(t, out, `"layer": "reef-ui"`)
+	_, out, _ = run("--root", dir, "find", "--json", "brand")
+	assert.NotContains(t, out, `"layer"`)
+
+	_, out, _ = run("--root", dir, "usages", "--json", "ink")
+	assert.Contains(t, out, `"layer": "reef-ui"`)
+	_, out, _ = run("--root", dir, "usages", "--json", "brand")
+	assert.NotContains(t, out, `"layer"`)
+	_, out, _ = run("--root", dir, "usages", "ink")
+	assert.True(t, strings.HasPrefix(out, "ink  [reef-ui]\n"), out)
+
+	_, out, _ = run("--root", dir, "show", "--json", "ink")
+	assert.Contains(t, out, `"layer": "reef-ui"`)
+	_, out, _ = run("--root", dir, "show", "--json", "brand")
+	assert.NotContains(t, out, `"layer"`)
+	_, out, _ = run("--root", dir, "show", "ink")
+	assert.True(t, strings.HasPrefix(out, "ink  [reef-ui]\n"), out)
 }

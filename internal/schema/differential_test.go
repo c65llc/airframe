@@ -159,10 +159,10 @@ func guessKind(root *yaml.Node) string {
 var seeds = []corpusDoc{
 	{"seed/find.json", "find", []byte(`[
   {"name": "gap-sm", "tier": "primitive", "type": "dimension", "value": "4px", "description": "", "score": 12, "why": "owner"},
-  {"name": "gap-lg", "tier": "", "type": "", "value": "", "description": "big", "score": 1}
+  {"name": "gap-lg", "tier": "", "type": "", "value": "", "description": "big", "score": 1, "layer": "reef-ui"}
 ]`)},
 	{"seed/usages.json", "usages", []byte(`{
-  "name": "accent", "tier": "semantic", "component": "",
+  "name": "accent", "tier": "semantic", "component": "", "layer": "reef-ui",
   "references": [
     {"platform": "web", "file": "a.css", "line": 1, "col": 3, "raw": "var(--accent)", "via": "direct", "owner": true},
     {"platform": "android", "file": "B.kt", "line": 20, "col": 1, "raw": "Accent", "via": "wrapper:AppTheme", "shared": true}

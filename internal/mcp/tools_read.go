@@ -244,6 +244,7 @@ func showIn(fsys fs.FS, dir string, a ShowArgs) (Shown, error) {
 	switch {
 	case t != nil:
 		shown := report.DescribeToken(p.Tokens, t)
+		shown.Layer = p.LayerName(t)
 		return Shown{Token: &shown, RecordVersion: tokenVersion(p, t)}, nil
 	case c != nil:
 		shown, err := report.DescribeComponent(p, c)

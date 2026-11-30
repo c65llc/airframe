@@ -47,6 +47,15 @@ type Project struct {
 	Base *BaseInfo
 }
 
+// LayerName is the name of the base t was declared in ("reef-ui"), or "" for
+// a token of the app's own.
+func (p *Project) LayerName(t *tokens.Token) string {
+	if p.Base == nil || t == nil || t.Layer != tokens.LayerBase {
+		return ""
+	}
+	return p.Base.Name
+}
+
 // BasePrefix is the virtual directory a base's files are read under: base
 // reef-ui's design-system/a.tokens.json is
 // extends/reef-ui/design-system/a.tokens.json in TokenFiles, Sources and

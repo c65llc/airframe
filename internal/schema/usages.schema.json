@@ -8,6 +8,7 @@
     "name": { "type": "string" },
     "tier": { "type": "string" },
     "component": { "type": "string" },
+    "layer": { "type": "string", "minLength": 1, "description": "the name of the extended base that declares the token; absent for the app's own tokens" },
     "references": {
       "type": "array",
       "items": {

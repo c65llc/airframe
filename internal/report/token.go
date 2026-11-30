@@ -32,6 +32,7 @@ type Token struct {
 	Type        string  `json:"type"`
 	Description string  `json:"description"`
 	Values      []Value `json:"values"`
+	Layer       string  `json:"layer,omitempty"`
 }
 
 // DescribeToken gathers what show reports about t.
