@@ -10,8 +10,8 @@ It answers exactly as the CLI does. The extension runs Airframe's own Go
 core, compiled to WebAssembly, in a worker thread beside the editor: the
 references, values, swatch colours, readability, findings and literal
 matches are all the core's, never a second implementation in TypeScript.
-It never runs a program, never writes a file itself, and sends nothing
-anywhere.
+It never runs a program, saves nothing itself (edits from the token panel
+stay unsaved for you to review), and sends nothing anywhere.
 
 The extension ships with v0.12.0, attached to it as
 `airframe-vscode-<version>.vsix`.
@@ -113,10 +113,43 @@ saved until you save it.
 **Go to Definition** (F12) on a reference opens the token's base
 declaration in its token file.
 
+## The token panel
+
+**Airframe: Show Tokens** (`airframe.showTokens`), or the **Open in the
+token panel** link on a token's hover, opens the panel beside the editor.
+There is one panel per window, and it follows the project of the active
+file. It reuses the web app's views, answered by the same core, and shows
+three:
+
+- **Tokens**: the project's tokens, each with its values per appearance and
+  density. Its **Usages** button runs **Airframe: Show Token Usages**.
+- **Contrast**: the readability of each foreground and background pair, per
+  appearance.
+- **Token edit**: change a token's value and preview what the change
+  regenerates.
+
+**Apply** makes one edit to the workspace: the token file and every
+output Airframe regenerates from it. Nothing is saved. The panel reads
+"Applied: changed N files. They are unsaved: save them with File: Save
+All, or undo." Save them with **File: Save All**, or undo the edit as you
+would any other. An output that does not exist yet is created empty on disk
+and holds its content only in the editor until you save it.
+
+Outputs are regenerated, not merged: if you have typed into an output
+file and not saved, Apply overwrites those unsaved changes. Save or undo
+your own edits to an output before you apply.
+
+The panel applies only an edit its own core computed, to files inside the
+project; it never writes into `.git` or `.vscode`, or outside the
+project, and never deletes a file. When a file of the project changes
+under it, the panel reloads and says "Reloaded: the editor's files
+changed".
+
 ## Commands
 
 | Command | ID | What it does |
 | --- | --- | --- |
+| Airframe: Show Tokens | `airframe.showTokens` | Opens the token panel beside the editor. |
 | Airframe: Show Token Usages | `airframe.usages` | Lists every read of a token on every platform, as `airframe usages` does; choose one to open it. It asks about the reference under the cursor, or asks you to choose a token. |
 | Airframe: Show Token | `airframe.showToken` | Opens the token as `airframe show <token> --json` prints it, in a read-only document. |
 | Airframe: Open the Airframe App | `airframe.openApp` | Opens the web app, <https://airframe.uijig.com/app/>, in your browser. |
@@ -132,10 +165,10 @@ declaration in its token file.
 The extension supports
 [Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust)
 fully: in a workspace you have not trusted, hover, colours, completion,
-lint, the quick fix and the commands work exactly as in a trusted one,
+lint, the quick fix, the token panel and the commands work exactly as in a trusted one,
 because none of them needs trust. The extension never runs a program
-(not even the `airframe` CLI), never writes a file itself (a quick fix is
-an edit to the open document, which you save or discard), and has no
+(not even the `airframe` CLI), saves nothing itself (a quick fix, and the token panel's Apply, are
+edits to open documents, which you save or discard), and has no
 setting that names a program or a path.
 
 A token's description and a component's ruling come from the project, so

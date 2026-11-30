@@ -66,6 +66,7 @@ web-install: web-node ## Install web/ dependencies from the committed lockfile
 web-test: build wasm web-install ## Lint, build and test the web/ workspace
 	cd web && pnpm lint
 	cd web && pnpm build
+	cd web/app && pnpm build:embed
 	cd web && pnpm test
 
 # Playwright against `vite preview` of web/app's production build, on
