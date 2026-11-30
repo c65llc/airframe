@@ -56,7 +56,9 @@ func CacheDir(repo string) (string, error) {
 		root = filepath.Join(user, "airframe", "extends")
 	}
 	name := strings.Trim(unsafeRE.ReplaceAllString(repo, "-"), "-.")
-	name = strings.ReplaceAll(name, "..", ".")
+	for strings.Contains(name, "..") {
+		name = strings.ReplaceAll(name, "..", ".")
+	}
 	if len(name) > 64 {
 		name = strings.TrimRight(name[:64], "-.")
 	}
@@ -99,7 +101,7 @@ func Fetch(repo, commit string) (string, error) {
 	}
 	_, ferr := git(bin, dir, "fetch", "--depth=1", "--no-tags", "--", repo, commit)
 	if ferr == nil && has(bin, dir, commit) {
-		return dir, nil
+		return dir, pin(bin, dir, commit)
 	}
 	// The server would not serve the commit by its SHA: fetch every
 	// branch, with the whole history a shallow cache has cut off.
@@ -113,7 +115,17 @@ func Fetch(repo, commit string) (string, error) {
 	if !has(bin, dir, commit) {
 		return "", ErrNotFound
 	}
-	return dir, nil
+	return dir, pin(bin, dir, commit)
+}
+
+// pin points refs/airframe/pins/<commit> at commit, so the commit stays
+// reachable and git gc, which git runs on its own after fetches, never
+// prunes it: once cached, a commit is never fetched again.
+func pin(bin, dir, commit string) error {
+	if _, err := git(bin, dir, "update-ref", "refs/airframe/pins/"+commit, commit); err != nil {
+		return fmt.Errorf("pin %s in the cache: %w", commit, err)
+	}
+	return nil
 }
 
 // initCache creates the bare repository at dir if it is missing. It is

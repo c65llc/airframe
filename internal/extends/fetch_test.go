@@ -106,6 +106,25 @@ func TestFetchSecondTimeOffline(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+// A fetched commit is pinned by a ref, so git gc never prunes it and the
+// cache keeps working offline, whichever fetch path brought it in.
+func TestFetchPinSurvivesGC(t *testing.T) {
+	b := newBase(t)
+	isolate(t)
+	for _, c := range []string{b.second, b.first} {
+		dir, err := Fetch(b.url, c)
+		require.NoError(t, err)
+		// The fallback's branch refs may later move off the pin.
+		_, _ = gitIn(t, dir, "update-ref", "-d", "refs/remotes/origin/main")
+		out, err := gitIn(t, dir, "-c", "gc.reflogExpire=now", "-c", "gc.reflogExpireUnreachable=now", "gc", "--prune=now", "--quiet")
+		require.NoError(t, err, out)
+		t.Setenv("AIRFRAME_OFFLINE", "1")
+		_, err = Fetch(b.url, c)
+		assert.NoError(t, err, c)
+		t.Setenv("AIRFRAME_OFFLINE", "")
+	}
+}
+
 func TestFetchOfflineMissing(t *testing.T) {
 	b := newBase(t)
 	isolate(t)
@@ -169,6 +188,8 @@ func TestCacheDirDistinctURLs(t *testing.T) {
 		"https://github.com/c65llc/reef/ui",
 		"git@github.com:c65llc/reef-ui.git",
 		"file:///../../etc",
+		"a....b",
+		"a..b",
 	}
 	seen := map[string]string{}
 	for _, u := range urls {
