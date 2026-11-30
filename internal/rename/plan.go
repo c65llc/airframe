@@ -87,10 +87,15 @@ type EditPlan struct {
 	// base no longer has it.
 	OldPath, NewPath []string
 	Edits            []Edit
-	Moves            []Move
-	Manual           []Manual
-	Files            map[string][]byte
-	After            *project.Project
+	// Moves are the token nodes moved to NewPath. From FollowBase they are
+	// the app's restatements of old (an override, in a token file or a
+	// mode file), which follow the base's token to new; the base's own
+	// files never move, and a restatement does not set the emitted order,
+	// so none is Reordered.
+	Moves  []Move
+	Manual []Manual
+	Files  map[string][]byte
+	After  *project.Project
 	// Consumers holds the final bytes of every consumer file Codemod
 	// edits, and ConsumerSources the bytes those edits were spliced into;
 	// both are nil from Plan, which leaves consumer files alone.
@@ -177,27 +182,36 @@ func Plan(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 // reference to old in the app's own files (token aliases, mode files
 // included, invariants.yaml, component tokens lists, extends.overrides,
 // the rest of airframe.yaml's references, and consumer and wrapper reads
-// on every platform) is rewritten to new. It is Plan without the token
-// move, then Codemod's consumer edits: nothing under the base's virtual
-// paths is touched.
+// on every platform) is rewritten to new. The app's restatements of old,
+// an override of the base token, move to new's path with the overrides
+// entry: a restatement survives the pin move as an app token old (or a
+// mode value of none), which follows the base's token. It is Plan, then
+// Codemod's consumer edits: nothing under the base's virtual paths is
+// touched.
 //
-// new must be a base token and old must not exist in the merged project.
-// The project may fail to load only where it still reads old, the
-// references this plan fixes (and a component whose tokens list does not
-// yet name new, its component-tier token); anything else is refused, as
-// Plan refuses it. A failed precondition is a *Refusal; any other error
-// is I/O.
+// new must be a base token. old may exist in the merged project only as
+// the app's restatement: an app token old that extends.overrides lists,
+// or that has mode values and no $value; any other old is the app's own
+// token, and refused. The load before is pre-filtered: an error naming
+// old (or a component file's naming new, a component-tier token its
+// tokens list does not yet name) is tolerated, and any other is refused
+// as Plan refuses it. The real gate is the load after: the renamed
+// project must load with no error, or the plan is refused, naming the
+// moved restatements when there are any. A failed precondition is a
+// *Refusal; any other error is I/O.
 func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
 	if p.Base == nil {
 		return nil, refuse("rename --base: this project extends no base")
 	}
-	tok := p.Tokens.Tokens[new]
+	tok, was := p.Tokens.Tokens[new], p.Tokens.Tokens[old]
+	restated := was != nil && was.Layer != tokens.LayerBase &&
+		(was.Default == nil || slices.ContainsFunc(p.Config.Extends.Overrides, func(o config.Override) bool { return o.Token == old }))
 	switch {
 	case old == new:
 		return nil, refuse("rename: %s and %s are the same name", old, new)
 	case !tokens.ValidName(old):
 		return nil, refuse("rename: %s is not a valid token name (%s)", old, tokens.NamePattern())
-	case p.Tokens.Tokens[old] != nil:
+	case was != nil && !restated:
 		return nil, refuse("rename --base: %s still exists; --base follows a rename the base made, after which the old name is gone", old)
 	case tok == nil || tok.Layer != tokens.LayerBase:
 		return nil, refuse("rename --base: %s is not a token of base %s", new, p.Base.Name)
@@ -214,7 +228,7 @@ func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
 	}
 
 	pl := &EditPlan{Old: old, New: new, NewPath: tok.Path, Files: map[string][]byte{}}
-	r := &renamer{p: p, pl: pl, follow: true}
+	r := &renamer{p: p, pl: pl, tok: tok, follow: true}
 	for _, step := range []func() error{r.tokenFiles, r.config, r.components, r.invariants} {
 		if err := step(); err != nil {
 			return nil, err
@@ -226,14 +240,29 @@ func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
 		return nil, err
 	}
 	if ds = errorsOnly(ds); after == nil || len(ds) > 0 {
+		if len(pl.Moves) > 0 && len(ds) > 0 {
+			var files []string
+			for _, m := range pl.Moves {
+				if !slices.Contains(files, m.File) {
+					files = append(files, m.File)
+				}
+			}
+			d := ds[0]
+			return nil, &Refusal{Msg: fmt.Sprintf("rename --base: %s restate%s %s, an override that would follow it to %s, but then %s:%d: %s (%s); fix that first",
+				strings.Join(files, ", "), map[bool]string{true: "", false: "s"}[len(files) > 1], old, new, d.File, d.Line, d.Message, d.Rule), Diagnostics: ds}
+		}
 		return nil, &Refusal{Msg: fmt.Sprintf("rename: the renamed project does not load (%d problem(s))", len(ds)), Diagnostics: ds}
 	}
 	pl.After = after
-	was, err := preImage(p, tok, old)
-	if err != nil {
-		return nil, err
+	// With old restated with a $value, the reads of it resolve already;
+	// otherwise stand old in, as it read before the pin moved.
+	before = p
+	if was == nil || was.Default == nil {
+		if before, err = preImage(p, tok, old); err != nil {
+			return nil, err
+		}
 	}
-	if err := consumerEdits(was, p.FS, pl); err != nil {
+	if err := consumerEdits(before, p.FS, pl); err != nil {
 		return nil, err
 	}
 	return pl, nil
@@ -400,13 +429,13 @@ func (r *renamer) tokenFiles() error {
 		docs = append(docs, doc{f, root})
 	}
 	// Collisions and names first: nothing is changed before every file
-	// passes.
+	// passes. Following a base rename, the base already declares new, so
+	// only the app's files are checked for a collision.
 	for _, d := range docs {
-		if r.follow {
-			break
-		}
-		if err := r.collision(d.file, d.root); err != nil {
-			return err
+		if !r.follow || !r.p.IsBase(d.file) {
+			if err := r.collision(d.file, d.root); err != nil {
+				return err
+			}
 		}
 		if r.p.IsBase(d.file) {
 			continue

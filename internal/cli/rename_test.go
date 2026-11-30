@@ -294,8 +294,8 @@ func TestRenameRemovalFailureStillBuilds(t *testing.T) {
 // followProject writes the base reef-ui after it renamed
 // ink-navigation-muted to ink-nav-muted, and an app still reading the old
 // name five ways, and makes the base project.DefaultBase for the test. It
-// returns the app's directory.
-func followProject(t *testing.T) string {
+// returns the app's directory and the base's.
+func followProject(t *testing.T) (string, string) {
 	t.Helper()
 	base, dir := t.TempDir(), t.TempDir()
 	write := func(root, name, data string) {
@@ -335,11 +335,11 @@ extends:
 	prev := project.DefaultBase
 	project.DefaultBase = dirBase{base}
 	t.Cleanup(func() { project.DefaultBase = prev })
-	return dir
+	return dir, base
 }
 
 func TestRenameBase(t *testing.T) {
-	dir := followProject(t)
+	dir, _ := followProject(t)
 	before := treeHash(t, dir)
 	code, stdout, stderr := run("--root", dir, "rename", "--base", "ink-navigation-muted", "ink-nav-muted", "--dry-run")
 	require.Equal(t, ExitOK, code, stderr)
@@ -371,7 +371,7 @@ web/src/nav.css:2:14  --ink-navigation-muted → --ink-nav-muted
 }
 
 func TestRenameBaseRefusals(t *testing.T) {
-	dir := followProject(t)
+	dir, _ := followProject(t)
 	before := treeHash(t, dir)
 	for _, c := range []struct{ old, new, want string }{
 		{"ink-nav-muted", "ink-nav-muted", "airframe rename: ink-nav-muted and ink-nav-muted are the same name\n"},
@@ -391,5 +391,39 @@ func TestRenameBaseRefusals(t *testing.T) {
 	code, _, stderr = run("--root", dir, "rename", "ink-navigation-muted", "ink-nav-muted")
 	assert.Equal(t, ExitFindings, code)
 	assert.Contains(t, stderr, "ink-navigation-muted")
+	assert.Equal(t, before, treeHash(t, dir))
+}
+
+const restatedOverride = `{"ink": {"navigation": {"muted": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.3, 0.01, 250]}}}}}` + "\n"
+
+// The app's restatement of the renamed token, its override, follows it.
+func TestRenameBaseRestatedOverride(t *testing.T) {
+	dir, _ := followProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "design-system/over.tokens.json"), []byte(restatedOverride), 0o644))
+	code, stdout, stderr := run("--root", dir, "rename", "--base", "ink-navigation-muted", "ink-nav-muted")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "design-system/over.tokens.json:1  move ink.navigation.muted → ink.nav.muted\n")
+	assert.Contains(t, readFile(t, dir, "design-system/over.tokens.json"), `"nav"`)
+	assert.NotContains(t, readFile(t, dir, "design-system/over.tokens.json"), `"navigation"`)
+	assert.Contains(t, readFile(t, dir, "airframe.yaml"), "- token: ink-nav-muted\n")
+
+	_, stdout, stderr = run("--root", dir, "lint")
+	assert.NotContains(t, stdout+stderr, "ink-navigation-muted")
+	assert.NotContains(t, stdout+stderr, "override-", "the override is restated and allowed at its new name")
+}
+
+// A restatement that cannot follow is refused, and nothing is written.
+func TestRenameBaseRestatementRefused(t *testing.T) {
+	dir, base := followProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "design-system/over.tokens.json"), []byte(restatedOverride), 0o644))
+	ink := filepath.Join(base, "design-system/ink.tokens.json")
+	b, err := os.ReadFile(ink)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(ink, []byte(strings.Replace(string(b), `, "overridable": true`, "", 1)), 0o644))
+	before := treeHash(t, dir)
+	code, _, stderr := run("--root", dir, "rename", "--base", "ink-navigation-muted", "ink-nav-muted")
+	assert.Equal(t, ExitFindings, code)
+	assert.Contains(t, stderr, "airframe rename --base: design-system/over.tokens.json restates ink-navigation-muted, an override that would follow it to ink-nav-muted, but then ")
+	assert.Contains(t, stderr, "does not mark it overridable")
 	assert.Equal(t, before, treeHash(t, dir))
 }

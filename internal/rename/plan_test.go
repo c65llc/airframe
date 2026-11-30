@@ -658,3 +658,90 @@ func TestFollowBaseRefusals(t *testing.T) {
 	require.ErrorAs(t, err, &r)
 	assert.Equal(t, "rename --base: this project extends no base", r.Msg)
 }
+
+// moves lists pl's moves as file:line from → to reordered.
+func moves(pl *EditPlan) []string {
+	var out []string
+	for _, m := range pl.Moves {
+		out = append(out, fmt.Sprintf("%s:%d %s → %s %t", m.File, m.Line, m.From, m.To, m.Reordered))
+	}
+	return out
+}
+
+const followRestated = `{
+  "ink": {
+    "navigation": {
+      "muted": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.3, 0.01, 250]}}
+    }
+  }
+}
+`
+
+// An override restated in a token file survives the pin move as an app
+// token old; it follows the base's token to new, with the overrides entry.
+func TestFollowBaseMovesRestatement(t *testing.T) {
+	app := followApp()
+	app["design-system/over.tokens.json"] = followRestated
+	useBase(t, followBase("navigation"))
+	_, ds, err := project.Load(app)
+	require.NoError(t, err)
+	require.Empty(t, errorsOnly(ds), "it loads at the old pin")
+
+	p := loadFollow(t, app, followBase("nav"))
+	require.NotNil(t, p.Tokens.Tokens["ink-navigation-muted"], "the restatement is an app token now")
+	pl, err := FollowBase(p, "ink-navigation-muted", "ink-nav-muted")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"design-system/over.tokens.json:4 ink.navigation.muted → ink.nav.muted false"}, moves(pl))
+	assert.Contains(t, string(pl.Files["design-system/over.tokens.json"]), `"nav"`)
+	assert.Contains(t, string(pl.Files["airframe.yaml"]), "- token: ink-nav-muted\n")
+	nav := pl.After.Tokens.Tokens["ink-nav-muted"]
+	assert.Equal(t, tokens.LayerBase, nav.Layer)
+	assert.True(t, pl.After.Tokens.Restated()["ink-nav-muted"])
+	assert.Equal(t, []byte(".nav {\n  color: var(--ink-nav-muted);\n}\n"), pl.Consumers["web/src/nav.css"])
+}
+
+// A restatement in a mode file alone moves too.
+func TestFollowBaseMovesModeRestatement(t *testing.T) {
+	app := followApp()
+	app["design-system/themes/dark.tokens.json"] = `{
+  "$extensions": {"com.c65llc.airframe": {"mode": "appearance:dark"}},
+  "link": {"$value": "{ink.navigation.muted}"},
+  "ink": {"navigation": {"muted": {"$value": {"colorSpace": "oklch", "components": [0.7, 0.01, 250]}}}}
+}
+`
+	useBase(t, followBase("navigation"))
+	_, ds, err := project.Load(app)
+	require.NoError(t, err)
+	require.Empty(t, errorsOnly(ds), "it loads at the old pin")
+
+	p := loadFollow(t, app, followBase("nav"))
+	pl, err := FollowBase(p, "ink-navigation-muted", "ink-nav-muted")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"design-system/themes/dark.tokens.json:4 ink.navigation.muted → ink.nav.muted false"}, moves(pl))
+	nav := pl.After.Tokens.Tokens["ink-nav-muted"]
+	assert.Len(t, nav.Modes, 1, "the dark value moved")
+	assert.Equal(t, []byte(".nav {\n  color: var(--ink-nav-muted);\n}\n"), pl.Consumers["web/src/nav.css"])
+}
+
+// A restatement that cannot follow (new is not overridable at the new pin)
+// is refused, naming the restating file and the first blocking problem.
+func TestFollowBaseRestatementRefused(t *testing.T) {
+	app := followApp()
+	app["design-system/over.tokens.json"] = followRestated
+	base := followBase("nav")
+	base["design-system/ink.tokens.json"] = strings.Replace(base["design-system/ink.tokens.json"], `, "overridable": true`, "", 1)
+	_, err := FollowBase(loadFollow(t, app, base), "ink-navigation-muted", "ink-nav-muted")
+	var ref *Refusal
+	require.ErrorAs(t, err, &ref)
+	assert.True(t, strings.HasPrefix(ref.Msg, "rename --base: design-system/over.tokens.json restates ink-navigation-muted, an override that would follow it to ink-nav-muted, but then "), ref.Msg)
+	assert.Contains(t, ref.Msg, "does not mark it overridable")
+	assert.NotEmpty(t, ref.Diagnostics)
+
+	// An app token old that no override names is the app's own.
+	app = followApp()
+	app["design-system/over.tokens.json"] = followRestated
+	app["airframe.yaml"] = strings.Replace(app["airframe.yaml"], "  overrides:\n    - token: ink-navigation-muted\n      reason: our bar is darker\n", "", 1)
+	_, err = FollowBase(loadFollow(t, app, followBase("nav")), "ink-navigation-muted", "ink-nav-muted")
+	require.ErrorAs(t, err, &ref)
+	assert.Equal(t, "rename --base: ink-navigation-muted still exists; --base follows a rename the base made, after which the old name is gone", ref.Msg)
+}
