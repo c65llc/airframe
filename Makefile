@@ -11,8 +11,11 @@ help: ## Show this help message
 	@echo "Available targets:"
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
-build: ## Build the CLI to bin/airframe
-	go build -o bin/airframe ./cmd/airframe
+# On Windows the CLI is bin/airframe.exe: with -o, go build adds no .exe,
+# and Windows will not run a file without one (Git Bash, which runs the
+# recipes, still finds it as bin/airframe).
+build: ## Build the CLI to bin/airframe (bin/airframe.exe on Windows)
+	go build -o bin/airframe$(shell go env GOEXE) ./cmd/airframe
 
 design-check: build ## Check the website tokens, design rulings and screen flows
 	bin/airframe lint

@@ -177,7 +177,16 @@ function parent(uri: vscode.Uri): vscode.Uri {
 }
 
 function key(uri: vscode.Uri): string {
-  return `${uri.scheme}://${uri.authority}${trimmed(uri.path)}`;
+  return `${uri.scheme}://${uri.authority}${folded(uri.path)}`;
+}
+
+/**
+ * folded is path trimmed, its Windows drive letter in lower case: VS
+ * Code's workspace folders say /c:/…, while a Uri made from a path a user
+ * or tool wrote keeps /C:/…, and both name the same file.
+ */
+function folded(path: string): string {
+  return trimmed(path).replace(/^\/[A-Z]:/, (d) => d.toLowerCase());
 }
 
 function trimmed(path: string): string {
@@ -189,7 +198,7 @@ function inside(uri: vscode.Uri, root: vscode.Uri): boolean {
   return (
     uri.scheme === root.scheme &&
     uri.authority === root.authority &&
-    uri.path.startsWith(`${trimmed(root.path)}/`)
+    folded(uri.path).startsWith(`${folded(root.path)}/`)
   );
 }
 

@@ -65,6 +65,18 @@ describe("Projects", () => {
     expect(root("/w/a")).toBeUndefined(); // the folder itself is not inside it
   });
 
+  it("matches a Windows drive letter in either case", async () => {
+    // VS Code's workspace folders say /c:/…, while a Uri made from a path
+    // a user or tool wrote (C:\…) keeps /C:/…; Windows paths are one file.
+    disk.set("/c:/w/d/airframe.yaml", yaml);
+    await projects.refresh();
+    expect(root("/C:/w/d/web/src/app.css")).toBe("/c:/w/d");
+    expect(root("/c:/w/d/web/src/app.css")).toBe("/c:/w/d");
+    const uri = Uri.file("/C:/w/d/web/src/app.css");
+    const p = projects.projectFor(uri);
+    expect(p && projects.relativePath(p, uri)).toBe("web/src/app.css");
+  });
+
   it("gives each file its path relative to its project", () => {
     const uri = Uri.file("/w/a/sub/inner/web/src/app.css");
     const p = projects.projectFor(uri);

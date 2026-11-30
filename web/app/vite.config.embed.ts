@@ -16,21 +16,23 @@
 
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 import type { Plugin } from "vite";
 
 const src = (path: string) => fileURLToPath(new URL(`src/${path}`, import.meta.url));
 
 /** embedModules swaps the PWA's core and service-worker modules for the embed's. */
 function embedModules(): Plugin {
-  const core = src("core.ts");
+  // Compared as Vite ids: on Windows a resolved id has forward slashes
+  // (D:/…/core.ts) where fileURLToPath gives backslashes.
+  const core = normalizePath(src("core.ts"));
   return {
     name: "airframe-embed-modules",
     enforce: "pre",
     async resolveId(source, importer, options) {
       if (source === "virtual:pwa-register") return src("embed/pwa-register.ts");
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return resolved?.id === core ? src("embed/core.ts") : null;
+      return resolved && normalizePath(resolved.id) === core ? src("embed/core.ts") : null;
     },
   };
 }
@@ -76,12 +78,12 @@ export function themeAttribute(css: string): string {
 
 /** embedTheme applies themeAttribute to tokens.css in this build only. */
 function embedTheme(): Plugin {
-  const tokens = src("tokens.css");
+  const tokens = normalizePath(src("tokens.css"));
   return {
     name: "airframe-embed-theme",
     enforce: "pre",
     transform(code, id) {
-      return id.split("?")[0] === tokens ? themeAttribute(code) : null;
+      return normalizePath(id.split("?")[0] ?? "") === tokens ? themeAttribute(code) : null;
     },
   };
 }

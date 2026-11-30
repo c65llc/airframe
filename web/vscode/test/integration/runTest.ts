@@ -7,7 +7,7 @@
 // opens its own workspace, built fresh from testdata/.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -21,12 +21,16 @@ const VERSION = "1.105.0";
 // Bundled into dist-test/, so the package is one folder up.
 const extension = resolve(__dirname, "..");
 const testdata = resolve(extension, "../../testdata");
-const cli = resolve(extension, "../../bin/airframe");
+// make build writes bin/airframe.exe on Windows.
+const cli = resolve(extension, `../../bin/airframe${process.platform === "win32" ? ".exe" : ""}`);
 // Each suite's VS Code profile, logs included, kept for CI to upload when a run fails.
 const results = join(extension, "test-results");
 
 async function main(): Promise<void> {
-  const out = mkdtempSync(join(tmpdir(), "airframe-vscode-"));
+  // The long path: on Windows tmpdir() can be an 8.3 short name
+  // (C:\Users\RUNNER~1\…), which is not the path VS Code reports for the
+  // workspace it opens, so a suite's own Uris would match no project.
+  const out = realpathSync.native(mkdtempSync(join(tmpdir(), "airframe-vscode-")));
   rmSync(results, { recursive: true, force: true });
   try {
     const fixtures = buildFixtures(testdata, out);
