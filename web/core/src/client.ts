@@ -27,6 +27,7 @@ import type {
   Ref,
   Sheet,
   ScopeResult,
+  TriggersResult,
   Shown,
   TokenSetArgs,
   Usages,
@@ -78,6 +79,8 @@ export interface AirframeCore {
   literals(files: Files, file: string, text: string): Promise<Literal[]>;
   /** What each of the project's platforms writes for color, and whether it had to be mapped into gamut there (GamutResult): the colour picker's question. */
   gamut(files: Files, color: ColorInput): Promise<GamutResult>;
+  /** Where each adapter's references open and the characters that trigger completion there (TriggersResult); it takes no project. */
+  triggers(): Promise<TriggersResult>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -252,6 +255,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     complete: (files, file) => call("complete", { files, file }),
     literals: (files, file, text) => call("literals", { files, file, text }),
     gamut: (files, color) => call("gamut", { files, color }),
+    triggers: () => call("triggers", {}),
     close: () => stop(new Error("airframe core closed")),
   };
 }

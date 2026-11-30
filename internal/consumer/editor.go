@@ -48,26 +48,108 @@ func AdapterOf(pl config.Platform, f string) string {
 // Spelling is how a file read by adapter writes a direct reference to an
 // emitted name of the adapter's format (--accent, ink, DesignAccent), and
 // the stems: the text that opens such a reference, which an editor
-// completes after. themed matters to xaml only: a resource in the theme
-// dictionaries is read with ThemeResource, any other with StaticResource;
-// either stem opens one.
+// completes after. The stems are the adapter's opens, after the naming
+// template's type part for a typed adapter. themed matters to xaml only: a
+// resource in the theme dictionaries is read with ThemeResource, any other
+// with StaticResource; either stem opens one.
 func Spelling(cfg *config.Config, adapter, name string, themed bool) (spelling string, stems []string) {
+	a := adapterNamed(adapter)
+	if a == nil {
+		return "", nil
+	}
+	prefix := ""
+	if a.typed {
+		prefix = typePartOf(cfg, a.format)
+	}
+	for _, open := range a.opens {
+		stems = append(stems, prefix+open)
+	}
 	switch adapter {
 	case "css":
-		return "var(" + name + ")", []string{"var(--"}
+		return "var(" + name + ")", stems
 	case "swift", "kotlin":
-		typ := typePartOf(cfg, adapter)
-		return typ + "." + name, []string{typ + "."}
+		return prefix + "." + name, stems
 	case "xaml":
 		kind := "StaticResource"
 		if themed {
 			kind = "ThemeResource"
 		}
-		return "{" + kind + " " + name + "}", []string{"{ThemeResource ", "{StaticResource "}
+		return "{" + kind + " " + name + "}", stems
 	case "cs":
-		return `Resources["` + name + `"]`, []string{`Resources["`}
+		return `Resources["` + name + `"]`, stems
 	}
 	return "", nil
+}
+
+// adapterNamed is the adapter called name, or nil.
+func adapterNamed(name string) *adapter {
+	for _, a := range adapters {
+		if a.name == name {
+			return a
+		}
+	}
+	return nil
+}
+
+// Opener is where references open in the files one adapter reads, for an
+// editor that completes them without knowing the adapter's syntax: the
+// extensions it reads, the text that opens a reference (Spelling's stems
+// end with one of them) and the characters that trigger completion, the
+// last of each open.
+type Opener struct {
+	Adapter    string   `json:"adapter"`
+	Extensions []string `json:"extensions"`
+	Opens      []string `json:"opens"`
+	Triggers   []string `json:"triggers"`
+}
+
+// Openers is every adapter's Opener, in config.AdapterNames order, with
+// its extensions sorted.
+func Openers() []Opener {
+	out := make([]Opener, 0, len(config.AdapterNames))
+	for _, name := range config.AdapterNames {
+		a := adapterNamed(name)
+		if a == nil {
+			continue
+		}
+		var exts []string
+		for ext, b := range adapters {
+			if b == a {
+				exts = append(exts, ext)
+			}
+		}
+		slices.Sort(exts)
+		out = append(out, Opener{Adapter: a.name, Extensions: exts, Opens: slices.Clone(a.opens), Triggers: triggersOf(a.opens)})
+	}
+	return out
+}
+
+// wrapperOpen opens a read through a wrapper root, after the root.
+const wrapperOpen = "."
+
+// WrapperStem is the stem of a read through wrapper root: root.
+func WrapperStem(root string) string { return root + wrapperOpen }
+
+// WrapperOpener is where a read through a wrapper root opens, in a file of
+// any type: after the root, at wrapperOpen. It names no adapter and no
+// extensions.
+func WrapperOpener() Opener {
+	return Opener{Opens: []string{wrapperOpen}, Triggers: triggersOf([]string{wrapperOpen})}
+}
+
+// triggersOf is the last character of each of opens, each once, in order.
+func triggersOf(opens []string) []string {
+	var out []string
+	for _, open := range opens {
+		r := []rune(open)
+		if len(r) == 0 {
+			continue
+		}
+		if c := string(r[len(r)-1]); !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // typePartOf is the naming template's type part for swift or kotlin, as

@@ -23,7 +23,8 @@ export type FnName =
   | "refs"
   | "complete"
   | "literals"
-  | "gamut";
+  | "gamut"
+  | "triggers";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {
