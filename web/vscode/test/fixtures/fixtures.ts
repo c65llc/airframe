@@ -47,7 +47,13 @@ export interface Fixtures {
 }
 
 /** The panel workspace's projects, by folder. */
-export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked"] as const;
+export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked", "dangling"] as const;
+/**
+ * dangling's outputs: a file that is a link to its own .git/hooks/pre-commit,
+ * and a file under a folder that is a link to .git/hooks/missing, both
+ * targets absent, as in a fresh clone.
+ */
+export const DANGLING_OUTPUTS = ["out.css", "hooks/DesignTokens.swift"] as const;
 /** Where linked's config puts its css output: through LINKED_DIR, a symbolic link to its own .git/hooks. */
 export const LINKED_OUTPUT = "out/pre-commit";
 export const LINKED_DIR = "out";
@@ -106,6 +112,21 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
     symlinkSync(join(linked, ".git", "hooks"), join(linked, LINKED_DIR), "dir");
   } catch {
     // Windows without the privilege to make links: the suite skips that test.
+  }
+  const dangling = join(panel, "dangling");
+  const danglingConfig = join(dangling, "airframe.yaml");
+  writeFileSync(
+    danglingConfig,
+    readFileSync(danglingConfig, "utf8")
+      .replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${DANGLING_OUTPUTS[0]}}`)
+      .replace("swift: apple/Generated/DesignTokens.swift", `swift: ${DANGLING_OUTPUTS[1]}`),
+  );
+  mkdirSync(join(dangling, ".git", "hooks"), { recursive: true });
+  try {
+    symlinkSync(join(".git", "hooks", "pre-commit"), join(dangling, "out.css"), "file");
+    symlinkSync(join(".git", "hooks", "missing"), join(dangling, "hooks"), "dir");
+  } catch {
+    // As above: the suite skips that test.
   }
   return { single, tokens, restricted, hostile, perf, panel };
 }

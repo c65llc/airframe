@@ -186,3 +186,21 @@ describe("resolvedUnder", () => {
     }
   });
 });
+
+describe("resolvedUnder and a link whose target is missing", () => {
+  it("refuses to write through a dangling link, as the file or a folder on its path, and still takes a missing folder", async () => {
+    const root = mkdtempSync(join(tmpdir(), "airframe-dangling-"));
+    try {
+      mkdirSync(join(root, ".git", "hooks"), { recursive: true });
+      symlinkSync(join("..", ".git", "hooks", "pre-commit"), join(root, "out.css"));
+      symlinkSync(join("..", ".git", "hooks", "missing"), join(root, "out"));
+      await expect(resolvedUnder(root, join(root, "out.css"))).rejects.toThrow(PanelRefusal);
+      await expect(resolvedUnder(root, join(root, "out.css"))).rejects.toThrow(/out\.css is a link to something that does not exist/);
+      await expect(resolvedUnder(root, join(root, "out", "a.css"))).rejects.toThrow(/out is a link to something that does not exist/);
+      expect(await resolvedUnder(root, join(root, "new", "dir", "a.css"))).toBe("new/dir/a.css");
+      expect(await resolvesUnder(root, join(root, "out.css"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

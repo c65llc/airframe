@@ -21,7 +21,7 @@ import type { EditResult } from "@c65llc/airframe-core";
 
 import { CHANGED_NOTICE } from "../../../../app/src/state.ts";
 import type { TestStatus } from "../../../../app/src/host/vscode-messages.ts";
-import { APP_CSS, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
+import { APP_CSS, DANGLING_OUTPUTS, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
 import type { AirframeApi } from "../../../src/extension.ts";
 import type { Project } from "../../../src/projects.ts";
 import type { Reply, TokenPanel } from "../../../src/panel.ts";
@@ -33,6 +33,7 @@ const inB = (rel: string) => fileIn(`${workspace}/b`, rel);
 const inGone = (rel: string) => fileIn(`${workspace}/gone`, rel);
 const inEvil = (rel: string) => fileIn(`${workspace}/evil`, rel);
 const inLinked = (rel: string) => fileIn(`${workspace}/linked`, rel);
+const inDangling = (rel: string) => fileIn(`${workspace}/dangling`, rel);
 
 /** The edit the suite previews and applies: accent's value, as the form's JSON field takes it and as tokenSet does. */
 const ACCENT = { $value: '"{blue.300}"' };
@@ -108,7 +109,7 @@ describe("the token panel", () => {
 
   before(async () => {
     airframe = await api();
-    assert.equal(airframe.projects.all().length, 5);
+    assert.equal(airframe.projects.all().length, 6);
   });
 
   it("opens beside and shows the active project", async () => {
@@ -381,6 +382,30 @@ describe("the token panel", () => {
     assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
     assert.match(reply.ok ? "" : reply.error, /leads to \.git\/hooks\/pre-commit/);
     assert.deepEqual(readdirSync(inLinked(".git/hooks").fsPath), [], "something was written into .git/hooks");
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
+  });
+
+  it("never writes through a link whose target is missing", async function () {
+    if (!lstatSync(inDangling("out.css").fsPath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      // fixtures.ts could not make the links (Windows without the privilege).
+      this.skip();
+    }
+    await focus(inDangling(APP_CSS));
+    await status("project dangling", (s) => s.project === "dangling");
+    const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    assert.equal(held.ok, true, JSON.stringify(held));
+    const result = (held as { value: EditResult }).value;
+    for (const o of DANGLING_OUTPUTS) assert.ok(Object.hasOwn(result.generated, o), `the edit does not regenerate ${o}`);
+    const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(reply.ok, false);
+    assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
+    assert.match(reply.ok ? "" : reply.error, /is a link to something that does not exist/);
+    // And through the page's own Apply.
+    panel().testPreview("accent", { $value: '"{gray.600}"' });
+    await status("the preview", (s) => s.project === "dangling" && s.preview && s.status === "");
+    panel().testApply();
+    await status("the refusal", (s) => s.status.startsWith("Not written"));
+    assert.deepEqual(readdirSync(inDangling(".git/hooks").fsPath), [], "something was created under .git/hooks");
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
   });
 

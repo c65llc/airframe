@@ -15,7 +15,7 @@
 // active editor's project, and tells the page when that project changes.
 
 import { randomBytes } from "node:crypto";
-import { realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
@@ -166,6 +166,15 @@ export async function resolvedUnder(root: string, file: string): Promise<string 
       return real === undefined ? undefined : [real, ...rest].filter((s) => s !== "").join("/");
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
+      // realpath says ENOENT for a link whose target is missing as for a
+      // part not yet made; writing through such a link would create its
+      // target (a fresh clone's .git/hooks/pre-commit), so it is refused,
+      // as the desktop app's confine.rs does. Only a part that is truly
+      // absent is one the write makes.
+      if (await isLink(at)) {
+        const name = relative(root, at).split(sep).join("/");
+        throw new PanelRefusal(`${name} is a link to something that does not exist, so Airframe does not write through it.`);
+      }
       const up = dirname(at);
       if (up === at) return undefined;
       rest.unshift(basename(at));
@@ -174,9 +183,22 @@ export async function resolvedUnder(root: string, file: string): Promise<string 
   }
 }
 
-/** resolvesUnder reports whether resolvedUnder finds file under root. */
+/** isLink reports whether path is itself a symbolic link (lstat, not following it). */
+async function isLink(path: string): Promise<boolean> {
+  try {
+    return (await lstat(path)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** resolvesUnder reports whether resolvedUnder finds file under root (a refused dangling link is not). */
 export async function resolvesUnder(root: string, file: string): Promise<boolean> {
-  return (await resolvedUnder(root, file)) !== undefined;
+  try {
+    return (await resolvedUnder(root, file)) !== undefined;
+  } catch {
+    return false;
+  }
 }
 
 /** writes is what an edit result writes: its sources and the outputs it regenerates. */
@@ -463,6 +485,7 @@ export class TokenPanel implements vscode.Disposable {
     inScope(paths, new Set([...scope.read, ...scope.outputs]));
     if (p.root.scheme === "file") {
       for (const path of paths) {
+        // Known, accepted limit: a local process that swaps a link between this check and applyEdit is not stopped.
         const real = await resolvedUnder(p.root.fsPath, this.uri(p, path).fsPath);
         if (real === undefined) throw new PanelRefusal(`${path} leads outside the project through a symbolic link.`);
         // Where it leads, not only how it is spelled: a folder may link to the project's own .git.
