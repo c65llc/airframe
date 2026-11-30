@@ -918,3 +918,97 @@ func TestConsumersGlobMustStayUnderTheRoot(t *testing.T) {
 		assert.Empty(t, ds, g)
 	}
 }
+
+const extendsPre = "version: 1\nextends:\n  name: reef-ui\n  repo: https://github.com/c65llc/reef-ui\n  commit: 254d15f0123456789abcdef0123456789abcdef0\n"
+
+func TestExtendsParses(t *testing.T) {
+	c := mustLoad(t, extendsPre+"  overrides:\n    - token: page-inset\n      reason: our shell is denser\n")
+	require.NotNil(t, c.Extends)
+	assert.Equal(t, "reef-ui", c.Extends.Name)
+	assert.Equal(t, "https://github.com/c65llc/reef-ui", c.Extends.Repo)
+	assert.Equal(t, "254d15f0123456789abcdef0123456789abcdef0", c.Extends.Commit)
+	assert.Equal(t, 2, c.Extends.Line)
+	require.Len(t, c.Extends.Overrides, 1)
+	o := c.Extends.Overrides[0]
+	assert.Equal(t, "page-inset", o.Token)
+	assert.Equal(t, "our shell is denser", o.Reason)
+	assert.Positive(t, o.Line)
+	assert.Nil(t, mustLoad(t, "version: 1\n").Extends)
+}
+
+func TestExtendsShortCommitInvalid(t *testing.T) {
+	_, ds := Load([]byte("version: 1\nextends:\n  name: reef-ui\n  repo: x\n  commit: 254d15f\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends.commit", ds[0].Path)
+}
+
+func TestExtendsNameInvalid(t *testing.T) {
+	_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", "Reef_UI", 1)))
+	require.NotEmpty(t, ds)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends.name", ds[0].Path)
+}
+
+// TestExtendsNameHyphens: a name is hyphen-separated runs of [a-z0-9], so
+// it never holds "--" (which would end the XAML header's comment) or
+// starts or ends with "-".
+func TestExtendsNameHyphens(t *testing.T) {
+	for _, name := range []string{"reef--ui", "-reef", "reef-"} {
+		_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", name, 1)))
+		require.NotEmpty(t, ds, name)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, name)
+		assert.Equal(t, "extends.name", ds[0].Path, name)
+	}
+	for _, name := range []string{"reef-ui", "reef", "a-b-c-1"} {
+		mustLoad(t, strings.Replace(extendsPre, "reef-ui", name, 1))
+	}
+}
+
+// TestExtendsContentUnderExtends: with a base, the app's content may not
+// live under extends/, where the base's files are read.
+func TestExtendsContentUnderExtends(t *testing.T) {
+	for _, content := range []string{"extends", "extends/reef-ui/ds", "./extends/x"} {
+		_, ds := Load([]byte(extendsPre + "content: " + content + "\n"))
+		require.Len(t, ds, 1, content)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, content)
+		assert.Equal(t, "content", ds[0].Path, content)
+		assert.Contains(t, ds[0].Message, "content may not live under extends/ when the project extends a base", content)
+	}
+	// Without a base, or beside extends/, content is the app's choice.
+	assert.Equal(t, "extends/x", mustLoad(t, "version: 1\ncontent: extends/x\n").Content)
+	assert.Equal(t, "extends-ds", mustLoad(t, extendsPre+"content: extends-ds\n").Content)
+}
+
+func TestExtendsUnknownKey(t *testing.T) {
+	_, ds := Load([]byte(extendsPre + "  branch: main\n"))
+	require.NotEmpty(t, ds)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Contains(t, ds[0].Path, "extends")
+}
+
+func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
+	c := mustLoad(t, extendsPre+"  overrides:\n    - token: page-inset\n      reason: \"\"\n")
+	assert.Equal(t, "", c.Extends.Overrides[0].Reason)
+}
+
+func TestPlatformTokenFilter(t *testing.T) {
+	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      exclude: [status-awaiting-you-*]\n")
+	f := c.Platforms[0].Tokens
+	assert.False(t, f.Allows("status-awaiting-you-ink"))
+	assert.True(t, f.Allows("accent"))
+	inc := TokenFilter{Include: []string{"accent*"}, Exclude: []string{"accent-soft"}}
+	assert.True(t, inc.Allows("accent-ink"))
+	assert.False(t, inc.Allows("accent-soft"), "exclude wins")
+	assert.False(t, inc.Allows("space-4"))
+	assert.True(t, TokenFilter{}.Allows("anything"))
+}
+
+func TestPlatformTokenFilterBadGlob(t *testing.T) {
+	for _, k := range []string{"include", "exclude"} {
+		_, ds := Load([]byte("version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      " + k + ": ['[']\n"))
+		require.Len(t, ds, 1, k)
+		assert.Equal(t, "schema-invalid", ds[0].Rule)
+		assert.Equal(t, "platforms.web.tokens."+k, ds[0].Path)
+	}
+}

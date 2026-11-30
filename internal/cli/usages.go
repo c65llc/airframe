@@ -18,7 +18,7 @@ import (
 // writeUsages writes u as usages' text output.
 func writeUsages(w io.Writer, u report.Usages) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\ntier: %s\ncomponent: %s\n", u.Name, orNone(u.Tier), orNone(u.Component))
+	fmt.Fprintf(&b, "%s%s\ntier: %s\ncomponent: %s\n", u.Name, layerTag(u.Layer), orNone(u.Tier), orNone(u.Component))
 	if len(u.References) == 0 && len(u.AliasedBy) == 0 {
 		b.WriteString("no usages\n")
 		_, _ = io.WriteString(w, b.String())

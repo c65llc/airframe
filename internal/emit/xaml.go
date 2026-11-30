@@ -203,7 +203,7 @@ func (x *xamler) plan(perFile bool) ([]xamlItem, error) {
 		return nil
 	}
 	np := x.np
-	for _, t := range emitted(x.p, "xaml") {
+	for _, t := range emitted(x.p, x.np.Platform, "xaml") {
 		if !slices.Contains(xamlTypes, t.Type) {
 			return nil, fmt.Errorf("token %q: a %s token has no XAML resource", t.Name, t.Type)
 		}
@@ -371,13 +371,13 @@ func (x *xamler) checkHighContrast() error {
 	mapped := map[string]bool{}
 	for _, m := range hc {
 		t, ok := x.p.Tokens.Tokens[m[0]]
-		if !ok || !isColorish(t) || !slices.Contains(emitted(x.p, "xaml"), t) {
+		if !ok || !isColorish(t) || !slices.Contains(emitted(x.p, x.np.Platform, "xaml"), t) {
 			return fmt.Errorf("highContrast maps token %q, which is not a colour or shadow token emitted to xaml", m[0])
 		}
 		mapped[m[0]] = true
 	}
 	var missing []string
-	for _, t := range emitted(x.p, "xaml") {
+	for _, t := range emitted(x.p, x.np.Platform, "xaml") {
 		if isColorish(t) && !mapped[t.Name] {
 			missing = append(missing, fmt.Sprintf("%q", t.Name))
 		}

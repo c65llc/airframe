@@ -135,7 +135,7 @@ func (sw *swifter) prepare() error {
 
 	colorsets := slices.Contains(sw.np.Platform.Emit, "colorsets")
 	inColorsets := map[string]bool{}
-	for _, t := range emitted(sw.p, "colorsets") {
+	for _, t := range emitted(sw.p, sw.np.Platform, "colorsets") {
 		inColorsets[t.Name] = true
 	}
 	owner := map[string]string{} // Swift name → what declares it
@@ -143,7 +143,7 @@ func (sw *swifter) prepare() error {
 		owner[n] = "the type " + n
 	}
 	needed := map[string]bool{}
-	for _, t := range emitted(sw.p, "swift") {
+	for _, t := range emitted(sw.p, sw.np.Platform, "swift") {
 		raw := NameFor(sw.p.Config, t, "swift")
 		name := SwiftIdent(raw)
 		if !validSwift(name) {

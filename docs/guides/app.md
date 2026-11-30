@@ -48,6 +48,10 @@ CLI decides what to load, and reads only those:
 - the files components name as their implementations, by name only: lint
   only checks that they exist.
 
+A project whose `airframe.yaml` has an [`extends`](extends.md) block does
+not load in the app: the app has no git to fetch the base with, so it
+reports `extends-unsupported`. Use the CLI for it.
+
 It never reads `.git` or `node_modules`. This is the one place the app and
 the CLI can differ: a consumer glob that reaches into `node_modules` is
 scanned by the CLI and not by the app.

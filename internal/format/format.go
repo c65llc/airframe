@@ -108,11 +108,15 @@ func normalise(b []byte) []byte {
 }
 
 // Paths lists, sorted, the repo-relative files Project formats: airframe.yaml,
-// every token file, <content>/invariants.yaml and <content>/retired.yaml when the project has them, and
+// every token file of the app (a base's are not its to format), <content>/invariants.yaml and <content>/retired.yaml when the project has them, and
 // every component file.
 func Paths(p *project.Project) []string {
 	out := []string{config.File}
-	out = append(out, p.TokenFiles...)
+	for _, f := range p.TokenFiles {
+		if !p.IsBase(f) { // a base's files are read-only to the app
+			out = append(out, f)
+		}
+	}
 	out = append(out, p.ComponentFiles...)
 	inv := path.Join(p.Config.Content, invariants.File)
 	if _, ok := p.Sources[inv]; ok {

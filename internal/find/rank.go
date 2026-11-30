@@ -51,6 +51,7 @@ type Hit struct {
 	Description string `json:"description"`
 	Score       int    `json:"score"`
 	Why         string `json:"why,omitempty"`
+	Layer       string `json:"layer,omitempty"`
 }
 
 // Words are the query's words: lowercase runs of letters, without the
@@ -200,7 +201,7 @@ func Rank(p *project.Project, query string, opts Options) []Hit {
 		if opts.Type != "" && !strings.EqualFold(t.Type, opts.Type) {
 			continue
 		}
-		h := Hit{Name: t.Name, Tier: t.Tier, Type: t.Type, Description: t.Description}
+		h := Hit{Name: t.Name, Tier: t.Tier, Type: t.Type, Description: t.Description, Layer: p.LayerName(t)}
 		if opts.File != "" {
 			ok, why := lint.CanRead(p, opts.File, t)
 			if !ok {

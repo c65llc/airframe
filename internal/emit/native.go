@@ -122,7 +122,7 @@ func (np NativePlan) FixedWarnings(p *project.Project) []diag.Diagnostic {
 		if !slices.Contains(nativeFormats, format) {
 			continue
 		}
-		for _, t := range emitted(p, format) {
+		for _, t := range emitted(p, np.Platform, format) {
 			for _, a := range np.Varies(p.Tokens, t) {
 				used[a] = true
 			}

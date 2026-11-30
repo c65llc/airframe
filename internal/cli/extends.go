@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/extends"
+	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokendiff"
+)
+
+// extendsSubcommands are the words extends takes first.
+var extendsSubcommands = []string{"fetch", "status", "diff", "update"}
+
+// extendsCommand is extends' entry in Commands.
+var extendsCommand = Command{
+	Name:  "extends",
+	Args:  "<fetch|status|diff|update> [<from>] [<to>]",
+	Short: "<fetch|status|diff|update> …",
+	Summary: "Manage the pinned base airframe.yaml extends: fetch it into the cache, show its status, diff the base alone " +
+		"between the pin (or <from>) and <to> with the app impact, or update the pin to --to (default: the remote's HEAD).",
+	Flags: []Flag{
+		{Name: "to", Arg: "R", Summary: "diff or update to R: a full commit SHA, a branch or a tag of the base's repo (default: its HEAD)"},
+		{Name: "dry-run", Summary: "update: print the report and the new pin, and write nothing"},
+		{Name: "format", Arg: "F", Summary: "diff or update: print the report as F: text, md or json"},
+		{Name: "exit-code", Summary: "diff or update: exit 1 when the base's tokens changed or the app is affected"},
+	},
+}
+
+func init() { handlers["extends"] = runExtends }
+
+// runExtends runs one of extends' subcommands. fetch and status read only
+// airframe.yaml's extends block; diff and update load the project at the
+// pin and again with the base at the target commit.
+func runExtends(inv *invocation) int {
+	if len(inv.args) == 0 || !slices.Contains(extendsSubcommands, inv.args[0]) {
+		problem := "missing subcommand"
+		if len(inv.args) > 0 {
+			problem = "unknown subcommand " + inv.args[0]
+		}
+		return inv.usageError("%s; use fetch, status, diff or update", problem)
+	}
+	sub, rest := inv.args[0], inv.args[1:]
+	given := func(name string) bool {
+		if b, ok := inv.bools[name]; ok {
+			return *b
+		}
+		return inv.value(name) != ""
+	}
+	allowed := map[string][]string{
+		"fetch": nil, "status": nil,
+		"diff":   {"to", "format", "exit-code"},
+		"update": {"to", "format", "exit-code", "dry-run"},
+	}[sub]
+	for _, f := range inv.cmd.Flags {
+		if given(f.Name) && !slices.Contains(allowed, f.Name) {
+			return inv.usageError("--%s does not apply to extends %s", f.Name, sub)
+		}
+	}
+	switch sub {
+	case "fetch", "status":
+		if len(rest) > 0 {
+			return inv.usageError("extends %s takes no arguments", sub)
+		}
+		e, code := inv.extendsBlock()
+		if e == nil {
+			return code
+		}
+		if sub == "fetch" {
+			return inv.extendsFetch(e)
+		}
+		return inv.extendsStatus(e)
+	}
+	return inv.extendsMove(sub, rest)
+}
+
+// extendsBlock reads airframe.yaml's extends block, reporting why there
+// is none: a config that does not load exits 1, no extends block 2. Its
+// Repo is where git finds the base (extends.RepoLocation): a relative
+// path is made the project root's.
+func (inv *invocation) extendsBlock() (*config.Extends, int) {
+	dir, err := inv.rootDir()
+	if err != nil {
+		return nil, inv.fail(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, config.File))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, inv.fail(fmt.Errorf("no %s in %s", config.File, dir))
+	}
+	if err != nil {
+		return nil, inv.fail(err)
+	}
+	cfg, ds := config.Load(data)
+	if len(ds) > 0 {
+		diag.WriteText(inv.stderr, ds, nil)
+		return nil, ExitFindings
+	}
+	if cfg.Extends == nil {
+		return nil, inv.fail(errors.New("airframe.yaml has no extends block"))
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, inv.fail(err)
+	}
+	if cfg.Extends.Repo, err = extends.RepoLocation(cfg.Extends.Repo, abs); err != nil {
+		return nil, inv.fail(err)
+	}
+	return cfg.Extends, ExitOK
+}
+
+// extendsFetch makes sure the cache holds the pinned commit. A fetch that
+// fails is the extends-unavailable finding lint would report.
+func (inv *invocation) extendsFetch(e *config.Extends) int {
+	cache, err := extends.CacheDir(e.Repo)
+	if err != nil {
+		diag.WriteText(inv.stderr, []diag.Diagnostic{extends.Unavailable(e, "(none)", err)}, nil)
+		return ExitFindings
+	}
+	was := extends.Cached(e.Repo, e.Commit)
+	dir, err := extends.Fetch(e.Repo, e.Commit)
+	if err != nil {
+		diag.WriteText(inv.stderr, []diag.Diagnostic{extends.Unavailable(e, cache, err)}, nil)
+		return ExitFindings
+	}
+	if was {
+		_, _ = fmt.Fprintf(inv.stdout, "%s %s is already cached in %s\n", e.Name, e.Commit, dir)
+		return ExitOK
+	}
+	_, _ = fmt.Fprintf(inv.stdout, "fetched %s %s into %s\n", e.Name, e.Commit, dir)
+	return ExitOK
+}
+
+// extendsStatus prints the base's name, repo, pin, cache and whether the
+// cache holds the pin, and any local override.
+func (inv *invocation) extendsStatus(e *config.Extends) int {
+	cache, err := extends.CacheDir(e.Repo)
+	if err != nil {
+		cache = "none (" + err.Error() + ")"
+	}
+	cached := "no"
+	if extends.Cached(e.Repo, e.Commit) {
+		cached = "yes"
+	}
+	local := "none"
+	if dir := os.Getenv("AIRFRAME_EXTENDS_DIR"); dir != "" {
+		local = dir + " (AIRFRAME_EXTENDS_DIR: its working tree is read in place of the pin)"
+	}
+	_, _ = fmt.Fprintf(inv.stdout, "name: %s\nrepo: %s\ncommit: %s\ncache: %s\ncached: %s\nlocal: %s\n",
+		e.Name, e.Repo, e.Commit, cache, cached, local)
+	return ExitOK
+}
+
+// extendsMove runs diff or update: it resolves the target ref (and diff's
+// <from>), loads the project at the pin, compares the base alone at both
+// commits with the app impact and prints the report. update then rewrites
+// extends.commit, unless --dry-run, and suggests a rename --base line per
+// possible rename. A ref that does not resolve, or the pin not in use
+// under AIRFRAME_EXTENDS_DIR, exits 2; a project that does not load at
+// either commit exits 1 and writes nothing.
+func (inv *invocation) extendsMove(sub string, rest []string) int {
+	format := inv.value("format")
+	if format == "" {
+		format = "text"
+	}
+	if !slices.Contains(diffFormats, format) {
+		return inv.usageError("unknown format %s; use %s", format, strings.Join(diffFormats, ", "))
+	}
+	fromRef, toRef := "", inv.value("to")
+	switch {
+	case sub == "update" && len(rest) > 0:
+		return inv.usageError("extends update takes no arguments; name the target with --to")
+	case len(rest) > 2:
+		return inv.usageError("extends diff takes at most two refs, <from> and <to>")
+	case len(rest) > 0 && toRef != "":
+		return inv.usageError("give <to> as an argument or as --to, not both")
+	case len(rest) == 1:
+		toRef = rest[0]
+	case len(rest) == 2:
+		fromRef, toRef = rest[0], rest[1]
+	}
+	if toRef == "" {
+		toRef = "HEAD"
+	}
+	if local := os.Getenv("AIRFRAME_EXTENDS_DIR"); local != "" {
+		return inv.fail(fmt.Errorf("AIRFRAME_EXTENDS_DIR=%s reads the base from a working tree, so the pin is not in use; unset it to %s the pin", local, sub))
+	}
+	e, code := inv.extendsBlock()
+	if e == nil {
+		return code
+	}
+	to, err := extends.Resolve(e.Repo, toRef)
+	if err != nil {
+		return inv.fail(err)
+	}
+	from := e.Commit
+	if fromRef != "" {
+		if from, err = extends.Resolve(e.Repo, fromRef); err != nil {
+			return inv.fail(err)
+		}
+	} else {
+		fromRef = "pin"
+	}
+	if sub == "update" && to == e.Commit {
+		_, _ = fmt.Fprintf(inv.stdout, "%s is already at %s (%s); nothing to update\n", e.Name, to, toRef)
+		return ExitOK
+	}
+
+	dir, err := inv.rootDir()
+	if err != nil {
+		return inv.fail(err)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return inv.fail(err)
+	}
+	p, ds, err := project.LoadWith(os.DirFS(dir), extends.AtCommit(project.DefaultBase, from), abs)
+	if err != nil {
+		return inv.fail(err)
+	}
+	if p == nil {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe %s: the project does not load with the base at %s:\n", inv.cmd.Name, from)
+		diag.WriteText(inv.stderr, ds, nil)
+		return ExitFindings
+	}
+	imp, err := extends.Compare(p, to, project.DefaultBase, abs)
+	var notLoaded *extends.NotLoadedError
+	if errors.As(err, &notLoaded) {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe %s: the project does not load with the base at %s (%s); the pin is unchanged:\n", inv.cmd.Name, to, toRef)
+		diag.WriteText(inv.stderr, notLoaded.Diagnostics, nil)
+		return ExitFindings
+	}
+	if err != nil {
+		return inv.fail(err)
+	}
+
+	side := func(ref, commit string) tokendiff.Side {
+		label := e.Name + "@" + commit[:min(12, len(commit))]
+		if ref != commit {
+			label += " (" + ref + ")"
+		}
+		return tokendiff.Side{Ref: label, Commit: commit}
+	}
+	switch format {
+	case "md":
+		_ = tokendiff.WriteMarkdown(inv.stdout, imp.Diff, side(fromRef, from), side(toRef, to))
+		_ = tokendiff.WriteImpactMarkdown(inv.stdout, imp.Diff, imp.App())
+	case "json":
+		_ = tokendiff.WriteImpactJSON(inv.stdout, e.Name, e.Repo,
+			tokendiff.Pin{Ref: fromRef, Commit: from}, tokendiff.Pin{Ref: toRef, Commit: to}, imp.Diff, imp.App())
+	default:
+		_ = tokendiff.WriteText(inv.stdout, imp.Diff, side(fromRef, from), side(toRef, to))
+		_ = tokendiff.WriteImpactText(inv.stdout, imp.Diff, imp.App())
+	} // a write error is Main's to report
+
+	if sub == "update" {
+		// After a JSON report, the rest goes to stderr so stdout stays
+		// one document.
+		w := inv.stdout
+		if format == "json" {
+			w = inv.stderr
+		}
+		if code := inv.repin(w, dir, e.Commit, to); code != ExitOK {
+			return code
+		}
+		writeRenameSuggestions(w, imp.Diff.Renamed)
+	}
+	if *inv.bools["exit-code"] && !imp.Empty() {
+		return ExitFindings
+	}
+	return ExitOK
+}
+
+// repin rewrites extends.commit in dir's airframe.yaml from old to new,
+// every other byte as it was, through the project's root, or with
+// --dry-run says what it would write.
+func (inv *invocation) repin(w io.Writer, dir, old, new string) int {
+	if *inv.bools["dry-run"] {
+		_, _ = fmt.Fprintf(w, "\nwould set extends.commit %s → %s in %s (dry run: nothing written)\n", old, new, config.File)
+		return ExitOK
+	}
+	if code := inv.refuseLinks(dir, map[string][]byte{config.File: nil}); code != ExitOK {
+		return code
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return inv.fail(err)
+	}
+	defer func() { _ = root.Close() }()
+	src, err := root.ReadFile(config.File)
+	if err != nil {
+		return inv.fail(err)
+	}
+	out, err := extends.Repin(src, old, new)
+	if err != nil {
+		return inv.fail(err)
+	}
+	if err := writeFile(root, config.File, out); err != nil {
+		return inv.fail(err)
+	}
+	_, _ = fmt.Fprintf(w, "\n%s: extends.commit %s → %s\nrun airframe build and airframe lint next.\n", config.File, old, new)
+	return ExitOK
+}
+
+// writeRenameSuggestions prints one airframe rename --base line per
+// possible rename, for the user to review and run.
+func writeRenameSuggestions(w io.Writer, renames []tokendiff.Rename) {
+	if len(renames) == 0 {
+		return
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "\nthe base possibly renamed %d token(s); to follow, review and run:\n", len(renames))
+	for _, r := range renames {
+		fmt.Fprintf(&b, "airframe rename --base %s %s\n", r.From, r.To)
+	}
+	_, _ = io.WriteString(w, b.String())
+}

@@ -1,0 +1,23 @@
+reef-ui@<a> (pin) → reef-ui@<b> (HEAD): 2 added, 2 removed, 1 possibly renamed, 0 changed
+
+added (2):
+  chart-1        color  semantic  #ed7665 oklch(70% 0.15 30)
+  ink-nav-muted  color  semantic  #5b646f oklch(50% 0.02 250)
+
+removed (2):
+  ink-navigation-muted  color  semantic  #5b646f oklch(50% 0.02 250)
+  status-waiting-ink    color  semantic  #9f7932 oklch(60% 0.1 80)
+
+possibly renamed (1):
+  ink-navigation-muted → ink-nav-muted
+
+app impact:
+  removed tokens the app reads (2):
+    ink-navigation-muted  (renamed? → ink-nav-muted)
+      web/src/Nav.tsx:2
+    status-waiting-ink
+      web/src/Badge.tsx:14
+  overrides that break (1):
+    page-inset: override no longer allowed; the base no longer marks it overridable
+  app tokens that would newly collide with the base (1):
+    chart-1

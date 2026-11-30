@@ -143,12 +143,13 @@ type Plan struct {
 }
 
 // plan runs the pipeline for the formatted sources an edit changed, over
-// the project p loaded from fsys. check, when not nil, may refuse the
+// the project p loaded from fsys, whose absolute directory is dir ("" when
+// unknown). check, when not nil, may refuse the
 // edited project with a message (a mode value that would not load where
 // it was put); versionOf is the edited record's version in it. A refused
 // edit is linted only when lintRefused is set: a write that is refused
 // reports the refusal alone.
-func plan(fsys fs.FS, p *project.Project, changed map[string][]byte,
+func plan(fsys fs.FS, dir string, p *project.Project, changed map[string][]byte,
 	check func(*project.Project) string, versionOf func(*project.Project) string, lintRefused bool,
 ) (*Plan, error) {
 	sources := map[string][]byte{}
@@ -162,7 +163,7 @@ func plan(fsys fs.FS, p *project.Project, changed map[string][]byte,
 	for name, data := range sources {
 		over[name] = string(data)
 	}
-	np, ds, err := project.Load(overlay{base: fsys, files: over})
+	np, ds, err := project.LoadWith(overlay{base: fsys, files: over}, project.DefaultBase, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +199,7 @@ func plan(fsys fs.FS, p *project.Project, changed map[string][]byte,
 	// Lint the project as the write leaves it: sources and outputs.
 	lp, lds := np, ds
 	if len(outputs) > 0 {
-		if lp, lds, err = project.Load(overlay{base: fsys, files: over}); err != nil {
+		if lp, lds, err = project.LoadWith(overlay{base: fsys, files: over}, project.DefaultBase, dir); err != nil {
 			return nil, err
 		}
 	}
@@ -221,7 +222,11 @@ func plan(fsys fs.FS, p *project.Project, changed map[string][]byte,
 func (s *server) commit(p *project.Project, changed map[string][]byte, preview bool, form string,
 	check func(*project.Project) string, versionOf func(*project.Project) string,
 ) (toolResult, error) {
-	pl, err := plan(s.fsys, p, changed, check, versionOf, preview)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{audit: audit{preview: preview}}, err
+	}
+	pl, err := plan(s.fsys, dir, p, changed, check, versionOf, preview)
 	if err != nil {
 		return toolResult{audit: audit{preview: preview}}, err
 	}

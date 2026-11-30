@@ -45,7 +45,7 @@ var retireCommand = Command{
 
 // reloadWith loads the project as it would be with files replaced.
 func reloadWith(p *project.Project, files map[string][]byte) (*project.Project, []diag.Diagnostic, error) {
-	return project.Load(rename.Overlay(p.FS, files))
+	return p.Reload(rename.Overlay(p.FS, files))
 }
 
 func runRetire(inv *invocation) int {
@@ -129,6 +129,10 @@ func retireToken(inv *invocation, name string) int {
 			msg += "; did you mean " + suggestion + "?"
 		}
 		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s\n", msg)
+		return ExitFindings
+	}
+	if t.Layer == tokens.LayerBase {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s belongs to %s; retire it there\n", t.Name, p.Base.Name)
 		return ExitFindings
 	}
 	if t.Retired {

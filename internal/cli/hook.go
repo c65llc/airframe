@@ -20,6 +20,7 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/invariants"
@@ -93,9 +94,17 @@ func runHookClaudeCode(inv *invocation) int {
 	if !ok {
 		return ExitOK
 	}
-	p, _, _ := project.Load(os.DirFS(root))
-	if !isProjectFile(rel, p) {
+	// The hook runs on every edit: it never fetches a base, which could
+	// wait on the network or a prompt (see then).
+	p, ds, _ := loadDir(root, true)
+	cfg := hookConfig(root, p)
+	if !isProjectFile(rel, cfg, p) {
 		return ExitOK
+	}
+	if p == nil && slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Rule == "extends-unavailable" }) {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe could not check this edit: the project's base is not in the cache, and the hook never fetches. Run `airframe extends fetch` in %s, then check again:\n", root)
+		diag.WriteText(inv.stderr, ds, nil)
+		return ExitUsage
 	}
 	var out, errOut bytes.Buffer
 	if inv.then("fmt", root, &out, &errOut) != ExitOK {
@@ -113,11 +122,12 @@ func runHookClaudeCode(inv *invocation) int {
 
 // then runs the command name's handler in the project root, writing to
 // stdout and stderr, with each boolean flag in set on and every other flag
-// at its default. (Calling dispatch here would make handlers refer to
+// at its default. Its loads never fetch a base: one the cache lacks is
+// extends-unavailable. (Calling dispatch here would make handlers refer to
 // itself.)
 func (inv *invocation) then(name, root string, stdout, stderr io.Writer, set ...string) int {
 	i := slices.IndexFunc(Commands, func(c Command) bool { return c.Name == name })
-	next := &invocation{cmd: Commands[i], root: root, stdout: stdout, stderr: stderr, bools: map[string]*bool{}, lists: map[string]*[]string{}}
+	next := &invocation{cmd: Commands[i], root: root, stdout: stdout, stderr: stderr, bools: map[string]*bool{}, lists: map[string]*[]string{}, offline: true}
 	for _, f := range next.cmd.Flags {
 		if f.Arg == "" {
 			next.bools[f.Name] = new(bool)
@@ -131,32 +141,64 @@ func (inv *invocation) then(name, root string, stdout, stderr io.Writer, set ...
 	return handlers[name](next)
 }
 
+// hookConfig is the project's config: the loaded project's, else
+// airframe.yaml read on its own when it is valid (a project whose base is
+// unavailable does not load, though its config does), else nil.
+func hookConfig(root string, p *project.Project) *config.Config {
+	if p != nil {
+		return p.Config
+	}
+	b, err := os.ReadFile(filepath.Join(root, config.File))
+	if err != nil {
+		return nil
+	}
+	cfg, ds := config.Load(b)
+	if len(ds) > 0 {
+		return nil
+	}
+	return cfg
+}
+
 // isProjectFile reports whether the project-relative path rel is a file
-// lint checks: airframe.yaml always, and, when the project loaded, a
-// source it formats (or one by its name that did not load), a consumer
-// file of some platform, or an output build writes.
-func isProjectFile(rel string, p *project.Project) bool {
+// lint checks: airframe.yaml always; with a valid config (cfg), a token,
+// component, invariants or retired file under its content directory, a
+// consumer file of some platform, or a configured output; and, when the
+// project loaded (p), a source it formats or any output build writes.
+func isProjectFile(rel string, cfg *config.Config, p *project.Project) bool {
 	if rel == config.File {
 		return true
 	}
-	if p == nil {
+	if cfg == nil {
 		return false
 	}
-	if _, ok := p.Sources[rel]; ok || slices.Contains(format.Paths(p), rel) {
-		return true
+	if p != nil {
+		if p.IsBase(rel) {
+			return false // the base's virtual paths are not in the app's tree
+		}
+		if _, ok := p.Sources[rel]; ok || slices.Contains(format.Paths(p), rel) {
+			return true
+		}
 	}
-	content := path.Clean(p.Config.Content)
+	content := path.Clean(cfg.Content)
 	if strings.HasPrefix(rel, content+"/") && strings.HasSuffix(rel, ".tokens.json") ||
 		path.Dir(rel) == path.Join(content, "components") && strings.HasSuffix(rel, ".yaml") ||
 		rel == path.Join(content, invariants.File) || rel == path.Join(content, retired.File) {
 		return true
 	}
-	for _, pl := range p.Config.Platforms {
+	for _, pl := range cfg.Platforms {
 		for _, g := range pl.Consumers {
 			if ok, _ := doublestar.Match(g, rel); ok {
 				return true
 			}
 		}
+		for _, o := range pl.Out {
+			if path.Clean(o) == rel {
+				return true
+			}
+		}
+	}
+	if p == nil {
+		return false
 	}
 	outs, _ := emit.Build(p, nil)
 	_, ok := outs[rel]

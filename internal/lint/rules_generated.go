@@ -18,21 +18,45 @@ import (
 // a missing file or different bytes is stale. It uses the outputs the
 // caller generated (Options.Generated) so lint and build cannot disagree,
 // and builds them itself only when none were given. CRLF line endings on
-// disk do not count as a difference. A colorset left in an airframe
+// disk do not count as a difference. The outputs include
+// airframe.lock.json in a project that extends a base, so a pin moved
+// without a rebuild is stale, and a lock left behind once extends is
+// dropped is stale too (emit.StaleLock). A colorset left in an airframe
 // catalog folder that no token makes any more is stale as well
 // (emit.StaleColorsets). A build failure is reported, never
 // read as clean.
 func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "emitted-stale"
 	tally := diag.Tally{Noun: "files"}
-	if len(p.Config.Platforms) == 0 {
+	// A lock left behind once extends is dropped is stale, platforms or
+	// not; build removes it.
+	var out []diag.Diagnostic
+	staleLock, ours, err := emit.StaleLock(p)
+	switch {
+	case err != nil:
+		out = append(out, diag.Diagnostic{
+			Rule: id, Severity: diag.Error, File: emit.LockFile, Message: "cannot read " + emit.LockFile + ": " + err.Error(), Docs: diag.DocsURL(id),
+		})
+	case staleLock:
+		tally.Files++
+		tally.Items++
+		out = append(out, diag.Diagnostic{
+			Rule: id, Severity: diag.Error, File: emit.LockFile, Message: StaleLockMessage(ours), Docs: diag.DocsURL(id),
+		})
+	}
+	// A project that extends a base has its lock to check, platforms or not.
+	if len(p.Config.Platforms) == 0 && p.Base == nil {
+		if len(out) > 0 {
+			return out, tally
+		}
 		tally.NotApplicable = "no platforms configured"
 		return nil, tally
 	}
 	gen := c.Generated
-	var out []diag.Diagnostic
 	if gen == nil {
-		gen, out = emit.Build(p, nil)
+		var bds []diag.Diagnostic
+		gen, bds = emit.Build(p, nil)
+		out = append(out, bds...)
 	}
 	if len(gen) == 0 && len(out) == 0 {
 		tally.NotApplicable = "no configured platform emits a format airframe builds"
@@ -64,6 +88,16 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 		})
 	}
 	return out, tally
+}
+
+// StaleLockMessage says what to do about an airframe.lock.json left at the
+// root of a project that no longer extends a base: build removes it when
+// it is airframe's own (ours), and keeps any other file there.
+func StaleLockMessage(ours bool) string {
+	if ours {
+		return emit.LockFile + " is stale: the project no longer extends a base — run `airframe build`, which removes it"
+	}
+	return emit.LockFile + " is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand"
 }
 
 // StaleColorsetMessage says what to do about a colorset no token makes.

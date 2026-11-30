@@ -44,13 +44,14 @@ type Usages struct {
 	Component  string       `json:"component"`
 	References []UsageRef   `json:"references"`
 	AliasedBy  []UsageAlias `json:"aliasedBy"`
+	Layer      string       `json:"layer,omitempty"`
 }
 
 // DescribeUsages gathers the reads and direct aliases of t. platform, when
 // not empty, keeps only that platform's consumer reads. The error is the
 // consumer scan's I/O failure.
 func DescribeUsages(p *project.Project, t *tokens.Token, platform string) (Usages, error) {
-	u := Usages{Name: t.Name, Tier: t.Tier, Component: t.Component, References: []UsageRef{}, AliasedBy: []UsageAlias{}}
+	u := Usages{Name: t.Name, Tier: t.Tier, Component: t.Component, Layer: p.LayerName(t), References: []UsageRef{}, AliasedBy: []UsageAlias{}}
 	res, err := consumer.Scan(p)
 	if err != nil {
 		return u, err

@@ -41,6 +41,11 @@ var laterRules = map[string]string{
 	"token-owner-violation": "v0.6.0", "wrapper-unmapped": "v0.6.0",
 	// The component and retired-treatment rules.
 	"component-incomplete": "v0.7.0", "component-unruled": "v0.7.0", "retired-used": "v0.7.0",
+	// The extends rules.
+	"extends-invalid": "v0.16.0", "extends-local": "v0.16.0", "extends-mode-mismatch": "v0.16.0",
+	"extends-tier-mismatch": "v0.16.0", "extends-unavailable": "v0.16.0", "extends-unsupported": "v0.16.0",
+	"override-not-allowed": "v0.16.0", "override-undeclared": "v0.16.0", "override-unknown": "v0.16.0",
+	"override-unused": "v0.16.0", "override-without-reason": "v0.16.0", "token-base-collision": "v0.16.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

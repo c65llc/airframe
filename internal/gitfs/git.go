@@ -36,6 +36,10 @@ var ErrNoGit = errors.New("git is not installed (no git on PATH)")
 // git work tree.
 var ErrNotWorkTree = errors.New("not inside a git work tree")
 
+// ErrNotBare is returned by OpenBare when the directory is not a bare
+// repository.
+var ErrNotBare = errors.New("not a bare git repository")
+
 // RefError is a ref that was refused or that names no commit.
 type RefError struct {
 	Ref    string
@@ -52,7 +56,17 @@ type Repo struct {
 
 	dir          string // the directory Open was given; git runs there
 	bin          string // the git binary
+	bare         bool   // dir is a bare repository, named with --git-dir
 	endOfOptions bool   // whether rev-parse understands --end-of-options
+}
+
+// gitArgs is args after the option naming a bare repository explicitly,
+// so a user's safe.bareRepository=explicit does not refuse it.
+func gitArgs(bare bool, args ...string) []string {
+	if !bare {
+		return args
+	}
+	return append([]string{"--git-dir=."}, args...)
 }
 
 // scrubbed are the variables that would make git use a repository other
@@ -153,6 +167,25 @@ func Open(dir string) (*Repo, error) {
 	return r, nil
 }
 
+// OpenBare opens the bare repository at dir, whose Prefix is "": FS
+// serves a commit's whole tree. It fails with ErrNoGit when git is not
+// installed and with ErrNotBare when dir is not a bare repository.
+func OpenBare(dir string) (*Repo, error) {
+	bin, err := exec.LookPath("git")
+	if err != nil {
+		return nil, ErrNoGit
+	}
+	r := &Repo{dir: dir, bin: bin, bare: true}
+	out, err := run(bin, dir, gitArgs(true, "rev-parse", "--is-bare-repository")...)
+	if err != nil || strings.TrimSpace(string(out)) != "true" {
+		return nil, fmt.Errorf("%s: %w", dir, ErrNotBare)
+	}
+	if v, err := run(bin, dir, "version"); err == nil {
+		r.endOfOptions = atLeast(string(v), 2, 30)
+	}
+	return r, nil
+}
+
 var versionRE = regexp.MustCompile(`git version (\d+)\.(\d+)`)
 
 // atLeast reports whether git version output names major.minor or later.
@@ -186,7 +219,7 @@ func (r *Repo) Resolve(ref string) (string, error) {
 	if r.endOfOptions {
 		args = append(args, "--end-of-options")
 	}
-	out, err := run(r.bin, r.dir, append(args, ref+"^{commit}")...)
+	out, err := run(r.bin, r.dir, gitArgs(r.bare, append(args, ref+"^{commit}")...)...)
 	sha := strings.TrimSpace(string(out))
 	if err != nil || !shaRE.MatchString(sha) {
 		return "", &RefError{Ref: ref, Reason: "names no commit in this repository"}

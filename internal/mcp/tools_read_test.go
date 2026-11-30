@@ -298,3 +298,33 @@ func TestToolPaths(t *testing.T) {
 		assert.True(t, got.Allowed, file)
 	}
 }
+
+func TestToolsMarkBaseLayer(t *testing.T) {
+	old := project.DefaultBase
+	project.DefaultBase = memBase{project.MemFS{
+		"airframe.yaml": "version: 1\n",
+		"design-system/tokens/semantic.tokens.json": `{"ink":{"$type":"color","$value":{"colorSpace":"oklch","components":[0.2,0,0]},"$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`,
+	}}
+	t.Cleanup(func() { project.DefaultBase = old })
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "design-system/tokens"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "airframe.yaml"), []byte("version: 1\nextends:\n  name: reef-ui\n  repo: https://github.com/dalbrecht/reef-ui.git\n  commit: 254d15f0123456789abcdef0123456789abcdef0\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "design-system/tokens/app.tokens.json"), []byte(`{"brand":{"$type":"color","$value":"{ink}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`), 0o600))
+	root := openRoot(t, dir)
+
+	var shown map[string]any
+	ok(t, root, "airframe_show", map[string]any{"name": "ink"}, &shown)
+	assert.Equal(t, "reef-ui", shown["layer"])
+	var own map[string]any
+	ok(t, root, "airframe_show", map[string]any{"name": "brand"}, &own)
+	assert.NotContains(t, own, "layer")
+
+	var hits []map[string]any
+	ok(t, root, "airframe_find", map[string]any{"query": "ink"}, &hits)
+	require.Len(t, hits, 1)
+	assert.Equal(t, "reef-ui", hits[0]["layer"])
+
+	var u map[string]any
+	ok(t, root, "airframe_usages", map[string]any{"token": "ink"}, &u)
+	assert.Equal(t, "reef-ui", u["layer"])
+}

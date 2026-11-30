@@ -141,14 +141,30 @@ var allRules = []Rule{
 		Summary: "Consumer code reads a retired token or spells a retired treatment, or a token aliases a retired token."},
 }
 
+// invariantRule holds the rules that check invariants.yaml. A base
+// invariant's findings are always errors: lint.rules cannot lower or turn
+// them off, since the base set them for every app that extends it.
+var invariantRule = map[string]bool{
+	"contrast-below": true, "hue-reserved": true, "accent-flip": true, "dimension-below": true,
+}
+
 // loadIDs are the rule IDs reported while loading, parsing, resolving or
 // building a project rather than by a registered rule. Config cannot change
 // their severity; they are always errors.
 var loadIDs = []string{
 	"alias-cycle", "alias-type-mismatch", "alias-unresolved", "config-missing", "emit-failed",
+	"extends-invalid", "extends-mode-mismatch", "extends-tier-mismatch", "extends-unavailable", "extends-unsupported",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
-	"no-tokens", "schema-invalid", "token-name-invalid", "type-unsupported", "yaml-syntax",
+	"no-tokens", "override-not-allowed", "override-undeclared", "override-unknown", "override-without-reason",
+	"schema-invalid", "token-base-collision", "token-name-invalid",
+	"type-unsupported", "yaml-syntax",
 }
+
+// loadWarnIDs are reported while loading rather than by a registered rule,
+// as warnings: extends-local names a base read from a working tree instead
+// of its pin, and override-unused a declared override of a base token that
+// no app file restates.
+var loadWarnIDs = []string{"extends-local", "override-unused"}
 
 // warnIDs are reported while building rather than by a registered rule,
 // always as warnings: emit-axis-fixed names a build-bound axis a native
@@ -158,10 +174,10 @@ var loadIDs = []string{
 var warnIDs = []string{"emit-axis-fixed"}
 
 // AllIDs returns every rule ID Airframe can report, sorted: each registered
-// rule's, each load-time ID and each build-time warning ID. It is the one list the self-test and the
+// rule's, each load-time ID (error or warning) and each build-time warning ID. It is the one list the self-test and the
 // rule docs are checked against.
 func AllIDs() []string {
-	out := slices.Concat(loadIDs, warnIDs)
+	out := slices.Concat(loadIDs, loadWarnIDs, warnIDs)
 	for _, r := range allRules {
 		out = append(out, r.ID)
 	}
@@ -174,14 +190,14 @@ func AllIDs() []string {
 func BuildWarningIDs() []string { return slices.Clone(warnIDs) }
 
 // DefaultSeverity is id's severity when the config says nothing: a
-// registered rule's Default, warn for a build warning, else error.
+// registered rule's Default, warn for a load or build warning, else error.
 func DefaultSeverity(id string) diag.Severity {
 	for _, r := range allRules {
 		if r.ID == id {
 			return r.Default
 		}
 	}
-	if slices.Contains(warnIDs, id) {
+	if slices.Contains(warnIDs, id) || slices.Contains(loadWarnIDs, id) {
 		return diag.Warn
 	}
 	return diag.Error
@@ -201,7 +217,14 @@ func Rules() []Rule {
 // findings under the rule's own ID; an off rule's own findings are dropped,
 // and so are the exemptions it recorded, since they suppressed nothing; it
 // is still tallied. Findings a rule reports under another ID (such as
-// schema-invalid) keep their severity whatever the rule's setting. A rule that scanned nothing and
+// schema-invalid) keep their severity whatever the rule's setting. Over an
+// extended base, a rule's findings in base files are dropped, and so are
+// the exemptions base tokens recorded: the app cannot fix the base. A base
+// invariant's findings are the exception: they are filed at the base's
+// invariants.yaml and stay errors whatever lint.rules says. The load
+// diagnostics and Check's findings are never dropped, even in a base file:
+// an alias cycle the app closes through a base token is filed at the base
+// token where the cycle starts. A rule that scanned nothing and
 // gave no reason is marked not applicable ("no <noun> in scope"), so an
 // empty scan never reads as a clean check. Strict then turns warnings
 // into errors. Every diagnostic is linked to its rule's page and sorted.
@@ -238,8 +261,19 @@ func Run(p *project.Project, loadDiags []diag.Diagnostic, opts Options) Result {
 		// The configured severity is the rule's own: a finding it passes
 		// along under another ID (schema-invalid for an invariant it
 		// cannot compute, emit-failed for a build that broke) keeps its
-		// severity and is never dropped by turning the rule off.
+		// severity and is never dropped by turning the rule off. A rule's
+		// finding in a base file is the base's to fix, not the app's, so
+		// it is dropped, unless the rule checks invariants: an invariant
+		// rule's finding there is a base invariant's (see finding), which
+		// the app may not loosen, so it stays as reported.
 		for _, d := range ds {
+			if p.IsBase(d.File) {
+				if !invariantRule[r.ID] {
+					continue
+				}
+				all = append(all, d)
+				continue
+			}
 			if d.Rule == r.ID {
 				if sev == diag.Off {
 					continue
@@ -273,7 +307,7 @@ func Run(p *project.Project, loadDiags []diag.Diagnostic, opts Options) Result {
 		slices.Sort(res.ConsumerFiles)
 		res.ConsumerFiles = slices.Compact(res.ConsumerFiles)
 	}
-	res.Exemptions = sortedExemptions(slices.DeleteFunc(ctx.exemptions, func(e Exemption) bool { return off[e.Rule] }))
+	res.Exemptions = sortedExemptions(slices.DeleteFunc(ctx.exemptions, func(e Exemption) bool { return off[e.Rule] || p.IsBase(e.File) }))
 	return res
 }
 

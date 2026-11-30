@@ -21,7 +21,9 @@ const File = "invariants.yaml"
 // Invariant is one entry of invariants.yaml. Fields a kind does not use are
 // left at their zero value. Line is the line of the entry's list item. Has
 // records which keys the entry sets, so a key whose value may legitimately
-// be zero (hue: 0) can be told from an absent one.
+// be zero (hue: 0) can be told from an absent one. File is the
+// repo-relative path of the invariants.yaml that declared it, set by the
+// project loader (a base's is under its virtual path); Parse leaves it "".
 type Invariant struct {
 	ID, Kind            string
 	Tokens              []string
@@ -31,6 +33,7 @@ type Invariant struct {
 	FG, BG, Match       string
 	Line                int
 	Has                 map[string]bool
+	File                string
 }
 
 func diagnostic(rule, msg string, line int) diag.Diagnostic {

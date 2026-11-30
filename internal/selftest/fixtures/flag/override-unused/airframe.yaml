@@ -1,0 +1,8 @@
+version: 1
+extends:
+  name: reef-ui
+  repo: https://github.com/dalbrecht/reef-ui.git
+  commit: 254d15f0123456789abcdef0123456789abcdef0
+  overrides:
+    - token: surface
+      reason: warmer page

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -332,4 +333,166 @@ func orEmpty[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// Impact is what moving an extended base's pin does to the app: Readers
+// maps each removed (or possibly renamed) base token the app reads to
+// where, as "file:line"; Overrides are the app's declared overrides that
+// break, each "token: why"; Collisions are the app's own tokens whose
+// names the base now declares without letting the app override them.
+type Impact struct {
+	Readers    map[string][]string
+	Overrides  []string
+	Collisions []string
+}
+
+// Empty reports whether the move breaks nothing in the app.
+func (i Impact) Empty() bool {
+	return len(i.Readers) == 0 && len(i.Overrides) == 0 && len(i.Collisions) == 0
+}
+
+// renamedTo maps each possibly renamed token of d to its new name.
+func (d Diff) renamedTo() map[string]string {
+	out := map[string]string{}
+	for _, r := range d.Renamed {
+		out[r.From] = r.To
+	}
+	return out
+}
+
+// WriteImpactText writes i as the app-impact section text prints after
+// the token changes: the readers of each removed token (with its likely
+// new name), the overrides that break and the new collisions.
+func WriteImpactText(w io.Writer, d Diff, i Impact) error {
+	var b strings.Builder
+	if i.Empty() {
+		b.WriteString("\napp impact: none\n")
+		_, err := io.WriteString(w, b.String())
+		return err
+	}
+	b.WriteString("\napp impact:\n")
+	to := d.renamedTo()
+	if len(i.Readers) > 0 {
+		fmt.Fprintf(&b, "  removed tokens the app reads (%d):\n", len(i.Readers))
+		for _, name := range sortedKeys(i.Readers) {
+			b.WriteString("    " + name)
+			if n, ok := to[name]; ok {
+				b.WriteString("  (renamed? → " + n + ")")
+			}
+			b.WriteString("\n")
+			for _, at := range i.Readers[name] {
+				b.WriteString("      " + at + "\n")
+			}
+		}
+	}
+	if len(i.Overrides) > 0 {
+		fmt.Fprintf(&b, "  overrides that break (%d):\n", len(i.Overrides))
+		for _, o := range i.Overrides {
+			b.WriteString("    " + o + "\n")
+		}
+	}
+	if len(i.Collisions) > 0 {
+		fmt.Fprintf(&b, "  app tokens that would newly collide with the base (%d):\n", len(i.Collisions))
+		for _, c := range i.Collisions {
+			b.WriteString("    " + c + "\n")
+		}
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
+}
+
+// WriteImpactMarkdown writes i as Markdown's "App impact" section, after
+// WriteMarkdown's token changes.
+func WriteImpactMarkdown(w io.Writer, d Diff, i Impact) error {
+	var b strings.Builder
+	b.WriteString("\n### App impact\n\n")
+	if i.Empty() {
+		b.WriteString("None.\n")
+		_, err := io.WriteString(w, b.String())
+		return err
+	}
+	to := d.renamedTo()
+	if len(i.Readers) > 0 {
+		fmt.Fprintf(&b, "Removed tokens the app reads (%d):\n\n", len(i.Readers))
+		for _, name := range sortedKeys(i.Readers) {
+			b.WriteString("- " + code(name))
+			if n, ok := to[name]; ok {
+				b.WriteString(" (renamed? → " + code(n) + ")")
+			}
+			ats := make([]string, len(i.Readers[name]))
+			for k, at := range i.Readers[name] {
+				ats[k] = code(at)
+			}
+			b.WriteString(": " + strings.Join(ats, ", ") + "\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(i.Overrides) > 0 {
+		fmt.Fprintf(&b, "Overrides that break (%d):\n\n", len(i.Overrides))
+		for _, o := range i.Overrides {
+			b.WriteString("- " + mdText(o) + "\n")
+		}
+		b.WriteString("\n")
+	}
+	if len(i.Collisions) > 0 {
+		fmt.Fprintf(&b, "App tokens that would newly collide with the base (%d):\n\n", len(i.Collisions))
+		for _, c := range i.Collisions {
+			b.WriteString("- " + code(c) + "\n")
+		}
+	}
+	_, err := io.WriteString(w, strings.TrimSuffix(b.String(), "\n")+"\n")
+	return err
+}
+
+// Pin is one side of an extends diff in JSON: the ref as given ("pin"
+// for the app's pinned commit) and the commit it names.
+type Pin struct {
+	Ref    string `json:"ref"`
+	Commit string `json:"commit"`
+}
+
+// ImpactReport is the JSON document extends diff --format json writes:
+// the base's token changes between two commits and their app impact.
+type ImpactReport struct {
+	Version    int                 `json:"version"`
+	Base       string              `json:"base"`
+	Repo       string              `json:"repo"`
+	From       Pin                 `json:"from"`
+	To         Pin                 `json:"to"`
+	Added      []Token             `json:"added"`
+	Removed    []Token             `json:"removed"`
+	Renamed    []Rename            `json:"renamed"`
+	Changed    []Changed           `json:"changed"`
+	Readers    map[string][]string `json:"readers"`
+	Overrides  []string            `json:"overrides"`
+	Collisions []string            `json:"collisions"`
+}
+
+// WriteImpactJSON writes the move of base (at repo) from one pin to
+// another as an indented ImpactReport; every list and the readers map are
+// present, empty when there is nothing in them.
+func WriteImpactJSON(w io.Writer, base, repo string, from, to Pin, d Diff, i Impact) error {
+	readers := i.Readers
+	if readers == nil {
+		readers = map[string][]string{}
+	}
+	r := ImpactReport{
+		Version: 1, Base: base, Repo: repo, From: from, To: to,
+		Added: orEmpty(d.Added), Removed: orEmpty(d.Removed),
+		Renamed: orEmpty(d.Renamed), Changed: orEmpty(d.Changed),
+		Readers: readers, Overrides: orEmpty(i.Overrides), Collisions: orEmpty(i.Collisions),
+	}
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(r)
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/emit"
+	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/gate"
 	"github.com/c65llc/airframe/internal/lint"
@@ -185,6 +186,7 @@ var Commands = []Command{
 	diffCommand,
 	renameCommand,
 	retireCommand,
+	extendsCommand,
 	specimenCommand,
 	{
 		Name:    "explain",
@@ -198,8 +200,8 @@ var Commands = []Command{
 	},
 	{
 		Name:    "schema",
-		Args:    "<config|tokens|invariants|component|retired|find|usages|diff>",
-		Summary: "Print the JSON Schema of airframe.yaml, token files, invariants.yaml, component files, retired.yaml, or the output of find --json, usages --json or diff --format json.",
+		Args:    "<kind>",
+		Summary: "Print a JSON Schema: config (airframe.yaml), tokens, invariants, component, retired, lock (airframe.lock.json), or the output of find --json, usages --json, diff --format json (diff) or extends diff --format json (extends-diff).",
 	},
 	mcpCommand,
 	skillsCommand,
@@ -240,6 +242,12 @@ type invocation struct {
 	lists          map[string]*[]string
 	stdin          io.Reader // read only by mcp and hook
 	stdout, stderr io.Writer
+	// offline loads the base from the cache only, never fetching it: the
+	// editor hook's loads.
+	offline bool
+	// warned is set once load has printed the load warnings, so a command
+	// that loads twice prints them once.
+	warned bool
 }
 
 // listValue is a flag that collects every value it is given.
@@ -523,17 +531,58 @@ func (inv *invocation) rootDir() (string, error) {
 	}
 }
 
-// load finds the project root and loads the project there.
+// load finds the project root and loads the project there. For every
+// command but lint, which reports them in its output, the load warnings
+// (loadWarnings) are written to stderr, once per run, and left out of
+// the diagnostics returned, so a command that prints those on failure
+// does not print them twice.
 func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, error) {
 	dir, err := inv.rootDir()
 	if err != nil {
 		return "", nil, nil, err
 	}
-	p, ds, err := project.Load(os.DirFS(dir))
+	p, ds, err := loadDir(dir, inv.offline)
 	if err != nil {
 		return "", nil, nil, err
 	}
+	if inv.cmd.Name != "lint" {
+		var warns []diag.Diagnostic
+		ds = slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
+			if slices.Contains(loadWarnings, d.Rule) && d.Severity == diag.Warn {
+				warns = append(warns, d)
+				return true
+			}
+			return false
+		})
+		if len(warns) > 0 && !inv.warned {
+			inv.warned = true
+			diag.WriteText(inv.stderr, warns, nil)
+		}
+	}
 	return dir, p, ds, nil
+}
+
+// loadWarnings are the warnings loading reports that hold for every
+// command, not only lint: a base read from AIRFRAME_EXTENDS_DIR in place
+// of its pin, and a declared override the app never uses.
+var loadWarnings = []string{"extends-local", "override-unused"}
+
+// loadDir loads the project rooted at dir through project.DefaultBase,
+// telling the base source dir's absolute path, so a base that is the
+// project itself is refused and a repo given as a relative path is
+// found. offline, when DefaultBase is the git-backed extends.Source,
+// serves the base from the cache only.
+func loadDir(dir string, offline bool) (*project.Project, []diag.Diagnostic, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	src := project.DefaultBase
+	if s, ok := src.(extends.Source); ok && offline {
+		s.Offline = true
+		src = s
+	}
+	return project.LoadWith(os.DirFS(dir), src, abs)
 }
 
 // writeFile is project.WriteFile: an atomic write through root.
@@ -621,7 +670,7 @@ func runInit(inv *invocation) int {
 		_, _ = fmt.Fprintln(inv.stdout, name)
 	}
 	// Build once, so the new project starts clean.
-	p, ds, err := project.Load(os.DirFS(dir))
+	p, ds, err := loadDir(dir, false)
 	if err != nil {
 		return inv.fail(err)
 	}
@@ -803,6 +852,33 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
 	}
+	// A lock left behind once extends is dropped is stale too. When it is
+	// airframe's own, --check names it and an unfiltered build removes it;
+	// any other file there is only warned about.
+	var warns []diag.Diagnostic
+	if len(filter) == 0 {
+		stale, ours, err := emit.StaleLock(p)
+		if err != nil {
+			return inv.fail(err)
+		}
+		switch {
+		case stale && ours && check:
+			_, _ = fmt.Fprintln(inv.stdout, emit.LockFile)
+			code = ExitFindings
+		case stale && ours:
+			if err := root.Remove(emit.LockFile); err != nil {
+				_, _ = fmt.Fprintf(inv.stderr, "airframe %s: remove stale %s: %v; delete it by hand\n", inv.cmd.Name, emit.LockFile, err)
+				code = ExitUsage
+			} else {
+				_, _ = fmt.Fprintln(inv.stdout, "removed", emit.LockFile)
+			}
+		case stale:
+			warns = append(warns, diag.Diagnostic{
+				Rule: "emitted-stale", Severity: diag.Warn, File: emit.LockFile,
+				Message: lint.StaleLockMessage(false), Docs: diag.DocsURL("emitted-stale"),
+			})
+		}
+	}
 	// A colorset no token makes any more is stale too. --check names it;
 	// build removes it through the root, unless it holds a file airframe
 	// did not write, which keeps the folder whole and is warned about.
@@ -814,6 +890,9 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		for _, name := range stale {
 			_, _ = fmt.Fprintln(inv.stdout, name)
 			code = ExitFindings
+		}
+		if len(warns) > 0 {
+			diag.WriteText(inv.stderr, warns, nil)
 		}
 		return code
 	}
@@ -829,7 +908,6 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "removed", s.dir)
 	}
-	var warns []diag.Diagnostic
 	for _, s := range keep {
 		warns = append(warns, diag.Diagnostic{
 			Rule: "emitted-stale", Severity: diag.Warn, File: s.dir,
@@ -852,11 +930,19 @@ func orNone(s string) string {
 	return s
 }
 
+// layerTag is the "  [base]" suffix of a base token's header line, or "".
+func layerTag(layer string) string {
+	if layer == "" {
+		return ""
+	}
+	return "  [" + layer + "]"
+}
+
 // writeShown writes s as show's text output.
 func writeShown(w io.Writer, s report.Token) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s\ntier: %s\ncomponent: %s\ntype: %s\ndescription: %s\nvalues:\n",
-		s.Name, orNone(s.Tier), orNone(s.Component), orNone(s.Type), orNone(s.Description))
+	fmt.Fprintf(&b, "%s%s\ntier: %s\ncomponent: %s\ntype: %s\ndescription: %s\nvalues:\n",
+		s.Name, layerTag(s.Layer), orNone(s.Tier), orNone(s.Component), orNone(s.Type), orNone(s.Description))
 	for _, v := range s.Values {
 		fmt.Fprintf(&b, "  %s: %s\n", v.Key, orNone(v.Value))
 		if len(v.Chain) < 2 && v.Problem == "" {
@@ -992,6 +1078,7 @@ func runShow(inv *invocation) int {
 		_, _ = fmt.Fprintf(inv.stderr, "(also a component: airframe show --component %s)\n", name)
 	}
 	s := report.DescribeToken(p.Tokens, t)
+	s.Layer = p.LayerName(t)
 	if *inv.bools["json"] {
 		enc := json.NewEncoder(inv.stdout)
 		enc.SetIndent("", "  ")
@@ -1016,7 +1103,9 @@ func runExplain(inv *invocation) int {
 	if t == nil {
 		return code
 	}
-	writeShown(inv.stdout, report.DescribeToken(p.Tokens, t))
+	shown := report.DescribeToken(p.Tokens, t)
+	shown.Layer = p.LayerName(t)
+	writeShown(inv.stdout, shown)
 	readers := "- (no tier)"
 	if t.Tier != "" {
 		tier, ok := p.Config.Tiers[t.Tier]

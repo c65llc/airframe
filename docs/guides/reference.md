@@ -327,6 +327,15 @@ $ airframe find gap --limit 1 --json
 | 1 | nothing matches (with a "did you mean" when a token's name is close), every match is one `--file` may not read, or the project does not load |
 | 2 | a usage error: no query, a query with no words, a `--limit` that is not a positive number, or a `--file` outside the project root |
 
+### A project that extends a base
+
+When `airframe.yaml` has an [`extends`](extends.md) block, `find`,
+`usages` and `show` include the base's tokens and mark each one with the
+base's name: a line suffix, `  [reef-ui]`, on the token's line in `find`'s
+list and on `usages`' and `show`'s first line. In `--json` output a base
+token has `"layer": "reef-ui"`; an app token has no `layer`. The value
+shown is the final one, so an overridden token shows the app's value.
+
 ## 3. `airframe usages`
 
 `usages <token>` lists what reads a token and what aliases it, from the
@@ -777,6 +786,20 @@ wrote web/src/generated/tokens.css
 1 reference(s) left to finish by hand (manual, above)
 ```
 
+### A base token, and following a base rename
+
+`rename` and `retire` refuse a token that belongs to an extended base
+(`ink belongs to reef-ui; rename it there, then airframe extends update and
+airframe rename --base ink text`). When the base renames a token, the app
+follows with `airframe rename --base <old> <new>` after moving the pin:
+`<new>` must be a base token and `<old>` must no longer exist in the
+merged project. It rewrites `<old>` to `<new>` in the app's files only
+(token aliases, `invariants.yaml`, components, `extends.overrides`,
+consumers and wrappers), moves the app's own restatement of the token when
+the base token was overridable, and then rebuilds. It takes `--dry-run`
+and the same refusals and safeguards as `rename`, but not `--path`: the
+new token's path is the base's. See [Moving the pin](extends.md#moving-the-pin).
+
 ### Writing
 
 - **A file changed since it was read is refused.** Before writing,
@@ -938,3 +961,12 @@ by `airframe schema`:
 | `find --json` | `airframe schema find` | an array of hits, best first: `name`, `tier`, `type`, `value`, `description` and `score`, and `why` with `--file` |
 | `usages --json` | `airframe schema usages` | `name`, `tier`, `component`, `references` (each `platform`, `file`, `line`, `col`, `raw`, `via`, and for a component token exactly one of `owner` or `shared`) and `aliasedBy` (each `name`, `key`, `file`, `line`) |
 | `diff --format json` | `airframe schema diff` | `version` (1), `from` and `to` (a ref with its `commit` and, for an empty side, `missing`; or `workingTree`), `added` and `removed` (each `name`, `type`, `tier`, `component`, `value`), `renamed` (`from`, `to`) and `changed` (each `name` and its `changes`: a `value` change has a `context` and `before` and `after` values, each a `value` and for a colour its `hex`, or an `error`; any other kind has `before` and `after`) |
+
+`airframe schema extends-diff` describes `airframe extends diff --format
+json` (see [the extends guide](extends.md#moving-the-pin)), and
+`airframe schema lock` describes `airframe.lock.json`, which `build`
+writes at the root of a project that extends a base: `generated`,
+`version` (1), `extends` (`name`, `repo`, and `commit`, or `local` for a
+base read from `AIRFRAME_EXTENDS_DIR`) and `tokens`, every base token
+sorted by name (each `name`, `type`, `tier`, and `overridable` or
+`retired` only when true). It holds no values.

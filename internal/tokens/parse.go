@@ -47,13 +47,16 @@ type decl struct {
 	path     []string
 	node     *ojson.Node
 	typ      string // own or inherited $type; "" when neither is given
+	layer    string // LayerBase for a declaration in a base file, else ""
 }
 
 type parser struct {
-	cfg  *config.Config
-	set  *Set
-	base map[string]bool // tokens with a declaration in a base file
-	out  []diag.Diagnostic
+	cfg      *config.Config
+	set      *Set
+	base     map[string]bool // tokens with a declaration in a file with no mode
+	declared map[string]bool // the app's declared overrides of base tokens
+	layer    map[string]bool // the files of the extended base
+	out      []diag.Diagnostic
 }
 
 func (p *parser) report(rule, file, path string, line int, format string, a ...any) {
@@ -68,28 +71,62 @@ func (p *parser) invalid(file, path string, line int, format string, a ...any) {
 }
 
 // Parse reads every tokens file (keyed by path, parsed in path order) into
-// one Set. Base files are merged before mode files, so a mode file's
-// overrides attach to tokens declared anywhere. Problems are reported as
-// diagnostics; the Set holds whatever could be read.
+// one Set. Files with no mode are merged before mode files, so a mode
+// file's overrides attach to tokens declared anywhere. Problems are
+// reported as diagnostics; the Set holds whatever could be read. It is
+// ParseLayers with no base.
 func Parse(cfg *config.Config, files map[string][]byte) (*Set, []diag.Diagnostic) {
-	p := &parser{cfg: cfg, base: map[string]bool{}, set: &Set{
-		Tokens: map[string]*Token{},
-		axes:   cfg.Axes,
-		origin: map[*Value]string{},
+	return ParseLayers(cfg, files, Layers{})
+}
+
+// Layers is the read-only base under an app's own token files. Base holds
+// the base's token files by virtual path (extends/<name>/<path in base>);
+// Declared names the base tokens the app declares it overrides.
+type Layers struct {
+	Base     map[string][]byte
+	Declared map[string]bool
+}
+
+// ParseLayers reads the base's token files and then the app's into one
+// Set, each layer as Parse reads its files. Base declarations come first
+// and their tokens carry Layer "base". An app declaration of a base token
+// is token-base-collision unless the base token is overridable, and
+// override-undeclared unless the app declared the override; a declaration
+// that passes both replaces the base's value at each mode key it gives and
+// leaves the rest.
+func ParseLayers(cfg *config.Config, app map[string][]byte, l Layers) (*Set, []diag.Diagnostic) {
+	p := &parser{cfg: cfg, base: map[string]bool{}, declared: l.Declared, layer: map[string]bool{}, set: &Set{
+		Tokens:   map[string]*Token{},
+		axes:     cfg.Axes,
+		origin:   map[*Value]string{},
+		restated: map[string]bool{},
 	}}
 	var decls []decl
-	for _, file := range sortedKeys(files) {
-		decls = append(decls, p.file(file, files[file])...)
-	}
-	for _, d := range decls {
-		if d.fileMode == "" {
-			p.merge(d)
+	for _, layer := range []struct {
+		files map[string][]byte
+		name  string
+	}{{l.Base, LayerBase}, {app, ""}} {
+		var ds []decl
+		for _, file := range sortedKeys(layer.files) {
+			if layer.name == LayerBase {
+				p.layer[file] = true
+			}
+			for _, d := range p.file(file, layer.files[file]) {
+				d.layer = layer.name
+				ds = append(ds, d)
+			}
 		}
-	}
-	for _, d := range decls {
-		if d.fileMode != "" {
-			p.merge(d)
+		for _, d := range ds {
+			if d.fileMode == "" {
+				p.merge(d)
+			}
 		}
+		for _, d := range ds {
+			if d.fileMode != "" {
+				p.merge(d)
+			}
+		}
+		decls = append(decls, ds...)
 	}
 	seen := map[string]bool{}
 	for _, d := range decls {
@@ -242,6 +279,7 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 type ext struct {
 	tier, component, chrome string
 	shared, retired         bool
+	overridable             bool
 	emit                    []string
 	exempt                  map[string]string
 	names                   map[string]string
@@ -292,6 +330,8 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 			e.shared = boolean(k, v)
 		case "retired":
 			e.retired = boolean(k, v)
+		case "overridable":
+			e.overridable = boolean(k, v)
 		case "emit":
 			if v.Kind != ojson.Array {
 				p.invalid(file, at+".emit", v.Line, "emit must be an array of strings")
@@ -392,6 +432,22 @@ type rawValue struct {
 func (p *parser) merge(d decl) {
 	at := joinPath(d.path)
 	tok := p.set.Tokens[d.name]
+	override := tok != nil && tok.Layer == LayerBase && d.layer != LayerBase
+	if override {
+		p.set.restated[d.name] = true
+		switch {
+		case !tok.Overridable:
+			p.report("token-base-collision", d.file, at, d.node.Line,
+				"token %q is declared in the base at %s:%d and may not be declared again in %s (the base does not mark it overridable)",
+				d.name, tok.File, tok.Line, d.file)
+			return
+		case !p.declared[d.name]:
+			p.report("override-undeclared", d.file, at, d.node.Line,
+				"token %q overrides the base's (%s:%d) without being listed in extends.overrides",
+				d.name, tok.File, tok.Line)
+			return
+		}
+	}
 	typ := d.typ
 	if tok != nil {
 		switch {
@@ -450,8 +506,9 @@ func (p *parser) merge(d decl) {
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
-			Chrome: e.chrome, Shared: e.shared, Retired: e.retired, Exempt: e.exempt,
-			Emit: e.emit, Names: e.names, XAML: xaml, File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
+			Chrome: e.chrome, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
+			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml,
+			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
 		if desc, ok := d.node.Fields["$description"]; ok && desc.Kind == ojson.String {
 			tok.Description = desc.Str
@@ -518,13 +575,40 @@ func (p *parser) merge(d decl) {
 			unit = unitOf(v)
 			own = v
 		}
+		if override && p.replace(tok, key, v, d.file) {
+			continue
+		}
 		p.put(tok, key, v, d.file, at)
 	}
 }
 
+// replace stores an app override's v under key, replacing the base's
+// value there if it gave one, and reports whether it did. A key an app
+// file already gave is left to put, which reports the second definition.
+func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) bool {
+	prev := tok.Default
+	if key != "" {
+		prev = tok.Modes[key]
+	}
+	if prev != nil && !p.layer[p.set.origin[prev]] {
+		return false
+	}
+	if prev != nil {
+		delete(p.set.origin, prev)
+	}
+	p.set.origin[v] = file
+	if key == "" {
+		tok.Default = v
+	} else {
+		tok.Modes[key] = v
+	}
+	tok.Overridden = true
+	return true
+}
+
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "chrome", "shared", "retired", "emit", "exempt", "names", "xaml"}
+var metaKeys = []string{"tier", "component", "chrome", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.

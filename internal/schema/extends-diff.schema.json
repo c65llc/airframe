@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "airframe extends diff --format json",
+  "description": "How an extended base's tokens differ between two commits, the base alone, and what the move does to the app that extends it. Every list is sorted: tokens by name, renames by from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "base",
+    "repo",
+    "from",
+    "to",
+    "added",
+    "removed",
+    "renamed",
+    "changed",
+    "readers",
+    "overrides",
+    "collisions"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "base": {
+      "type": "string",
+      "description": "the base's name, from extends.name"
+    },
+    "repo": {
+      "type": "string",
+      "description": "the base's repository, from extends.repo"
+    },
+    "from": {
+      "$ref": "#/$defs/pin"
+    },
+    "to": {
+      "$ref": "#/$defs/pin"
+    },
+    "added": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/token"
+      }
+    },
+    "renamed": {
+      "type": "array",
+      "description": "A guess: a removed and an added token with the same type, tier and component and the same value in every context; among several, the pair sharing the most name segments. Each token pairs at most once, and both also stay in removed and added.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "changes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/change"
+            }
+          }
+        }
+      }
+    },
+    "readers": {
+      "type": "object",
+      "description": "Each removed or possibly renamed base token the app reads, mapped to where: a consumer read or an app token aliasing it, as file:line.",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "description": "The app's declared overrides that break at to, each as token: why (the token is gone, or no longer overridable).",
+      "items": {
+        "type": "string"
+      }
+    },
+    "collisions": {
+      "type": "array",
+      "description": "The app's own tokens whose names the base adds at to without letting the app override them.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "commit"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "the ref as given, or pin for the app's pinned commit"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "description": "the commit it names"
+        }
+      }
+    },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A resolved value: value in CSS spelling (a colour as oklch(...)) and, for a colour, its sRGB hex; or error when the token has no value in that context.",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}([0-9a-f]{2})?$"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ]
+    },
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/value",
+          "description": "the base value"
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "kind",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "value",
+            "type",
+            "tier",
+            "component",
+            "retired",
+            "xaml",
+            "description"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": [
+            "context"
+          ],
+          "properties": {
+            "kind": {
+              "const": "value"
+            },
+            "context": {
+              "type": "string",
+              "description": "base, or a mode key such as appearance:dark"
+            },
+            "before": {
+              "$ref": "#/$defs/value"
+            },
+            "after": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "retired"
+            },
+            "before": {
+              "type": "boolean"
+            },
+            "after": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "type",
+                "tier",
+                "component",
+                "xaml",
+                "description"
+              ]
+            },
+            "before": {
+              "type": "string"
+            },
+            "after": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

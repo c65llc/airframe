@@ -38,6 +38,43 @@ type Config struct {
 	// "" when airframe.yaml does not set one (package rulingref then looks
 	// for a gantry.yaml at the root).
 	Gantry string
+	// Extends names the pinned base project this one builds on; nil when
+	// airframe.yaml has no extends block.
+	Extends *Extends
+}
+
+// Extends is the extends block: a base project pinned to one commit.
+type Extends struct {
+	Name, Repo, Commit string
+	Overrides          []Override // in file order
+	Line               int        // line of the extends key
+}
+
+// Override records a deliberate redefinition of one base token. Reason may
+// be empty at load; a later stage reports that.
+type Override struct {
+	Token, Reason string
+	Line          int // line of the list item
+}
+
+// TokenFilter selects which tokens a platform emits. The zero value allows
+// every token.
+type TokenFilter struct {
+	Include, Exclude []string // path.Match globs
+}
+
+// Allows reports whether the platform emits token name: it matches Include
+// (empty means "*") and does not match Exclude, which wins.
+func (f TokenFilter) Allows(name string) bool {
+	match := func(globs []string) bool {
+		for _, g := range globs {
+			if ok, _ := path.Match(g, name); ok {
+				return true
+			}
+		}
+		return false
+	}
+	return (len(f.Include) == 0 || match(f.Include)) && !match(f.Exclude)
 }
 
 // Tier is one layer of the token hierarchy and who may read it.
@@ -85,6 +122,8 @@ type Platform struct {
 	// (--radix-*) that a library or script defines, not the tokens: a
 	// var() of one is foreign. Only a platform that emits css has them.
 	ExternalProperties []string
+	// Tokens filters which tokens the platform emits.
+	Tokens TokenFilter
 }
 
 // Wrapper declares one hand-written wrapper root on a platform: a read of
@@ -306,6 +345,30 @@ func build(root *yaml.Node) (*Config, *buildError) {
 				return nil, err
 			}
 			c.Axes = append(c.Axes, a)
+		}
+	}
+
+	if en := field(root, "extends"); en != nil {
+		x := &Extends{
+			Name: field(en, "name").Value, Repo: field(en, "repo").Value,
+			Commit: field(en, "commit").Value,
+		}
+		ks, _ := mapping(root)
+		for _, k := range ks {
+			if k.Value == "extends" {
+				x.Line = k.Line
+			}
+		}
+		if on := field(en, "overrides"); on != nil {
+			for _, it := range on.Content {
+				x.Overrides = append(x.Overrides, Override{Token: field(it, "token").Value, Reason: field(it, "reason").Value, Line: it.Line})
+			}
+		}
+		c.Extends = x
+		// The base's files are read under extends/<name>/, so app files
+		// there would pass for the base's.
+		if n := field(root, "content"); n != nil && (c.Content == "extends" || strings.HasPrefix(c.Content, "extends/")) {
+			return nil, &buildError{msg: fmt.Sprintf("content %s: content may not live under extends/ when the project extends a base", n.Value), path: "content", line: n.Line}
 		}
 	}
 
@@ -617,6 +680,27 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 			return p, err
 		}
 		p.ExternalProperties = ps
+	}
+	if t := field(n, "tokens"); t != nil {
+		for _, k := range []string{"include", "exclude"} {
+			v := field(t, k)
+			if v == nil {
+				continue
+			}
+			for _, it := range v.Content {
+				if _, err := path.Match(it.Value, ""); err != nil {
+					return p, &buildError{
+						msg:  fmt.Sprintf("platform %s: tokens.%s glob %q: %v", p.Name, k, it.Value, err),
+						path: "platforms." + p.Name + ".tokens." + k, line: it.Line,
+					}
+				}
+			}
+			if k == "include" {
+				p.Tokens.Include = stringList(v)
+			} else {
+				p.Tokens.Exclude = stringList(v)
+			}
+		}
 	}
 	if w := field(n, "wrappers"); w != nil {
 		ws, err := buildWrappers(p.Name, w)

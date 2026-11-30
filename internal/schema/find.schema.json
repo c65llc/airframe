@@ -14,7 +14,8 @@
       "value": { "type": "string", "description": "the base value in CSS spelling (an alias is var(--target)); empty when the token has no base value" },
       "description": { "type": "string" },
       "score": { "type": "integer", "minimum": 1 },
-      "why": { "type": "string", "description": "with --file, why that file may read the token" }
+      "why": { "type": "string", "description": "with --file, why that file may read the token" },
+      "layer": { "type": "string", "minLength": 1, "description": "the name of the extended base that declares the token; absent for the app's own tokens" }
     }
   }
 }

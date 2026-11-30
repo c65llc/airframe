@@ -342,3 +342,82 @@ func TestAppleDeterministic(t *testing.T) {
 		})
 	}
 }
+
+// TestEmittedHonoursPlatformFilter: a token the platform's tokens filter
+// excludes is not emitted, and an included alias of it is written as its
+// value in every mode that can change it, never as a reference to the
+// missing property. An alias of an included token still cascades.
+func TestEmittedHonoursPlatformFilter(t *testing.T) {
+	p := big576With(t, `{
+  "status-ok": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": 2 } } } },
+  "status-bad": { "$type": "number", "$value": 9 },
+  "level": { "$type": "number", "$value": 5 },
+  "badge": { "$type": "number", "$value": "{status-ok}" },
+  "ref": { "$type": "number", "$value": "{level}" },
+  "tier": { "$type": "number", "$value": "{level}", "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": "{status-bad}" } } } } }`)
+	pl := config.Platform{Name: "web", Emit: []string{"css", "json"}, Tokens: config.TokenFilter{Exclude: []string{"status-*"}}}
+
+	out, err := CSS(p, pl)
+	require.NoError(t, err)
+	css := string(out[minimalCSS])
+	assert.NotContains(t, css, "--status-")
+	assert.NotContains(t, css, "var(--status")
+	assert.Contains(t, css, ":root {\n  --badge: 1;\n  --level: 5;\n  --ref: var(--level);\n  --tier: 5;\n}\n", "an alias of an emitted token still cascades")
+	assert.Contains(t, css, ":root[data-theme='dark'] {\n  --badge: 2;\n  --tier: 9;\n}\n")
+
+	include := pl
+	include.Tokens = config.TokenFilter{Include: []string{"badge", "tier"}}
+	out, err = CSS(p, include)
+	require.NoError(t, err)
+	assert.Equal(t, "/* "+header(p)+" */\n\n:root {\n  --badge: 1;\n  --tier: 5;\n}\n"+
+		"\n@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n    --badge: 2;\n    --tier: 9;\n  }\n}\n"+
+		"\n:root[data-theme='dark'] {\n  --badge: 2;\n  --tier: 9;\n}\n", string(out[minimalCSS]), "include keeps only what it names")
+
+	out, err = JSON(p, pl)
+	require.NoError(t, err)
+	js := string(out[minimalJSON])
+	assert.NotContains(t, js, `"status-`)
+	assert.Contains(t, js, "\"badge\": {\n      \"type\": \"number\",\n      \"value\": 1,\n      \"modes\": {\n        \"appearance:dark\": 2\n      }\n    }")
+}
+
+// TestNativeEmittersHonourPlatformFilter: the native emitters write
+// resolved values, so an excluded token drops out of their names while
+// an alias of it keeps its value.
+func TestNativeEmittersHonourPlatformFilter(t *testing.T) {
+	for _, tc := range []struct {
+		dir, exclude, gone, alias string
+		formats                   []string
+	}{
+		{appleDir, "green-*", "green-500", "accent", []string{"swift"}},
+		{androidDir, "green-*", "green-500", "accent", []string{"kotlin"}},
+		{windowsDir, "space-*", "space-1", "gap", []string{"xaml"}},
+	} {
+		p := loadFS(t, os.DirFS(tc.dir))
+		pl := p.Config.Platforms[0]
+		before, ds := Build(p, nil)
+		require.Empty(t, errorsIn(ds), tc.dir)
+		pl.Tokens = config.TokenFilter{Exclude: []string{tc.exclude}}
+		p.Config.Platforms[0] = pl
+		after, ds := Build(p, nil)
+		require.Empty(t, errorsIn(ds), tc.dir)
+		for _, f := range tc.formats {
+			names, err := ReferenceNames(p, pl, f)
+			require.NoError(t, err, tc.dir)
+			assert.NotContains(t, slices.Collect(maps.Values(names)), tc.gone, "%s %s", tc.dir, f)
+			assert.Contains(t, slices.Collect(maps.Values(names)), tc.alias, "%s %s", tc.dir, f)
+		}
+		if tc.dir == appleDir {
+			for name := range after {
+				assert.NotContains(t, name, "Green500", name)
+			}
+			const accent = notesCatalog + "Tokens/Accent.colorset/Contents.json"
+			require.Contains(t, after, accent)
+			assert.Equal(t, string(before[accent]), string(after[accent]), "the alias keeps its value")
+		}
+	}
+}
+
+// errorsIn keeps the errors of ds.
+func errorsIn(ds []diag.Diagnostic) []diag.Diagnostic {
+	return slices.DeleteFunc(slices.Clone(ds), func(d diag.Diagnostic) bool { return d.Severity != diag.Error })
+}

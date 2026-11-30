@@ -82,6 +82,9 @@ func runFind(inv *invocation) int {
 		if h.Description != "" {
 			b.WriteString("  — " + h.Description)
 		}
+		if h.Layer != "" {
+			b.WriteString("  [" + h.Layer + "]")
+		}
 		b.WriteString("\n")
 		if h.Why != "" {
 			b.WriteString("  " + h.Why + "\n")
