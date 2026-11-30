@@ -56,7 +56,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
