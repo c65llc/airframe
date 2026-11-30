@@ -7,7 +7,7 @@
 // workspace (about 600 tokens and 2,000 consumer files) is generated here,
 // never committed.
 
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The token file the tests edit, and the consumer files that read its tokens. */
@@ -38,14 +38,19 @@ export interface Fixtures {
    * A folder of three copies of testdata/demo, PANEL_PROJECTS, for the
    * token panel suite: b's accent has another description, so an edit
    * previewed in a is not b's, gone's airframe.yaml is deleted by the
-   * suite, and evil's config writes its outputs to EVIL_OUTPUTS, which
-   * the panel must never write.
+   * suite, evil's config writes its outputs to EVIL_OUTPUTS, and
+   * linked's to LINKED_OUTPUT, under a link into its .git (made where the
+   * system lets symbolic links be made): the panel must never write
+   * either.
    */
   panel: string;
 }
 
 /** The panel workspace's projects, by folder. */
-export const PANEL_PROJECTS = ["a", "b", "gone", "evil"] as const;
+export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked"] as const;
+/** Where linked's config puts its css output: through LINKED_DIR, a symbolic link to its own .git/hooks. */
+export const LINKED_OUTPUT = "out/pre-commit";
+export const LINKED_DIR = "out";
 /** Where evil's config puts its outputs: a git hook and the editor's own folder. */
 export const EVIL_OUTPUTS = [".git/hooks/pre-commit", ".vscode/DesignTokens.swift"] as const;
 /** The description b's accent has instead of the demo's. */
@@ -90,6 +95,18 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
     .replace("swift: apple/Generated/DesignTokens.swift", `swift: ${EVIL_OUTPUTS[1]}`);
   if (!EVIL_OUTPUTS.every((o) => config.includes(o))) throw new Error("the demo's airframe.yaml no longer names the outputs evil moves");
   writeFileSync(evil, config);
+  const linked = join(panel, "linked");
+  const linkedConfig = join(linked, "airframe.yaml");
+  writeFileSync(
+    linkedConfig,
+    readFileSync(linkedConfig, "utf8").replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${LINKED_OUTPUT}}`),
+  );
+  mkdirSync(join(linked, ".git", "hooks"), { recursive: true });
+  try {
+    symlinkSync(join(linked, ".git", "hooks"), join(linked, LINKED_DIR), "dir");
+  } catch {
+    // Windows without the privilege to make links: the suite skips that test.
+  }
   return { single, tokens, restricted, hostile, perf, panel };
 }
 

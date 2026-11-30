@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { EditResult } from "@c65llc/airframe-core";
 
-import { confinedPath, csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvesUnder } from "../../src/panel.ts";
+import { confinedPath, csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvedUnder, resolvesUnder } from "../../src/panel.ts";
 import type { Project } from "../../src/projects.ts";
 
 const project = (name: string): Project => ({ name }) as unknown as Project;
@@ -138,6 +138,51 @@ describe("confinedPath", () => {
     ]) {
       expect(() => confinedPath(bad), JSON.stringify(bad)).toThrow(PanelRefusal);
       expect(() => confinedPath(bad), JSON.stringify(bad)).toThrow(bad);
+    }
+  });
+});
+
+describe("confinedPath, however a path spells .git or .vscode", () => {
+  it("refuses Windows short names and invisible code points", () => {
+    for (const bad of [
+      "GIT~1/hooks/x",
+      "a/git~2/x",
+      "vscode~2/x",
+      "VSCODE~1/tasks.json",
+      ".g\u200cit/x",
+      ".vscode\ufeff/x",
+      "\u200d.git/hooks/x",
+      ".gi\u202et/x",
+      ".git\u206a/x",
+    ]) {
+      expect(() => confinedPath(bad), JSON.stringify(bad)).toThrow(PanelRefusal);
+    }
+  });
+
+  it("still takes a legitimate name, in NFC or NFD", () => {
+    for (const ok of ["caf\u00e9/tokens.css", "cafe\u0301/tokens.css", "git~x/a", "my-git~1/a", "vscode/a", "a~1/b"]) {
+      expect(() => confinedPath(ok), JSON.stringify(ok)).not.toThrow();
+    }
+  });
+});
+
+describe("resolvedUnder", () => {
+  it("is the path a symbolic link resolves to, under the root, so it is checked too", async () => {
+    const root = mkdtempSync(join(tmpdir(), "airframe-resolved-"));
+    try {
+      mkdirSync(join(root, ".git", "hooks"), { recursive: true });
+      mkdirSync(join(root, ".vscode"));
+      mkdirSync(join(root, "web"));
+      symlinkSync(join(root, ".git", "hooks"), join(root, "out"));
+      symlinkSync(join(root, ".vscode"), join(root, "web", "tokens"));
+      expect(await resolvedUnder(root, join(root, "web", "a.css"))).toBe("web/a.css");
+      expect(await resolvedUnder(root, join(root, "new", "dir", "a.css"))).toBe("new/dir/a.css");
+      expect(await resolvedUnder(root, join(root, "out", "pre-commit"))).toBe(".git/hooks/pre-commit");
+      expect(await resolvedUnder(root, join(root, "web", "tokens", "tasks.json"))).toBe(".vscode/tasks.json");
+      expect(() => confinedPath(".git/hooks/pre-commit")).toThrow(PanelRefusal);
+      expect(await resolvedUnder(root, join(tmpdir(), "elsewhere.css"))).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

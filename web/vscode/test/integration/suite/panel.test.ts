@@ -13,7 +13,7 @@
 // them.
 
 import * as assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import * as vscode from "vscode";
 
@@ -21,7 +21,7 @@ import type { EditResult } from "@c65llc/airframe-core";
 
 import { CHANGED_NOTICE } from "../../../../app/src/state.ts";
 import type { TestStatus } from "../../../../app/src/host/vscode-messages.ts";
-import { APP_CSS, EVIL_OUTPUTS, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
+import { APP_CSS, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
 import type { AirframeApi } from "../../../src/extension.ts";
 import type { Project } from "../../../src/projects.ts";
 import type { Reply, TokenPanel } from "../../../src/panel.ts";
@@ -32,6 +32,7 @@ const inA = (rel: string) => fileIn(`${workspace}/a`, rel);
 const inB = (rel: string) => fileIn(`${workspace}/b`, rel);
 const inGone = (rel: string) => fileIn(`${workspace}/gone`, rel);
 const inEvil = (rel: string) => fileIn(`${workspace}/evil`, rel);
+const inLinked = (rel: string) => fileIn(`${workspace}/linked`, rel);
 
 /** The edit the suite previews and applies: accent's value, as the form's JSON field takes it and as tokenSet does. */
 const ACCENT = { $value: '"{blue.300}"' };
@@ -107,7 +108,7 @@ describe("the token panel", () => {
 
   before(async () => {
     airframe = await api();
-    assert.equal(airframe.projects.all().length, 4);
+    assert.equal(airframe.projects.all().length, 5);
   });
 
   it("opens beside and shows the active project", async () => {
@@ -360,6 +361,26 @@ describe("the token panel", () => {
     panel().testApply();
     await status("the refusal", (s) => s.status.startsWith("Not written"));
     for (const o of EVIL_OUTPUTS) assert.equal(existsSync(inEvil(o).fsPath), false, `${o} was written`);
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
+  });
+
+  it("never writes through a folder that links into .git", async function () {
+    const link = inLinked(LINKED_DIR).fsPath;
+    if (!existsSync(link) || !lstatSync(link).isSymbolicLink()) {
+      // fixtures.ts could not make the link (Windows without the privilege).
+      this.skip();
+    }
+    await focus(inLinked(APP_CSS));
+    await status("project linked", (s) => s.project === "linked");
+    const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    assert.equal(held.ok, true, JSON.stringify(held));
+    const result = (held as { value: EditResult }).value;
+    assert.ok(Object.hasOwn(result.generated, LINKED_OUTPUT), `the edit does not regenerate ${LINKED_OUTPUT}`);
+    const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(reply.ok, false);
+    assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
+    assert.match(reply.ok ? "" : reply.error, /leads to \.git\/hooks\/pre-commit/);
+    assert.deepEqual(readdirSync(inLinked(".git/hooks").fsPath), [], "something was written into .git/hooks");
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
   });
 

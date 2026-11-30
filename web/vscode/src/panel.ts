@@ -16,7 +16,7 @@
 
 import { randomBytes } from "node:crypto";
 import { realpath } from "node:fs/promises";
-import { dirname, isAbsolute, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import * as vscode from "vscode";
@@ -91,12 +91,28 @@ export class HeldEdit {
 }
 
 /**
- * named reports whether a path segment names folder (".git", ".vscode"),
- * in any case and with the trailing dots and spaces Windows ignores, as
- * the desktop app's confine.rs is_git does.
+ * named reports whether a path segment names folder ("git" for .git,
+ * "vscode" for .vscode) however a file system may spell it: in any case;
+ * with the trailing dots and spaces Windows ignores, as the desktop app's
+ * confine.rs is_git does; or as NTFS's 8.3 short name (GIT~1). A segment
+ * holding an invisible format character (\p{Cf}: the zero-width and
+ * direction marks HFS+ and APFS ignore, as git's is_hfs_dotgit does, and
+ * U+FEFF) is refused before this is asked (confinedPath).
  */
 function named(segment: string, folder: string): boolean {
-  return segment.replace(/[. ]+$/, "").toLowerCase() === folder;
+  const s = segment.normalize("NFC").replace(/[. ]+$/, "").toLowerCase();
+  return s === `.${folder}` || new RegExp(`^${folder}~\\d+$`).test(s);
+}
+
+/** why is the reason confinedPath refuses rel, or undefined when it does not. */
+function why(rel: string): string | undefined {
+  const segments = rel.split("/");
+  if (rel.includes("\0")) return "holds a NUL";
+  if (segments.some((s) => /\p{Cf}/u.test(s.normalize("NFC")))) return "holds an invisible character";
+  if (segments.some((s) => named(s, "git"))) return "is in a .git folder";
+  if (segments.some((s) => named(s, "vscode"))) return "is in a .vscode folder";
+  if (/^[A-Za-z]:/.test(segments[0] ?? "") || (process.platform === "win32" && rel.includes(":"))) return "names a drive";
+  return undefined;
 }
 
 /**
@@ -109,17 +125,8 @@ function named(segment: string, folder: string): boolean {
  * checkToExtension's checkPath, which every message's paths pass first.
  */
 export function confinedPath(rel: string): void {
-  const segments = rel.split("/");
-  const why = rel.includes("\0")
-    ? "holds a NUL"
-    : segments.some((s) => named(s, ".git"))
-      ? "is in a .git folder"
-      : segments.some((s) => named(s, ".vscode"))
-        ? "is in a .vscode folder"
-        : /^[A-Za-z]:/.test(segments[0] ?? "") || (process.platform === "win32" && rel.includes(":"))
-          ? "names a drive"
-          : undefined;
-  if (why !== undefined) throw new PanelRefusal(`${rel} ${why}, so the panel does not write it.`);
+  const reason = why(rel);
+  if (reason !== undefined) throw new PanelRefusal(`${rel} ${reason}, so the panel does not write it.`);
 }
 
 /** inScope refuses the first path that is not one of the project's scoped files. */
@@ -129,36 +136,47 @@ export function inScope(paths: string[], scoped: ReadonlySet<string>): void {
   }
 }
 
-/** within reports whether real is root or under it, compared segment by segment. */
-function within(root: string, real: string): boolean {
+/** within is real relative to root as a slash path when it is root or under it, compared segment by segment; else undefined. */
+function within(root: string, real: string): string | undefined {
   const rel = relative(root, real);
-  return rel === "" || (!isAbsolute(rel) && rel.split(sep).every((s) => s !== ".."));
+  if (rel !== "" && (isAbsolute(rel) || rel.split(sep).some((s) => s === ".."))) return undefined;
+  return rel.split(sep).join("/");
 }
 
 /**
- * resolvesUnder reports whether file, once every symbolic link on its path
- * is resolved, lies under root's real path; for a file not yet made, its
- * nearest existing folder does. Anything that cannot be resolved is not.
- * (Gantry's write.ts.) So a project whose output folder is a link
- * elsewhere cannot have the panel write through it.
+ * resolvedUnder is where file is once every symbolic link on its path is
+ * resolved, as a slash path relative to root's real path; for a file not
+ * yet made, its nearest existing folder resolved, with the rest of the
+ * path after it. It is undefined when that lies outside the root, or
+ * cannot be resolved. (After Gantry's write.ts.) So a project whose output
+ * folder is a link elsewhere cannot have the panel write through it, and
+ * one whose folder links to its own .git can be refused by where it leads.
  */
-export async function resolvesUnder(root: string, file: string): Promise<boolean> {
+export async function resolvedUnder(root: string, file: string): Promise<string | undefined> {
   let realRoot: string;
   try {
     realRoot = await realpath(root);
   } catch {
-    return false;
+    return undefined;
   }
+  const rest: string[] = [];
   for (let at = file; ; ) {
     try {
-      return within(realRoot, await realpath(at));
+      const real = within(realRoot, await realpath(at));
+      return real === undefined ? undefined : [real, ...rest].filter((s) => s !== "").join("/");
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return false;
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return undefined;
       const up = dirname(at);
-      if (up === at) return false;
+      if (up === at) return undefined;
+      rest.unshift(basename(at));
       at = up;
     }
   }
+}
+
+/** resolvesUnder reports whether resolvedUnder finds file under root. */
+export async function resolvesUnder(root: string, file: string): Promise<boolean> {
+  return (await resolvedUnder(root, file)) !== undefined;
 }
 
 /** writes is what an edit result writes: its sources and the outputs it regenerates. */
@@ -445,9 +463,11 @@ export class TokenPanel implements vscode.Disposable {
     inScope(paths, new Set([...scope.read, ...scope.outputs]));
     if (p.root.scheme === "file") {
       for (const path of paths) {
-        if (!(await resolvesUnder(p.root.fsPath, this.uri(p, path).fsPath))) {
-          throw new PanelRefusal(`${path} leads outside the project through a symbolic link.`);
-        }
+        const real = await resolvedUnder(p.root.fsPath, this.uri(p, path).fsPath);
+        if (real === undefined) throw new PanelRefusal(`${path} leads outside the project through a symbolic link.`);
+        // Where it leads, not only how it is spelled: a folder may link to the project's own .git.
+        const reason = why(real);
+        if (reason !== undefined) throw new PanelRefusal(`${path} leads to ${real}, which ${reason}, so the panel does not write it.`);
       }
     }
     const again = await p.core.tokenSet(files, args);
