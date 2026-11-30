@@ -37,7 +37,7 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 		modes.set(a.Name, axis)
 	}
 	toks := &object{}
-	for _, t := range emitted(p, "json") {
+	for _, t := range emitted(p, pl, "json") {
 		entry := &object{}
 		entry.set("type", t.Type)
 		if t.Tier != "" {
@@ -82,6 +82,15 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 
 // resolved is the named token's literal in the context key sets, in DTCG form.
 func resolved(s *tokens.Set, name string, key config.ModeKey) (any, error) {
+	v, err := resolvedValue(s, name, key)
+	if err != nil {
+		return nil, err
+	}
+	return DTCGValue(v.Lit), nil
+}
+
+// resolvedValue is the named token's literal value in the context key sets.
+func resolvedValue(s *tokens.Set, name string, key config.ModeKey) (*tokens.Value, error) {
 	ctx := config.Context{}
 	for _, pr := range pairsOf(key) {
 		ctx[pr[0]] = pr[1]
@@ -93,7 +102,7 @@ func resolved(s *tokens.Set, name string, key config.ModeKey) (any, error) {
 		}
 		return nil, err
 	}
-	return DTCGValue(v.Lit), nil
+	return v, nil
 }
 
 // DTCGValue is a literal in its DTCG JSON form, the encoding the json

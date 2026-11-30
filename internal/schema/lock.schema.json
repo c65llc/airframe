@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "airframe.lock.json",
+  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the name, type and tier of every base token, sorted by name, with no values. Tools that read Airframe's files directly read it to know the base's tokens.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["generated", "version", "extends", "tokens"],
+  "properties": {
+    "generated": { "type": "string", "description": "the do-not-edit notice" },
+    "version": { "const": 1 },
+    "extends": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "repo", "commit"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "repo": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|local)$", "description": "the pinned commit; local when the base was read from AIRFRAME_EXTENDS_DIR" }
+      }
+    },
+    "tokens": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type", "tier"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "description": "the token's name, its DTCG path joined with -" },
+          "type": { "type": "string", "description": "the DTCG type" },
+          "tier": { "type": "string", "description": "the token's tier; empty when it has none" },
+          "overridable": { "const": true, "description": "present only when the base lets an app override the token" },
+          "retired": { "const": true, "description": "present only when the token is retired" }
+        }
+      }
+    }
+  }
+}

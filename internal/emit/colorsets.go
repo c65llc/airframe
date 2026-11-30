@@ -161,7 +161,7 @@ func (cs *colorsetter) appearance() error {
 		} else {
 			msg = fmt.Sprintf("appearance value %s cannot be expressed in a colorset: Xcode's luminosity appearances are light and dark", dark)
 		}
-		for _, t := range emitted(cs.p, "colorsets") {
+		for _, t := range emitted(cs.p, cs.np.Platform, "colorsets") {
 			if isColorish(t) && slices.Contains(cs.np.Varies(cs.p.Tokens, t), a.Name) {
 				msg += fmt.Sprintf("; token %q varies on appearance", t.Name)
 				break
@@ -184,7 +184,7 @@ func isColorish(t *tokens.Token) bool { return t.Type == "color" || t.Type == "s
 // plan lists the colorset entries: every emitted colour and shadow token
 // with the runtime contexts it varies on.
 func (cs *colorsetter) plan() {
-	for _, t := range emitted(cs.p, "colorsets") {
+	for _, t := range emitted(cs.p, cs.np.Platform, "colorsets") {
 		if !isColorish(t) {
 			continue
 		}

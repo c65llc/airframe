@@ -938,3 +938,10 @@ by `airframe schema`:
 | `find --json` | `airframe schema find` | an array of hits, best first: `name`, `tier`, `type`, `value`, `description` and `score`, and `why` with `--file` |
 | `usages --json` | `airframe schema usages` | `name`, `tier`, `component`, `references` (each `platform`, `file`, `line`, `col`, `raw`, `via`, and for a component token exactly one of `owner` or `shared`) and `aliasedBy` (each `name`, `key`, `file`, `line`) |
 | `diff --format json` | `airframe schema diff` | `version` (1), `from` and `to` (a ref with its `commit` and, for an empty side, `missing`; or `workingTree`), `added` and `removed` (each `name`, `type`, `tier`, `component`, `value`), `renamed` (`from`, `to`) and `changed` (each `name` and its `changes`: a `value` change has a `context` and `before` and `after` values, each a `value` and for a colour its `hex`, or an `error`; any other kind has `before` and `after`) |
+
+`airframe schema lock` describes `airframe.lock.json`, which `build`
+writes at the root of a project that extends a base: `generated`,
+`version` (1), `extends` (`name`, `repo`, and `commit`, or `local` for a
+base read from `AIRFRAME_EXTENDS_DIR`) and `tokens`, every base token
+sorted by name (each `name`, `type`, `tier`, and `overridable` or
+`retired` only when true). It holds no values.

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/project"
 )
@@ -228,4 +230,36 @@ func TestAllIDsIncludeExtends(t *testing.T) {
 		assert.Equal(t, sev, DefaultSeverity(id), id)
 		assert.NotContains(t, BuildWarningIDs(), id, "%s is reported while loading", id)
 	}
+}
+
+// TestLockStaleAfterPinMove: a lock built at the old pin is stale once the
+// pin moves, with no platform configured to make any other output.
+func TestLockStaleAfterPinMove(t *testing.T) {
+	const newPin = "abcdefabcdefabcdefabcdefabcdefabcdefabcd"
+	old, ds := extLoad(t, "", nil, extBase("", ""))
+	require.Empty(t, ds)
+	gen, bds := emit.Build(old, nil)
+	require.Empty(t, bds)
+	require.Contains(t, gen, emit.LockFile)
+
+	app := project.MemFS{
+		"airframe.yaml": "version: 1\n" + extModes + strings.Replace(extBlock, "254d15f0123456789abcdef0123456789abcdef0", newPin, 1),
+		emit.LockFile:   string(gen[emit.LockFile]),
+	}
+	moved, ds, err := project.LoadWith(app, memBase{extBase("", "")}, "")
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	now, bds := emit.Build(moved, nil)
+	require.Empty(t, bds)
+	res := Run(moved, ds, Options{Generated: now})
+	hits := withRule(res.Diagnostics, "emitted-stale")
+	require.Len(t, hits, 1, "%v", res.Diagnostics)
+	assert.Equal(t, emit.LockFile, hits[0].File)
+
+	// At the old pin, the lock on disk is fresh.
+	app["airframe.yaml"] = "version: 1\n" + extModes + extBlock
+	same, ds, err := project.LoadWith(app, memBase{extBase("", "")}, "")
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	assert.Empty(t, withRule(Run(same, ds, Options{}).Diagnostics, "emitted-stale"))
 }

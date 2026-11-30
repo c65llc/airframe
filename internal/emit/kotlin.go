@@ -224,7 +224,7 @@ func (k *kotliner) slots() ([]kotlinSlot, error) {
 		out = append(out, s)
 		return nil
 	}
-	for _, t := range emitted(k.p, "kotlin") {
+	for _, t := range emitted(k.p, k.np.Platform, "kotlin") {
 		if !isColorish(t) {
 			continue
 		}
@@ -432,7 +432,7 @@ func (k *kotliner) schemes(o Output) (string, []string, error) {
 			return "", nil, fmt.Errorf("material3Scheme role %s names token %q, but there is no such token", r[0], r[1])
 		case t.Type != "color":
 			return "", nil, fmt.Errorf("material3Scheme role %s names token %q, a %s token; a role needs a color token", r[0], r[1], t.Type)
-		case !slices.Contains(emitted(k.p, "kotlin"), t):
+		case !slices.Contains(emitted(k.p, k.np.Platform, "kotlin"), t):
 			return "", nil, fmt.Errorf("material3Scheme role %s: token %q is not emitted to kotlin", r[0], r[1])
 		}
 		varies := k.np.Varies(k.p.Tokens, t)
@@ -590,7 +590,7 @@ func (k *kotliner) prepare(slots []kotlinSlot) ([]kotlinMember, []config.Axis, e
 	}
 	var members []kotlinMember
 	needed := map[string]bool{}
-	for _, t := range emitted(k.p, "kotlin") {
+	for _, t := range emitted(k.p, k.np.Platform, "kotlin") {
 		if _, ok := kotlinTypes[t.Type]; !ok {
 			return nil, nil, fmt.Errorf("token %q: a %s token has no Kotlin type", t.Name, t.Type)
 		}

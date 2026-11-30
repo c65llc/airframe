@@ -18,14 +18,17 @@ import (
 // a missing file or different bytes is stale. It uses the outputs the
 // caller generated (Options.Generated) so lint and build cannot disagree,
 // and builds them itself only when none were given. CRLF line endings on
-// disk do not count as a difference. A colorset left in an airframe
+// disk do not count as a difference. The outputs include
+// airframe.lock.json in a project that extends a base, so a pin moved
+// without a rebuild is stale. A colorset left in an airframe
 // catalog folder that no token makes any more is stale as well
 // (emit.StaleColorsets). A build failure is reported, never
 // read as clean.
 func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "emitted-stale"
 	tally := diag.Tally{Noun: "files"}
-	if len(p.Config.Platforms) == 0 {
+	// A project that extends a base has its lock to check, platforms or not.
+	if len(p.Config.Platforms) == 0 && p.Base == nil {
 		tally.NotApplicable = "no platforms configured"
 		return nil, tally
 	}

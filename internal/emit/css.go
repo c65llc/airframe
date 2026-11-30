@@ -34,7 +34,11 @@ type option struct {
 // CSS writes every token as a custom property: the default values on
 // :root, then one block per scope of every mode key some token uses.
 // Blocks go in (pair count, key) order and declarations in name order. An
-// alias is written as var(--target), so overrides cascade.
+// alias is written as var(--target), so overrides cascade. A token with an
+// alias to one the platform's tokens filter leaves out is written as its
+// resolved value instead, in every mode key that can change it, as the
+// json emitter writes every token; an alias to a token whose emit list
+// leaves out css is an error.
 func CSS(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	out, _, err := buildCSS(p, pl)
 	return out, err
@@ -46,14 +50,36 @@ func cssProperty(t *tokens.Token) string { return "--" + t.Name }
 // buildCSS is CSS, also returning the tokens it declared, which
 // ReferenceNames reads.
 func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tokens.Token, error) {
-	toks := emitted(p, "css")
-	inCSS := map[string]bool{}
+	toks := emitted(p, pl, "css")
+	inCSS, inFormatCSS := map[string]bool{}, map[string]bool{}
 	for _, t := range toks {
 		inCSS[t.Name] = true
 	}
+	for _, t := range inFormat(p, "css") {
+		inFormatCSS[t.Name] = true
+	}
+	// inlined holds, for each token with an alias the filter dropped the
+	// target of, the mode keys whose resolved values it is written with.
+	inlined := map[string]map[config.ModeKey]bool{}
 	keys := map[config.ModeKey]bool{"": true}
 	for _, t := range toks {
+		vals := []*tokens.Value{t.Default}
+		for _, v := range t.Modes {
+			vals = append(vals, v)
+		}
+		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
+			return v != nil && v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias]
+		}) {
+			own := map[config.ModeKey]bool{"": true}
+			for _, k := range modeKeys(p.Tokens, t) {
+				own[k] = true
+			}
+			inlined[t.Name] = own
+		}
 		for k := range t.Modes {
+			keys[k] = true
+		}
+		for k := range inlined[t.Name] {
 			keys[k] = true
 		}
 	}
@@ -62,6 +88,21 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 	for _, key := range slices.SortedFunc(maps.Keys(keys), compareKeys) {
 		var decls []string
 		for _, t := range toks {
+			if own, ok := inlined[t.Name]; ok {
+				if !own[key] {
+					continue
+				}
+				v, err := resolvedValue(p.Tokens, t.Name, key)
+				if err != nil {
+					return nil, nil, fmt.Errorf("--%s: %v", t.Name, err)
+				}
+				val := CSSValue(v)
+				if val == "" {
+					return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
+				}
+				decls = append(decls, cssProperty(t)+": "+val+";")
+				continue
+			}
 			v := t.Default
 			if key != "" {
 				v = t.Modes[key]
