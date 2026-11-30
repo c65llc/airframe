@@ -18,6 +18,7 @@ import (
 	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 const (
@@ -296,4 +297,13 @@ func TestLockStaleWithoutExtends(t *testing.T) {
 			assert.NotEqual(t, emit.LockFile, d.File)
 		}
 	}
+}
+
+// TestAppPartOverriddenWithoutLocation: a base token the app overrode but
+// none of whose values the app file located still names the app's part,
+// with no dangling "at".
+func TestAppPartOverriddenWithoutLocation(t *testing.T) {
+	p := &project.Project{Base: &project.BaseInfo{Name: "reef-ui"}, Tokens: &tokens.Set{}}
+	tok := &tokens.Token{Name: "surface", File: "extends/reef-ui/design-system/a.tokens.json", Line: 3, Layer: tokens.LayerBase, Overridden: true}
+	assert.Equal(t, "app side: surface is overridden by the app", appPart(p, []*tokens.Token{tok}))
 }

@@ -426,7 +426,9 @@ $ airframe extends update
 `airframe extends update [--to <ref>] [--dry-run]` prints the same report
 and then rewrites `commit:` in `airframe.yaml`, keeping the file's
 formatting and comments. `--to` defaults to the remote's `HEAD`.
-`--dry-run` writes nothing. Update does not rebuild; it suggests a
+`--dry-run` writes nothing. It takes `--format` and `--exit-code` as
+`extends diff` does; with `--format json` the lines after the report go
+to stderr, so stdout stays one JSON document. Update does not rebuild; it suggests a
 `rename --base` line for each possible rename:
 
 ```console
@@ -564,11 +566,13 @@ is for the project's own changes.
 
 ## What lint reports
 
-`airframe lint` runs over the merged project. **Findings located in the
-base's files are dropped**, since the app cannot fix them: the base's CI
-lints the base at that commit. What is kept is the rules below, the
+`airframe lint` runs over the merged project. **Rule findings located in
+the base's files are dropped**, since the app cannot fix them: the base's
+CI lints the base at that commit. What is kept is the rules below, the
 findings from the base's invariants (which point at the base's
-`invariants.yaml` and name the app-side cause where there is one) and
+`invariants.yaml` and name the app-side cause where there is one), the
+problems found while loading, even when they are filed on a base file (an
+alias cycle the app's override closes through a base token, say), and
 everything about the app's own files.
 
 | Rule | Severity | When |

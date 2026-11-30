@@ -366,8 +366,9 @@ type renamer struct {
 	pl  *EditPlan
 	tok *tokens.Token
 	// follow is FollowBase's renamer: the base already declares new and no
-	// longer old, so there is no collision to check and no node to move;
-	// only the app's references to old change.
+	// longer old, so only the app's files are checked for a collision, the
+	// base's files never change, and the app's references to old change
+	// with its restatements of old, which move to new's path.
 	follow bool
 }
 

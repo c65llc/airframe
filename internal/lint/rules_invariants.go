@@ -231,6 +231,10 @@ func appPart(p *project.Project, ts []*tokens.Token) string {
 				at = append(at, fmt.Sprintf("%s:%d", f, v.Line))
 			}
 		}
+		if len(at) == 0 {
+			parts = append(parts, t.Name+" is overridden by the app")
+			continue
+		}
 		parts = append(parts, fmt.Sprintf("%s is overridden at %s", t.Name, strings.Join(at, ", ")))
 	}
 	if len(parts) == 0 {
