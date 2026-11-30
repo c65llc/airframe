@@ -6,6 +6,8 @@
 package tokens
 
 import (
+	"maps"
+
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
 )
@@ -48,12 +50,19 @@ type Shadow struct {
 // or when its $value was invalid); Modes holds the overrides by canonical
 // mode key. Exempt maps a rule ID to its reason as written; an empty
 // reason exempts nothing and lint reports it. File and Line
-// locate the token's base declaration.
+// locate the token's first declaration: for a base token, in the base.
+//
+// Layer is "base" for a token first declared in an extended base project's
+// files, else "". Overridable is the token's own consent to an app
+// override; Overridden is set once a declared app override replaced at
+// least one of its values.
 type Token struct {
 	Name                                       string
 	Path                                       []string
 	Type, Tier, Component, Description, Chrome string
-	Shared, Retired                            bool
+	Shared, Retired, Overridable               bool
+	Layer                                      string
+	Overridden                                 bool
 	Default                                    *Value
 	Modes                                      map[config.ModeKey]*Value
 	Exempt                                     map[string]string
@@ -77,15 +86,25 @@ const (
 	XAMLCornerRadius = "cornerRadius"
 )
 
+// LayerBase is Token.Layer for a token declared in an extended base.
+const LayerBase = "base"
+
 // Set is every token parsed from a project's token files. Order lists the
-// token names by file (sorted by path), then declaration order.
+// token names by file (base files first, each layer sorted by path), then
+// declaration order.
 type Set struct {
 	Tokens map[string]*Token
 	Order  []string
 
-	axes   []config.Axis     // the config's axes, for enumerating contexts
-	origin map[*Value]string // the file each value was declared in
+	axes     []config.Axis     // the config's axes, for enumerating contexts
+	origin   map[*Value]string // the file each value was declared in
+	restated map[string]bool   // base tokens an app declaration named
 }
+
+// Restated is the set of base tokens an app file declared again, whether
+// the declaration was accepted as an override or rejected. A declared
+// override missing from it is one the app never uses.
+func (s *Set) Restated() map[string]bool { return maps.Clone(s.restated) }
 
 // FileOf is the file v was declared in: a mode value may come from a
 // different file than its token's base declaration.

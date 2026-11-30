@@ -147,7 +147,8 @@ var allRules = []Rule{
 var loadIDs = []string{
 	"alias-cycle", "alias-type-mismatch", "alias-unresolved", "config-missing", "emit-failed",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
-	"no-tokens", "schema-invalid", "token-name-invalid", "type-unsupported", "yaml-syntax",
+	"no-tokens", "override-undeclared", "schema-invalid", "token-base-collision", "token-name-invalid",
+	"type-unsupported", "yaml-syntax",
 }
 
 // warnIDs are reported while building rather than by a registered rule,

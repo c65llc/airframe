@@ -117,6 +117,10 @@
           "additionalProperties": { "type": "string", "minLength": 1 }
         },
         "retired": { "type": "boolean" },
+        "overridable": {
+          "description": "The base's consent to an override: an app that extends this project may restate the token when it also lists it under extends.overrides. Only the token's first declaration may set it.",
+          "type": "boolean"
+        },
         "xaml": {
           "description": "The XAML resource type of a dimension token, instead of x:Double: a Thickness or a CornerRadius, for the WinUI properties that take no double. Other platforms ignore it.",
           "enum": ["thickness", "cornerRadius"]
