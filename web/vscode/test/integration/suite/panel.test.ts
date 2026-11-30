@@ -19,11 +19,11 @@ import * as vscode from "vscode";
 
 import type { EditResult } from "@c65llc/airframe-core";
 
-import { CHANGED_NOTICE } from "../../../../app/src/state.ts";
 import type { TestStatus } from "../../../../app/src/host/vscode-messages.ts";
-import { APP_CSS, DANGLING_OUTPUTS, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
+import { APP_CSS, DANGLING_OUTPUTS, NAMES_DESCRIPTION, NAMES_FILES, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
 import type { AirframeApi } from "../../../src/extension.ts";
 import type { Project } from "../../../src/projects.ts";
+import { EDITED_NOTICE } from "../../../src/panel.ts";
 import type { Reply, TokenPanel } from "../../../src/panel.ts";
 import { api, fileIn, waitFor } from "./helpers.ts";
 
@@ -34,6 +34,7 @@ const inGone = (rel: string) => fileIn(`${workspace}/gone`, rel);
 const inEvil = (rel: string) => fileIn(`${workspace}/evil`, rel);
 const inLinked = (rel: string) => fileIn(`${workspace}/linked`, rel);
 const inDangling = (rel: string) => fileIn(`${workspace}/dangling`, rel);
+const inNames = (rel: string) => fileIn(`${workspace}/names`, rel);
 
 /** The edit the suite previews and applies: accent's value, as the form's JSON field takes it and as tokenSet does. */
 const ACCENT = { $value: '"{blue.300}"' };
@@ -109,7 +110,7 @@ describe("the token panel", () => {
 
   before(async () => {
     airframe = await api();
-    assert.equal(airframe.projects.all().length, 6);
+    assert.equal(airframe.projects.all().length, 7);
   });
 
   it("opens beside and shows the active project", async () => {
@@ -196,7 +197,7 @@ describe("the token panel", () => {
     const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
     assert.equal(reply.ok, false);
     assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
-    assert.equal(reply.ok ? "" : reply.error, CHANGED_NOTICE);
+    assert.equal(reply.ok ? "" : reply.error, EDITED_NOTICE);
     assert.deepEqual(dirty().map((d) => d.uri.path), [doc.uri.path]);
     await revertAll();
   });
@@ -407,6 +408,38 @@ describe("the token panel", () => {
     await status("the refusal", (s) => s.status.startsWith("Not written"));
     assert.deepEqual(readdirSync(inDangling(".git/hooks").fsPath), [], "something was created under .git/hooks");
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
+  });
+
+  it("opens a project whose file names it would never write", async () => {
+    const p = airframe.projects.projectFor(inNames("airframe.yaml"));
+    assert.ok(p);
+    const files = await airframe.projects.files(p);
+    for (const f of NAMES_FILES) assert.ok(Object.hasOwn(files, f), `${f} is not one of the project's files`);
+    // Started afresh on names, so the page's first read is names's own.
+    await focus(inNames(APP_CSS));
+    await vscode.commands.executeCommand("airframe.showTokens", "accent");
+    const s = await status("project names, its accent shown", (x) => x.project === "names" && (x.text.includes(NAMES_DESCRIPTION) || x.text.includes("could not read")));
+    assert.ok(s.text.includes(NAMES_DESCRIPTION), `the panel did not read names: ${s.text.slice(0, 300)}`);
+    assert.doesNotMatch(s.notice, /could not|invisible|Could not/);
+  });
+
+  it("a write held from before the panel was hidden is refused once it is shown again", async () => {
+    await focus(inA(APP_CSS));
+    await status("project a", (s) => s.project === "a");
+    const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    assert.equal(held.ok, true, JSON.stringify(held));
+    const result = (held as { value: EditResult }).value;
+    // Another tab in the panel's column hides it.
+    await vscode.window.showTextDocument(inA(SEMANTIC), { viewColumn: vscode.ViewColumn.Two, preview: false });
+    await waitFor("the panel hidden", () => !panel().panel.visible);
+    await vscode.commands.executeCommand("airframe.showTokens");
+    await waitFor("the panel shown again", () => panel().panel.visible);
+    const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(reply.ok, false, "the stale write was applied");
+    assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
+    await vscode.window.showTextDocument(inA(SEMANTIC), { viewColumn: vscode.ViewColumn.Two });
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   });
 
   it("survives the project disappearing", async () => {

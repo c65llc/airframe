@@ -47,7 +47,15 @@ export interface Fixtures {
 }
 
 /** The panel workspace's projects, by folder. */
-export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked", "dangling"] as const;
+export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked", "dangling", "names"] as const;
+/**
+ * names's extra consumer files: one whose name holds a ZWNJ (U+200C, as
+ * Persian and Indic names do) and one in a folder named like an NTFS
+ * short name. The panel refuses to write such paths, but must read them.
+ */
+/** The description names's accent has, so the panel shows that it read names. */
+export const NAMES_DESCRIPTION = "The accent of the project with odd file names.";
+export const NAMES_FILES = ["web/src/\u0645\u06cc\u200c\u0634\u0648\u062f.css", "web/src/git~1/x.css"] as const;
 /**
  * dangling's outputs: a file that is a link to its own .git/hooks/pre-commit,
  * and a file under a folder that is a link to .git/hooks/missing, both
@@ -112,6 +120,15 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
     symlinkSync(join(linked, ".git", "hooks"), join(linked, LINKED_DIR), "dir");
   } catch {
     // Windows without the privilege to make links: the suite skips that test.
+  }
+  const n = JSON.parse(readFileSync(join(panel, "names", SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  const nAccent = n["accent"];
+  if (!nAccent) throw new Error(`${SEMANTIC} has no accent`);
+  nAccent.$description = NAMES_DESCRIPTION;
+  writeFileSync(join(panel, "names", SEMANTIC), `${JSON.stringify(n, null, 2)}\n`);
+  for (const rel of NAMES_FILES) {
+    mkdirSync(join(panel, "names", rel, ".."), { recursive: true });
+    writeFileSync(join(panel, "names", rel), ".n { color: var(--accent); }\n");
   }
   const dangling = join(panel, "dangling");
   const danglingConfig = join(dangling, "airframe.yaml");

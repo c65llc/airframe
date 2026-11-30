@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { EditResult } from "@c65llc/airframe-core";
 
-import { confinedPath, csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvedUnder, resolvesUnder } from "../../src/panel.ts";
+import { confinedPath, csp, EDITED_NOTICE, statPath, HeldEdit, inScope, pageHtml, PanelRefusal, resolvedUnder, resolvesUnder } from "../../src/panel.ts";
 import type { Project } from "../../src/projects.ts";
 
 const project = (name: string): Project => ({ name }) as unknown as Project;
@@ -202,5 +202,25 @@ describe("resolvedUnder and a link whose target is missing", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("statPath", () => {
+  it("takes any name the project reads, even one the panel would never write", () => {
+    for (const ok of ["web/src/\u0645\u06cc\u200c\u0634\u0648\u062f.css", "web/src/git~1/x.css", "a/so\u00adft.css", ".gitattributes", "web/a.css"]) {
+      expect(() => statPath(ok), JSON.stringify(ok)).not.toThrow();
+      // The write check is unchanged.
+    }
+    expect(() => confinedPath("web/src/git~1/x.css")).toThrow(PanelRefusal);
+  });
+
+  it("refuses a NUL or a drive", () => {
+    for (const bad of ["a\u0000b", "C:/x", "c:x"]) expect(() => statPath(bad), JSON.stringify(bad)).toThrow(PanelRefusal);
+  });
+});
+
+describe("EDITED_NOTICE", () => {
+  it("speaks of the editor, not the disk", () => {
+    expect(EDITED_NOTICE).toBe("Not applied: the token file changed in the editor since the preview; preview again.");
   });
 });

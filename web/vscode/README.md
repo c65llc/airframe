@@ -46,5 +46,6 @@ It needs VS Code 1.105 or newer, and activates in a workspace that holds an
 The extension never runs a program and saves nothing itself. In a workspace
 you have not trusted (Restricted Mode) everything works as in a trusted
 one. A quick fix edits the open document, and the token panel's Apply
-edits the token file and the outputs it regenerates; none of them is
+edits the token file and the outputs it regenerates in the editor, open
+in a tab or not, creating a missing output empty on disk; none of them is
 saved, so you review and save them, or undo. Nothing is sent anywhere.

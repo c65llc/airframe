@@ -168,15 +168,17 @@ fully: in a workspace you have not trusted, hover, colours, completion,
 lint, the quick fix, the token panel and the commands work exactly as in
 a trusted one, because none of them needs trust. The extension never
 runs a program (not even the `airframe` CLI), saves nothing itself (a
-quick fix, and the token panel's Apply, are edits to open documents,
-which you save or discard), and has no
+quick fix edits the open document; the token panel's Apply edits the
+token file and every output it regenerates in the editor, whether or
+not a tab shows them, and creates a missing output empty on disk with
+its text unsaved; you save, review or undo them), and has no
 setting that names a program or a path.
 
 A token's description and a component's ruling come from the project, so
 the hover card treats them as untrusted: it is rendered as untrusted
 Markdown with HTML off, and every piece of project text is escaped, so a
-description cannot add a link, a command or an image. The one command link,
-**Usages**, is the extension's own.
+description cannot add a link, a command or an image. The two command
+links, **Usages** and **Open in the token panel**, are the extension's own.
 
 Nothing leaves your machine: the core runs inside VS Code's extension host,
 and the extension makes no network request. **Airframe: Open the Airframe

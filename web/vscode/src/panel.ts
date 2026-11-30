@@ -25,7 +25,6 @@ import type { EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
 import type { EmbedConfig, FromExtension, TestStatus, ToExtension } from "../../app/src/host/vscode-messages.ts";
-import { CHANGED_NOTICE } from "../../app/src/state.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
 import { csp, pageHtml } from "./page.ts";
@@ -104,20 +103,43 @@ function named(segment: string, folder: string): boolean {
   return s === `.${folder}` || new RegExp(`^${folder}~\\d+$`).test(s);
 }
 
-/** why is the reason confinedPath refuses rel, or undefined when it does not. */
-function why(rel: string): string | undefined {
-  const segments = rel.split("/");
+/** unreadable is why no request may name rel at all (a NUL, a drive), or undefined. */
+function unreadable(rel: string): string | undefined {
   if (rel.includes("\0")) return "holds a NUL";
-  if (segments.some((s) => /\p{Cf}/u.test(s.normalize("NFC")))) return "holds an invisible character";
-  if (segments.some((s) => named(s, "git"))) return "is in a .git folder";
-  if (segments.some((s) => named(s, "vscode"))) return "is in a .vscode folder";
-  if (/^[A-Za-z]:/.test(segments[0] ?? "") || (process.platform === "win32" && rel.includes(":"))) return "names a drive";
+  if (/^[A-Za-z]:/.test(rel.split("/")[0] ?? "") || (process.platform === "win32" && rel.includes(":"))) return "names a drive";
   return undefined;
 }
 
 /**
- * confinedPath refuses, naming it, a path the panel must never write or
- * stat whatever the project's config says (its outputs come from an
+ * statPath refuses, naming it, a path the page may not even stat: one with
+ * a NUL or a drive (checkPath has refused the rest). A stat is metadata of
+ * a file readAll already returned, so the write-only refusals (.git,
+ * .vscode, invisible characters, short names) are not asked here: a
+ * project's consumer file may well be named with a ZWNJ, as Persian and
+ * Indic names are, and the panel must still open the project.
+ */
+export function statPath(rel: string): void {
+  const reason = unreadable(rel);
+  if (reason !== undefined) throw new PanelRefusal(`${rel} ${reason}, so the panel does not read it.`);
+}
+
+/** The refusal when a source changed in the editor (or on disk) since the edit was held. */
+export const EDITED_NOTICE = "Not applied: the token file changed in the editor since the preview; preview again.";
+
+/** why is the reason confinedPath refuses rel, or undefined when it does not. */
+function why(rel: string): string | undefined {
+  const segments = rel.split("/");
+  const bad = unreadable(rel);
+  if (bad !== undefined) return bad;
+  if (segments.some((s) => /\p{Cf}/u.test(s.normalize("NFC")))) return "holds an invisible character";
+  if (segments.some((s) => named(s, "git"))) return "is in a .git folder";
+  if (segments.some((s) => named(s, "vscode"))) return "is in a .vscode folder";
+  return undefined;
+}
+
+/**
+ * confinedPath refuses, naming it, a path the panel must never write
+ * whatever the project's config says (its outputs come from an
  * airframe.yaml an untrusted repository writes): one with a segment that
  * is .git (a hook would run on the next commit) or .vscode (the editor's
  * own tasks and settings), a NUL, a drive prefix such as C:, or on
@@ -433,7 +455,7 @@ export class TokenPanel implements vscode.Disposable {
       case "readAll":
         return this.projects.files(p);
       case "stat":
-        confinedPath(req.path);
+        statPath(req.path);
         return stampOf(this.uri(p, req.path));
       case "core": {
         // Core speaks only of the files the extension reads itself, now;
@@ -510,7 +532,7 @@ export class TokenPanel implements vscode.Disposable {
     // Checked and built with no await between, so no keystroke lands in between.
     for (const [path, was] of Object.entries(base)) {
       const now = onDisk.get(path) || docs.get(path)?.isDirty ? (docs.get(path)?.getText() ?? null) : null;
-      if (now !== was) throw new PanelRefusal(CHANGED_NOTICE);
+      if (now !== was) throw new PanelRefusal(EDITED_NOTICE);
     }
     const edit = new vscode.WorkspaceEdit();
     for (const [path, text] of Object.entries(want)) {
