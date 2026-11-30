@@ -7,7 +7,7 @@
 // opens its own workspace, built fresh from testdata/.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -27,7 +27,10 @@ const cli = resolve(extension, `../../bin/airframe${process.platform === "win32"
 const results = join(extension, "test-results");
 
 async function main(): Promise<void> {
-  const out = mkdtempSync(join(tmpdir(), "airframe-vscode-"));
+  // The long path: on Windows tmpdir() can be an 8.3 short name
+  // (C:\Users\RUNNER~1\…), which is not the path VS Code reports for the
+  // workspace it opens, so a suite's own Uris would match no project.
+  const out = realpathSync.native(mkdtempSync(join(tmpdir(), "airframe-vscode-")));
   rmSync(results, { recursive: true, force: true });
   try {
     const fixtures = buildFixtures(testdata, out);
