@@ -13,7 +13,7 @@
 // them.
 
 import * as assert from "node:assert/strict";
-import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import * as vscode from "vscode";
 
@@ -21,8 +21,9 @@ import type { EditResult } from "@c65llc/airframe-core";
 
 import { CHANGED_NOTICE } from "../../../../app/src/state.ts";
 import type { TestStatus } from "../../../../app/src/host/vscode-messages.ts";
-import { APP_CSS, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
+import { APP_CSS, EVIL_OUTPUTS, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
 import type { AirframeApi } from "../../../src/extension.ts";
+import type { Project } from "../../../src/projects.ts";
 import type { Reply, TokenPanel } from "../../../src/panel.ts";
 import { api, fileIn, waitFor } from "./helpers.ts";
 
@@ -30,6 +31,7 @@ const workspace = process.env["AIRFRAME_WORKSPACE"] ?? "";
 const inA = (rel: string) => fileIn(`${workspace}/a`, rel);
 const inB = (rel: string) => fileIn(`${workspace}/b`, rel);
 const inGone = (rel: string) => fileIn(`${workspace}/gone`, rel);
+const inEvil = (rel: string) => fileIn(`${workspace}/evil`, rel);
 
 /** The edit the suite previews and applies: accent's value, as the form's JSON field takes it and as tokenSet does. */
 const ACCENT = { $value: '"{blue.300}"' };
@@ -81,6 +83,23 @@ describe("the token panel", () => {
     }
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
   };
+  /**
+   * holdCore keeps p's core busy until the function it returns is called:
+   * the core runs one call at a time (projects.ts's serial), so every call
+   * after this one waits. The wait is a function set on the client behind
+   * serial's proxy, which queues it like any core call.
+   */
+  const holdCore = (p: Project): (() => void) => {
+    let open: () => void = () => undefined;
+    const wait = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const core = p.core as unknown as Record<string, unknown>;
+    core["testGate"] = () => wait;
+    void (core["testGate"] as () => Promise<void>)();
+    delete core["testGate"];
+    return () => open();
+  };
   /** focus opens uri in the first column, beside the panel. */
   const focus = async (uri: vscode.Uri) => {
     await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.One, preview: false });
@@ -88,7 +107,7 @@ describe("the token panel", () => {
 
   before(async () => {
     airframe = await api();
-    assert.equal(airframe.projects.all().length, 3);
+    assert.equal(airframe.projects.all().length, 4);
   });
 
   it("opens beside and shows the active project", async () => {
@@ -273,6 +292,75 @@ describe("the token panel", () => {
         return e.document.lineAt(e.selection.active.line).text.includes("accent");
       },
     );
+  });
+
+  it("a preview that settles after a switch away and back holds nothing", async () => {
+    await focus(inA(APP_CSS));
+    await status("project a", (s) => s.project === "a");
+    const p = airframe.projects.projectFor(inA("airframe.yaml"));
+    assert.ok(p);
+    const gate = holdCore(p);
+    let settled = false;
+    const late = ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] }).then((r) => {
+      settled = true;
+      return r;
+    });
+    await focus(inB(APP_CSS));
+    await status("project b", (s) => s.project === "b");
+    await focus(inA(APP_CSS));
+    await status("project a again", (s) => s.project === "a");
+    assert.equal(settled, false, "the preview settled before the switch: the test proves nothing");
+    gate();
+    const held = await late;
+    assert.equal(held.ok, true, JSON.stringify(held));
+    const result = (held as { value: EditResult }).value;
+    const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(reply.ok, false, "a write of the late preview was applied");
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
+  });
+
+  it("a write in flight when the panel switches away and back applies nothing", async () => {
+    await focus(inA(APP_CSS));
+    await status("project a", (s) => s.project === "a");
+    const p = airframe.projects.projectFor(inA("airframe.yaml"));
+    assert.ok(p);
+    const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    const result = (held as { value: EditResult }).value;
+    const gate = holdCore(p);
+    let settled = false;
+    const write = ask({ type: "write", changes: { ...result.files, ...result.generated } }).then((r) => {
+      settled = true;
+      return r;
+    });
+    await focus(inB(APP_CSS));
+    await status("project b", (s) => s.project === "b");
+    await focus(inA(APP_CSS));
+    await status("project a again", (s) => s.project === "a");
+    assert.equal(settled, false, "the write settled before the switch: the test proves nothing");
+    gate();
+    const reply = await write;
+    assert.equal(reply.ok, false, "the write in flight was applied");
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
+  });
+
+  it("never writes into .git or .vscode, whatever the config says", async () => {
+    await focus(inEvil(APP_CSS));
+    await status("project evil", (s) => s.project === "evil");
+    const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    assert.equal(held.ok, true, JSON.stringify(held));
+    const result = (held as { value: EditResult }).value;
+    for (const o of EVIL_OUTPUTS) assert.ok(Object.hasOwn(result.generated, o), `the edit does not regenerate ${o}`);
+    const reply = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(reply.ok, false);
+    assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
+    assert.match(reply.ok ? "" : reply.error, /\.git folder|\.vscode folder/);
+    // And through the page's own Apply.
+    panel().testPreview("accent", { $value: '"{gray.600}"' });
+    await status("the preview", (s) => s.project === "evil" && s.preview && s.status === "");
+    panel().testApply();
+    await status("the refusal", (s) => s.status.startsWith("Not written"));
+    for (const o of EVIL_OUTPUTS) assert.equal(existsSync(inEvil(o).fsPath), false, `${o} was written`);
+    assert.deepEqual(dirty().map((d) => d.uri.path), []);
   });
 
   it("survives the project disappearing", async () => {

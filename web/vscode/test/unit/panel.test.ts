@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { EditResult } from "@c65llc/airframe-core";
 
-import { csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvesUnder } from "../../src/panel.ts";
+import { confinedPath, csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvesUnder } from "../../src/panel.ts";
 import type { Project } from "../../src/projects.ts";
 
 const project = (name: string): Project => ({ name }) as unknown as Project;
@@ -111,6 +111,33 @@ describe("resolvesUnder", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
       rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("confinedPath", () => {
+  it("takes a plain project path", () => {
+    for (const ok of ["design-system/tokens/a.tokens.json", "web/src/generated/tokens.css", ".gitattributes", "a/.hidden", "a/.vscodex/b", "dot.in.name"]) {
+      expect(() => confinedPath(ok), ok).not.toThrow();
+    }
+  });
+
+  it("refuses .git and .vscode in any case, a NUL and a drive, naming the path", () => {
+    for (const bad of [
+      ".git/hooks/pre-commit",
+      "a/.GIT/x",
+      ".git./x",
+      "a/.git. ./x",
+      ".git",
+      ".vscode/tasks.json",
+      "a/.VSCode/settings.json",
+      ".vscode./tasks.json",
+      "a\u0000b",
+      "C:/x",
+      "c:x",
+    ]) {
+      expect(() => confinedPath(bad), JSON.stringify(bad)).toThrow(PanelRefusal);
+      expect(() => confinedPath(bad), JSON.stringify(bad)).toThrow(bad);
     }
   });
 });

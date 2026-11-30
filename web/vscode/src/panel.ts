@@ -139,6 +139,38 @@ export class HeldEdit {
   }
 }
 
+/**
+ * named reports whether a path segment names folder (".git", ".vscode"),
+ * in any case and with the trailing dots and spaces Windows ignores, as
+ * the desktop app's confine.rs is_git does.
+ */
+function named(segment: string, folder: string): boolean {
+  return segment.replace(/[. ]+$/, "").toLowerCase() === folder;
+}
+
+/**
+ * confinedPath refuses, naming it, a path the panel must never write or
+ * stat whatever the project's config says (its outputs come from an
+ * airframe.yaml an untrusted repository writes): one with a segment that
+ * is .git (a hook would run on the next commit) or .vscode (the editor's
+ * own tasks and settings), a NUL, a drive prefix such as C:, or on
+ * Windows any ":". The rest of the desktop app's check_rel is
+ * checkToExtension's checkPath, which every message's paths pass first.
+ */
+export function confinedPath(rel: string): void {
+  const segments = rel.split("/");
+  const why = rel.includes("\0")
+    ? "holds a NUL"
+    : segments.some((s) => named(s, ".git"))
+      ? "is in a .git folder"
+      : segments.some((s) => named(s, ".vscode"))
+        ? "is in a .vscode folder"
+        : /^[A-Za-z]:/.test(segments[0] ?? "") || (process.platform === "win32" && rel.includes(":"))
+          ? "names a drive"
+          : undefined;
+  if (why !== undefined) throw new PanelRefusal(`${rel} ${why}, so the panel does not write it.`);
+}
+
 /** inScope refuses the first path that is not one of the project's scoped files. */
 export function inScope(paths: string[], scoped: ReadonlySet<string>): void {
   for (const p of paths) {
@@ -205,6 +237,13 @@ export class TokenPanel implements vscode.Disposable {
   /** The project shown; undefined once it is gone and no editor has named another. */
   private project: Project | undefined;
   private readonly held = new HeldEdit();
+  /**
+   * Bumped by every clear of the held edit for a reason the page did not
+   * ask for (a switch, the panel hidden, re-rendered or closed): a core
+   * call or write that started before it settles into nothing.
+   */
+  private generation = 0;
+  private disposed = false;
   private reloadTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly subscriptions: vscode.Disposable[] = [];
   /** What the page last reported, under the integration tests. */
@@ -248,7 +287,7 @@ export class TokenPanel implements vscode.Disposable {
       this.panel.webview.onDidReceiveMessage((msg: unknown) => void this.receive(msg, (m) => this.post(m))),
       // Hidden, the page is gone (retainContextWhenHidden is off): so is its preview.
       this.panel.onDidChangeViewState((e) => {
-        if (!e.webviewPanel.visible) this.held.clear();
+        if (!e.webviewPanel.visible) this.drop();
       }),
       this.panel.onDidDispose(() => this.dispose()),
       projects.onDidInvalidate((p) => {
@@ -267,9 +306,20 @@ export class TokenPanel implements vscode.Disposable {
     this.render(token);
   }
 
+  /** drop clears the held edit, and makes any core call or write in flight settle into nothing. */
+  private drop(): void {
+    this.generation++;
+    this.held.clear();
+  }
+
+  /** current reports whether nothing has dropped the held edit since generation gen, for project p, and the page is there to see it. */
+  private current(gen: number, p: Project): boolean {
+    return gen === this.generation && this.project === p && !this.disposed && this.panel.visible;
+  }
+
   /** render sets the page afresh: on token, or on the token list. */
   private render(token: string | undefined): void {
-    this.held.clear();
+    this.drop();
     const webview = this.panel.webview;
     const config: EmbedConfig = {
       project: this.project ? nameOf(this.project) : "",
@@ -287,7 +337,7 @@ export class TokenPanel implements vscode.Disposable {
 
   /** switchTo shows p (or no project): the held edit was another project's, and the page reads p afresh. */
   private switchTo(p: Project | undefined): void {
-    this.held.clear();
+    this.drop();
     clearTimeout(this.reloadTimer);
     this.project = p;
     // The page reloads on project.
@@ -392,17 +442,21 @@ export class TokenPanel implements vscode.Disposable {
       case "readAll":
         return this.projects.files(p);
       case "stat":
+        confinedPath(req.path);
         return stampOf(this.uri(p, req.path));
       case "core": {
         // Core speaks only of the files the extension reads itself, now;
         // the page's arguments are those checkToExtension let through.
+        const gen = this.generation;
         const files = await this.projects.files(p);
         const fn = p.core[req.fn] as (...args: unknown[]) => Promise<unknown>;
         const value = await fn.call(p.core, files, ...req.args);
         if (req.fn === "tokenSet") {
           const result = value as EditResult;
           const args = req.args[0] as TokenSetArgs;
-          if (result.refused === undefined) {
+          if (!this.current(gen, p)) {
+            // Dropped while core ran (a switch, the panel hidden or re-rendered): nothing is held.
+          } else if (result.refused === undefined) {
             // The base of each source is the text core edited.
             const base: Record<string, string | null> = {};
             for (const path of Object.keys(result.files)) base[path] = Object.hasOwn(files, path) ? (files[path] as string) : null;
@@ -430,9 +484,11 @@ export class TokenPanel implements vscode.Disposable {
     const { base, result, args } = this.held.take(p, changes);
     // Taken: a second write, even one in flight now, finds nothing held.
     this.held.clear();
+    const gen = this.generation;
     if (!args) throw new PanelRefusal("The panel holds no such edit.");
     const want = writes(result);
     const paths = Object.keys(want);
+    for (const path of paths) confinedPath(path);
     const files = await this.projects.files(p);
     const scope = await p.core.scope(files);
     inScope(paths, new Set([...scope.read, ...scope.outputs]));
@@ -456,7 +512,7 @@ export class TokenPanel implements vscode.Disposable {
       onDisk.set(path, await exists(uri));
       docs.set(path, onDisk.get(path) ? await vscode.workspace.openTextDocument(uri) : open(uri));
     }
-    if (this.project !== p) throw new PanelRefusal("The panel switched project, so nothing was applied.");
+    if (!this.current(gen, p)) throw new PanelRefusal("The panel switched project, or was hidden or closed, so nothing was applied.");
     // Checked and built with no await between, so no keystroke lands in between.
     for (const [path, was] of Object.entries(base)) {
       const now = onDisk.get(path) || docs.get(path)?.isDirty ? (docs.get(path)?.getText() ?? null) : null;
@@ -481,8 +537,9 @@ export class TokenPanel implements vscode.Disposable {
 
   dispose(): void {
     if (TokenPanel.open === this) TokenPanel.open = undefined;
+    this.disposed = true;
     clearTimeout(this.reloadTimer);
-    this.held.clear();
+    this.drop();
     for (const d of this.subscriptions.splice(0)) d.dispose();
     this.panel.dispose();
   }

@@ -37,14 +37,17 @@ export interface Fixtures {
   /**
    * A folder of three copies of testdata/demo, PANEL_PROJECTS, for the
    * token panel suite: b's accent has another description, so an edit
-   * previewed in a is not b's, and gone's airframe.yaml is deleted by
-   * the suite.
+   * previewed in a is not b's, gone's airframe.yaml is deleted by the
+   * suite, and evil's config writes its outputs to EVIL_OUTPUTS, which
+   * the panel must never write.
    */
   panel: string;
 }
 
 /** The panel workspace's projects, by folder. */
-export const PANEL_PROJECTS = ["a", "b", "gone"] as const;
+export const PANEL_PROJECTS = ["a", "b", "gone", "evil"] as const;
+/** Where evil's config puts its outputs: a git hook and the editor's own folder. */
+export const EVIL_OUTPUTS = [".git/hooks/pre-commit", ".vscode/DesignTokens.swift"] as const;
 /** The description b's accent has instead of the demo's. */
 export const PANEL_B_DESCRIPTION = "Project b's accent.";
 
@@ -81,6 +84,12 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   if (!bAccent) throw new Error(`${SEMANTIC} has no accent`);
   bAccent.$description = PANEL_B_DESCRIPTION;
   writeFileSync(join(panel, "b", SEMANTIC), `${JSON.stringify(b, null, 2)}\n`);
+  const evil = join(panel, "evil", "airframe.yaml");
+  const config = readFileSync(evil, "utf8")
+    .replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${EVIL_OUTPUTS[0]}}`)
+    .replace("swift: apple/Generated/DesignTokens.swift", `swift: ${EVIL_OUTPUTS[1]}`);
+  if (!EVIL_OUTPUTS.every((o) => config.includes(o))) throw new Error("the demo's airframe.yaml no longer names the outputs evil moves");
+  writeFileSync(evil, config);
   return { single, tokens, restricted, hostile, perf, panel };
 }
 
