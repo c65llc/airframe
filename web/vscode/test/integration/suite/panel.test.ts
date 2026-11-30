@@ -77,12 +77,26 @@ describe("the token panel", () => {
     return p.core.tokenSet(await airframe.projects.files(p), { name: "accent", set });
   };
   const dirty = () => vscode.workspace.textDocuments.filter((d) => d.isDirty);
+  /**
+   * closeTabs closes uri's text tabs and nothing else. The editor commands
+   * act on whichever editor is active, and showTextDocument can resolve
+   * before its editor is: closeActiveEditor then closes the panel instead.
+   */
+  const closeTabs = async (uri: vscode.Uri) => {
+    const tabs = vscode.window.tabGroups.all
+      .flatMap((g) => g.tabs)
+      .filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri.toString());
+    await vscode.window.tabGroups.close(tabs);
+  };
   /** revertAll reverts every dirty buffer, each shown in the first column, so the panel beside stays open. */
   const revertAll = async () => {
     for (const doc of dirty()) {
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false });
+      // revert acts on the active editor, so wait until that is doc's.
+      await waitFor(`${doc.uri.path} active`, () => vscode.window.activeTextEditor?.document === doc);
       await vscode.commands.executeCommand("workbench.action.files.revert");
-      await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+      await waitFor(`${doc.uri.path} reverted`, () => !doc.isDirty);
+      await closeTabs(doc.uri);
     }
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
   };
@@ -438,8 +452,7 @@ describe("the token panel", () => {
     assert.equal(reply.ok, false, "the stale write was applied");
     assert.equal(reply.ok ? "" : reply.name, "PanelRefusal");
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
-    await vscode.window.showTextDocument(inA(SEMANTIC), { viewColumn: vscode.ViewColumn.Two });
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await closeTabs(inA(SEMANTIC));
   });
 
   it("survives the project disappearing", async () => {
