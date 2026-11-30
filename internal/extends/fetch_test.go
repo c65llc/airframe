@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -260,6 +261,9 @@ func TestSourceUnavailable(t *testing.T) {
 func TestResolveUnwritableCache(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes to a read-only directory")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores a directory's read-only mode, so the cache stays writable")
 	}
 	b := newBase(t)
 	cache := isolate(t)
