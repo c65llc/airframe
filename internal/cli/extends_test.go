@@ -429,6 +429,28 @@ func TestRenameBaseRelativeRepo(t *testing.T) {
 	assert.Contains(t, stderr, "token-base-collision")
 }
 
+// TestHookUncachedBaseEveryProjectFile: while the base is not cached, an
+// edit to any project file (a token file, a consumer, airframe.yaml) is
+// reported as an unavailable base with the command that fixes it, never
+// passed silently and never as a fmt problem. Other files still pass.
+func TestHookUncachedBaseEveryProjectFile(t *testing.T) {
+	f := newExtendsFixture(t)
+	for _, rel := range []string{"design-system/tokens/app.tokens.json", "web/src/Badge.tsx", "airframe.yaml"} {
+		code, out, errOut := runIn(editInput(filepath.Join(f.dir, rel)), "--root", f.dir, "hook", "claude-code")
+		assert.Equal(t, ExitUsage, code, rel)
+		assert.Empty(t, out, rel)
+		assert.Contains(t, errOut, "extends-unavailable", rel)
+		assert.Contains(t, errOut, "airframe extends fetch", rel)
+		assert.NotContains(t, errOut, "fmt reported", rel)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "notes.txt"), []byte("x"), 0o600))
+	code, out, errOut := runIn(editInput(filepath.Join(f.dir, "notes.txt")), "--root", f.dir, "hook", "claude-code")
+	assert.Equal(t, ExitOK, code)
+	assert.Empty(t, out)
+	assert.Empty(t, errOut)
+	assert.False(t, extends.Cached(f.url, f.a), "the hook fetched nothing")
+}
+
 // TestHookLoadsOffline: the editor hook never fetches a base; one the
 // cache lacks is reported unavailable.
 func TestHookLoadsOffline(t *testing.T) {

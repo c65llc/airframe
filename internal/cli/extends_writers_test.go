@@ -99,8 +99,8 @@ func TestHookIgnoresBaseFile(t *testing.T) {
 	p, _, err := project.LoadWith(os.DirFS(dir), project.DefaultBase, dir)
 	require.NoError(t, err)
 	require.NotNil(t, p)
-	assert.False(t, isProjectFile("extends/reef-ui/design-system/tokens/semantic.tokens.json", p))
-	assert.True(t, isProjectFile("design-system/tokens/app.tokens.json", p))
+	assert.False(t, isProjectFile("extends/reef-ui/design-system/tokens/semantic.tokens.json", p.Config, p))
+	assert.True(t, isProjectFile("design-system/tokens/app.tokens.json", p.Config, p))
 }
 
 func TestReferenceCommandsMarkBase(t *testing.T) {
