@@ -6,6 +6,7 @@ package gitfs
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -223,4 +224,44 @@ func TestAHostilePromisorRemoteRunsNothingOnAGitWithoutNoLazyFetch(t *testing.T)
 		assert.Error(t, err, "the missing blob is not read")
 	}
 	assert.NoFileExists(t, filepath.Join(b, "PWNED"), "git ran the repository's core.sshCommand")
+}
+
+// A bare repository opens with no prefix and serves a commit's whole
+// tree, even when the user's config allows only explicit bare
+// repositories; a work tree is not bare.
+func TestOpenBare(t *testing.T) {
+	r := gittest.New(t)
+	r.Write(map[string]string{"airframe.yaml": "version: 1\n", "ds/a.tokens.json": "{}\n"})
+	first := r.Commit("one")
+	r.Write(map[string]string{"ds/a.tokens.json": "{\"b\": 1}\n"})
+	r.Commit("two")
+	bare := filepath.Join(t.TempDir(), "base.git")
+	r.Git("clone", "-q", "--bare", r.Dir, bare)
+
+	home := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[safe]\n\tbareRepository = explicit\n"), 0o644))
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+
+	repo, err := OpenBare(bare)
+	require.NoError(t, err)
+	assert.Equal(t, "", repo.Prefix)
+	fsys, err := repo.FS(first)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = fsys.Close() })
+	b, err := fs.ReadFile(fsys, "ds/a.tokens.json")
+	require.NoError(t, err)
+	assert.Equal(t, "{}\n", string(b))
+	b, err = fs.ReadFile(fsys, "airframe.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, "version: 1\n", string(b))
+
+	_, err = OpenBare(r.Dir)
+	assert.ErrorIs(t, err, ErrNotBare)
+	_, err = OpenBare(t.TempDir())
+	assert.ErrorIs(t, err, ErrNotBare)
+
+	t.Setenv("PATH", "")
+	_, err = OpenBare(bare)
+	assert.ErrorIs(t, err, ErrNoGit)
 }

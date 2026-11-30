@@ -28,6 +28,7 @@ type FS struct {
 	dirs  map[string][]fs.DirEntry // path ("." for the root) → sorted entries
 
 	bin, dir string
+	bare     bool
 
 	mu     sync.Mutex
 	batch  *exec.Cmd
@@ -57,11 +58,11 @@ func (r *Repo) FS(commit string) (*FS, error) {
 	if r.Prefix != "" {
 		args = append(args, "--", strings.TrimSuffix(r.Prefix, "/"))
 	}
-	out, err := run(r.bin, r.dir, args...)
+	out, err := run(r.bin, r.dir, gitArgs(r.bare, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list %s: %v", commit, err)
 	}
-	f := &FS{files: map[string]entry{}, dirs: map[string][]fs.DirEntry{}, bin: r.bin, dir: r.dir}
+	f := &FS{files: map[string]entry{}, dirs: map[string][]fs.DirEntry{}, bin: r.bin, dir: r.dir, bare: r.bare}
 	for _, rec := range bytes.Split(out, []byte{0}) {
 		if len(rec) == 0 {
 			continue
@@ -199,7 +200,7 @@ func (f *FS) read(e entry) ([]byte, error) {
 		return nil, fs.ErrClosed
 	}
 	if f.batch == nil {
-		cmd := command(f.bin, f.dir, "cat-file", "--batch")
+		cmd := command(f.bin, f.dir, gitArgs(f.bare, "cat-file", "--batch")...)
 		in, err := cmd.StdinPipe()
 		if err != nil {
 			return nil, err
