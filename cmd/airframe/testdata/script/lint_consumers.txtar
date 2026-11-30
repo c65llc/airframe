@@ -41,6 +41,9 @@ replace apple/Sources/ContentView.swift 'DesignTokens.buttonBg' 'DesignTokens.in
 replace web/app.css 'var(--surface)' 'var(--surface, #fff)'
 exec airframe lint
 stdout '^web/app.css:7:\d+: warn fallback-literal: .*surface'
+# --json carries the fallback itself, so a client need not parse the message.
+exec airframe lint --json
+stdout '"literal": "#fff"'
 cp airframe-strict.yaml airframe.yaml
 exits 1 airframe lint
 stdout '^web/app.css:7:\d+: error fallback-literal: '

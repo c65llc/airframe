@@ -223,6 +223,24 @@ func TestFallbackLiteral(t *testing.T) {
 	assert.Equal(t, "web/src/a.css", got[0].File)
 	assert.Equal(t, diag.Warn, got[0].Severity, "fallback-literal defaults to warn")
 	assert.Contains(t, got[0].Message, "#fff")
+	// The literal travels structurally, at the finding's column, so a
+	// client replaces it without parsing the message.
+	assert.Equal(t, "#fff", got[0].Literal)
+	assert.Equal(t, strings.Index(".a { color: var(--accent, #fff); }", "#fff")+1, got[0].Col)
+}
+
+func TestFallbackLiteralOnlyItCarriesALiteral(t *testing.T) {
+	res := lintConsumers(t, map[string]string{
+		"web/src/a.css": ".a { color: var(--accent, 4px); border-color: var(--nope); }\n",
+	})
+	require.NotEmpty(t, byRule(res.Diagnostics, "reference-undeclared"))
+	for _, d := range res.Diagnostics {
+		if d.Rule == "fallback-literal" {
+			assert.Equal(t, "4px", d.Literal)
+			continue
+		}
+		assert.Empty(t, d.Literal, "%s carries no literal", d.Rule)
+	}
 }
 
 func TestWrapperUnmapped(t *testing.T) {

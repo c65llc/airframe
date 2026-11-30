@@ -59,6 +59,10 @@ type Diagnostic struct {
 	// them; a client links to the record without parsing File or Path.
 	Component string `json:"component,omitempty"`
 	Token     string `json:"token,omitempty"`
+	// Literal is the literal text the finding is about, starting at
+	// Line:Col: a fallback-literal finding's fallback. A client replaces
+	// it (with a token, say) without parsing Message.
+	Literal string `json:"literal,omitempty"`
 }
 
 // Tally records what one rule scanned, so a clean run never reads as "did

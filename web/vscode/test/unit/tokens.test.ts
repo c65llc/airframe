@@ -8,14 +8,14 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Completion } from "@c65llc/airframe-core";
+import type { Completion, Diagnostic as Finding } from "@c65llc/airframe-core";
 
 import { Projects } from "../../src/projects.ts";
-import { colorOf, completionAt, fallbackOf, OPENS, refAt, TokenProviders } from "../../src/tokens.ts";
+import { toDiagnostic } from "../../src/diagnostics.ts";
+import { colorOf, completionAt, OPENS, refAt, TokenProviders } from "../../src/tokens.ts";
 import { CodeActionKind, Diagnostic, Position, Range, Uri } from "vscode";
 
 import { core, loadProject } from "./wasm.ts";
-import { diagnosticsByUri } from "./vscode-stub.ts";
 
 /** A stand-in TextDocument over text. */
 function doc(path: string, text: string) {
@@ -25,6 +25,7 @@ function doc(path: string, text: string) {
     uri: Uri.file(path),
     version: 1,
     isDirty: false,
+    lineCount: lines.length,
     getText: (r?: Range) => (r ? text.slice(offset(r.start), offset(r.end)) : text),
     lineAt: (n: number) => ({ text: lines[n] ?? "" }),
   } as never;
@@ -160,29 +161,59 @@ describe("the literal quick fix", () => {
     expect(actions.some((a) => a.isPreferred)).toBe(false);
   });
 
-  it("reads the literal of a fallback-literal finding from its message, as lint writes it", async () => {
+  it("carries each fallback-literal finding's literal, at its column, as lint emits it", async () => {
     const report = await core.lint(files);
     const found = report.errors.concat(report.warnings).filter((d) => d.rule === "fallback-literal");
     expect(found.length).toBeGreaterThan(0);
     for (const f of found) {
-      const literal = fallbackOf(f.message);
       const line = (files[f.file] ?? "").split("\n")[(f.line ?? 1) - 1] ?? "";
-      expect(literal).toBeDefined();
-      expect(line.slice((f.col ?? 1) - 1).startsWith(literal ?? "\u0000")).toBe(true);
+      expect(f.literal).toBeTruthy();
+      expect(line.slice((f.col ?? 1) - 1).startsWith(f.literal ?? "\u0000")).toBe(true);
     }
   });
 
-  it("offers a fix on a fallback-literal finding", async () => {
+  /** A fallback-literal finding on text's first line, as lint reports it, with literal at col (1-based). */
+  const fallbackFinding = (col: number, literal: string | undefined): Finding => ({
+    rule: "fallback-literal",
+    severity: "warn",
+    file: "web/src/app.css",
+    path: "",
+    line: 1,
+    col,
+    // A message the quick fix must not read: only literal says what to replace.
+    message: "the wording of this message is not a contract",
+    docs: "https://airframe.uijig.com/rules/fallback-literal/",
+    ...(literal === undefined ? {} : { literal }),
+  });
+
+  it("offers a fix on a fallback-literal finding from its structured literal", async () => {
     const text = ".x { outline-width: var(--hairline, 1px); }";
-    const d = new Diagnostic(new Range(0, 36, 0, 44), "var(--hairline) has the literal fallback 1px; a fallback hides a missing token", 0);
-    d.source = "airframe";
-    d.code = "fallback-literal";
-    diagnosticsByUri.clear();
+    const d = toDiagnostic(fallbackFinding(37, "1px"), Uri.file("/p/web/src/app.css"));
     const actions = (await providers.provideCodeActions(doc("/p/web/src/app.css", text), new Range(0, 36, 0, 36) as never, {
       diagnostics: [d],
-    } as never)) as unknown as { title: string; diagnostics: unknown[] }[];
+    } as never)) as unknown as { title: string; diagnostics: unknown[]; edit: { replaced: { range: Range; text: string }[] } }[];
     expect(actions.map((a) => a.title)).toEqual(["Replace with token hairline (var(--hairline))"]);
     expect(actions[0]?.diagnostics).toEqual([d]);
+    const [edit] = actions[0]?.edit.replaced ?? [];
+    expect(text.slice(edit?.range.start.character, edit?.range.end.character)).toBe("1px");
+  });
+
+  it("offers nothing on a fallback-literal finding without a literal, or whose literal is no longer there", async () => {
+    const text = ".x { outline-width: var(--hairline, 1px); }";
+    const uri = Uri.file("/p/web/src/app.css");
+    // No structured literal: an older core, or a diagnostic this extension did not publish.
+    const bare = new Diagnostic(new Range(0, 36, 0, 44), "var(--hairline) has the literal fallback 1px; a fallback hides a missing token", 0);
+    bare.source = "airframe";
+    bare.code = "fallback-literal";
+    // A literal the text no longer holds at that column (the line was edited since lint ran).
+    const stale = toDiagnostic(fallbackFinding(37, "2px"), uri);
+    const missing = toDiagnostic(fallbackFinding(37, undefined), uri);
+    for (const d of [bare, stale, missing]) {
+      const actions = await providers.provideCodeActions(doc("/p/web/src/app.css", text), new Range(0, 36, 0, 36) as never, {
+        diagnostics: [d],
+      } as never);
+      expect(actions).toEqual([]);
+    }
   });
 });
 

@@ -61,6 +61,7 @@ export const DIAGNOSTIC: Fields<Diagnostic> = {
   docs: false,
   component: false,
   token: false,
+  literal: false,
 };
 
 export const FORMAT: Fields<FormatResult> = { files: true, errors: false };

@@ -233,11 +233,26 @@ function isOpen(uri: vscode.Uri): boolean {
   return vscode.workspace.textDocuments.some((d) => d.uri.toString() === key);
 }
 
+/**
+ * The finding behind each diagnostic toDiagnostic made, so a code action
+ * reads its structured fields (a fallback-literal finding's literal)
+ * instead of its message. The editor hands a code action provider the
+ * very diagnostics the collection holds; one it did not get from here
+ * (a copy, or another source's) has no finding.
+ */
+const FINDINGS = new WeakMap<vscode.Diagnostic, Finding>();
+
+/** findingOf is the finding d shows, when toDiagnostic made d. */
+export function findingOf(d: vscode.Diagnostic): Finding | undefined {
+  return FINDINGS.get(d);
+}
+
 /** toDiagnostic is f as the editor shows it on the file at uri. */
 export function toDiagnostic(f: Finding, uri: vscode.Uri): vscode.Diagnostic {
   const d = new vscode.Diagnostic(rangeOf(f, uri), f.message, SEVERITY[f.severity] ?? vscode.DiagnosticSeverity.Error);
   d.source = "airframe";
   d.code = f.docs ? { value: f.rule, target: vscode.Uri.parse(f.docs) } : f.rule;
+  FINDINGS.set(d, f);
   return d;
 }
 

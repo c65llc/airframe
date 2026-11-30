@@ -46,6 +46,8 @@ export interface Diagnostic {
   component?: string;
   /** The token the finding is about, for one at its declaration in a token file. */
   token?: string;
+  /** The literal text the finding is about, starting at line:col: a fallback-literal finding's fallback. */
+  literal?: string;
 }
 
 /** The report `airframe lint --json` prints (diag.WriteJSON). */
