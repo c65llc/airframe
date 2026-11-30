@@ -950,6 +950,36 @@ func TestExtendsNameInvalid(t *testing.T) {
 	assert.Equal(t, "extends.name", ds[0].Path)
 }
 
+// TestExtendsNameHyphens: a name is hyphen-separated runs of [a-z0-9], so
+// it never holds "--" (which would end the XAML header's comment) or
+// starts or ends with "-".
+func TestExtendsNameHyphens(t *testing.T) {
+	for _, name := range []string{"reef--ui", "-reef", "reef-"} {
+		_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", name, 1)))
+		require.NotEmpty(t, ds, name)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, name)
+		assert.Equal(t, "extends.name", ds[0].Path, name)
+	}
+	for _, name := range []string{"reef-ui", "reef", "a-b-c-1"} {
+		mustLoad(t, strings.Replace(extendsPre, "reef-ui", name, 1))
+	}
+}
+
+// TestExtendsContentUnderExtends: with a base, the app's content may not
+// live under extends/, where the base's files are read.
+func TestExtendsContentUnderExtends(t *testing.T) {
+	for _, content := range []string{"extends", "extends/reef-ui/ds", "./extends/x"} {
+		_, ds := Load([]byte(extendsPre + "content: " + content + "\n"))
+		require.Len(t, ds, 1, content)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, content)
+		assert.Equal(t, "content", ds[0].Path, content)
+		assert.Contains(t, ds[0].Message, "content may not live under extends/ when the project extends a base", content)
+	}
+	// Without a base, or beside extends/, content is the app's choice.
+	assert.Equal(t, "extends/x", mustLoad(t, "version: 1\ncontent: extends/x\n").Content)
+	assert.Equal(t, "extends-ds", mustLoad(t, extendsPre+"content: extends-ds\n").Content)
+}
+
 func TestExtendsUnknownKey(t *testing.T) {
 	_, ds := Load([]byte(extendsPre + "  branch: main\n"))
 	require.NotEmpty(t, ds)

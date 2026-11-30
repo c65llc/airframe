@@ -365,6 +365,11 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			}
 		}
 		c.Extends = x
+		// The base's files are read under extends/<name>/, so app files
+		// there would pass for the base's.
+		if n := field(root, "content"); n != nil && (c.Content == "extends" || strings.HasPrefix(c.Content, "extends/")) {
+			return nil, &buildError{msg: fmt.Sprintf("content %s: content may not live under extends/ when the project extends a base", n.Value), path: "content", line: n.Line}
+		}
 	}
 
 	c.AccentRequired = stringList(field(field(root, "accentGroups"), "required"))
