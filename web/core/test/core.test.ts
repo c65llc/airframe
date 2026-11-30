@@ -20,6 +20,7 @@ import { AirframeCrashError, AirframeError, createClient } from "../src/client.t
 import type { AirframeCore } from "../src/client.ts";
 import type { Component, Files, ShownToken } from "../src/types.ts";
 import {
+  ADAPTER_OPENER,
   BUILD,
   CAN_READ,
   COMPLETION,
@@ -55,6 +56,8 @@ import {
   VALUES,
   VALUES_AXIS,
   VALUES_TOKEN,
+  TRIGGERS,
+  WRAPPER_OPENER,
 } from "./keys.ts";
 import { dist, nodeTransport } from "./node-transport.ts";
 
@@ -372,6 +375,25 @@ describe("airframe.wasm", () => {
     expect(owner.map((c) => c.token)).toContain("button-bg");
     const swift = await core.complete(files, "apple/Sources/ContentView.swift");
     expect(swift.find((c) => c.token === "ink" && c.via === "direct")?.spelling).toBe("DesignTokens.ink");
+  });
+
+  it("triggers gives where every adapter's references open, and every stem complete gives ends with one", async () => {
+    const got = await core.triggers();
+    expect(keysMatch(got, TRIGGERS)).toEqual(none);
+    expect(keysMatch(got.wrapper, WRAPPER_OPENER)).toEqual(none);
+    for (const a of got.adapters) {
+      expect(keysMatch(a, ADAPTER_OPENER)).toEqual(none);
+      expect(a.triggers.length, a.adapter).toBeGreaterThan(0);
+    }
+    expect(got.adapters.map((a) => a.adapter)).toEqual(["css", "swift", "kotlin", "xaml", "cs"]);
+    const opens = [...got.adapters.flatMap((a) => a.opens), ...got.wrapper.opens];
+    for (const file of ["web/src/app.css", "apple/Sources/ContentView.swift", "android/src/main/Screen.kt", "windows/App/MainPage.xaml", "windows/App/MainPage.xaml.cs"]) {
+      const list = await core.complete(files, file);
+      expect(list.length, file).toBeGreaterThan(0);
+      for (const c of list) {
+        for (const stem of c.stems) expect(opens.some((o) => stem.endsWith(o)), `${file}: ${stem}`).toBe(true);
+      }
+    }
   });
 
   it("literals lists the tokens a literal equals, readable first", async () => {

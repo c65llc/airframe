@@ -282,3 +282,23 @@ func TestValuesGiveTheDeclarationLine(t *testing.T) {
 		assert.Contains(t, lines[tok.Line-1], `"`+last+`"`, tok.Name)
 	}
 }
+
+// triggers is every adapter's openers and the wrapper's, as the consumer
+// package defines them, needing no project: the editor builds completion
+// from it before it reads one.
+func TestTriggersAreTheAdaptersOpeners(t *testing.T) {
+	var got struct {
+		Adapters []consumer.Opener `json:"adapters"`
+		Wrapper  struct {
+			Opens    []string `json:"opens"`
+			Triggers []string `json:"triggers"`
+		} `json:"wrapper"`
+	}
+	mustCall(t, "triggers", map[string]any{}, &got)
+	assert.Equal(t, consumer.Openers(), got.Adapters)
+	assert.Equal(t, []string{"."}, got.Wrapper.Opens)
+	assert.Equal(t, []string{"."}, got.Wrapper.Triggers)
+	for _, a := range got.Adapters {
+		assert.NotEmpty(t, a.Triggers, a.Adapter)
+	}
+}

@@ -198,10 +198,31 @@ func complete(f Files, file string) ([]Completion, error) {
 	}
 	for _, m := range members {
 		if t, ok := readable(m.Token); ok {
-			out = append(out, item(t, m.Root+"."+m.Member, []string{m.Root + "."}, "wrapper:"+m.Root))
+			out = append(out, item(t, consumer.WrapperStem(m.Root)+m.Member, []string{consumer.WrapperStem(m.Root)}, "wrapper:"+m.Root))
 		}
 	}
 	return out, nil
+}
+
+// Triggers is where references open, for an editor's completion: each
+// adapter's opener (consumer.Openers), and a read through a wrapper root's,
+// which opens the same way in a file of any type. It is the same for every
+// project, so an editor can ask before it has read one.
+type Triggers struct {
+	Adapters []consumer.Opener `json:"adapters"`
+	Wrapper  WrapperOpens      `json:"wrapper"`
+}
+
+// WrapperOpens is where a read through a wrapper root opens, after the
+// root, and the characters that trigger completion there.
+type WrapperOpens struct {
+	Opens    []string `json:"opens"`
+	Triggers []string `json:"triggers"`
+}
+
+func triggers() Triggers {
+	w := consumer.WrapperOpener()
+	return Triggers{Adapters: consumer.Openers(), Wrapper: WrapperOpens{Opens: w.Opens, Triggers: w.Triggers}}
 }
 
 // Literal is a token whose base value equals a literal, with the

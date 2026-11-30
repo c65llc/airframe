@@ -428,6 +428,36 @@ export interface Completion {
 }
 
 /**
+ * triggers: where one adapter's references open. extensions are the file
+ * extensions it reads; opens the text that opens a reference (after the
+ * naming template's type part for swift and kotlin), with which every stem
+ * complete gives for it ends; triggers the characters that start
+ * completion, the last of each open.
+ */
+export interface AdapterOpener {
+  adapter: string;
+  extensions: string[];
+  opens: string[];
+  triggers: string[];
+}
+
+/** triggers: where a read through a wrapper root opens (after the root), in a file of any type. */
+export interface WrapperOpener {
+  opens: string[];
+  triggers: string[];
+}
+
+/**
+ * triggers: where references open, for an editor's completion, from the
+ * adapters' own definitions, so an adapter added to the core is completed
+ * without the editor knowing its syntax. The same for every project.
+ */
+export interface TriggersResult {
+  adapters: AdapterOpener[];
+  wrapper: WrapperOpener;
+}
+
+/**
  * literals: a token whose base value equals the literal asked about (by
  * the equality fallback-literal uses), with the reference that would
  * replace it in the file; those the file may read come first.

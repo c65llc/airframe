@@ -21,14 +21,22 @@ type adapter struct {
 	name   string // the adapter's name in config.AdapterNames
 	format string // the emit format whose names it reads
 	scan   func(r *platformRun, f *file) error
+	// typed: a reference starts with the naming template's type part
+	// (DesignTokens), and one of opens follows it.
+	typed bool
+	// opens is the text that opens every direct reference the adapter
+	// reads, after the type part when typed: the stems an editor completes
+	// after are built from it (see Spelling), and it triggers completion on
+	// each one's last character (see Openers).
+	opens []string
 }
 
 var (
-	cssAdapter    = &adapter{name: "css", format: "css", scan: scanCSS}
-	swiftAdapter  = &adapter{name: "swift", format: "swift", scan: scanSwift}
-	kotlinAdapter = &adapter{name: "kotlin", format: "kotlin", scan: scanKotlin}
-	xamlAdapter   = &adapter{name: "xaml", format: "xaml", scan: func(r *platformRun, f *file) error { return scanXAML(r, f, xamlRefPat) }}
-	csAdapter     = &adapter{name: "cs", format: "xaml", scan: func(r *platformRun, f *file) error { return scanXAML(r, f, csRefPat) }}
+	cssAdapter    = &adapter{name: "css", format: "css", scan: scanCSS, opens: []string{"var(--"}}
+	swiftAdapter  = &adapter{name: "swift", format: "swift", scan: scanSwift, typed: true, opens: []string{"."}}
+	kotlinAdapter = &adapter{name: "kotlin", format: "kotlin", scan: scanKotlin, typed: true, opens: []string{"."}}
+	xamlAdapter   = &adapter{name: "xaml", format: "xaml", scan: func(r *platformRun, f *file) error { return scanXAML(r, f, xamlRefPat) }, opens: []string{"{ThemeResource ", "{StaticResource "}}
+	csAdapter     = &adapter{name: "cs", format: "xaml", scan: func(r *platformRun, f *file) error { return scanXAML(r, f, csRefPat) }, opens: []string{`Resources["`}}
 )
 
 // adapters maps a consumer file extension to its adapter.

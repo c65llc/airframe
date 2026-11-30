@@ -8,6 +8,7 @@
 // marshals a field the type lacks.
 
 import type {
+  AdapterOpener,
   BuildResult,
   CanReadResult,
   Completion,
@@ -42,6 +43,8 @@ import type {
   ValuesAxis,
   ValuesResult,
   ValuesToken,
+  TriggersResult,
+  WrapperOpener,
 } from "../src/types.ts";
 
 /** fields lists T's keys; `true` marks a field Go always sends, `false` one it may omit (omitempty). */
@@ -201,6 +204,12 @@ export const COMPLETION: Fields<Completion> = {
   value: true,
   hex: false,
 };
+
+export const TRIGGERS: Fields<TriggersResult> = { adapters: true, wrapper: true };
+
+export const ADAPTER_OPENER: Fields<AdapterOpener> = { adapter: true, extensions: true, opens: true, triggers: true };
+
+export const WRAPPER_OPENER: Fields<WrapperOpener> = { opens: true, triggers: true };
 
 export const LITERAL: Fields<Literal> = { token: true, spelling: true, tier: true, value: true, hex: false, readable: true };
 

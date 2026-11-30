@@ -5,13 +5,15 @@
 // definition, completion and the literal quick fix. The core answers
 // every question: refs (where the references are, as lint's scanner finds
 // them), values and components (the model: what each token is), complete
-// (what this file may read, spelt for its adapter) and literals (which
-// tokens a literal means). Nothing here resolves a token, computes a
-// colour or matches a glob; it only places the core's answers.
+// (what this file may read, spelt for its adapter), triggers (where each
+// adapter's references open, so completion knows no syntax of its own)
+// and literals (which tokens a literal means). Nothing here resolves a
+// token, computes a colour or matches a glob; it only places the core's
+// answers.
 
 import * as vscode from "vscode";
 
-import type { Completion, Diagnostic as LintFinding, Literal, Ref } from "@c65llc/airframe-core";
+import type { Completion, Diagnostic as LintFinding, Literal, Ref, TriggersResult } from "@c65llc/airframe-core";
 
 import { card, links } from "./card.ts";
 import type { Finding } from "./card.ts";
@@ -22,11 +24,32 @@ import type { Project, Projects } from "./projects.ts";
 /** The documents the providers answer for: files on disk, in any language. */
 export const SELECTOR: vscode.DocumentSelector = [{ scheme: "file" }];
 
-/** The characters after which a reference context can open: var( --, Type., {ThemeResource , Resources[", a wrapper root's ".". */
-export const TRIGGERS = ["(", "-", ".", " ", "[", '"'];
+/**
+ * Where references open, as completion uses the core's triggers: the
+ * characters that start it, and a test for the text before the cursor
+ * where a reference could be being typed (an open, then a partial name).
+ */
+export interface Openers {
+  triggers: string[];
+  opens: RegExp;
+}
 
-/** Text before the cursor where a reference could be being typed: after a stem's last character (var(--, ".", {ThemeResource , Resources["), then a partial name. */
-export const OPENS = /(--|\.|Resource |\[")[\p{L}\p{M}\p{N}_-]*$/u;
+/** A partial name after an open, as completionAt reads it. */
+const NAME_SO_FAR = "[\\p{L}\\p{M}\\p{N}_-]*";
+
+/**
+ * openersOf is t as completion uses it: every adapter's opens and
+ * triggers and the wrapper's, merged, since which adapter reads a file is
+ * the core's to say (complete answers for it). The longest open is tried
+ * first; with none, nothing opens.
+ */
+export function openersOf(t: TriggersResult): Openers {
+  const all = [...t.adapters, t.wrapper];
+  const opens = [...new Set(all.flatMap((a) => a.opens))].filter((o) => o !== "").sort((a, b) => b.length - a.length);
+  const triggers = [...new Set(all.flatMap((a) => a.triggers))];
+  const alt = opens.map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return { triggers, opens: opens.length > 0 ? new RegExp(`(?:${alt})${NAME_SO_FAR}$`, "u") : /(?!)/u };
+}
 
 /** A rule whose quick fix replaces a literal with a token. */
 const FALLBACK_LITERAL = "fallback-literal";
@@ -131,6 +154,8 @@ export class TokenProviders
   private readonly refsCache = new Cache<Ref[]>();
   private readonly completeCache = new Cache<Completion[]>();
   private readonly literalsCache = new Cache<Literal[]>();
+  /** The core's triggers, the same for every project; see openers. */
+  private openersCache: Promise<Openers> | undefined;
   /** Bumped when any project changes, so a cached answer from older files is not reused. */
   private generation = 0;
 
@@ -155,6 +180,23 @@ export class TokenProviders
     if (!ctx) return;
     this.refs(doc).catch(() => undefined);
     this.projects.model(ctx.project).catch(() => undefined);
+  }
+
+  /**
+   * openers is where references open, as the core reports it (triggers),
+   * asked of project's core, or the first project's, once: it is the same
+   * for every project and every version of the files. A failure is not
+   * kept, so the next ask tries again. Undefined while there is no project.
+   */
+  openers(project: Project | undefined = this.projects.all()[0]): Promise<Openers> | undefined {
+    if (this.openersCache) return this.openersCache;
+    if (!project) return undefined;
+    const read = project.core.triggers().then(openersOf);
+    this.openersCache = read;
+    read.catch(() => {
+      if (this.openersCache === read) this.openersCache = undefined;
+    });
+    return read;
   }
 
   /** closed forgets a document's references. */
@@ -248,8 +290,15 @@ export class TokenProviders
     const before = line.slice(0, pos.character);
     const after = line.slice(pos.character);
     // Ask the core only where some reference could open: every stem
-    // complete gives ends in one of these, followed by the name so far.
-    if (!OPENS.test(before)) return undefined;
+    // complete gives ends in one of the core's opens, followed by the name
+    // so far.
+    let openers: Openers | undefined;
+    try {
+      openers = await this.openers(ctx.project);
+    } catch {
+      return undefined;
+    }
+    if (!openers?.opens.test(before)) return undefined;
     let list: Completion[];
     try {
       list = await this.completeCache.get(ctx.rel, String(this.generation), async () =>
@@ -327,6 +376,45 @@ export class TokenProviders
   }
 }
 
+/**
+ * registerCompletion registers providers' completion through register,
+ * which takes the trigger characters. VS Code fixes those at registration,
+ * and the core that knows them loads after activation, so it registers
+ * first with none (invoking completion works, and waits for the core) and
+ * again, once, with the core's triggers when it has them: when a project
+ * appears or changes, or at once if one already has.
+ */
+export function registerCompletion(
+  providers: TokenProviders,
+  projects: Projects,
+  register: (triggers: string[]) => vscode.Disposable,
+): vscode.Disposable {
+  let current = register([]);
+  let learnt = false;
+  let disposed = false;
+  const learn = () => {
+    if (learnt || disposed) return;
+    providers.openers()?.then(
+      (o) => {
+        if (learnt || disposed) return;
+        learnt = true;
+        current.dispose();
+        current = register(o.triggers);
+      },
+      () => undefined, // asked again on the next change
+    );
+  };
+  const subscriptions = [projects.onDidChange(learn), projects.onDidInvalidate(learn)];
+  learn();
+  return {
+    dispose() {
+      disposed = true;
+      for (const s of subscriptions) s.dispose();
+      current.dispose();
+    },
+  };
+}
+
 /** registerTokens registers the providers over every file, and keeps their caches in step with the projects. */
 export function registerTokens(projects: Projects): { providers: TokenProviders; disposable: vscode.Disposable } {
   const providers = new TokenProviders(projects);
@@ -334,7 +422,9 @@ export function registerTokens(projects: Projects): { providers: TokenProviders;
     vscode.languages.registerHoverProvider(SELECTOR, providers),
     vscode.languages.registerDefinitionProvider(SELECTOR, providers),
     vscode.languages.registerColorProvider(SELECTOR, providers),
-    vscode.languages.registerCompletionItemProvider(SELECTOR, providers, ...TRIGGERS),
+    registerCompletion(providers, projects, (triggers) =>
+      vscode.languages.registerCompletionItemProvider(SELECTOR, providers, ...triggers),
+    ),
     vscode.languages.registerCodeActionsProvider(SELECTOR, providers, { providedCodeActionKinds: TokenProviders.codeActionKinds }),
     projects.onDidInvalidate(() => providers.invalidated()),
     projects.onDidChange(() => providers.invalidated()),

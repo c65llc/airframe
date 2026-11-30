@@ -23,7 +23,7 @@ var nativeFormats = []string{"swift", "kotlin", "xaml"}
 // character that is neither an identifier character nor a ".". The member
 // is the whole identifier, non-ASCII letters included.
 func rootPat(root string) string {
-	return `(?m)(?:^|[^\p{L}\p{M}\p{N}_.])(` + regexp.QuoteMeta(root) + `)\.(` + identRune + `)`
+	return `(?m)(?:^|[^\p{L}\p{M}\p{N}_.])(` + regexp.QuoteMeta(root) + `)` + regexp.QuoteMeta(wrapperOpen) + `(` + identRune + `)`
 }
 
 // wrappers finds the reads through each of the platform's wrapper roots in

@@ -8,11 +8,11 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Completion, Diagnostic as Finding } from "@c65llc/airframe-core";
+import type { AirframeCore, Completion, Diagnostic as Finding, TriggersResult } from "@c65llc/airframe-core";
 
 import { Projects } from "../../src/projects.ts";
 import { toDiagnostic } from "../../src/diagnostics.ts";
-import { colorOf, completionAt, OPENS, refAt, TokenProviders } from "../../src/tokens.ts";
+import { colorOf, completionAt, openersOf, refAt, registerCompletion, TokenProviders } from "../../src/tokens.ts";
 import { CodeActionKind, Diagnostic, Position, Range, Uri } from "vscode";
 
 import { core, loadProject } from "./wasm.ts";
@@ -114,11 +114,93 @@ describe("completion", () => {
     expect(owner).toContain("button-bg");
   });
 
-  it("asks the core only where a reference could open", () => {
+  it("asks the core only where a reference could open, as the core's triggers say", async () => {
+    const { opens } = openersOf(await core.triggers());
     for (const yes of ["x: var(--", "x: var(--su", "DesignTokens.", "DesignTokens.in", '"{ThemeResource ', '"{StaticResource Des', 'Resources["', "theme.space.sm"]) {
-      expect(OPENS.test(yes), yes).toBe(true);
+      expect(opens.test(yes), yes).toBe(true);
     }
-    for (const no of ["color: red ", "x = 1", ""]) expect(OPENS.test(no), no).toBe(false);
+    for (const no of ["color: red ", "x = 1", "", "var(", "var(-", "x = a b"]) expect(opens.test(no), no).toBe(false);
+  });
+
+  // The hard-coded list this replaced triggered on ( - . space [ and ";
+  // ( and [ never ended a stem, so completion there found nothing.
+  it("triggers on the last character of every stem the core completes after, as before", async () => {
+    const { triggers, opens } = openersOf(await core.triggers());
+    expect(new Set(triggers)).toEqual(new Set(["-", ".", " ", '"']));
+    const consumers = [
+      "web/src/app.css",
+      "web/src/button/Button.tsx",
+      "apple/Sources/ContentView.swift",
+      "android/src/main/Screen.kt",
+      "windows/App/MainPage.xaml",
+      "windows/App/MainPage.xaml.cs",
+    ];
+    for (const file of consumers) {
+      const list = await core.complete(files, file);
+      expect(list.length, file).toBeGreaterThan(0);
+      for (const stem of new Set(list.flatMap((c) => c.stems))) {
+        expect(triggers, `${file}: ${stem}`).toContain(stem.at(-1));
+        expect(opens.test(stem), `${file}: ${stem}`).toBe(true);
+      }
+    }
+  });
+
+  it("completes an adapter it has never heard of, from the core's triggers alone", () => {
+    const t: TriggersResult = {
+      adapters: [{ adapter: "future", extensions: [".fut"], opens: ["@{tok:"], triggers: [":"] }],
+      wrapper: { opens: ["."], triggers: ["."] },
+    };
+    const { triggers, opens } = openersOf(t);
+    expect(triggers).toEqual([":", "."]);
+    expect(opens.test("x = @{tok:acc")).toBe(true);
+    expect(opens.test("x = @{tok")).toBe(false);
+    expect(openersOf({ adapters: [], wrapper: { opens: [], triggers: [] } }).opens.test("anything")).toBe(false);
+  });
+
+  it("offers each existing format's tokens after its stem, spelt as it reads them", async () => {
+    const cases: [string, string, string][] = [
+      ["/p/apple/Sources/ContentView.swift", "  .padding(DesignTokens.", "DesignTokens."],
+      ["/p/android/src/main/Screen.kt", "val x = DesignTokens.", "DesignTokens."],
+      ["/p/windows/App/MainPage.xaml", '<Border Background="{ThemeResource Des', "{ThemeResource "],
+      ["/p/windows/App/MainPage.xaml.cs", 'var a = Resources["Des', 'Resources["'],
+      ["/p/web/src/page.tsx", "const g = theme.space.", "theme.space."],
+    ];
+    for (const [path, line, stem] of cases) {
+      const items = await labels(path, line);
+      expect(items.length, path).toBeGreaterThan(0);
+      for (const i of items) expect(i.range.start.character, `${path}: ${i.insertText}`).toBe(line.lastIndexOf(stem));
+    }
+  });
+
+  it("registers completion at once, and again with the core's triggers once it has them", async () => {
+    const registered: string[][] = [];
+    const disposed: string[][] = [];
+    const fresh = new Projects(() => core);
+    const p = new TokenProviders(fresh);
+    const reg = registerCompletion(p, fresh, (triggers) => {
+      registered.push(triggers);
+      return { dispose: () => disposed.push(triggers) };
+    });
+    expect(registered).toEqual([[]]);
+    await fresh.refresh(); // a project appears
+    await p.openers();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(registered).toHaveLength(2);
+    expect(new Set(registered[1])).toEqual(new Set(["-", ".", " ", '"']));
+    expect(disposed).toEqual([[]]);
+    reg.dispose();
+    expect(disposed).toHaveLength(2);
+    fresh.dispose();
+  });
+
+  it("does not complete while the core cannot say where references open", async () => {
+    const broken = { ...core, triggers: () => Promise.reject(new Error("no core")) } as AirframeCore;
+    const fresh = new Projects(() => broken);
+    await fresh.refresh();
+    const p = new TokenProviders(fresh);
+    const line = ".x { color: var(--su";
+    expect(await p.provideCompletionItems(doc("/p/web/src/app.css", line), new Position(0, line.length) as never)).toBeUndefined();
+    fresh.dispose();
   });
 
   it("finds the stem of a completion in the text before the cursor", () => {
