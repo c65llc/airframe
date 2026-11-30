@@ -102,7 +102,7 @@ func scope(f Files) (Scope, error) {
 
 	// What the project, as far as it is read, names: its outputs and the
 	// components' implementations.
-	p, _, err := project.Load(m)
+	p, _, err := project.LoadWith(m, baseSource, "")
 	if err != nil || p == nil {
 		return out(), nil
 	}

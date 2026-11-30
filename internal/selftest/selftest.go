@@ -11,7 +11,10 @@
 // and component rules are proven silent on real reads; with no gantry.yaml
 // its ruling is checked for syntax only; a retired.yaml treatment whose
 // spellings match nothing and a retired token nothing reads, so
-// retired-used is applicable there and silent). A gate
+// retired-used is applicable there and silent). A fixture whose
+// airframe.yaml extends a base keeps that base in its base/ directory,
+// outside its content directory, and reads it from there instead of
+// through git (see fixtureBase). A gate
 // whose self-test fails is not believed, however clean its real run reads.
 package selftest
 
@@ -22,6 +25,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
@@ -135,7 +139,7 @@ func lintDir(fsys fs.FS, dir string) ([]diag.Diagnostic, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, ds, err := project.Load(root)
+	p, ds, err := project.LoadWith(root, fixtureBase{root}, "")
 	if err != nil {
 		return nil, err
 	}
@@ -147,4 +151,23 @@ func lintDir(fsys fs.FS, dir string) ([]diag.Diagnostic, error) {
 		return nil, res.Err
 	}
 	return res.Diagnostics, nil
+}
+
+// baseDir is the directory, in a fixture project, of the base its
+// airframe.yaml extends.
+const baseDir = "base"
+
+// fixtureBase is the self-test's project.BaseSource: a fixture's base is
+// its base/ directory, whatever the pin says, so the self-test needs no
+// git and runs wherever the linter does.
+type fixtureBase struct{ root fs.FS }
+
+// Base serves root's base/ directory as the base e names.
+func (b fixtureBase) Base(e *config.Extends, _ string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+	info := project.BaseInfo{Name: e.Name, Repo: e.Repo, Commit: e.Commit}
+	sub, err := fs.Sub(b.root, baseDir)
+	if err != nil { // baseDir is a valid path, so never
+		return nil, info, nil
+	}
+	return sub, info, nil
 }

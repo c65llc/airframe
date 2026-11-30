@@ -146,10 +146,17 @@ var allRules = []Rule{
 // their severity; they are always errors.
 var loadIDs = []string{
 	"alias-cycle", "alias-type-mismatch", "alias-unresolved", "config-missing", "emit-failed",
+	"extends-invalid", "extends-mode-mismatch", "extends-tier-mismatch",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
-	"no-tokens", "override-undeclared", "schema-invalid", "token-base-collision", "token-name-invalid",
+	"no-tokens", "override-not-allowed", "override-undeclared", "override-unknown", "override-without-reason",
+	"schema-invalid", "token-base-collision", "token-name-invalid",
 	"type-unsupported", "yaml-syntax",
 }
+
+// loadWarnIDs are reported while loading rather than by a registered rule,
+// as warnings: override-unused names a declared override of a base token
+// that no app file restates.
+var loadWarnIDs = []string{"override-unused"}
 
 // warnIDs are reported while building rather than by a registered rule,
 // always as warnings: emit-axis-fixed names a build-bound axis a native
@@ -159,10 +166,10 @@ var loadIDs = []string{
 var warnIDs = []string{"emit-axis-fixed"}
 
 // AllIDs returns every rule ID Airframe can report, sorted: each registered
-// rule's, each load-time ID and each build-time warning ID. It is the one list the self-test and the
+// rule's, each load-time ID (error or warning) and each build-time warning ID. It is the one list the self-test and the
 // rule docs are checked against.
 func AllIDs() []string {
-	out := slices.Concat(loadIDs, warnIDs)
+	out := slices.Concat(loadIDs, loadWarnIDs, warnIDs)
 	for _, r := range allRules {
 		out = append(out, r.ID)
 	}
@@ -175,14 +182,14 @@ func AllIDs() []string {
 func BuildWarningIDs() []string { return slices.Clone(warnIDs) }
 
 // DefaultSeverity is id's severity when the config says nothing: a
-// registered rule's Default, warn for a build warning, else error.
+// registered rule's Default, warn for a load or build warning, else error.
 func DefaultSeverity(id string) diag.Severity {
 	for _, r := range allRules {
 		if r.ID == id {
 			return r.Default
 		}
 	}
-	if slices.Contains(warnIDs, id) {
+	if slices.Contains(warnIDs, id) || slices.Contains(loadWarnIDs, id) {
 		return diag.Warn
 	}
 	return diag.Error

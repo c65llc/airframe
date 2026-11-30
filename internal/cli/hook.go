@@ -93,7 +93,7 @@ func runHookClaudeCode(inv *invocation) int {
 	if !ok {
 		return ExitOK
 	}
-	p, _, _ := project.Load(os.DirFS(root))
+	p, _, _ := loadDir(root)
 	if !isProjectFile(rel, p) {
 		return ExitOK
 	}

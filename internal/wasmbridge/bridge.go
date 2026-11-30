@@ -9,8 +9,8 @@
 //
 // The argument is a JSON object holding the named arguments. Every
 // function but diff takes the project as {"files": {path: content}}, paths
-// from the project root, and loads it with project.Load over a MemFS, as
-// the CLI loads a directory. Unknown fields are refused, so a misspelt
+// from the project root, and loads it with project.LoadWith over a MemFS, as
+// the CLI loads a directory, through baseSource, which refuses a base. Unknown fields are refused, so a misspelt
 // argument fails loudly instead of being ignored. The result is
 // {"ok":true,"value":…} or {"ok":false,"error":"…"}. Call never panics.
 //
@@ -49,6 +49,11 @@ import (
 	"github.com/c65llc/airframe/internal/tokendiff"
 )
 
+// baseSource is the bridge's project.BaseSource. The WASM core has no git,
+// so a project that extends a base reports extends-unsupported and does
+// not load; it is never project.DefaultBase, which a host could replace.
+var baseSource project.BaseSource = project.Unsupported{}
+
 // Names are the functions the bridge exposes.
 var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers"}
 
@@ -86,7 +91,7 @@ func (f Files) load() (*project.Project, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	p, ds, err := project.Load(m)
+	p, ds, err := project.LoadWith(m, baseSource, "")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,7 +139,7 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return nil, err
 		}
 		// As lint --json: a project that did not load reports why.
-		p, ds, err := project.Load(m)
+		p, ds, err := project.LoadWith(m, baseSource, "")
 		if err != nil {
 			return nil, err
 		}
@@ -375,7 +380,7 @@ func runBuild(f Files) (any, error) {
 		Files       map[string]string `json:"files"`
 		Diagnostics json.RawMessage   `json:"diagnostics"`
 	}
-	p, ds, err := project.Load(m)
+	p, ds, err := project.LoadWith(m, baseSource, "")
 	if err != nil {
 		return nil, err
 	}
@@ -423,7 +428,7 @@ func runDiff(base, head Files) (any, error) {
 			missing++
 			continue
 		}
-		p, ds, err := project.Load(m)
+		p, ds, err := project.LoadWith(m, baseSource, "")
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", side.name, err)
 		}
@@ -494,7 +499,7 @@ func lintDelta(m fs.FS, after json.RawMessage) (delta, error) {
 	if len(after) == 0 {
 		return out, nil
 	}
-	p, ds, err := project.Load(m)
+	p, ds, err := project.LoadWith(m, baseSource, "")
 	if err != nil {
 		return out, err
 	}

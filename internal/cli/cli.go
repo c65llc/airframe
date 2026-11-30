@@ -529,11 +529,22 @@ func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, erro
 	if err != nil {
 		return "", nil, nil, err
 	}
-	p, ds, err := project.Load(os.DirFS(dir))
+	p, ds, err := loadDir(dir)
 	if err != nil {
 		return "", nil, nil, err
 	}
 	return dir, p, ds, nil
+}
+
+// loadDir loads the project rooted at dir through project.DefaultBase,
+// telling the base source dir's absolute path, so a base that is the
+// project itself is refused.
+func loadDir(dir string) (*project.Project, []diag.Diagnostic, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	return project.LoadWith(os.DirFS(dir), project.DefaultBase, abs)
 }
 
 // writeFile is project.WriteFile: an atomic write through root.
@@ -621,7 +632,7 @@ func runInit(inv *invocation) int {
 		_, _ = fmt.Fprintln(inv.stdout, name)
 	}
 	// Build once, so the new project starts clean.
-	p, ds, err := project.Load(os.DirFS(dir))
+	p, ds, err := loadDir(dir)
 	if err != nil {
 		return inv.fail(err)
 	}

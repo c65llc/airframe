@@ -170,14 +170,11 @@ func notApplicable(kind string) diag.Tally {
 	return diag.Tally{Noun: checksNoun, NotApplicable: "no " + kind + " invariants declared"}
 }
 
-// invPath is where p's invariants.yaml lives.
-func invPath(p *project.Project) string { return path.Join(p.Config.Content, invariants.File) }
-
 // badInvariant is a schema-invalid finding at inv's entry in
 // invariants.yaml: an invariant the rules cannot compute.
 func badInvariant(p *project.Project, inv invariants.Invariant, format string, a ...any) diag.Diagnostic {
 	return diag.Diagnostic{
-		Rule: "schema-invalid", Severity: diag.Error, File: invPath(p), Path: inv.ID, Line: inv.Line,
+		Rule: "schema-invalid", Severity: diag.Error, File: inv.File, Path: inv.ID, Line: inv.Line,
 		Message: fmt.Sprintf("invariant %q", inv.ID) + fmt.Sprintf(format, a...),
 	}
 }
@@ -187,7 +184,7 @@ func badInvariant(p *project.Project, inv invariants.Invariant, format string, a
 // absolute, never a not-applicable one.
 func emptySelector(p *project.Project, inv invariants.Invariant, msg string) diag.Diagnostic {
 	return diag.Diagnostic{
-		Rule: "schema-invalid", Severity: diag.Error, File: invPath(p), Path: inv.ID, Line: inv.Line, Message: msg,
+		Rule: "schema-invalid", Severity: diag.Error, File: inv.File, Path: inv.ID, Line: inv.Line, Message: msg,
 	}
 }
 
@@ -345,7 +342,7 @@ func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 		vary := []map[string]bool{c.varies(p, fg.Name), c.varies(p, bg.Name)}
 		seen := map[valuePair]bool{}
 		for _, e := range evaluated {
-			k.add(invPath(p), fg.File, bg.File)
+			k.add(inv.File, fg.File, bg.File)
 			if e.ratio >= inv.Min || seen[valuePair{"", e.fv, e.bv}] {
 				continue
 			}
@@ -447,7 +444,7 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 				if v == nil {
 					continue
 				}
-				k.add(invPath(p), t.File)
+				k.add(inv.File, t.File)
 				lit, ok := asColor(v)
 				if allowed || !ok || color.Achromatic(lit) || seen[v] ||
 					color.HueDistance(lit.H, inv.Hue) > inv.Tolerance {
@@ -531,7 +528,7 @@ func ruleAccentFlip(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tal
 						if !ok1 || !ok2 {
 							continue
 						}
-						k.add(invPath(p), t.File)
+						k.add(inv.File, t.File)
 						d := color.HueDistance(ca.H, cb.H)
 						if color.Achromatic(ca) || color.Achromatic(cb) || d <= flipLimit || seen[valuePair{t.Name, va, vb}] {
 							continue
@@ -590,7 +587,7 @@ func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 				if !ok {
 					continue
 				}
-				k.add(invPath(p), t.File)
+				k.add(inv.File, t.File)
 				size, shown := dim.V, num(dim.V)+"px"
 				if dim.Unit == "rem" {
 					size = dim.V * pxPerRem
