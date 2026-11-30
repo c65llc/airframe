@@ -5,6 +5,8 @@ package emit
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"maps"
 	"slices"
 
@@ -79,4 +81,28 @@ func lockCommit(b *project.BaseInfo) string {
 		return "local"
 	}
 	return b.Commit
+}
+
+// StaleLock reports whether p's root holds an airframe.lock.json that no
+// build makes: p extends no base (any more), so the lock would keep naming
+// the old base's tokens to the tools that read it. ours is whether the
+// file is airframe's own (its generated notice is the lock's), which build
+// removes; another file there is only reported. A read error other than
+// the file being missing is returned.
+func StaleLock(p *project.Project) (stale, ours bool, err error) {
+	if p == nil || p.Base != nil || p.FS == nil {
+		return false, false, nil
+	}
+	b, err := fs.ReadFile(p.FS, LockFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	var doc struct {
+		Generated string `json:"generated"`
+	}
+	ours = json.Unmarshal(b, &doc) == nil && doc.Generated == lockGenerated
+	return true, ours, nil
 }

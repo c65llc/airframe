@@ -814,6 +814,33 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
 	}
+	// A lock left behind once extends is dropped is stale too. --check
+	// names it; an unfiltered build removes it when it is airframe's own
+	// and warns about any other file there.
+	var warns []diag.Diagnostic
+	if len(filter) == 0 {
+		stale, ours, err := emit.StaleLock(p)
+		if err != nil {
+			return inv.fail(err)
+		}
+		switch {
+		case stale && check:
+			_, _ = fmt.Fprintln(inv.stdout, emit.LockFile)
+			code = ExitFindings
+		case stale && ours:
+			if err := root.Remove(emit.LockFile); err != nil {
+				_, _ = fmt.Fprintf(inv.stderr, "airframe %s: remove stale %s: %v; delete it by hand\n", inv.cmd.Name, emit.LockFile, err)
+				code = ExitUsage
+			} else {
+				_, _ = fmt.Fprintln(inv.stdout, "removed", emit.LockFile)
+			}
+		case stale:
+			warns = append(warns, diag.Diagnostic{
+				Rule: "emitted-stale", Severity: diag.Warn, File: emit.LockFile,
+				Message: lint.StaleLockMessage(false), Docs: diag.DocsURL("emitted-stale"),
+			})
+		}
+	}
 	// A colorset no token makes any more is stale too. --check names it;
 	// build removes it through the root, unless it holds a file airframe
 	// did not write, which keeps the folder whole and is warned about.
@@ -840,7 +867,6 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "removed", s.dir)
 	}
-	var warns []diag.Diagnostic
 	for _, s := range keep {
 		warns = append(warns, diag.Diagnostic{
 			Rule: "emitted-stale", Severity: diag.Warn, File: s.dir,

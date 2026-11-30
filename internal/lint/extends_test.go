@@ -263,3 +263,37 @@ func TestLockStaleAfterPinMove(t *testing.T) {
 	require.Empty(t, ds)
 	assert.Empty(t, withRule(Run(same, ds, Options{}).Diagnostics, "emitted-stale"))
 }
+
+// TestLockStaleWithoutExtends: once extends is dropped, a lock left at the
+// root is stale, platforms or not; with no lock there is nothing to report.
+func TestLockStaleWithoutExtends(t *testing.T) {
+	p, ds := extLoad(t, "", nil, extBase("", ""))
+	require.Empty(t, ds)
+	gen, _ := emit.Build(p, nil)
+	for _, cfg := range []string{"", "platforms:\n  web: {emit: [css]}\n"} {
+		app := project.MemFS{
+			"airframe.yaml": "version: 1\n" + extModes + cfg, emit.LockFile: string(gen[emit.LockFile]),
+			appTokens: `{ "gap": { "$type": "number", "$value": 4, ` + ext(`"tier": "primitive"`) + ` } }`,
+		}
+		plain, ds, err := project.LoadWith(app, memBase{extBase("", "")}, "")
+		require.NoError(t, err)
+		require.Empty(t, ds)
+		hits := withRule(Run(plain, ds, Options{}).Diagnostics, "emitted-stale")
+		var lock []diag.Diagnostic
+		for _, d := range hits {
+			if d.File == emit.LockFile {
+				lock = append(lock, d)
+			}
+		}
+		require.Len(t, lock, 1, "%q: %v", cfg, hits)
+		assert.Equal(t, diag.Error, lock[0].Severity)
+		assert.Contains(t, lock[0].Message, "no longer extends a base")
+
+		delete(app, emit.LockFile)
+		plain, ds, err = project.LoadWith(app, memBase{extBase("", "")}, "")
+		require.NoError(t, err)
+		for _, d := range withRule(Run(plain, ds, Options{}).Diagnostics, "emitted-stale") {
+			assert.NotEqual(t, emit.LockFile, d.File)
+		}
+	}
+}
