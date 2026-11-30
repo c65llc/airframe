@@ -146,9 +146,9 @@ platforms:
   `git init --bare` (if needed), then
   `git fetch --depth=1 --no-tags <repo> <commit>`. Fetching has its own
   environment policy, separate from gitfs's read-only scrub: it keeps the
-  user's git config and credential helpers (so a private base such as
-  reef-ui works with whatever auth the machine or CI has set up, e.g. a
-  `url.<base>.insteadOf` with a token), allows only the `https`, `ssh` and
+  user's git config and credential helpers (reef-ui is public and needs
+  none, but a private base then works with whatever auth the machine or CI
+  has set up, e.g. a `url.<base>.insteadOf` with a token), allows only the `https`, `ssh` and
   `file` protocols, and disables hooks and promisor lazy fetches. Reads
   from the cache use gitfs's scrubbed environment as today. *(My call.)*
   GitHub serves reachable SHAs this way. If the server refuses
@@ -366,5 +366,7 @@ would bypass the two-sided agreement. Treat it like the invariants.)*
   `file:///Users/…/reef-tools/reef-ui` at its HEAD, Monti's duplicate reef
   names deleted. `airframe lint` and `build` run, and `airframe.lock.json`
   is written. Before the deletion, lint shows the expected
-  `token-base-collision` errors for the 35 shared names. Since reef-ui
-  is private, the `file://` URL avoids needing network auth for the demo.
+  `token-base-collision` errors for the 35 shared names. The `file://`
+  URL pins the local HEAD. reef-ui is public, so the demo also fetches the
+  same commit over https into an empty `AIRFRAME_CACHE`, once it is on
+  GitHub, to show the network path.
