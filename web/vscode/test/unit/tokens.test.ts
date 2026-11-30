@@ -268,16 +268,37 @@ describe("the literal quick fix", () => {
     ...(literal === undefined ? {} : { literal }),
   });
 
-  it("offers a fix on a fallback-literal finding from its structured literal", async () => {
+  type Fix = { title: string; isPreferred?: boolean; diagnostics: unknown[]; edit: { replaced: { range: Range; text: string }[] } };
+  /** applied is text with fix's edits made (one line). */
+  const applied = (text: string, fix: Fix | undefined): string =>
+    [...(fix?.edit.replaced ?? [])]
+      .sort((a, b) => b.range.start.character - a.range.start.character)
+      .reduce((t, e) => t.slice(0, e.range.start.character) + e.text + t.slice(e.range.end.character), text);
+
+  it("never offers the token the var() already reads: a fallback equal to it can only be dropped", async () => {
     const text = ".x { outline-width: var(--hairline, 1px); }";
     const d = toDiagnostic(fallbackFinding(37, "1px"), Uri.file("/p/web/src/app.css"));
     const actions = (await providers.provideCodeActions(doc("/p/web/src/app.css", text), new Range(0, 36, 0, 36) as never, {
       diagnostics: [d],
-    } as never)) as unknown as { title: string; diagnostics: unknown[]; edit: { replaced: { range: Range; text: string }[] } }[];
-    expect(actions.map((a) => a.title)).toEqual(["Replace with token hairline (var(--hairline))"]);
+    } as never)) as unknown as Fix[];
+    expect(actions.map((a) => a.title)).toEqual(["Drop the fallback"]);
+    expect(actions[0]?.isPreferred).toBe(true);
     expect(actions[0]?.diagnostics).toEqual([d]);
-    const [edit] = actions[0]?.edit.replaced ?? [];
-    expect(text.slice(edit?.range.start.character, edit?.range.end.character)).toBe("1px");
+    expect(applied(text, actions[0])).toBe(".x { outline-width: var(--hairline); }");
+  });
+
+  it("offers another token the fallback equals, and dropping the fallback, from the finding's structured literal", async () => {
+    // surface's base value, the fallback of a var() that reads ink.
+    const text = ".x { color: var(--ink, oklch(0.98 0.004 250)); }";
+    const d = toDiagnostic(fallbackFinding(24, "oklch(0.98 0.004 250)"), Uri.file("/p/web/src/app.css"));
+    const actions = (await providers.provideCodeActions(doc("/p/web/src/app.css", text), new Range(0, 23, 0, 23) as never, {
+      diagnostics: [d],
+    } as never)) as unknown as Fix[];
+    expect(actions.map((a) => a.title)).toEqual(["Replace with token surface (var(--surface))", "Drop the fallback"]);
+    expect(actions.map((a) => a.isPreferred === true)).toEqual([true, false]);
+    for (const a of actions) expect(a.diagnostics).toEqual([d]);
+    expect(applied(text, actions[0])).toBe(".x { color: var(--ink, var(--surface)); }");
+    expect(applied(text, actions[1])).toBe(".x { color: var(--ink); }");
   });
 
   it("offers nothing on a fallback-literal finding without a literal, or whose literal is no longer there", async () => {

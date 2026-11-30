@@ -59,7 +59,7 @@ describe("Restricted Mode (Review Focus 5)", () => {
     assert.ok(defs.length > 0);
   });
 
-  it("quick-fixes a fallback-literal finding, editing only the open document", async () => {
+  it("quick-fixes a fallback-literal finding by dropping the fallback, editing only the open document", async () => {
     // accent's base value, as `airframe show` resolves it: a fallback equal to it is a finding.
     const shown = JSON.parse(execFileSync(cli, ["show", "accent", "--json"], { cwd: workspace, encoding: "utf8" })) as {
       values: { key: string; resolved?: string }[];
@@ -76,11 +76,18 @@ describe("Restricted Mode (Review Focus 5)", () => {
     // An empty range at the finding: no literal is selected, so a fix offered there is the finding's.
     const at = new vscode.Range(finding.range.start, finding.range.start);
     const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", css, at);
-    const fix = actions.find((a) => a.title === "Replace with token accent (var(--accent))");
-    assert.ok(fix?.edit, actions.map((a) => a.title).join(" | "));
+    // The fallback equals accent, the token the var() already reads: never
+    // offered back as its own fallback, so dropping it is the fix.
+    assert.deepEqual(
+      actions.map((a) => a.title),
+      ["Drop the fallback"],
+    );
+    const [fix] = actions;
+    assert.ok(fix?.edit);
     assert.equal(fix.kind?.value, vscode.CodeActionKind.QuickFix.value);
+    assert.equal(fix.isPreferred, true);
     assert.ok(await vscode.workspace.applyEdit(fix.edit));
-    assert.equal(doc.lineAt(0).text, ".fx { border-color: var(--accent, var(--accent)); }");
+    assert.equal(doc.lineAt(0).text, ".fx { border-color: var(--accent); }");
     assert.ok(doc.isDirty, "the fix stays unsaved in the editor");
     await waitFor("fallback-literal to clear", () => !airframe(css).some((d) => rule(d) === "fallback-literal"));
     await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");

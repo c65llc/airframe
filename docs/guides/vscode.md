@@ -105,8 +105,11 @@ select in a consumer file, the light bulb offers **Replace with token …**
 for each token whose base value equals the literal, by the same comparison
 `fallback-literal` makes (`#fff` and `#ffffff` are the same colour; `8px` and
 `0.5rem` are not the same length). Only tokens the
-file may read are offered. The fix edits the open document; nothing is
-saved until you save it.
+file may read are offered. On a finding, the token the `var()` already
+reads is never offered as its own fallback, and **Drop the fallback**
+turns `var(--x, #fff)` into `var(--x)`; it is the preferred fix when no
+other token equals the literal. The fix edits the open document; nothing
+is saved until you save it.
 
 ## Go to definition
 
