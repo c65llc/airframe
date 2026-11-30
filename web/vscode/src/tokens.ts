@@ -11,10 +11,11 @@
 
 import * as vscode from "vscode";
 
-import type { Completion, Literal, Ref } from "@c65llc/airframe-core";
+import type { Completion, Diagnostic as LintFinding, Literal, Ref } from "@c65llc/airframe-core";
 
 import { card, links } from "./card.ts";
 import type { Finding } from "./card.ts";
+import { findingOf, utf16Column } from "./diagnostics.ts";
 import type { Model } from "./model.ts";
 import type { Project, Projects } from "./projects.ts";
 
@@ -94,12 +95,18 @@ export function completionAt(c: Completion, before: string): { from: number; ste
 }
 
 /**
- * fallbackOf is the literal fallback a fallback-literal finding names, as
- * its message writes it ("var(--x) has the literal fallback <literal>; …"),
- * or undefined.
+ * literalTarget is where finding f's literal (a fallback-literal finding's
+ * fallback) stands in doc: from its byte column on its line, checked
+ * against the text there now. It is undefined when f carries no literal
+ * or position, or the text no longer holds it there.
  */
-export function fallbackOf(message: string): string | undefined {
-  return /^var\([^)\s]*\) has the literal fallback (.+?); a fallback hides/.exec(message)?.[1];
+export function literalTarget(doc: vscode.TextDocument, f: LintFinding | undefined): { range: vscode.Range; text: string } | undefined {
+  if (!f?.literal || f.line === undefined || f.line < 1 || f.col === undefined || f.col < 1) return undefined;
+  const line = f.line - 1;
+  if (line >= doc.lineCount) return undefined;
+  const start = utf16Column(doc.lineAt(line).text, f.col);
+  const range = new vscode.Range(line, start, line, start + f.literal.length);
+  return doc.getText(range) === f.literal ? { range, text: f.literal } : undefined;
 }
 
 /** colorOf is a #rrggbb(aa) hex as the editor's colour, or undefined. */
@@ -287,10 +294,8 @@ export class TokenProviders
     for (const d of context.diagnostics) {
       const code = typeof d.code === "object" ? String(d.code.value) : String(d.code);
       if (d.source !== "airframe" || code !== FALLBACK_LITERAL) continue;
-      const literal = fallbackOf(d.message);
-      if (!literal) continue;
-      const r = new vscode.Range(d.range.start, d.range.start.translate(0, literal.length));
-      if (doc.getText(r) === literal) targets.push({ range: r, text: literal, diagnostic: d });
+      const target = literalTarget(doc, findingOf(d));
+      if (target) targets.push({ ...target, diagnostic: d });
     }
     if (!range.isEmpty && range.isSingleLine && targets.length === 0) {
       const text = doc.getText(range);

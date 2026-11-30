@@ -113,7 +113,8 @@ func (c *Context) markedFinding(s *consumer.Result, rule, marker, platform, file
 
 // problemFinding reports scan problem pr under rule. A problem about a
 // platform's config (an empty scan, unavailable names) is located at
-// airframe.yaml under platforms.<p>.consumers, or .emit for names.
+// airframe.yaml under platforms.<p>.consumers, or .emit for names. A
+// fallback-literal finding carries its fallback as Literal.
 func (c *Context) problemFinding(s *consumer.Result, rule string, pr consumer.Problem) *diag.Diagnostic {
 	if pr.File == config.File {
 		at := "platforms." + pr.Platform + ".consumers"
@@ -125,7 +126,11 @@ func (c *Context) problemFinding(s *consumer.Result, rule string, pr consumer.Pr
 			Message: pr.Detail, Docs: diag.DocsURL(rule),
 		}
 	}
-	return c.consumerFinding(s, rule, pr.Platform, pr.File, pr.Line, pr.Col, pr.Detail)
+	d := c.consumerFinding(s, rule, pr.Platform, pr.File, pr.Line, pr.Col, pr.Detail)
+	if d != nil && pr.Kind == consumer.FallbackLiteral {
+		d.Literal = pr.Raw // the fallback, at pr.Col
+	}
+	return d
 }
 
 // problemRule reports every scan problem of the given kinds under rule,

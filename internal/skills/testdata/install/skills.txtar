@@ -5,18 +5,18 @@
     ".claude/skills/airframe-add-token/SKILL.md": "dd32fae2c33b104494dacb26e936c87a8071c5b04b82537352d047c276ce9744",
     ".claude/skills/airframe-adopt/SKILL.md": "f8f39d486750c089688bd8a4d39b81c62782c22bc49efff221bcc2e2e0f0c7a6",
     ".claude/skills/airframe-component/SKILL.md": "7951ed01a9d553386a7e29d85304d92680bdea05bec2c53c4b3292ee3d42b0fb",
-    ".claude/skills/airframe/SKILL.md": "c63669830962de2197ccbf9697552d8d84cb0f9213ea1d217404c536034082fe",
+    ".claude/skills/airframe/SKILL.md": "14f87115326e3e2eeb4fe9a6576c764d30e8f3217b8071eed18958abff079b8a",
     ".cursor/commands/airframe-add-token.md": "b343b86fd9560835eb11d5ce1be6eb44f30908bf77080fe63888b8c77e4edf36",
     ".cursor/commands/airframe-adopt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".cursor/commands/airframe-component.md": "34c2b52800da2aca8f1936556826a8cf3f2a3b15ba6faf99e9ddf330bb66fae8",
-    ".cursor/commands/airframe.md": "e271375a39fc1660dcf0bc6f3170d49edd7563c0451d3265054a886663fc8c3f",
+    ".cursor/commands/airframe.md": "9818f89966f1cf3157b3327c1eee4b5a38fe5d4f3aca35867e994cd42d78569e",
     ".github/prompts/airframe-add-token.prompt.md": "b343b86fd9560835eb11d5ce1be6eb44f30908bf77080fe63888b8c77e4edf36",
     ".github/prompts/airframe-adopt.prompt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".github/prompts/airframe-component.prompt.md": "34c2b52800da2aca8f1936556826a8cf3f2a3b15ba6faf99e9ddf330bb66fae8",
-    ".github/prompts/airframe.prompt.md": "e271375a39fc1660dcf0bc6f3170d49edd7563c0451d3265054a886663fc8c3f",
-    "AGENTS.md": "7c315dee395a2ac4896544e316598fff5dcda929f4caca896b172ed5d10d6bab",
-    "CONVENTIONS.md": "7c315dee395a2ac4896544e316598fff5dcda929f4caca896b172ed5d10d6bab",
-    "GEMINI.md": "7c315dee395a2ac4896544e316598fff5dcda929f4caca896b172ed5d10d6bab"
+    ".github/prompts/airframe.prompt.md": "9818f89966f1cf3157b3327c1eee4b5a38fe5d4f3aca35867e994cd42d78569e",
+    "AGENTS.md": "382d9574156809484297d77e8402aad8db0331a9f189f8590a29b5d947c7bc29",
+    "CONVENTIONS.md": "382d9574156809484297d77e8402aad8db0331a9f189f8590a29b5d947c7bc29",
+    "GEMINI.md": "382d9574156809484297d77e8402aad8db0331a9f189f8590a29b5d947c7bc29"
   }
 }
 -- .claude/skills/airframe-add-token/SKILL.md --
@@ -258,7 +258,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
@@ -515,7 +515,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
@@ -772,7 +772,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
@@ -859,7 +859,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
@@ -1124,7 +1124,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
@@ -1389,7 +1389,7 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    airframe lint --json  # {"version":1,"errors":[...],"warnings":[...]}
    ```
 
-   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
+   Each finding carries `rule`, `severity`, `file`, `path` (where in the file, such as `surface.$value`), an optional `line` and `col`, `message`, and `docs`, the link to the rule's page: what it catches, why, and how to fix it. A `fallback-literal` finding also carries `literal`, the fallback itself, starting at `line` and `col`. `airframe explain <rule-id>` prints that page offline. Act on the `rule`, not on the wording of the message. `airframe rules` lists every rule with its default severity.
 
 7. **Fix by rule.** The usual ones:
    - An `emitted-stale` finding: run `airframe build`. A `not-formatted` finding: run `airframe fmt`.
