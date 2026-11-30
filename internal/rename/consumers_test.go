@@ -327,7 +327,8 @@ func TestRenameAppLocalCollision(t *testing.T) {
 func TestRenameValidateMeaningChange(t *testing.T) {
 	// Defence in depth: an unedited reference that resolves to another
 	// token after the rename is refused, even past the up-front check.
-	c := &codemod{p: load(t, consumers())}
+	p := load(t, consumers())
+	c := &codemod{p: p, fsys: p.FS}
 	pl, err := Plan(c.p, "gap", "sidebar-w", "")
 	require.NoError(t, err)
 	c.pl = pl

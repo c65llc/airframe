@@ -30,12 +30,15 @@ var renameCommand = Command{
 		{Name: "path", Arg: "a.b.c", Summary: "the new token's DTCG path (default: new split on \"-\", when old's path is old split on \"-\")"},
 		{Name: "dry-run", Summary: "print the edits, moves, manual items and the stale colorsets it would remove or keep, and write nothing"},
 		{Name: "allow-manual", Summary: "write the rename even though some references are left to finish by hand, listing them"},
+		{Name: "base", Summary: "follow a rename made in the extended base: rewrite this project's references only"},
 	},
 }
 
-// runRename plans the whole rename first (rename.Codemod), then writes
-// every source and consumer file it changes, then regenerates the outputs
-// as build does. A refused plan, a plan with manual items and no
+// runRename plans the whole rename first (rename.Codemod, or
+// rename.FollowBase with --base), then writes every source and consumer
+// file it changes, then regenerates the outputs as build does. With
+// --base the project may load with errors where it still reads old,
+// which FollowBase judges. A refused plan, a plan with manual items and no
 // --allow-manual, or a planned file changed on disk since it was read
 // exits 1 and writes nothing.
 func runRename(inv *invocation) int {
@@ -43,15 +46,24 @@ func runRename(inv *invocation) int {
 		return inv.usageError("rename takes <old> <new>")
 	}
 	old, new := inv.args[0], inv.args[1]
+	follow := *inv.bools["base"]
+	if follow && inv.value("path") != "" {
+		return inv.usageError("--path does not apply to --base: the new token's path is the base's")
+	}
 	dir, p, ds, err := inv.load()
 	if err != nil {
 		return inv.fail(err)
 	}
-	if p == nil || hasErrors(ds) {
+	if p == nil || (!follow && hasErrors(ds)) {
 		diag.WriteText(inv.stderr, ds, nil)
 		return ExitFindings
 	}
-	pl, err := rename.Codemod(p, old, new, inv.value("path"))
+	var pl *rename.EditPlan
+	if follow {
+		pl, err = rename.FollowBase(p, old, new)
+	} else {
+		pl, err = rename.Codemod(p, old, new, inv.value("path"))
+	}
 	var refusal *rename.Refusal
 	if errors.As(err, &refusal) {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe %s\n", refusal.Msg)
@@ -66,8 +78,13 @@ func runRename(inv *invocation) int {
 	if dry {
 		verb = "would rename"
 	}
-	_, _ = fmt.Fprintf(inv.stdout, "%s %s to %s (path %s → %s)\n", verb, old, new,
-		strings.Join(pl.OldPath, "."), strings.Join(pl.NewPath, "."))
+	if follow {
+		_, _ = fmt.Fprintf(inv.stdout, "%s %s to %s in this project's references, following base %s (path %s)\n", verb, old, new,
+			p.Base.Name, strings.Join(pl.NewPath, "."))
+	} else {
+		_, _ = fmt.Fprintf(inv.stdout, "%s %s to %s (path %s → %s)\n", verb, old, new,
+			strings.Join(pl.OldPath, "."), strings.Join(pl.NewPath, "."))
+	}
 	writePlan(inv.stdout, pl)
 	files := maps.Clone(pl.Files)
 	maps.Copy(files, pl.Consumers)

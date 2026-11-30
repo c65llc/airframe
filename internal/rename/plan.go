@@ -10,7 +10,10 @@ package rename
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"regexp"
 	"regexp/syntax"
@@ -79,7 +82,9 @@ type patternRef struct {
 // generated outputs are not in it. After is the renamed project, loaded
 // from Overlay(p.FS, Files).
 type EditPlan struct {
-	Old, New         string
+	Old, New string
+	// OldPath is nil from FollowBase: old's path was the base's, and the
+	// base no longer has it.
 	OldPath, NewPath []string
 	Edits            []Edit
 	Moves            []Move
@@ -167,6 +172,131 @@ func Plan(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 	return pl, nil
 }
 
+// FollowBase plans following a rename the extended base made: once the
+// pin has moved, old names no token and new is the base's, and every
+// reference to old in the app's own files (token aliases, mode files
+// included, invariants.yaml, component tokens lists, extends.overrides,
+// the rest of airframe.yaml's references, and consumer and wrapper reads
+// on every platform) is rewritten to new. It is Plan without the token
+// move, then Codemod's consumer edits: nothing under the base's virtual
+// paths is touched.
+//
+// new must be a base token and old must not exist in the merged project.
+// The project may fail to load only where it still reads old, the
+// references this plan fixes (and a component whose tokens list does not
+// yet name new, its component-tier token); anything else is refused, as
+// Plan refuses it. A failed precondition is a *Refusal; any other error
+// is I/O.
+func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
+	if p.Base == nil {
+		return nil, refuse("rename --base: this project extends no base")
+	}
+	tok := p.Tokens.Tokens[new]
+	switch {
+	case old == new:
+		return nil, refuse("rename: %s and %s are the same name", old, new)
+	case !tokens.ValidName(old):
+		return nil, refuse("rename: %s is not a valid token name (%s)", old, tokens.NamePattern())
+	case p.Tokens.Tokens[old] != nil:
+		return nil, refuse("rename --base: %s still exists; --base follows a rename the base made, after which the old name is gone", old)
+	case tok == nil || tok.Layer != tokens.LayerBase:
+		return nil, refuse("rename --base: %s is not a token of base %s", new, p.Base.Name)
+	}
+	before, ds, err := project.Load(p.FS)
+	if err != nil {
+		return nil, err
+	}
+	ds = slices.DeleteFunc(errorsOnly(ds), func(d diag.Diagnostic) bool {
+		return mentions(d.Message, old) || (mentions(d.Message, new) && slices.Contains(p.ComponentFiles, d.File))
+	})
+	if before == nil || len(ds) > 0 {
+		return nil, &Refusal{Msg: "rename: the project does not load cleanly; fix it first", Diagnostics: ds}
+	}
+
+	pl := &EditPlan{Old: old, New: new, NewPath: tok.Path, Files: map[string][]byte{}}
+	r := &renamer{p: p, pl: pl, follow: true}
+	for _, step := range []func() error{r.tokenFiles, r.config, r.components, r.invariants} {
+		if err := step(); err != nil {
+			return nil, err
+		}
+	}
+	sortPlan(pl)
+	after, ds, err := project.Load(Overlay(p.FS, pl.Files))
+	if err != nil {
+		return nil, err
+	}
+	if ds = errorsOnly(ds); after == nil || len(ds) > 0 {
+		return nil, &Refusal{Msg: fmt.Sprintf("rename: the renamed project does not load (%d problem(s))", len(ds)), Diagnostics: ds}
+	}
+	pl.After = after
+	was, err := preImage(p, tok, old)
+	if err != nil {
+		return nil, err
+	}
+	if err := consumerEdits(was, p.FS, pl); err != nil {
+		return nil, err
+	}
+	return pl, nil
+}
+
+// mentions reports whether msg names token name as a whole word.
+func mentions(msg, name string) bool {
+	for i := 0; ; {
+		j := strings.Index(msg[i:], name)
+		if j < 0 {
+			return false
+		}
+		start, end := i+j, i+j+len(name)
+		if (start == 0 || !nameByte(msg[start-1])) && (end == len(msg) || !nameByte(msg[end])) {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func nameByte(b byte) bool { return b == '-' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' }
+
+// preImage is p as it read before the base renamed old to tok: p with one
+// more app token file, never written, declaring old as an alias of tok
+// with its type, tier and component. Its consumer reads of old resolve,
+// and old has its emitted spellings, as before the pin moved; a custom
+// names entry the base gave old is gone with it, so old's spellings are
+// the default ones.
+func preImage(p *project.Project, tok *tokens.Token, old string) (*project.Project, error) {
+	file := ""
+	for i := 1; ; i++ {
+		file = path.Join(p.Config.Content, fmt.Sprintf("airframe-rename-base-%d.tokens.json", i))
+		if _, err := fs.Stat(p.FS, file); errors.Is(err, fs.ErrNotExist) {
+			break
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	x := map[string]string{}
+	if tok.Tier != "" {
+		x["tier"] = tok.Tier
+	}
+	if tok.Component != "" {
+		x["component"] = tok.Component
+	}
+	b, err := json.Marshal(map[string]any{old: map[string]any{
+		"$type":       tok.Type,
+		"$value":      "{" + strings.Join(tok.Path, ".") + "}",
+		"$extensions": map[string]any{tokens.Namespace: x},
+	}})
+	if err != nil {
+		return nil, err
+	}
+	was, ds, err := project.Load(Overlay(p.FS, map[string][]byte{file: b}))
+	if err != nil {
+		return nil, err
+	}
+	if was == nil || was.Tokens.Tokens[old] == nil {
+		return nil, &Refusal{Msg: fmt.Sprintf("rename --base: cannot stand %s in for %s to find its readers", old, tok.Name), Diagnostics: errorsOnly(ds)}
+	}
+	return was, nil
+}
+
 func errorsOnly(ds []diag.Diagnostic) []diag.Diagnostic {
 	return slices.DeleteFunc(slices.Clone(ds), func(d diag.Diagnostic) bool { return d.Severity != diag.Error })
 }
@@ -206,6 +336,10 @@ type renamer struct {
 	p   *project.Project
 	pl  *EditPlan
 	tok *tokens.Token
+	// follow is FollowBase's renamer: the base already declares new and no
+	// longer old, so there is no collision to check and no node to move;
+	// only the app's references to old change.
+	follow bool
 }
 
 // put stores file's new bytes, formatted, when they differ from the
@@ -268,6 +402,9 @@ func (r *renamer) tokenFiles() error {
 	// Collisions and names first: nothing is changed before every file
 	// passes.
 	for _, d := range docs {
+		if r.follow {
+			break
+		}
 		if err := r.collision(d.file, d.root); err != nil {
 			return err
 		}
@@ -663,9 +800,9 @@ func pairs(n *yaml.Node) [][2]*yaml.Node {
 	return out
 }
 
-// config rewrites airframe.yaml's token references: accentColor, the
-// material3Scheme role values, the highContrast keys and wrapper map
-// values. A wrapper pattern that can resolve a member to old, or to new,
+// config rewrites airframe.yaml's token references: each
+// extends.overrides entry's token, accentColor, the material3Scheme role
+// values, the highContrast keys and wrapper map values. A wrapper pattern that can resolve a member to old, or to new,
 // is a manual item: its template is not edited. (Codemod, which scans the
 // reads, keeps the first only when a read resolves through it to old, and
 // drops the second.)
@@ -673,6 +810,11 @@ func (r *renamer) config() error {
 	d, err := r.yamlDoc(config.File)
 	if err != nil || d == nil {
 		return err
+	}
+	if ovs := field(field(d.root(), "extends"), "overrides"); ovs != nil && ovs.Kind == yaml.SequenceNode {
+		for _, o := range ovs.Content {
+			r.set(d, field(o, "token"))
+		}
 	}
 	for _, pp := range pairs(field(d.root(), "platforms")) {
 		name, pn := pp[0].Value, pp[1]

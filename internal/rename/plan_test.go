@@ -5,14 +5,18 @@ package rename
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
@@ -469,4 +473,188 @@ func TestPlanNamesRefused(t *testing.T) {
 	var ref *Refusal
 	require.ErrorAs(t, err, &ref)
 	assert.Equal(t, `rename: x.tokens.json:1: gap's names.css is "--other", not "--gap", its default css spelling, which the rename would rewrite; fix it first`, ref.Msg)
+}
+
+// ---- rename --base -----------------------------------------------------
+
+const followModes = `modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ":root[data-theme='dark']"}}
+`
+
+// followBaseTokens is the base reef-ui with its navigation ink at path
+// ink.<nav>.muted: "navigation" before the upstream rename, "nav" after.
+const followBaseTokens = `{
+  "ink": {
+    "$type": "color",
+    "surface": {
+      "$value": {"colorSpace": "oklch", "components": [0.98, 0.004, 250]},
+      "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}
+    },
+    "NAV": {
+      "muted": {
+        "$value": {"colorSpace": "oklch", "components": [0.4, 0.01, 250]},
+        "$extensions": {"com.c65llc.airframe": {"tier": "component", "component": "navbar", "overridable": true}}
+      }
+    }
+  }
+}
+`
+
+func followBase(seg string) project.MemFS {
+	return project.MemFS{
+		"airframe.yaml":                 "version: 1\ncontent: design-system\n" + followModes,
+		"design-system/ink.tokens.json": strings.Replace(followBaseTokens, "NAV", seg, 1),
+	}
+}
+
+// memBase serves one fixed base FS at whatever commit is pinned.
+type memBase struct{ fsys fs.FS }
+
+func (m memBase) Base(e *config.Extends, _ string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+	return m.fsys, project.BaseInfo{Name: e.Name, Repo: e.Repo, Commit: e.Commit}, nil
+}
+
+// useBase makes base the project.DefaultBase for the test.
+func useBase(t *testing.T, base fs.FS) {
+	t.Helper()
+	prev := project.DefaultBase
+	project.DefaultBase = memBase{base}
+	t.Cleanup(func() { project.DefaultBase = prev })
+}
+
+// followApp extends reef-ui and reads ink-navigation-muted five ways: an
+// alias (in its base file and a mode file), an invariant's fg, a
+// component's tokens list, an overrides entry and a CSS consumer.
+func followApp() project.MemFS {
+	return project.MemFS{
+		"airframe.yaml": `version: 1
+content: design-system
+extends:
+  name: reef-ui
+  repo: https://github.com/dalbrecht/reef-ui.git
+  commit: 254d15f0123456789abcdef0123456789abcdef0
+  overrides:
+    - token: ink-navigation-muted
+      reason: our bar is darker
+` + followModes + `platforms:
+  web:
+    emit: [css]
+    consumers: ["web/src/**/*.css"]
+`,
+		"design-system/link.tokens.json": `{
+  "link": {
+    "$type": "color",
+    "$value": "{ink.navigation.muted}",
+    "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}
+  }
+}
+`,
+		"design-system/themes/dark.tokens.json": `{
+  "$extensions": {"com.c65llc.airframe": {"mode": "appearance:dark"}},
+  "link": {"$value": "{ink.navigation.muted}"}
+}
+`,
+		"design-system/components/navbar.yaml": "id: navbar\ntokens: [ink-navigation-muted]\nowners:\n  - web/src/**\n",
+		"design-system/invariants.yaml":        "- id: nav-contrast\n  kind: contrast\n  fg: ink-navigation-muted\n  bg: ink-surface\n  min: 3\n",
+		"web/src/nav.css":                      ".nav {\n  color: var(--ink-navigation-muted);\n}\n",
+	}
+}
+
+// loadFollow loads app over base, which may not load cleanly: the pin has
+// moved and the app still reads the old name.
+func loadFollow(t *testing.T, app, base project.MemFS) *project.Project {
+	t.Helper()
+	useBase(t, base)
+	p, _, err := project.Load(app)
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	return p
+}
+
+// Before the pin moves, the app loads with no error (its override is not
+// restated yet: override-unused, a warning).
+func TestFollowBaseFixtureLoadsBeforeTheRename(t *testing.T) {
+	useBase(t, followBase("navigation"))
+	p, ds, err := project.Load(followApp())
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	assert.Empty(t, errorsOnly(ds))
+}
+
+func TestFollowBase(t *testing.T) {
+	p := loadFollow(t, followApp(), followBase("nav"))
+	pl, err := FollowBase(p, "ink-navigation-muted", "ink-nav-muted")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"ink", "nav", "muted"}, pl.NewPath)
+	assert.Empty(t, pl.Moves, "the base moved the token; the app moves nothing")
+	assert.Empty(t, pl.Manual)
+	for f := range pl.Files {
+		assert.False(t, strings.HasPrefix(f, project.BasePrefix), "%s is the base's", f)
+	}
+	for f := range pl.Consumers {
+		assert.False(t, strings.HasPrefix(f, project.BasePrefix), "%s is the base's", f)
+	}
+	assert.Equal(t, []string{
+		"airframe.yaml",
+		"design-system/components/navbar.yaml",
+		"design-system/invariants.yaml",
+		"design-system/link.tokens.json",
+		"design-system/themes/dark.tokens.json",
+	}, slices.Sorted(maps.Keys(pl.Files)))
+	assert.Contains(t, string(pl.Files["airframe.yaml"]), "- token: ink-nav-muted\n")
+	assert.Contains(t, string(pl.Files["design-system/components/navbar.yaml"]), "tokens: [ink-nav-muted]")
+	assert.Contains(t, string(pl.Files["design-system/invariants.yaml"]), "fg: ink-nav-muted\n")
+	assert.Contains(t, string(pl.Files["design-system/link.tokens.json"]), `"{ink.nav.muted}"`)
+	assert.Contains(t, string(pl.Files["design-system/themes/dark.tokens.json"]), `"{ink.nav.muted}"`)
+	assert.Equal(t, map[string][]byte{"web/src/nav.css": []byte(".nav {\n  color: var(--ink-nav-muted);\n}\n")}, pl.Consumers)
+	assert.Equal(t, []byte(followApp()["web/src/nav.css"]), pl.ConsumerSources["web/src/nav.css"])
+
+	var got []string
+	for _, e := range pl.Edits {
+		assert.NotZero(t, e.Col, "%+v", e)
+		got = append(got, fmt.Sprintf("%s:%d %s → %s", e.File, e.Line, e.Old, e.New))
+	}
+	assert.Equal(t, []string{
+		"airframe.yaml:8 ink-navigation-muted → ink-nav-muted",
+		"design-system/components/navbar.yaml:2 ink-navigation-muted → ink-nav-muted",
+		"design-system/invariants.yaml:3 ink-navigation-muted → ink-nav-muted",
+		"design-system/link.tokens.json:4 {ink.navigation.muted} → {ink.nav.muted}",
+		"design-system/themes/dark.tokens.json:3 {ink.navigation.muted} → {ink.nav.muted}",
+		"web/src/nav.css:2 --ink-navigation-muted → --ink-nav-muted",
+	}, got)
+
+	require.NotNil(t, pl.After)
+	assert.Nil(t, pl.After.Tokens.Tokens["ink-navigation-muted"])
+	assert.Equal(t, tokens.LayerBase, pl.After.Tokens.Tokens["ink-nav-muted"].Layer)
+	assert.Equal(t, "ink-nav-muted", pl.After.Tokens.Tokens["link"].Default.Alias)
+}
+
+func TestFollowBaseRefusals(t *testing.T) {
+	refused := func(t *testing.T, app project.MemFS, old, new, want string) *Refusal {
+		t.Helper()
+		_, err := FollowBase(loadFollow(t, app, followBase("nav")), old, new)
+		var ref *Refusal
+		require.ErrorAs(t, err, &ref)
+		assert.Contains(t, ref.Msg, want)
+		return ref
+	}
+	refused(t, followApp(), "ink-nav-muted", "ink-nav-muted", "rename: ink-nav-muted and ink-nav-muted are the same name")
+	refused(t, followApp(), "ink-surface", "ink-nav-muted", "rename --base: ink-surface still exists; --base follows a rename the base made, after which the old name is gone")
+	refused(t, followApp(), "link", "ink-nav-muted", "rename --base: link still exists")
+	refused(t, followApp(), "ink-navigation-muted", "link", "rename --base: link is not a token of base reef-ui")
+	refused(t, followApp(), "ink-navigation-muted", "ink-gone", "rename --base: ink-gone is not a token of base reef-ui")
+
+	// A problem that is not a reference to old is the app's to fix first.
+	app := followApp()
+	app["design-system/components/navbar.yaml"] = "id: navbar\ntokens: [ink-navigation-muted, nope]\nowners:\n  - web/src/**\n"
+	ref := refused(t, app, "ink-navigation-muted", "ink-nav-muted", "rename: the project does not load cleanly; fix it first")
+	require.Len(t, ref.Diagnostics, 1)
+	assert.Contains(t, ref.Diagnostics[0].Message, "listed token nope does not exist")
+
+	// Without a base there is nothing to follow.
+	_, err := FollowBase(load(t, fixture()), "color-gone", "color-ink")
+	var r *Refusal
+	require.ErrorAs(t, err, &r)
+	assert.Equal(t, "rename --base: this project extends no base", r.Msg)
 }

@@ -42,20 +42,32 @@ func Codemod(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := consumerEdits(p, p.FS, pl); err != nil {
+		return nil, err
+	}
+	return pl, nil
+}
+
+// consumerEdits adds the consumer edits to pl, a planned rename of the
+// sources: p is the project as it read before the rename, whose reads of
+// old are rewritten, and fsys the tree pl.Files and the edited consumer
+// files are laid over to check the result (p.FS for Codemod).
+func consumerEdits(p *project.Project, fsys fs.FS, pl *EditPlan) error {
 	// Consumer files do not change what is emitted, so the renamed sources
 	// building is the renamed project building.
 	if _, bds := emit.Build(pl.After, nil); len(errorsOnly(bds)) > 0 {
 		bds = errorsOnly(bds)
-		return nil, &Refusal{Msg: fmt.Sprintf("rename: the renamed project does not build (%d problem(s)); nothing was written", len(bds)), Diagnostics: bds}
+		return &Refusal{Msg: fmt.Sprintf("rename: the renamed project does not build (%d problem(s)); nothing was written", len(bds)), Diagnostics: bds}
 	}
+	old := pl.Old
 	scan, err := consumer.Scan(p)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	c := &codemod{p: p, pl: pl, before: scan, oldV: map[[2]string]map[string]emit.Variant{}, newN: map[[2]string]map[emit.Variant]string{},
+	c := &codemod{p: p, fsys: fsys, pl: pl, before: scan, oldV: map[[2]string]map[string]emit.Variant{}, newN: map[[2]string]map[emit.Variant]string{},
 		patternReads: map[patternRef]bool{}}
 	if err := c.foreignCSS(); err != nil {
-		return nil, err
+		return err
 	}
 	edits := map[string][]consumerEdit{}
 	for _, ref := range scan.Refs {
@@ -64,7 +76,7 @@ func Codemod(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 		}
 		s, err := c.edit(ref)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if s != nil {
 			edits[ref.File] = append(edits[ref.File], *s)
@@ -80,13 +92,13 @@ func Codemod(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 	})
 	pl.Consumers, pl.ConsumerSources = map[string][]byte{}, map[string][]byte{}
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
-		src, err := fs.ReadFile(p.FS, f)
+		src, err := fs.ReadFile(fsys, f)
 		if err != nil {
-			return nil, fmt.Errorf("read consumer file %s: %w", f, err)
+			return fmt.Errorf("read consumer file %s: %w", f, err)
 		}
 		out, err := splice(f, src, edits[f])
 		if err != nil {
-			return nil, err
+			return err
 		}
 		pl.ConsumerSources[f], pl.Consumers[f] = src, out
 		for _, s := range edits[f] {
@@ -94,10 +106,7 @@ func Codemod(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 		}
 	}
 	sortPlan(pl)
-	if err := c.validate(edits); err != nil {
-		return nil, err
-	}
-	return pl, nil
+	return c.validate(edits)
 }
 
 // consumerEdit is one consumer edit: Edit replaces the old name, and Raw is the
@@ -109,7 +118,8 @@ type consumerEdit struct {
 }
 
 type codemod struct {
-	p      *project.Project
+	p      *project.Project // the project before the rename
+	fsys   fs.FS            // the source tree the rename is laid over
 	pl     *EditPlan
 	before consumer.Result                       // the scan of p
 	oldV   map[[2]string]map[string]emit.Variant // (platform, format) → old ReferenceVariants
@@ -379,7 +389,7 @@ func (c *codemod) validate(edits map[string][]consumerEdit) error {
 	pl := c.pl
 	files := maps.Clone(pl.Files)
 	maps.Copy(files, pl.Consumers)
-	after, ds, err := project.Load(Overlay(c.p.FS, files))
+	after, ds, err := project.Load(Overlay(c.fsys, files))
 	if err != nil {
 		return err
 	}
