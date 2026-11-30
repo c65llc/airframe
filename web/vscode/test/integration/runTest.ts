@@ -21,7 +21,8 @@ const VERSION = "1.105.0";
 // Bundled into dist-test/, so the package is one folder up.
 const extension = resolve(__dirname, "..");
 const testdata = resolve(extension, "../../testdata");
-const cli = resolve(extension, "../../bin/airframe");
+// make build writes bin/airframe.exe on Windows.
+const cli = resolve(extension, `../../bin/airframe${process.platform === "win32" ? ".exe" : ""}`);
 // Each suite's VS Code profile, logs included, kept for CI to upload when a run fails.
 const results = join(extension, "test-results");
 
