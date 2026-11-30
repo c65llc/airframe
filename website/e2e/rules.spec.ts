@@ -28,6 +28,14 @@ test("every listed rule's docs URL opens its page, titled with its ID, showing i
   }
 });
 
+test("a rule page's On this page list shows Why, Fix and Example", async ({ page }) => {
+  for (const rule of listed) {
+    await page.goto(`/rules/${rule.id}/`);
+    const toc = page.getByRole("navigation", { name: "On this page" }).first();
+    await expect(toc.getByRole("link"), rule.id).toHaveText(["Overview", "Why", "Fix", "Example"]);
+  }
+});
+
 test("the retired emit-unsupported keeps its page, marked retired", async ({ page }) => {
   expect(listed.map((r) => r.id)).not.toContain("emit-unsupported");
   const response = await page.goto("/rules/emit-unsupported/");

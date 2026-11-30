@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token aliases a token its tier may not read.
 
-**Why**
+## Why
 
 Tiers keep one component's measurement from becoming a de facto foundation: primitives hold values, semantic tokens name roles, and component tokens size one component's box. So a primitive aliases nothing, a semantic token never reads a component token, and a component token reads semantic tokens, never primitives or another component's unshared tokens.
 
-**Fix**
+## Fix
 
 Alias a token from a tier this one may read, adding a semantic role if none fits. If two components need the same size, mark the component token `shared: true` or promote it to a semantic token.
 
-**Example**
+## Example
 
 ```jsonc
 "tabstrip-h": {

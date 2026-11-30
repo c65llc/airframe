@@ -7,7 +7,7 @@ since: v0.1.0
 
 A mode key names an axis's base value, the one that `$value` already is.
 
-**Why**
+## Why
 
 Every loaded axis has exactly one base value: the value rendered when no attribute is set. It is the value whose only web selector is bare `:root` (appearance's `light: ":root"`), else the axis's explicit `base:` (`density: { values: [compact, standard, relaxed], base: standard }`). `$value` *is* the base value, so a key naming it either repeats `$value` or contradicts it, and in CSS it would compete with `$value` by source order.
 
@@ -15,11 +15,11 @@ Every loaded axis has exactly one base value: the value rendered when no attribu
 
 The `density` shorthand is the one allowance: it may list the base density when that entry equals `$value` (a full table reads better), and the entry is dropped. A base entry that differs from `$value` is this finding. An explicit `modes` key naming a base value is always this finding, equal or not.
 
-**Fix**
+## Fix
 
 Delete the base pair from the key: write the value as `$value`, or write `app:slides` rather than `app:slides+appearance:light`. In the density shorthand, make the base entry equal `$value` or drop it.
 
-**Example**
+## Example
 
 ```jsonc
 "modes": {

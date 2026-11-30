@@ -7,15 +7,15 @@ since: v0.1.0
 
 A component dimension lacks a value for every density and gives no chrome reason.
 
-**Why**
+## Why
 
 A component box that is sized for one density is wrong in the others, usually cramped on touch. So a tier-3 dimension says what it is at every density, or says why it doesn't vary.
 
-**Fix**
+## Fix
 
 Add a `density` value for every value of the density axis, or set `chrome` to the reason the size is fixed.
 
-**Example**
+## Example
 
 ```json
 "tabstrip-h": {

@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token, config, invariants or component file differs from what `airframe fmt` would write.
 
-**Why**
+## Why
 
 One canonical layout keeps diffs about meaning, not whitespace or key order, which matters when reviewers read token changes. CRLF-only differences do not count.
 
-**Fix**
+## Fix
 
 Run `airframe fmt` and commit the result.
 
-**Example**
+## Example
 
 ```sh
 $ airframe fmt

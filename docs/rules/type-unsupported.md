@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token's `$type` is not one Airframe supports.
 
-**Why**
+## Why
 
 Every emitter must be able to write every token, so Airframe accepts only the DTCG types it can emit on every platform: color, cubicBezier, dimension, duration, fontFamily, fontWeight, number and shadow. A token of another type is left out, never half-emitted.
 
-**Fix**
+## Fix
 
 Use a supported type, or keep the value outside the token files until Airframe supports it.
 
-**Example**
+## Example
 
 ```jsonc
 {

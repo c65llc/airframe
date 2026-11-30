@@ -7,7 +7,7 @@ since: v0.7.0
 
 Consumer code reads a retired token or spells a retired treatment, or a token aliases a retired token.
 
-**Why**
+## Why
 
 Retiring something is only worth doing if it cannot quietly come back. A token marked `retired: true` is still emitted, so code keeps compiling while it migrates, but nothing may read it: a consumer read, direct or through a wrapper, is reported, and so is a non-retired token that aliases a retired one directly, on the first hop (at the token, so its `exempt` map applies; a longer chain is fixed at the token that aliases the retired one). A treatment with no token to delete is held in `retired.yaml` by its spellings: RE2 patterns per adapter (`css`, `swift`, `kotlin`, `xaml`, `cs`), matched line by line in the consumer files that adapter reads. Stylesheet comments are blanked first, as the adapters read them, so a spelling in a comment does not fire. A spellings entry for an adapter that reads none of the configured platforms' consumer files is never searched, so it is reported at its key in `retired.yaml`: dead config, like a consumers glob that matches no file. When no consumer file is read at all, the dead glob is the finding and no entry is singled out.
 
@@ -17,11 +17,11 @@ Spellings are RE2 regexes, not literals: escape `. ( ) [ ] { } * + ? | ^ $ \` wi
 Single-quoted YAML keeps `\` as typed: `swift: ['\.frame\(width: 3\)']`.
 Double quotes need `\\` for each `\`: `swift: ["\\.frame\\(width: 3\\)"]`.
 
-**Fix**
+## Fix
 
 Read, alias or write what replaced the retired token or treatment. If a use is deliberate, mark it with a reason. Remove a spellings entry no platform reads, or declare the consumers it is for.
 
-**Example**
+## Example
 
 ```yaml
 # design-system/retired.yaml

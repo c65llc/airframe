@@ -7,15 +7,15 @@ since: v0.2.0
 
 The CSS Airframe would generate from the imported tokens resolves a custom property differently from the original stylesheet in some environment.
 
-**Why**
+## Why
 
 The import is only safe to adopt if the generated CSS is a drop-in replacement. The check enumerates every combination of the attributes and media features either stylesheet mentions and compares every property in each. A difference usually means the original CSS covers a mode only some of the ways `airframe.yaml` spells it, so the generated CSS applies the mode where the original did not. The message names the property, one environment and both values.
 
-**Fix**
+## Fix
 
 Compare the environment in the message with the axis's `web:` spelling in `airframe.yaml`. Either make the config match what the stylesheet does (drop a spelling it never uses), or add the missing block to the stylesheet, then import again. After 20 properties the rest are counted in one line.
 
-**Example**
+## Example
 
 ```css
 :root { --ink: #000; }

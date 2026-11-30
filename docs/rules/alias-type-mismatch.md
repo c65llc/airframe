@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token aliases a token of a different `$type`.
 
-**Why**
+## Why
 
 A dimension that aliases a colour has no meaningful value, and each emitter would fail in its own way. The finding names both types and where the aliased token is declared.
 
-**Fix**
+## Fix
 
 Alias a token of the same type, or correct the `$type` of one of the two tokens.
 
-**Example**
+## Example
 
 ```json
 {

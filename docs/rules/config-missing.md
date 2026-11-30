@@ -7,15 +7,15 @@ since: v0.1.0
 
 There is no `airframe.yaml` at the project root.
 
-**Why**
+## Why
 
 Every command starts from `airframe.yaml`: it names the content directory, the mode axes and the platforms. Without it there is nothing to lint, and a clean result would mean that nothing was read.
 
-**Fix**
+## Fix
 
 Run `airframe init`, or run Airframe from the directory that holds `airframe.yaml`.
 
-**Example**
+## Example
 
 ```yaml
 version: 1

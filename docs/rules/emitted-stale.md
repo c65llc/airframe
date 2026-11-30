@@ -7,15 +7,15 @@ since: v0.1.0
 
 A generated output differs from what `airframe build` would write, or is missing. A colorset in a catalog folder airframe wrote (its `Contents.json` says `"author": "airframe"`) that no token makes any more, after a rename or removal, is stale too.
 
-**Why**
+## Why
 
 Emitted files are committed so consumers need no build step, and so they can drift from the source. CI fails on drift; a build that fails is reported, never read as clean.
 
-**Fix**
+## Fix
 
 Run `airframe build` and commit the result. Never edit a generated file by hand: the next build overwrites it. `airframe build` also removes a stale colorset folder, unless it holds files airframe did not write: it keeps that one whole and warns, and you delete it by hand.
 
-**Example**
+## Example
 
 ```sh
 $ airframe build

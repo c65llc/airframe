@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token has no tier, or is a component token that names no component.
 
-**Why**
+## Why
 
 Tier rules can only judge a token that says which tier it is in. An unclassified token can read, and be read by, anything.
 
-**Fix**
+## Fix
 
 Set `tier` to `primitive`, `semantic` or `component`, and for a component token, set `component` too.
 
-**Example**
+## Example
 
 ```json
 "gap": {

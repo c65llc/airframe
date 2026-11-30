@@ -7,15 +7,15 @@ since: v0.1.0
 
 A semantic token, or one of its mode values, is a literal instead of an alias to a primitive.
 
-**Why**
+## Why
 
 Tier 2 names roles and tier 1 holds values. A literal in a semantic token is a second source for a value, and two sources drift apart.
 
-**Fix**
+## Fix
 
 Alias a primitive. If no primitive has the value, add one to the primitive tier and alias it.
 
-**Example**
+## Example
 
 ```json
 "ink": {

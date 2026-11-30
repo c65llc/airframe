@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token is exempt from a rule but gives no reason.
 
-**Why**
+## Why
 
 An exemption is a decision someone made, and the reason is the record of it. One without a reason exempts nothing, and Gantry's gate protocol fails a run that reports one.
 
-**Fix**
+## Fix
 
 Write the reason, ideally with the issue or ruling that justifies it, or remove the exemption and fix the finding.
 
-**Example**
+## Example
 
 ```json
 "legacy-gap": {
