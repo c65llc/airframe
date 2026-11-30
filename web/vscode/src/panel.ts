@@ -1,17 +1,45 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// The token panel's core, ported in part from Gantry's panel.ts: the page,
-// its policy, and the one edit the extension holds. These parts import
-// nothing from VS Code at runtime (Project is a type only), so the unit
-// tests run them directly; the panel class that wires them to a webview is
-// added on top of this file.
+// The token panel (airframe.showTokens), ported from Gantry's panel.ts:
+// web/app's own Tokens, Contrast and token edit views, built for a webview
+// as dist-embed/ (web/app/src/embed.tsx), beside the editor. The page runs
+// no core: every read, core call and write is a message
+// (web/app/src/host/vscode-messages.ts), checked here before anything acts
+// on it, and answered from the project's WorkspaceHost (unsaved buffers
+// laid over the disk) and its core session, on the extension's own read of
+// the project. A write is taken only when it is exactly the edit result
+// this panel's core produced and still holds (HeldEdit), and it lands as
+// one WorkspaceEdit that is never saved: the files show changed in the
+// editor, for the user to review, save or undo. The panel follows the
+// active editor's project, and tells the page when that project changes.
 
-import type { EditResult } from "@c65llc/airframe-core";
+import { randomBytes } from "node:crypto";
+import { realpath } from "node:fs/promises";
+import { dirname, isAbsolute, relative, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
-import type { EmbedConfig } from "../../app/src/host/vscode-messages.ts";
+import * as vscode from "vscode";
 
-import type { Project } from "./projects.ts";
+import type { EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
+
+import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
+import type { EmbedConfig, FromExtension, TestStatus, ToExtension } from "../../app/src/host/vscode-messages.ts";
+import { CHANGED_NOTICE } from "../../app/src/state.ts";
+
+import { USAGES_COMMAND } from "./card.ts";
+import type { Project, Projects } from "./projects.ts";
+
+export const PANEL_VIEW_TYPE = "airframe.tokens";
+/** Set by the integration tests' runner only: turns on the panel's test-only messages. */
+export const PANEL_TEST_ENV = "AIRFRAME_PANEL_TEST";
+/** How long after the last change to the project the page is told to check it again. */
+const RELOAD_DELAY_MS = 300;
+/** What the command says when there is no project to show. */
+export const NO_PROJECT = "No Airframe project is open: open a folder holding airframe.yaml.";
+
+/** A reply to one of the page's requests. */
+export type Reply = Extract<FromExtension, { type: "reply" }>;
 
 /** The page asked for a write the extension will not make. */
 export class PanelRefusal extends Error {
@@ -81,14 +109,18 @@ export function pageHtml(p: PageParts): string {
  * once the edit is written.
  */
 export class HeldEdit {
-  private held: { project: Project; base: Record<string, string | null>; result: EditResult } | undefined;
+  private held: { project: Project; base: Record<string, string | null>; result: EditResult; args?: TokenSetArgs } | undefined;
 
-  hold(project: Project, base: Record<string, string | null>, result: EditResult): void {
-    this.held = { project, base, result };
+  /** hold keeps result, made from args on files whose sources read base, as the one edit the page may write. */
+  hold(project: Project, base: Record<string, string | null>, result: EditResult, args?: TokenSetArgs): void {
+    this.held = { project, base, result, ...(args ? { args } : {}) };
   }
 
-  /** take returns the held edit when changes is exactly its files and generated outputs, else refuses. */
-  take(project: Project, changes: Record<string, string>): { base: Record<string, string | null>; result: EditResult } {
+  /** take returns the held edit when changes is exactly its files and generated outputs, else refuses. It does not consume it. */
+  take(
+    project: Project,
+    changes: Record<string, string>,
+  ): { base: Record<string, string | null>; result: EditResult; args?: TokenSetArgs } {
     const h = this.held;
     if (!h || h.project !== project) throw new PanelRefusal("The panel holds no such edit.");
     const want: Record<string, string> = { ...h.result.files, ...h.result.generated };
@@ -99,7 +131,7 @@ export class HeldEdit {
         throw new PanelRefusal(`The write is not the edit the panel holds: ${k}.`);
       }
     }
-    return { base: h.base, result: h.result };
+    return { base: h.base, result: h.result, ...(h.args ? { args: h.args } : {}) };
   }
 
   clear(): void {
@@ -111,5 +143,382 @@ export class HeldEdit {
 export function inScope(paths: string[], scoped: ReadonlySet<string>): void {
   for (const p of paths) {
     if (!scoped.has(p)) throw new PanelRefusal(`${p} is outside the project's scope.`);
+  }
+}
+
+/** within reports whether real is root or under it, compared segment by segment. */
+function within(root: string, real: string): boolean {
+  const rel = relative(root, real);
+  return rel === "" || (!isAbsolute(rel) && rel.split(sep).every((s) => s !== ".."));
+}
+
+/**
+ * resolvesUnder reports whether file, once every symbolic link on its path
+ * is resolved, lies under root's real path; for a file not yet made, its
+ * nearest existing folder does. Anything that cannot be resolved is not.
+ * (Gantry's write.ts.) So a project whose output folder is a link
+ * elsewhere cannot have the panel write through it.
+ */
+export async function resolvesUnder(root: string, file: string): Promise<boolean> {
+  let realRoot: string;
+  try {
+    realRoot = await realpath(root);
+  } catch {
+    return false;
+  }
+  for (let at = file; ; ) {
+    try {
+      return within(realRoot, await realpath(at));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return false;
+      const up = dirname(at);
+      if (up === at) return false;
+      at = up;
+    }
+  }
+}
+
+/** writes is what an edit result writes: its sources and the outputs it regenerates. */
+function writes(r: EditResult): Files {
+  return { ...r.files, ...r.generated };
+}
+
+/** nameOf is a project's name as the page shows it: its folder's. */
+function nameOf(p: Project): string {
+  return p.root.path.split("/").filter((s) => s !== "").pop() ?? "";
+}
+
+/** The panel: one per window, beside the editor. */
+export class TokenPanel implements vscode.Disposable {
+  private static open: TokenPanel | undefined;
+
+  /** The open panel, if any. */
+  static get current(): TokenPanel | undefined {
+    return TokenPanel.open;
+  }
+
+  readonly panel: vscode.WebviewPanel;
+  private readonly projects: Projects;
+  private readonly embed: vscode.Uri;
+  /** Whether the page's test-only messages are on: under the integration tests alone. */
+  private readonly testing: boolean;
+  /** The project shown; undefined once it is gone and no editor has named another. */
+  private project: Project | undefined;
+  private readonly held = new HeldEdit();
+  private reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly subscriptions: vscode.Disposable[] = [];
+  /** What the page last reported, under the integration tests. */
+  testStatus: TestStatus | undefined;
+
+  /**
+   * show reveals the panel, or opens one beside the editor, on the active
+   * editor's project (else the panel's, else the workspace's first); with
+   * token, on that token. With no project at all it says so and opens
+   * nothing.
+   */
+  static async show(ctx: vscode.ExtensionContext, projects: Projects, token?: string): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const open = TokenPanel.open;
+    const project = (editor && projects.projectFor(editor.document.uri)) ?? open?.project ?? projects.all()[0];
+    if (!project) {
+      await vscode.window.showInformationMessage(NO_PROJECT);
+      return;
+    }
+    if (open) {
+      if (project !== open.project) open.switchTo(project);
+      // A token asked for: the page starts again on it.
+      if (token !== undefined) open.render(token);
+      open.panel.reveal(undefined, false);
+      return;
+    }
+    TokenPanel.open = new TokenPanel(ctx, projects, project, token);
+  }
+
+  private constructor(ctx: vscode.ExtensionContext, projects: Projects, project: Project, token: string | undefined) {
+    this.projects = projects;
+    this.project = project;
+    this.embed = vscode.Uri.joinPath(ctx.extensionUri, "dist-embed");
+    this.testing = process.env[PANEL_TEST_ENV] === "1";
+    this.panel = vscode.window.createWebviewPanel(PANEL_VIEW_TYPE, "Airframe Tokens", vscode.ViewColumn.Beside, {
+      enableScripts: true,
+      // The page reads nothing by URI but its own bundle, stylesheet and fonts.
+      localResourceRoots: [this.embed],
+    });
+    this.subscriptions.push(
+      this.panel.webview.onDidReceiveMessage((msg: unknown) => void this.receive(msg, (m) => this.post(m))),
+      // Hidden, the page is gone (retainContextWhenHidden is off): so is its preview.
+      this.panel.onDidChangeViewState((e) => {
+        if (!e.webviewPanel.visible) this.held.clear();
+      }),
+      this.panel.onDidDispose(() => this.dispose()),
+      projects.onDidInvalidate((p) => {
+        if (p === this.project) this.reloadSoon();
+      }),
+      projects.onDidChange(() => {
+        // A project that is gone leaves the panel with none, until the editor names one.
+        if (this.project && !projects.all().includes(this.project)) this.switchTo(undefined);
+      }),
+      vscode.window.onDidChangeActiveTextEditor((e) => {
+        const p = e && projects.projectFor(e.document.uri);
+        // An editor in no project keeps the project shown.
+        if (p && p !== this.project) this.switchTo(p);
+      }),
+    );
+    this.render(token);
+  }
+
+  /** render sets the page afresh: on token, or on the token list. */
+  private render(token: string | undefined): void {
+    this.held.clear();
+    const webview = this.panel.webview;
+    const config: EmbedConfig = {
+      project: this.project ? nameOf(this.project) : "",
+      route: token === undefined ? "tokens" : `tokens/${encodeURIComponent(token)}`,
+      ...(this.testing ? { test: true } : {}),
+    };
+    webview.html = pageHtml({
+      cspSource: webview.cspSource,
+      nonce: randomBytes(16).toString("base64"),
+      script: webview.asWebviewUri(vscode.Uri.joinPath(this.embed, "embed.js")).toString(),
+      style: webview.asWebviewUri(vscode.Uri.joinPath(this.embed, "embed.css")).toString(),
+      config,
+    });
+  }
+
+  /** switchTo shows p (or no project): the held edit was another project's, and the page reads p afresh. */
+  private switchTo(p: Project | undefined): void {
+    this.held.clear();
+    clearTimeout(this.reloadTimer);
+    this.project = p;
+    // The page reloads on project.
+    this.post({ type: "project", name: p ? nameOf(p) : "" });
+  }
+
+  /**
+   * post sends msg to the page. A panel closed meanwhile (a reply to a
+   * request still in flight, a reload timer) has no page to tell: its
+   * webview throws, or its postMessage rejects, and either is dropped.
+   */
+  private post(msg: FromExtension): void {
+    try {
+      this.panel.webview.postMessage(msg).then(undefined, () => undefined);
+    } catch {
+      // Disposed: nobody is listening.
+    }
+  }
+
+  private reloadSoon(): void {
+    clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => this.post({ type: "reload" }), RELOAD_DELAY_MS);
+  }
+
+  /** testPreview has the page fill token's edit form with fields and preview it, under the integration tests alone. */
+  testPreview(token: string, fields: Record<string, string>): void {
+    this.mustTest();
+    this.post({ type: "test-preview", token, fields });
+  }
+
+  /** testApply has the page press Apply, under the integration tests alone. */
+  testApply(): void {
+    this.mustTest();
+    this.post({ type: "test-apply" });
+  }
+
+  /** testRequest answers raw as if the page had sent it, and resolves with the reply: the tests' forged page. */
+  testRequest(raw: unknown): Promise<Reply> {
+    this.mustTest();
+    return new Promise((resolve) => void this.receive(raw, (m) => m.type === "reply" && resolve(m)));
+  }
+
+  /** testReceive acts on raw as if the page had sent it, for a message with no reply. */
+  async testReceive(raw: unknown): Promise<void> {
+    this.mustTest();
+    await this.receive(raw, () => undefined);
+  }
+
+  private mustTest(): void {
+    if (!this.testing) throw new Error(`the token panel's test messages are off: ${PANEL_TEST_ENV} is not set`);
+  }
+
+  private async receive(raw: unknown, reply: (msg: FromExtension) => void): Promise<void> {
+    const checked = checkToExtension(raw);
+    if (!checked.ok) {
+      // A request that carried an id is answered, so the page does not wait on it.
+      const id = (raw as { id?: unknown } | null)?.id;
+      if (typeof id === "number" && Number.isSafeInteger(id)) {
+        reply({ type: "reply", id, ok: false, error: `Refused: ${checked.error}.`, name: "PanelRefusal" });
+      }
+      return;
+    }
+    const msg: ToExtension = checked.value;
+    switch (msg.type) {
+      case "ready":
+        return;
+      case "test-status":
+        if (this.testing) {
+          const { project, route, status, notice, text, preview } = msg;
+          this.testStatus = { project, route, status, notice, text, preview };
+        }
+        return;
+      case "usages": {
+        const p = this.project;
+        if (!p) return;
+        // The Usages command's quick pick, on the panel's project; it settles when the user picks.
+        void vscode.commands.executeCommand(USAGES_COMMAND, msg.token, p.root.toString()).then(undefined, () => undefined);
+        return;
+      }
+      default:
+        try {
+          const value = await this.run(msg);
+          reply({ type: "reply", id: msg.id, ok: true, value });
+        } catch (err) {
+          const e = err instanceof Error ? err : new Error(String(err));
+          reply({ type: "reply", id: msg.id, ok: false, error: e.message || String(err), name: e.name });
+          return;
+        }
+        // The applied edit changed the editor's files: the page reads them again.
+        if (msg.type === "write") this.post({ type: "reload" });
+    }
+  }
+
+  private uri(p: Project, path: string): vscode.Uri {
+    return vscode.Uri.joinPath(p.root, ...path.split("/"));
+  }
+
+  private async run(req: Extract<ToExtension, { id: number }>): Promise<unknown> {
+    const p = this.project;
+    if (!p) throw new PanelRefusal("No Airframe project is open.");
+    switch (req.type) {
+      case "readAll":
+        return this.projects.files(p);
+      case "stat":
+        return stampOf(this.uri(p, req.path));
+      case "core": {
+        // Core speaks only of the files the extension reads itself, now;
+        // the page's arguments are those checkToExtension let through.
+        const files = await this.projects.files(p);
+        const fn = p.core[req.fn] as (...args: unknown[]) => Promise<unknown>;
+        const value = await fn.call(p.core, files, ...req.args);
+        if (req.fn === "tokenSet") {
+          const result = value as EditResult;
+          const args = req.args[0] as TokenSetArgs;
+          if (result.refused === undefined) {
+            // The base of each source is the text core edited.
+            const base: Record<string, string | null> = {};
+            for (const path of Object.keys(result.files)) base[path] = Object.hasOwn(files, path) ? (files[path] as string) : null;
+            this.held.hold(p, base, result, args);
+          } else {
+            this.held.clear();
+          }
+        }
+        return value;
+      }
+      case "write":
+        await this.write(p, req.changes);
+        return null;
+    }
+  }
+
+  /**
+   * write applies the held edit when changes is exactly it: every path in
+   * the project's scope and under its root, the edit run again on the
+   * project now giving the same result, and each source still holding the
+   * text core edited. Then one WorkspaceEdit, never saved. Anything else
+   * is refused, with nothing applied.
+   */
+  private async write(p: Project, changes: Record<string, string>): Promise<void> {
+    const { base, result, args } = this.held.take(p, changes);
+    // Taken: a second write, even one in flight now, finds nothing held.
+    this.held.clear();
+    if (!args) throw new PanelRefusal("The panel holds no such edit.");
+    const want = writes(result);
+    const paths = Object.keys(want);
+    const files = await this.projects.files(p);
+    const scope = await p.core.scope(files);
+    inScope(paths, new Set([...scope.read, ...scope.outputs]));
+    if (p.root.scheme === "file") {
+      for (const path of paths) {
+        if (!(await resolvesUnder(p.root.fsPath, this.uri(p, path).fsPath))) {
+          throw new PanelRefusal(`${path} leads outside the project through a symbolic link.`);
+        }
+      }
+    }
+    const again = await p.core.tokenSet(files, args);
+    if (again.refused !== undefined || !isDeepStrictEqual(writes(again), want)) {
+      throw new PanelRefusal("The edit no longer gives what the preview showed: preview it again.");
+    }
+    // Each file as the editor has it now: its document, opened if need be,
+    // or none when it is not on disk (a document may outlive its file).
+    const docs = new Map<string, vscode.TextDocument | undefined>();
+    const onDisk = new Map<string, boolean>();
+    for (const path of paths) {
+      const uri = this.uri(p, path);
+      onDisk.set(path, await exists(uri));
+      docs.set(path, onDisk.get(path) ? await vscode.workspace.openTextDocument(uri) : open(uri));
+    }
+    if (this.project !== p) throw new PanelRefusal("The panel switched project, so nothing was applied.");
+    // Checked and built with no await between, so no keystroke lands in between.
+    for (const [path, was] of Object.entries(base)) {
+      const now = onDisk.get(path) || docs.get(path)?.isDirty ? (docs.get(path)?.getText() ?? null) : null;
+      if (now !== was) throw new PanelRefusal(CHANGED_NOTICE);
+    }
+    const edit = new vscode.WorkspaceEdit();
+    for (const [path, text] of Object.entries(want)) {
+      const uri = this.uri(p, path);
+      const doc = docs.get(path);
+      // The whole of a document's text; one left open after its file was deleted still holds it.
+      const all = doc ? new vscode.Range(new vscode.Position(0, 0), doc.lineAt(doc.lineCount - 1).range.end) : new vscode.Range(0, 0, 0, 0);
+      if (onDisk.get(path)) {
+        edit.replace(uri, all, text);
+      } else {
+        // Created empty on disk at once; its text stays unsaved, and undo removes it.
+        edit.createFile(uri, { ignoreIfExists: false });
+        edit.set(uri, [vscode.TextEdit.setEndOfLine(vscode.EndOfLine.LF), vscode.TextEdit.replace(all, text)]);
+      }
+    }
+    if (!(await vscode.workspace.applyEdit(edit))) throw new PanelRefusal("The editor refused the change, so nothing was applied.");
+  }
+
+  dispose(): void {
+    if (TokenPanel.open === this) TokenPanel.open = undefined;
+    clearTimeout(this.reloadTimer);
+    this.held.clear();
+    for (const d of this.subscriptions.splice(0)) d.dispose();
+    this.panel.dispose();
+  }
+}
+
+/** open is the document open at uri, if any. */
+function open(uri: vscode.Uri): vscode.TextDocument | undefined {
+  return vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+}
+
+/** exists reports whether uri is a file on disk. */
+async function exists(uri: vscode.Uri): Promise<boolean> {
+  try {
+    await vscode.workspace.fs.stat(uri);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * stampOf is the stamp of the file at uri: a dirty buffer's version, else
+ * the file's mtime and size, or null when there is neither. (Gantry's.)
+ */
+async function stampOf(uri: vscode.Uri): Promise<{ mtime: number; size: number } | null> {
+  const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+  if (doc?.isDirty) {
+    // A buffer has no mtime; its version, negated so it is never a time,
+    // moves with every keystroke, so it alone is the stamp.
+    return { mtime: -doc.version, size: 0 };
+  }
+  try {
+    const s = await vscode.workspace.fs.stat(uri);
+    return { mtime: s.mtime, size: s.size };
+  } catch (err) {
+    if (err instanceof vscode.FileSystemError && err.code === "FileNotFound") return null;
+    throw err;
   }
 }

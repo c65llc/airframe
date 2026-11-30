@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import type { EditResult } from "@c65llc/airframe-core";
 
-import { csp, HeldEdit, inScope, pageHtml, PanelRefusal } from "../../src/panel.ts";
+import { csp, HeldEdit, inScope, pageHtml, PanelRefusal, resolvesUnder } from "../../src/panel.ts";
 import type { Project } from "../../src/projects.ts";
 
 const project = (name: string): Project => ({ name }) as unknown as Project;
@@ -78,5 +82,35 @@ describe("inScope", () => {
     expect(() => inScope(["tokens/color.yaml"], scoped)).not.toThrow();
     expect(() => inScope(["tokens/color.yaml", ".vscode/settings.json"], scoped)).toThrow(/\.vscode\/settings\.json/);
     expect(() => inScope(["airframe.yaml"], scoped)).toThrow(PanelRefusal);
+  });
+});
+
+describe("HeldEdit's args", () => {
+  it("come back with the edit they made", () => {
+    const held = new HeldEdit();
+    const p = project("a");
+    const r = result();
+    const args = { name: "accent", set: { $value: "{blue.300}" } };
+    held.hold(p, {}, r, args);
+    expect(held.take(p, { ...r.files, ...r.generated }).args).toEqual(args);
+  });
+});
+
+describe("resolvesUnder", () => {
+  it("follows symbolic links, and a file not yet made by its nearest folder", async () => {
+    const root = mkdtempSync(join(tmpdir(), "airframe-panel-"));
+    const outside = mkdtempSync(join(tmpdir(), "airframe-outside-"));
+    try {
+      mkdirSync(join(root, "out"));
+      symlinkSync(outside, join(root, "linked"));
+      expect(await resolvesUnder(root, join(root, "out", "tokens.css"))).toBe(true);
+      expect(await resolvesUnder(root, join(root, "new", "dir", "tokens.css"))).toBe(true);
+      expect(await resolvesUnder(root, join(root, "linked", "tokens.css"))).toBe(false);
+      expect(await resolvesUnder(root, join(outside, "tokens.css"))).toBe(false);
+      expect(await resolvesUnder(join(root, "missing"), join(root, "missing", "a"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

@@ -3,7 +3,8 @@
 # Copyright 2026 C65 LLC
 #
 # Checks a packaged VS Code extension (ported from Gantry's): the bundle,
-# airframe.wasm and its worker, and the license are inside, and nothing
+# airframe.wasm and its worker, the token panel's page (dist-embed/), and
+# the license are inside, and nothing
 # that should stay out is (node_modules, source maps, the TypeScript
 # sources and tests). Usage: scripts/check-vsix.sh [file.vsix]
 # With no argument it checks web/vscode/airframe-vscode-*.vsix, which must
@@ -54,6 +55,8 @@ require '^extension/dist/extension\.js$' 'extension/dist/extension.js'
 require '^extension/dist/worker\.js$' 'extension/dist/worker.js (the core'"'"'s worker thread)'
 require '^extension/dist/airframe\.wasm$' 'extension/dist/airframe.wasm'
 require '^extension/dist/wasm_exec\.js$' 'extension/dist/wasm_exec.js'
+require '^extension/dist-embed/embed\.js$' 'extension/dist-embed/embed.js (the token panel'"'"'s page)'
+require '^extension/dist-embed/embed\.css$' 'extension/dist-embed/embed.css'
 require '^extension/package\.json$' 'extension/package.json'
 require '^extension/(README|readme)\.md$' 'extension/readme.md'
 require '^extension/LICENSE(\.txt)?$' 'extension/LICENSE'

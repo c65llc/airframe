@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { join } from "node:path";
 
-import { card, escape, links, swatch, USAGES_COMMAND } from "../../src/card.ts";
+import { card, escape, links, SHOW_TOKENS_COMMAND, swatch, USAGES_COMMAND } from "../../src/card.ts";
 import { gridFor, rowsOf } from "../../src/model.ts";
 import type { Model } from "../../src/model.ts";
 
@@ -72,11 +72,13 @@ describe("the hover card (Review Focus 4)", () => {
     );
   });
 
-  it("links Usages in a separate string trusted for that command only, the token name encoded", () => {
+  it("links Usages and the token panel in a separate string trusted for those commands only, the token name encoded", () => {
     const md = links('evil](command:x) "');
-    expect(md.isTrusted).toEqual({ enabledCommands: [USAGES_COMMAND] });
-    expect(md.value).toBe(`[Usages](command:${USAGES_COMMAND}?${encodeURIComponent(JSON.stringify(['evil](command:x) "']))})`);
-    expect(md.value.match(/\]\(/g)).toHaveLength(1);
+    expect(md.isTrusted).toEqual({ enabledCommands: [USAGES_COMMAND, SHOW_TOKENS_COMMAND] });
+    const arg = encodeURIComponent(JSON.stringify(['evil](command:x) "']));
+    expect(md.value).toBe(`[Usages](command:${USAGES_COMMAND}?${arg}) · [Open in the token panel](command:${SHOW_TOKENS_COMMAND}?${arg})`);
+    expect(md.value.match(/\]\(/g)).toHaveLength(2);
+    expect(SHOW_TOKENS_COMMAND).toBe("airframe.showTokens");
   });
 
   it("draws a swatch from a hex only", () => {

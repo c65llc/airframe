@@ -34,7 +34,19 @@ export interface Fixtures {
   hostile: string;
   /** PERF_TOKENS tokens and PERF_FILES consumer files. */
   perf: string;
+  /**
+   * A folder of three copies of testdata/demo, PANEL_PROJECTS, for the
+   * token panel suite: b's accent has another description, so an edit
+   * previewed in a is not b's, and gone's airframe.yaml is deleted by
+   * the suite.
+   */
+  panel: string;
 }
+
+/** The panel workspace's projects, by folder. */
+export const PANEL_PROJECTS = ["a", "b", "gone"] as const;
+/** The description b's accent has instead of the demo's. */
+export const PANEL_B_DESCRIPTION = "Project b's accent.";
 
 export const PERF_TOKENS = 600;
 export const PERF_FILES = 2000;
@@ -61,7 +73,15 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
 
   const perf = join(out, "perf");
   buildPerf(perf);
-  return { single, tokens, restricted, hostile, perf };
+
+  const panel = join(out, "panel");
+  for (const name of PANEL_PROJECTS) cpSync(demo, join(panel, name), { recursive: true });
+  const b = JSON.parse(readFileSync(join(panel, "b", SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  const bAccent = b["accent"];
+  if (!bAccent) throw new Error(`${SEMANTIC} has no accent`);
+  bAccent.$description = PANEL_B_DESCRIPTION;
+  writeFileSync(join(panel, "b", SEMANTIC), `${JSON.stringify(b, null, 2)}\n`);
+  return { single, tokens, restricted, hostile, perf, panel };
 }
 
 /**

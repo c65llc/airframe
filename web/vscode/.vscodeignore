@@ -2,11 +2,13 @@
 # Copyright 2026 C65 LLC
 #
 # The .vsix holds only the bundle (dist/: extension.js, worker.js,
-# airframe.wasm and wasm_exec.js), package.json, README.md and LICENSE (the
+# airframe.wasm and wasm_exec.js), the token panel's page (dist-embed/,
+# web/app's embed build), package.json, README.md and LICENSE (the
 # repository's, copied in by make vscode-package). esbuild bundles every
 # dependency, so node_modules stays out (vsce package --no-dependencies).
 **
 !dist/**
+!dist-embed/**
 !package.json
 !README.md
 !LICENSE

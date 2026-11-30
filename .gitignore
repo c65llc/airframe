@@ -16,10 +16,11 @@ node_modules/
 /web/app/test-results/
 /web/app/playwright-report/
 
-# web/vscode: the bundle, the bundled integration tests, VS Code downloaded
-# to run them, their VS Code profiles and logs, the perf fixture, and
-# packaged extensions
+# web/vscode: the bundle and the token panel's page, the bundled
+# integration tests, VS Code downloaded to run them, their VS Code
+# profiles and logs, the perf fixture, and packaged extensions
 /web/vscode/dist/
+/web/vscode/dist-embed/
 /web/vscode/dist-test/
 /web/vscode/.vscode-test/
 /web/vscode/test-results/

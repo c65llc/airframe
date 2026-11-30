@@ -4,7 +4,9 @@
 // Review Focus 5: in Restricted Mode (the workspace untrusted) the
 // extension still activates and every feature works read-only, and
 // nothing is written: every file of the workspace is byte for byte what
-// it was.
+// it was. The token panel opens and Apply works there too: its edit
+// leaves the files changed in the editor, unsaved, so the disk is still
+// as it was.
 
 import * as assert from "node:assert/strict";
 
@@ -52,6 +54,22 @@ describe("Restricted Mode (Review Focus 5)", () => {
     assert.ok(colours.length > 0);
     const defs = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeDefinitionProvider", again.uri, inside(again, "--ink)", 3));
     assert.ok(defs.length > 0);
+  });
+
+  it("opens the token panel, and Apply leaves the edit unsaved", async () => {
+    const airframeApi = await api();
+    await vscode.window.showTextDocument(css, { viewColumn: vscode.ViewColumn.One });
+    await vscode.commands.executeCommand("airframe.showTokens");
+    const panel = airframeApi.tokenPanel();
+    assert.ok(panel, "no token panel");
+    await waitFor("the panel's tokens", () => panel.testStatus?.text.includes("accent") === true);
+    panel.testPreview("accent", { $value: '"{blue.300}"' });
+    await waitFor("the preview", () => panel.testStatus?.preview === true);
+    panel.testApply();
+    await waitFor("the applied status", () => panel.testStatus?.status.startsWith("Applied: changed ") === true);
+    const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === semantic.toString());
+    assert.ok(doc?.isDirty, "the token file is not changed in the editor");
+    assert.match(doc.getText(), /"accent": \{\s*"\$type": "color",\s*"\$value": "\{blue\.300\}"/);
   });
 
   after(() => {

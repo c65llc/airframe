@@ -1,7 +1,7 @@
 {
   "name": "airframe-vscode",
   "displayName": "Airframe",
-  "description": "Airframe's design tokens in the editor: hover, colours, completion that honours ownership, lint as you type, and quick fixes for literals",
+  "description": "Airframe's design tokens in the editor: hover, colours, completion that honours ownership, lint as you type, quick fixes for literals, and a token panel to browse and edit them",
   "version": "0.0.0-dev",
   "publisher": "c65llc",
   "private": true,
@@ -17,12 +17,13 @@
     "Linters"
   ],
   "activationEvents": [
-    "workspaceContains:**/airframe.yaml"
+    "workspaceContains:**/airframe.yaml",
+    "onCommand:airframe.showTokens"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": true,
-      "description": "Airframe only reads: in Restricted Mode hover, colours, completion and lint work as in a trusted workspace, and a quick fix edits only the open document. It never runs a program and never writes a file itself."
+      "description": "In Restricted Mode hover, colours, completion, lint and the token panel work as in a trusted workspace, and a quick fix edits only the open document. Airframe never runs a program and saves nothing itself: edits from the token panel stay unsaved for you to review."
     }
   },
   "main": "./dist/extension.js",
@@ -52,6 +53,11 @@
       {
         "command": "airframe.openApp",
         "title": "Open the Airframe App",
+        "category": "Airframe"
+      },
+      {
+        "command": "airframe.showTokens",
+        "title": "Show Tokens",
         "category": "Airframe"
       }
     ]
