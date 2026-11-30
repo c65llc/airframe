@@ -8,6 +8,28 @@
     "version": { "const": 1 },
     "content": { "type": "string", "minLength": 1 },
     "gantry": { "type": "string", "minLength": 1 },
+    "extends": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "repo", "commit"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "repo": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "the full 40-hex commit the base is pinned to" },
+        "overrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["token", "reason"],
+            "properties": {
+              "token": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "tiers": {
       "type": "object",
       "additionalProperties": {
@@ -79,6 +101,15 @@
             "items": { "type": "string", "pattern": "^--" }
           },
           "fanOut": { "type": "string" },
+          "tokens": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "path.Match globs over token names this platform emits; empty include means all, exclude wins",
+            "properties": {
+              "include": { "type": "array", "items": { "type": "string" } },
+              "exclude": { "type": "array", "items": { "type": "string" } }
+            }
+          },
           "options": {
             "description": "Checked by the formats the platform emits: colorsets, kotlin and xaml read options; css, json and swift read none",
             "type": "object"
