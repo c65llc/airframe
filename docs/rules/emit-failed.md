@@ -7,15 +7,15 @@ since: v0.1.0
 
 A platform's emitter could not write its output.
 
-**Why**
+## Why
 
 Airframe fails closed rather than emit something half right: an alias to a token that is not emitted to that format, or a value the format cannot spell, would otherwise become a dangling reference or a dropped declaration. The other platforms still build.
 
-**Fix**
+## Fix
 
 Read the message: it names the platform, the format and the cause. Usually the aliased token needs that format in its `emit` list, or the alias should point elsewhere.
 
-**Example**
+## Example
 
 ```jsonc
 {

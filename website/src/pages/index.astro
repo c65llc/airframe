@@ -103,6 +103,19 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
               <p>{features.platforms.summary}</p>
             </article>
           </div>
+          <div class="feature-grid feature-grid-pair">
+            <article>
+              <h3>{features.agents.title}</h3>
+              <p>{features.agents.summary} <a href="/guides/agents/">Agents guide</a>.</p>
+            </article>
+            <article>
+              <h3>{features.migrate.title}</h3>
+              <p>
+                {features.migrate.summary} <a href="/guides/importing/">Importing</a> · <a href="/guides/reference/#4-airframe-diff">diff</a> ·
+                <a href="/guides/reference/#5-airframe-rename">rename</a>.
+              </p>
+            </article>
+          </div>
         </div>
       </section>
       <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">

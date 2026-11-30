@@ -106,8 +106,9 @@ func TestEveryRuleHasDocs(t *testing.T) {
 			assert.False(t, strings.HasPrefix(summary, "#") || strings.HasPrefix(summary, "**"), summary)
 			assert.Empty(t, lines[len(head)+1], "the summary is one line")
 
-			assert.Contains(t, lines, "**Why**")
-			assert.Contains(t, lines, "**Fix**")
+			assert.Contains(t, lines, "## Why")
+			assert.Contains(t, lines, "## Fix")
+			assert.Contains(t, lines, "## Example", "an example heading, so the site TOC lists it")
 			assert.Contains(t, page, "\n```", "an example")
 		})
 	}

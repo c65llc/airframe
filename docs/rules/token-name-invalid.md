@@ -7,15 +7,15 @@ since: v0.1.0
 
 A token or group name is not lowercase words joined by `-`.
 
-**Why**
+## Why
 
 A token's name becomes an identifier on every platform (`--tab-strip`, `TabStrip`, `tabStrip`). Only one spelling converts cleanly to all of them.
 
-**Fix**
+## Fix
 
 Rename it to lowercase words joined by `-`, and update the aliases that name it.
 
-**Example**
+## Example
 
 ```jsonc
 {

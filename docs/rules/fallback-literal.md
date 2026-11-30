@@ -7,15 +7,15 @@ since: v0.6.0
 
 A consumer `var()` has a literal fallback, which hides a missing token.
 
-**Why**
+## Why
 
 `var(--accent, #3b82f6)` renders the literal whenever `--accent` is missing, so a renamed or deleted token never shows up as broken; it shows up as last year's colour. A fallback that equals the token's value still drifts the day the token changes, and the message says when it does. A fallback that is itself a `var()` is fine: it reads another token, and its own fallback is checked in turn.
 
-**Fix**
+## Fix
 
 Drop the fallback, or fall back to another token. If a literal really is needed (an email template that loads without the stylesheet), exempt the line with a reason.
 
-**Example**
+## Example
 
 ```css
 .link { color: var(--accent, #3b82f6); }       /* fallback-literal */

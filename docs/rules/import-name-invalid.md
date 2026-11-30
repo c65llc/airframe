@@ -7,15 +7,15 @@ since: v0.2.0
 
 A custom property's name, without the leading `--`, is not a valid token name.
 
-**Why**
+## Why
 
 Token names are lowercase words joined by `-`, so every platform can spell them: a Swift or Kotlin identifier, a XAML key and a CSS custom property all derive from the one name. A name with capitals, underscores or other characters would emit differently, or not at all, on some platform.
 
-**Fix**
+## Fix
 
 Rename the property in the stylesheet, and in every `var()` that reads it, to lowercase words joined by `-`, then import again.
 
-**Example**
+## Example
 
 ```css
 :root {

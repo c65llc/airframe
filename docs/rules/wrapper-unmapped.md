@@ -7,15 +7,15 @@ since: v0.6.0
 
 A read through a declared wrapper root maps to no token.
 
-**Why**
+## Why
 
 A hand-written wrapper (`AppTheme.spacing.small`, `theme.space.large`) hides which token a read stands for. Airframe checks those reads only because `platforms.<p>.wrappers` declares the mapping: reads are always declared, never inferred. A member the wrapper's `map` and `patterns` do not cover, a mapping to a name that is not a token, or a `generated: true` member the platform does not generate would otherwise be a read no rule can check. A `map` entry whose token does not exist is reported at `airframe.yaml` (`platforms.<p>.wrappers.<i>.map.<member>`) whether or not anything reads it; a pattern's token depends on its captures, so it is checked when read.
 
-**Fix**
+## Fix
 
 Add the member to the wrapper's `map`, or a pattern that covers it; correct a mapping whose token was renamed; or read the token directly.
 
-**Example**
+## Example
 
 ```yaml
 wrappers:

@@ -7,15 +7,15 @@ since: v0.1.0
 
 The content directory holds no `*.tokens.json` files.
 
-**Why**
+## Why
 
 A design system with no tokens has nothing to lint or emit. Reporting success would be a clean gate that read nothing.
 
-**Fix**
+## Fix
 
 Check `content:` in `airframe.yaml` names the right directory, and that token files end in `.tokens.json`.
 
-**Example**
+## Example
 
 ```yaml
 content: design-system

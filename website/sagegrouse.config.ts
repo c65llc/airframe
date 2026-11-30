@@ -17,6 +17,8 @@ export const landingSchema = z.object({
     source: feature,
     checks: feature,
     platforms: feature,
+    agents: feature,
+    migrate: feature,
   }),
   workflow: z.object({ heading: text, continuation: text, summary: text }),
 });

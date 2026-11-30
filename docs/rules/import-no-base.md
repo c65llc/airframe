@@ -7,15 +7,15 @@ since: v0.2.0
 
 A custom property is set only under some mode, never on bare `:root`, so its token would have no `$value`.
 
-**Why**
+## Why
 
 Every token needs a base value: it is what a platform uses when no mode applies, and what the mode values override. In CSS a property that is only set in dark mode is simply undefined in light mode, which no token can say.
 
-**Fix**
+## Fix
 
 Declare the property on bare `:root` too, with the value it should have when no mode applies.
 
-**Example**
+## Example
 
 ```css
 :root { --surface: #fff; }

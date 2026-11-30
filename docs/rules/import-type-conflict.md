@@ -7,15 +7,15 @@ since: v0.2.0
 
 One custom property holds values of different types in different modes.
 
-**Why**
+## Why
 
 A token has one `$type`. CSS will hold a colour in one block and a length in another, but a token file cannot, and no typed platform (Swift, Kotlin, XAML) can declare a constant that is sometimes a colour. The message names both declarations.
 
-**Fix**
+## Fix
 
 Split the property in two, one per type, and point each use at the right one. If one of the values was a mistake, correct it.
 
-**Example**
+## Example
 
 ```css
 :root { --edge: 1px; }

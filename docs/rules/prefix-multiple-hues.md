@@ -7,15 +7,15 @@ since: v0.1.0
 
 Colour tokens that share a first name segment span more than 8° of hue.
 
-**Why**
+## Why
 
 A name prefix reads as a family (`blue-*`), so a member of a different hue misleads everyone who picks by name.
 
-**Fix**
+## Fix
 
 Rename the stray token into the family its hue belongs to, or bring its hue within 8° of the others.
 
-**Example**
+## Example
 
 ```jsonc
 "blue": {

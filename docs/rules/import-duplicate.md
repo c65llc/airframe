@@ -7,15 +7,15 @@ since: v0.2.0
 
 The same custom property is declared twice for the same mode; the later declaration wins.
 
-**Why**
+## Why
 
 The browser applies the later declaration, and so does the importer, so the result is the same theme. But the earlier value is dead code, and often a sign that two edits collided. It is a warning, so it does not stop the import.
 
-**Fix**
+## Fix
 
 Delete the declaration that loses, or merge the two blocks, so each property is set once per mode.
 
-**Example**
+## Example
 
 ```css
 :root {
