@@ -185,6 +185,7 @@ var Commands = []Command{
 	diffCommand,
 	renameCommand,
 	retireCommand,
+	extendsCommand,
 	specimenCommand,
 	{
 		Name:    "explain",
