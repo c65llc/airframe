@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
@@ -107,10 +108,15 @@ func Diff(dir string, work fs.FS, refs []string, note func(string)) (report.Comp
 		return report.Compared{}, &BothMissingError{From: sides[0].Ref, To: sides[1].Ref, Prefix: repo.Prefix}
 	}
 
+	// A base given as a relative repo resolves against the project root.
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return report.Compared{}, err
+	}
 	projects := make([]*project.Project, 2)
 	load := func(i int) error {
 		s := sides[i]
-		p, ds, err := project.Load(fsyss[i])
+		p, ds, err := project.LoadWith(fsyss[i], project.DefaultBase, root)
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.Label(), err)
 		}

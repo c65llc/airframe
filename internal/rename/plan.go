@@ -118,7 +118,7 @@ func refuse(format string, a ...any) error { return &Refusal{Msg: fmt.Sprintf(fo
 // "-", and otherwise path is required. A failed precondition is a
 // *Refusal; any other error is I/O.
 func Plan(p *project.Project, old, new, dotted string) (*EditPlan, error) {
-	before, ds, err := project.Load(p.FS)
+	before, ds, err := p.Reload(p.FS)
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +155,7 @@ func Plan(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 	}
 	sortPlan(pl)
 
-	after, ds, err := project.Load(Overlay(p.FS, pl.Files))
+	after, ds, err := p.Reload(Overlay(p.FS, pl.Files))
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
 	case tok == nil || tok.Layer != tokens.LayerBase:
 		return nil, refuse("rename --base: %s is not a token of base %s", new, p.Base.Name)
 	}
-	before, ds, err := project.Load(p.FS)
+	before, ds, err := p.Reload(p.FS)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +235,7 @@ func FollowBase(p *project.Project, old, new string) (*EditPlan, error) {
 		}
 	}
 	sortPlan(pl)
-	after, ds, err := project.Load(Overlay(p.FS, pl.Files))
+	after, ds, err := p.Reload(Overlay(p.FS, pl.Files))
 	if err != nil {
 		return nil, err
 	}
@@ -316,7 +316,7 @@ func preImage(p *project.Project, tok *tokens.Token, old string) (*project.Proje
 	if err != nil {
 		return nil, err
 	}
-	was, ds, err := project.Load(Overlay(p.FS, map[string][]byte{file: b}))
+	was, ds, err := p.Reload(Overlay(p.FS, map[string][]byte{file: b}))
 	if err != nil {
 		return nil, err
 	}

@@ -400,6 +400,35 @@ func TestExtendsRelativeRepo(t *testing.T) {
 	assert.Contains(t, out, "web/src/Badge.tsx:14")
 }
 
+// TestRenameBaseRelativeRepo: rename --base reloads the project with its
+// root, so a base given as a relative path still resolves, wherever the
+// command runs from.
+func TestRenameBaseRelativeRepo(t *testing.T) {
+	f := newExtendsFixture(t)
+	rel, err := filepath.Rel(f.dir, f.base.Dir)
+	require.NoError(t, err)
+	cfg := strings.Replace(f.config(t), f.url, filepath.ToSlash(rel), 1)
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "airframe.yaml"), []byte(cfg), 0o600))
+	sub := filepath.Join(t.TempDir(), "elsewhere")
+	require.NoError(t, os.MkdirAll(sub, 0o755))
+	t.Chdir(sub)
+
+	// A plain rename of an app token reloads to check its plan.
+	code, out, stderr := run("--root", f.dir, "rename", "--dry-run", "--path", "chart-one", "chart-1", "chart-one")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "chart-one")
+
+	// After the pin moves, rename --base reloads too. The fixture's new pin
+	// adds base tokens the app collides with, so the rename is refused, but
+	// for those collisions, never because the base could not be found.
+	code, _, stderr = run("--root", f.dir, "extends", "update", "--to", "main")
+	require.Equal(t, ExitOK, code, stderr)
+	code, _, stderr = run("--root", f.dir, "rename", "--base", "ink-navigation-muted", "ink-nav-muted")
+	assert.Equal(t, ExitFindings, code)
+	assert.NotContains(t, stderr, "extends-unavailable")
+	assert.Contains(t, stderr, "token-base-collision")
+}
+
 // TestHookLoadsOffline: the editor hook never fetches a base; one the
 // cache lacks is reported unavailable.
 func TestHookLoadsOffline(t *testing.T) {

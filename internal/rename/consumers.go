@@ -389,7 +389,7 @@ func (c *codemod) validate(edits map[string][]consumerEdit) error {
 	pl := c.pl
 	files := maps.Clone(pl.Files)
 	maps.Copy(files, pl.Consumers)
-	after, ds, err := project.Load(Overlay(c.fsys, files))
+	after, ds, err := c.p.Reload(Overlay(c.fsys, files))
 	if err != nil {
 		return err
 	}

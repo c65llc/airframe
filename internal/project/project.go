@@ -45,6 +45,22 @@ type Project struct {
 	ComponentFiles []string
 	// Base is the base project airframe.yaml extends, nil without extends.
 	Base *BaseInfo
+
+	// src and dir are how the project was loaded, so Reload finds the
+	// same base (a relative repo resolves against dir).
+	src BaseSource
+	dir string
+}
+
+// Reload loads fsys (the project with some files replaced, typically an
+// overlay on p.FS) the way p was loaded: from the same base source and
+// project root. Writers check a planned edit with it.
+func (p *Project) Reload(fsys fs.FS) (*Project, []diag.Diagnostic, error) {
+	src := p.src
+	if src == nil {
+		src = DefaultBase
+	}
+	return LoadWith(fsys, src, p.dir)
 }
 
 // LayerName is the name of the base t was declared in ("reef-ui"), or "" for
@@ -112,7 +128,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 		return nil, ds, nil
 	}
 
-	p := &Project{FS: fsys, Config: cfg, Sources: map[string][]byte{config.File: cfgData}}
+	p := &Project{FS: fsys, Config: cfg, Sources: map[string][]byte{config.File: cfgData}, src: src, dir: appDir}
 
 	var all []diag.Diagnostic
 	var base *baseLayer

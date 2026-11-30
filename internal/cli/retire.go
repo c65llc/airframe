@@ -45,7 +45,7 @@ var retireCommand = Command{
 
 // reloadWith loads the project as it would be with files replaced.
 func reloadWith(p *project.Project, files map[string][]byte) (*project.Project, []diag.Diagnostic, error) {
-	return project.Load(rename.Overlay(p.FS, files))
+	return p.Reload(rename.Overlay(p.FS, files))
 }
 
 func runRetire(inv *invocation) int {
