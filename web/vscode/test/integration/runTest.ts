@@ -37,6 +37,8 @@ async function main(): Promise<void> {
       ["restricted", fixtures.restricted, false],
       ["perf", fixtures.perf, true],
       ["panel", fixtures.panel, true],
+      // A .code-workspace, not a folder: VS Code opens its roots as one multi-root workspace.
+      ["multiroot", fixtures.multiroot, true],
     ] as const) {
       // AIRFRAME_SUITES=a,b runs only those suites, for a quick loop on one.
       const only = process.env["AIRFRAME_SUITES"]?.split(",");

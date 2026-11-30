@@ -132,6 +132,22 @@ export function literalTarget(doc: vscode.TextDocument, f: LintFinding | undefin
   return doc.getText(range) === f.literal ? { range, text: f.literal } : undefined;
 }
 
+/**
+ * fallbackSite is the var() whose fallback is the literal at literal in
+ * doc: the custom property it reads (`--x`) and the range from the comma
+ * after it to the literal's end, which dropping the fallback deletes. It
+ * is undefined when the literal is not, on its line, the whole fallback
+ * of a `var(--x, …)`.
+ */
+export function fallbackSite(doc: vscode.TextDocument, literal: vscode.Range): { property: string; fallback: vscode.Range } | undefined {
+  const text = doc.lineAt(literal.start.line).text;
+  const head = /var\(\s*(--[^\s,()]+)(\s*,\s*)$/.exec(text.slice(0, literal.start.character));
+  if (!head?.[1] || head[2] === undefined) return undefined;
+  if (!/^\s*\)/.test(text.slice(literal.end.character))) return undefined;
+  const comma = literal.start.character - head[2].length;
+  return { property: head[1], fallback: new vscode.Range(literal.start.line, comma, literal.start.line, literal.end.character) };
+}
+
 /** colorOf is a #rrggbb(aa) hex as the editor's colour, or undefined. */
 export function colorOf(hex: string | undefined): vscode.Color | undefined {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})?$/i.exec(hex ?? "");
@@ -352,6 +368,10 @@ export class TokenProviders
     }
     const actions: vscode.CodeAction[] = [];
     for (const target of targets) {
+      // A finding's fallback: never offer the token its var() already
+      // reads (var(--x, var(--x)) only hides the same missing token), and
+      // offer to drop the fallback instead.
+      const site = target.diagnostic ? fallbackSite(doc, target.range) : undefined;
       let found: Literal[];
       try {
         found = await this.literalsCache.get(`${ctx.rel}\u0000${target.text}`, `${this.generation}:${doc.version}`, async () =>
@@ -360,20 +380,36 @@ export class TokenProviders
       } catch {
         continue;
       }
-      for (const l of found.filter((x) => x.readable.allowed)) {
+      const replaces: vscode.CodeAction[] = [];
+      for (const l of found.filter((x) => x.readable.allowed && !(site && reads(x, site.property)))) {
         const action = new vscode.CodeAction(`Replace with token ${l.token} (${l.spelling})`, vscode.CodeActionKind.QuickFix);
         action.edit = new vscode.WorkspaceEdit();
         action.edit.replace(doc.uri, target.range, l.spelling);
         if (target.diagnostic) action.diagnostics = [target.diagnostic];
-        actions.push(action);
+        replaces.push(action);
+      }
+      // Preferred (applied by Auto Fix) only when the choice is not a
+      // guess: exactly one readable token matches, or, on a finding's
+      // fallback, none does and dropping it is the fix.
+      const [only] = replaces;
+      if (only && replaces.length === 1) only.isPreferred = true;
+      actions.push(...replaces);
+      if (site && target.diagnostic) {
+        const drop = new vscode.CodeAction("Drop the fallback", vscode.CodeActionKind.QuickFix);
+        drop.edit = new vscode.WorkspaceEdit();
+        drop.edit.replace(doc.uri, site.fallback, "");
+        drop.diagnostics = [target.diagnostic];
+        if (replaces.length === 0) drop.isPreferred = true;
+        actions.push(drop);
       }
     }
-    // Preferred (applied by Auto Fix) only when the choice is not a guess:
-    // exactly one readable token matches.
-    const [only] = actions;
-    if (only && actions.length === 1) only.isPreferred = true;
     return actions;
   }
+}
+
+/** reads reports whether literal l's token is the custom property a var() reads. */
+function reads(l: Literal, property: string): boolean {
+  return l.spelling === `var(${property})` || `--${l.token}` === property;
 }
 
 /**

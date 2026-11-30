@@ -15,7 +15,7 @@ A consumer `var()` has a literal fallback, which hides a missing token.
 
 Drop the fallback, or fall back to another token. If a literal really is needed (an email template that loads without the stylesheet), exempt the line with a reason.
 
-In `airframe lint --json` the finding carries the fallback itself as `literal`, starting at its `line` and `col`, so a tool can offer a replacement without reading the message. The VS Code extension's quick fix uses it to replace the fallback with the token whose value it equals.
+In `airframe lint --json` the finding carries the fallback itself as `literal`, starting at its `line` and `col`, so a tool can offer a replacement without reading the message. The VS Code extension's quick fix uses it: it offers to drop the fallback (`var(--accent, #3b82f6)` becomes `var(--accent)`), and to replace it with another token whose value it equals, never with the token the `var()` already reads.
 
 ## Example
 
