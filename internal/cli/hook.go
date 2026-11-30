@@ -142,6 +142,9 @@ func isProjectFile(rel string, p *project.Project) bool {
 	if p == nil {
 		return false
 	}
+	if p.IsBase(rel) {
+		return false // the base's virtual paths are not in the app's tree
+	}
 	if _, ok := p.Sources[rel]; ok || slices.Contains(format.Paths(p), rel) {
 		return true
 	}

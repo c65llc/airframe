@@ -126,6 +126,11 @@ type FindArgs struct {
 // Find is airframe_find on the project in fsys: find --json's hits, [] for
 // none.
 func Find(fsys fs.FS, a FindArgs) ([]find.Hit, error) {
+	return findIn(fsys, "", a)
+}
+
+// findIn is Find with the app's absolute directory, "" when unknown.
+func findIn(fsys fs.FS, dir string, a FindArgs) ([]find.Hit, error) {
 	switch {
 	case strings.TrimSpace(a.Query) == "":
 		return nil, failf("query is required: what the token is for, in words")
@@ -145,7 +150,7 @@ func Find(fsys fs.FS, a FindArgs) ([]find.Hit, error) {
 		}
 		opts.File = file
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +166,11 @@ func findTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	hits, err := Find(s.fsys, a)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	hits, err := findIn(s.fsys, dir, a)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -215,10 +224,15 @@ func (s Shown) MarshalJSON() ([]byte, error) {
 
 // Show is airframe_show on the project in fsys.
 func Show(fsys fs.FS, a ShowArgs) (Shown, error) {
+	return showIn(fsys, "", a)
+}
+
+// showIn is Show with the app's absolute directory, "" when unknown.
+func showIn(fsys fs.FS, dir string, a ShowArgs) (Shown, error) {
 	if a.Name == "" {
 		return Shown{}, failf("name is required: a token name or a component ID")
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return Shown{}, err
 	}
@@ -249,7 +263,11 @@ func showTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	shown, err := Show(s.fsys, a)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	shown, err := showIn(s.fsys, dir, a)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -264,10 +282,15 @@ type UsagesArgs struct {
 
 // Usages is airframe_usages on the project in fsys.
 func Usages(fsys fs.FS, a UsagesArgs) (report.Usages, error) {
+	return usagesIn(fsys, "", a)
+}
+
+// usagesIn is Usages with the app's absolute directory, "" when unknown.
+func usagesIn(fsys fs.FS, dir string, a UsagesArgs) (report.Usages, error) {
 	if a.Token == "" {
 		return report.Usages{}, failf("token is required: the token name, such as accent-bg")
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return report.Usages{}, err
 	}
@@ -286,7 +309,11 @@ func usagesTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	u, err := Usages(s.fsys, a)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	u, err := usagesIn(s.fsys, dir, a)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -307,6 +334,11 @@ type CanReadResult struct {
 
 // CanRead is airframe_can_read on the project in fsys.
 func CanRead(fsys fs.FS, a CanReadArgs) (CanReadResult, error) {
+	return canReadIn(fsys, "", a)
+}
+
+// canReadIn is CanRead with the app's absolute directory, "" when unknown.
+func canReadIn(fsys fs.FS, dir string, a CanReadArgs) (CanReadResult, error) {
 	file, err := projectFile("file", a.File)
 	if err != nil {
 		return CanReadResult{}, err
@@ -314,7 +346,7 @@ func CanRead(fsys fs.FS, a CanReadArgs) (CanReadResult, error) {
 	if a.Token == "" {
 		return CanReadResult{}, failf("token is required: the token name, such as button-bg")
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return CanReadResult{}, err
 	}
@@ -331,7 +363,11 @@ func canReadTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	r, err := CanRead(s.fsys, a)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	r, err := canReadIn(s.fsys, dir, a)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -398,10 +434,15 @@ type SpecimenArgs struct {
 
 // Specimen is airframe_specimen on the project in fsys: the sheet's SVG.
 func Specimen(fsys fs.FS, a SpecimenArgs) (string, error) {
+	return specimenIn(fsys, "", a)
+}
+
+// specimenIn is Specimen with the app's absolute directory, "" when unknown.
+func specimenIn(fsys fs.FS, dir string, a SpecimenArgs) (string, error) {
 	if !slices.Contains(sheets, a.Sheet) {
 		return "", failf("invalid sheet %q; use colors, type or spacing", a.Sheet)
 	}
-	p, ds, err := load(fsys)
+	p, ds, err := loadIn(fsys, dir)
 	if err != nil {
 		return "", err
 	}
@@ -436,7 +477,11 @@ func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := decodeArgs(raw, &a); err != nil {
 		return toolResult{}, err
 	}
-	svg, err := Specimen(s.fsys, a)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	svg, err := specimenIn(s.fsys, dir, a)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}

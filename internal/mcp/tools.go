@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -134,7 +135,13 @@ func encodeJSON(v any) []byte {
 // (the diagnostics then hold only why). A partial load is returned, as the
 // CLI uses it, with its diagnostics.
 func load(fsys fs.FS) (*project.Project, []diag.Diagnostic, error) {
-	p, ds, err := project.Load(fsys)
+	return loadIn(fsys, "")
+}
+
+// loadIn is load with the app's absolute directory, which the base's
+// local-override self-compare needs; "" when it is unknown.
+func loadIn(fsys fs.FS, dir string) (*project.Project, []diag.Diagnostic, error) {
+	p, ds, err := project.LoadWith(fsys, project.DefaultBase, dir)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -186,3 +193,7 @@ func projectFile(arg, file string) (string, error) {
 	}
 	return clean, nil
 }
+
+// absDir is the project directory as an absolute path, which the base's
+// local-override self-compare is made against.
+func (s *server) absDir() (string, error) { return filepath.Abs(s.dir) }

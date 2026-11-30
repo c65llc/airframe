@@ -131,6 +131,10 @@ func retireToken(inv *invocation, name string) int {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s\n", msg)
 		return ExitFindings
 	}
+	if t.Layer == tokens.LayerBase {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s belongs to %s; retire it there\n", t.Name, p.Base.Name)
+		return ExitFindings
+	}
 	if t.Retired {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s is already retired\n", t.Name)
 		return ExitFindings

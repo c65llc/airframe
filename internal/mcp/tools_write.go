@@ -396,7 +396,7 @@ func (e *tokenEdit) mode(node *ojson.Node, k string, raw json.RawMessage) error 
 	// The mode files that hold the key.
 	var holders []string
 	for _, f := range e.p.TokenFiles {
-		if e.modes[f] == string(mk) {
+		if e.modes[f] == string(mk) && !e.p.IsBase(f) {
 			holders = append(holders, f)
 		}
 	}
@@ -477,6 +477,9 @@ func (e *tokenEdit) newModeFile(mk config.ModeKey) (string, bool) {
 	dir := ""
 	for _, f := range e.p.TokenFiles {
 		m := e.modes[f]
+		if e.p.IsBase(f) {
+			continue
+		}
 		a, v, _ := strings.Cut(m, ":")
 		if m == "" || a != axis || strings.Contains(m, "+") {
 			continue
@@ -538,13 +541,13 @@ type prepared struct {
 
 // planned runs the pipeline for e, linting it even when it is refused.
 func (e prepared) planned(fsys fs.FS) (*Plan, error) {
-	return plan(fsys, e.p, e.changed, e.check, e.versionOf, true)
+	return plan(fsys, "", e.p, e.changed, e.check, e.versionOf, true)
 }
 
 // PlanTokenSet is airframe_token_set's edit on the project in fsys,
 // computed and not written, as a preview computes it.
 func PlanTokenSet(fsys fs.FS, a TokenSetArgs) (*Plan, error) {
-	e, err := prepareTokenSet(fsys, a, "")
+	e, err := prepareTokenSet(fsys, "", a, "")
 	if err != nil {
 		return nil, err
 	}
@@ -564,7 +567,11 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := checkFormat(a.Preview, a.Format); err != nil {
 		return toolResult{}, err
 	}
-	e, err := prepareTokenSet(s.fsys, a.TokenSetArgs, a.BaseVersion)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	e, err := prepareTokenSet(s.fsys, dir, a.TokenSetArgs, a.BaseVersion)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -573,7 +580,7 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 
 // prepareTokenSet makes the edit a in memory, refusing it when the token
 // changed since baseVersion (an empty one skips the check).
-func prepareTokenSet(fsys fs.FS, a TokenSetArgs, baseVersion string) (prepared, error) {
+func prepareTokenSet(fsys fs.FS, dir string, a TokenSetArgs, baseVersion string) (prepared, error) {
 	switch {
 	case a.Name == "":
 		return prepared{}, failf("name is required: the token name, such as accent-bg")
@@ -593,7 +600,7 @@ func prepareTokenSet(fsys fs.FS, a TokenSetArgs, baseVersion string) (prepared, 
 	if a.Create && a.Set["$value"] == nil {
 		return prepared{}, failf("a new token needs $value in set")
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return prepared{}, err
 	}
@@ -637,6 +644,8 @@ func prepareTokenSet(fsys fs.FS, a TokenSetArgs, baseVersion string) (prepared, 
 		}
 		node = newObject()
 		setField(parent, e.path[len(e.path)-1], node)
+	case t != nil && t.Layer == tokens.LayerBase:
+		return prepared{}, failf("token %s belongs to %s, which this project extends and cannot edit; change it there, then run airframe extends update", a.Name, p.Base.Name)
 	case t == nil:
 		return prepared{}, voiced(fmt.Sprintf("unknown token %q; find finds tokens, and create: true adds one", a.Name),
 			fmt.Sprintf("unknown token %q; airframe_find finds tokens, and create: true adds one", a.Name))
@@ -801,7 +810,7 @@ type ComponentSetArgs struct {
 // PlanComponentSet is airframe_component_set's edit on the project in
 // fsys, computed and not written, as a preview computes it.
 func PlanComponentSet(fsys fs.FS, a ComponentSetArgs) (*Plan, error) {
-	e, err := prepareComponentSet(fsys, a, "")
+	e, err := prepareComponentSet(fsys, "", a, "")
 	if err != nil {
 		return nil, err
 	}
@@ -821,7 +830,11 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 	if err := checkFormat(a.Preview, a.Format); err != nil {
 		return toolResult{}, err
 	}
-	e, err := prepareComponentSet(s.fsys, a.ComponentSetArgs, a.BaseVersion)
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	e, err := prepareComponentSet(s.fsys, dir, a.ComponentSetArgs, a.BaseVersion)
 	if err != nil {
 		return toolResult{}, forMCP(err)
 	}
@@ -830,7 +843,7 @@ func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
 
 // prepareComponentSet makes the edit a in memory, refusing it when the
 // component changed since baseVersion (an empty one skips the check).
-func prepareComponentSet(fsys fs.FS, a ComponentSetArgs, baseVersion string) (prepared, error) {
+func prepareComponentSet(fsys fs.FS, dir string, a ComponentSetArgs, baseVersion string) (prepared, error) {
 	switch {
 	case a.ID == "":
 		return prepared{}, failf("id is required: the component ID, such as tab-strip")
@@ -855,7 +868,7 @@ func prepareComponentSet(fsys fs.FS, a ComponentSetArgs, baseVersion string) (pr
 		}
 		values[k] = v
 	}
-	p, _, err := load(fsys)
+	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return prepared{}, err
 	}

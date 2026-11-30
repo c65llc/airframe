@@ -119,6 +119,8 @@ func Plan(p *project.Project, old, new, dotted string) (*EditPlan, error) {
 	switch {
 	case tok == nil:
 		return nil, refuse("rename: there is no token %s", old)
+	case tok.Layer == tokens.LayerBase:
+		return nil, refuse("rename: %s belongs to %s; rename it there, then airframe extends update and airframe rename --base %s %s", old, p.Base.Name, old, new)
 	case old == new:
 		return nil, refuse("rename: %s and %s are the same name", old, new)
 	case !tokens.ValidName(new):
@@ -269,11 +271,17 @@ func (r *renamer) tokenFiles() error {
 		if err := r.collision(d.file, d.root); err != nil {
 			return err
 		}
+		if r.p.IsBase(d.file) {
+			continue
+		}
 		if err := r.names(d.file, d.root, nil); err != nil {
 			return err
 		}
 	}
 	for _, d := range docs {
+		if r.p.IsBase(d.file) {
+			continue // read-only: only its names are checked, for a collision
+		}
 		changed := false
 		cols := newColumns(r.p.Sources[d.file])
 		walkTokens(d.root, nil, func(_ []string, n *ojson.Node) {
