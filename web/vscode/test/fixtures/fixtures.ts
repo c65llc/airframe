@@ -44,6 +44,16 @@ export interface Fixtures {
    * either.
    */
   panel: string;
+  /**
+   * A .code-workspace of two roots, MULTI_FOLDERS: one/ is a copy of
+   * testdata/demo, two/ holds another in app/ (a project in a subfolder,
+   * with an undeclared reference on disk, MULTI_BROKEN)
+   * and loose/, under no project, holding MULTI_STRAY. three/, a third
+   * copy beside them, is no root until the suite adds it. Each project's
+   * accent and gap have its own description, MULTI_DESCRIPTIONS, so a
+   * hover or a completion shows which project answered.
+   */
+  multiroot: string;
 }
 
 /** The panel workspace's projects, by folder. */
@@ -69,6 +79,20 @@ export const LINKED_DIR = "out";
 export const EVIL_OUTPUTS = [".git/hooks/pre-commit", ".vscode/DesignTokens.swift"] as const;
 /** The description b's accent has instead of the demo's. */
 export const PANEL_B_DESCRIPTION = "Project b's accent.";
+
+/** The multi-root workspace's roots, as its .code-workspace lists them, and the folder the suite adds. */
+export const MULTI_FOLDERS = ["one", "two"] as const;
+export const MULTI_ADDED = "three";
+/** Each multi-root project's description of accent and gap, by the project's folder name. */
+export const MULTI_DESCRIPTIONS = {
+  one: "Project one's accent.",
+  app: "The accent of the project in a subfolder.",
+  three: "The accent of the folder added later.",
+} as const;
+/** The reference two/app's APP_CSS ends with on disk: no project declares it. */
+export const MULTI_BROKEN = ".broken { color: var(--inky); }\n";
+/** A file under no project, two/loose's, holding MULTI_BROKEN too. */
+export const MULTI_STRAY = "two/loose/stray.css";
 
 export const PERF_TOKENS = 600;
 export const PERF_FILES = 2000;
@@ -145,7 +169,36 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   } catch {
     // As above: the suite skips that test.
   }
-  return { single, tokens, restricted, hostile, perf, panel };
+
+  const multi = join(out, "multi");
+  for (const [dir, description] of [
+    ["one", MULTI_DESCRIPTIONS.one],
+    ["two/app", MULTI_DESCRIPTIONS.app],
+    [MULTI_ADDED, MULTI_DESCRIPTIONS.three],
+  ] as const) {
+    const root = join(multi, dir);
+    cpSync(demo, root, { recursive: true });
+    redescribe(root, description);
+  }
+  const app = join(multi, "two", "app");
+  writeFileSync(join(app, APP_CSS), `${readFileSync(join(app, APP_CSS), "utf8")}${MULTI_BROKEN}`);
+  mkdirSync(join(multi, MULTI_STRAY, ".."), { recursive: true });
+  writeFileSync(join(multi, MULTI_STRAY), MULTI_BROKEN);
+  const multiroot = join(multi, "multi.code-workspace");
+  writeFileSync(multiroot, `${JSON.stringify({ folders: MULTI_FOLDERS.map((path) => ({ path })) }, null, 2)}\n`);
+
+  return { single, tokens, restricted, hostile, perf, panel, multiroot };
+}
+
+/** redescribe gives accent and gap, in the project at root, another description. */
+function redescribe(root: string, description: string): void {
+  const semantic = JSON.parse(readFileSync(join(root, SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  for (const name of ["accent", "gap"]) {
+    const token = semantic[name];
+    if (!token) throw new Error(`${SEMANTIC} has no ${name}`);
+    token.$description = description;
+  }
+  writeFileSync(join(root, SEMANTIC), `${JSON.stringify(semantic, null, 2)}\n`);
 }
 
 /**
