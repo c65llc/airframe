@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShownToken, ValuesToken } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
-import { hrefFor } from "../router.ts";
+import { hrefFor, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
 
 interface Props {
@@ -28,6 +28,7 @@ export function TokenInspector({ token, close }: Props) {
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const files = app.files.value;
+  const showUsages = app.host.value?.showUsages?.bind(app.host.value);
 
   useEffect(() => {
     heading.current?.focus();
@@ -79,7 +80,11 @@ export function TokenInspector({ token, close }: Props) {
           <>
             <dt>Component</dt>
             <dd>
-              <a href={hrefFor({ name: "components", component: token.component })}>{token.component}</a>
+              {routeAvailable("components") ? (
+                <a href={hrefFor({ name: "components", component: token.component })}>{token.component}</a>
+              ) : (
+                token.component
+              )}
             </dd>
           </>
         ) : null}
@@ -94,9 +99,16 @@ export function TokenInspector({ token, close }: Props) {
         <a class="button button--small button--primary" href={hrefFor({ name: "tokenEdit", token: token.name })}>
           Edit<span class="visually-hidden"> {token.name}</span>
         </a>
-        <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
-          Usages<span class="visually-hidden"> of {token.name}</span>
-        </a>
+        {routeAvailable("usages") ? (
+          <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
+            Usages<span class="visually-hidden"> of {token.name}</span>
+          </a>
+        ) : showUsages ? (
+          // Where the usages page is not, the host's editor shows them.
+          <button type="button" class="button button--small" onClick={() => showUsages(token.name)}>
+            Usages<span class="visually-hidden"> of {token.name}</span>
+          </button>
+        ) : null}
       </div>
 
       <h3 class="token-inspector__subtitle">Mode keys</h3>

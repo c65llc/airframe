@@ -6,15 +6,17 @@
 // lints each as you type, and answers for the token references in its
 // consumer files: hover, colour swatches, go to definition, completion
 // and the literal quick fix, plus the Usages, Show Token and Open App
-// commands. Every answer comes from Airframe's core (airframe.wasm in a
-// worker thread); the extension never runs a program and never writes a
-// file.
+// commands, and Show Tokens, the token panel. Every answer comes from
+// Airframe's core (airframe.wasm in a worker thread); the extension never
+// runs a program and saves nothing: an edit applied in the token panel
+// stays unsaved in the editor for the user to review.
 
 import * as vscode from "vscode";
 
-import { Commands } from "./commands.ts";
+import { Commands, SHOW_TOKENS } from "./commands.ts";
 import { createCore } from "./core.ts";
 import { Diagnostics } from "./diagnostics.ts";
+import { TokenPanel } from "./panel.ts";
 import { CONFIG_GLOB, Projects } from "./projects.ts";
 import { registerTokens } from "./tokens.ts";
 import type { TokenProviders } from "./tokens.ts";
@@ -25,6 +27,8 @@ export interface AirframeApi {
   diagnostics: Diagnostics;
   providers: TokenProviders;
   commands: Commands;
+  /** The open token panel, if any. */
+  tokenPanel(): TokenPanel | undefined;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<AirframeApi> {
@@ -52,9 +56,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<Airfra
     configs.onDidCreate(refresh),
     configs.onDidDelete(refresh),
     vscode.workspace.onDidChangeWorkspaceFolders(refresh),
+    vscode.commands.registerCommand(SHOW_TOKENS, (token?: unknown) =>
+      TokenPanel.show(context, projects, typeof token === "string" && token !== "" ? token : undefined),
+    ),
+    { dispose: () => TokenPanel.current?.dispose() },
   );
   await projects.refresh();
-  return { projects, diagnostics, providers: tokens.providers, commands };
+  return { projects, diagnostics, providers: tokens.providers, commands, tokenPanel: () => TokenPanel.current };
 }
 
 export function deactivate(): void {

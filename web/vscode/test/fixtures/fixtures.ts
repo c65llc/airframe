@@ -7,7 +7,7 @@
 // workspace (about 600 tokens and 2,000 consumer files) is generated here,
 // never committed.
 
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The token file the tests edit, and the consumer files that read its tokens. */
@@ -34,7 +34,41 @@ export interface Fixtures {
   hostile: string;
   /** PERF_TOKENS tokens and PERF_FILES consumer files. */
   perf: string;
+  /**
+   * A folder of three copies of testdata/demo, PANEL_PROJECTS, for the
+   * token panel suite: b's accent has another description, so an edit
+   * previewed in a is not b's, gone's airframe.yaml is deleted by the
+   * suite, evil's config writes its outputs to EVIL_OUTPUTS, and
+   * linked's to LINKED_OUTPUT, under a link into its .git (made where the
+   * system lets symbolic links be made): the panel must never write
+   * either.
+   */
+  panel: string;
 }
+
+/** The panel workspace's projects, by folder. */
+export const PANEL_PROJECTS = ["a", "b", "gone", "evil", "linked", "dangling", "names"] as const;
+/**
+ * names's extra consumer files: one whose name holds a ZWNJ (U+200C, as
+ * Persian and Indic names do) and one in a folder named like an NTFS
+ * short name. The panel refuses to write such paths, but must read them.
+ */
+/** The description names's accent has, so the panel shows that it read names. */
+export const NAMES_DESCRIPTION = "The accent of the project with odd file names.";
+export const NAMES_FILES = ["web/src/\u0645\u06cc\u200c\u0634\u0648\u062f.css", "web/src/git~1/x.css"] as const;
+/**
+ * dangling's outputs: a file that is a link to its own .git/hooks/pre-commit,
+ * and a file under a folder that is a link to .git/hooks/missing, both
+ * targets absent, as in a fresh clone.
+ */
+export const DANGLING_OUTPUTS = ["out.css", "hooks/DesignTokens.swift"] as const;
+/** Where linked's config puts its css output: through LINKED_DIR, a symbolic link to its own .git/hooks. */
+export const LINKED_OUTPUT = "out/pre-commit";
+export const LINKED_DIR = "out";
+/** Where evil's config puts its outputs: a git hook and the editor's own folder. */
+export const EVIL_OUTPUTS = [".git/hooks/pre-commit", ".vscode/DesignTokens.swift"] as const;
+/** The description b's accent has instead of the demo's. */
+export const PANEL_B_DESCRIPTION = "Project b's accent.";
 
 export const PERF_TOKENS = 600;
 export const PERF_FILES = 2000;
@@ -61,7 +95,57 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
 
   const perf = join(out, "perf");
   buildPerf(perf);
-  return { single, tokens, restricted, hostile, perf };
+
+  const panel = join(out, "panel");
+  for (const name of PANEL_PROJECTS) cpSync(demo, join(panel, name), { recursive: true });
+  const b = JSON.parse(readFileSync(join(panel, "b", SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  const bAccent = b["accent"];
+  if (!bAccent) throw new Error(`${SEMANTIC} has no accent`);
+  bAccent.$description = PANEL_B_DESCRIPTION;
+  writeFileSync(join(panel, "b", SEMANTIC), `${JSON.stringify(b, null, 2)}\n`);
+  const evil = join(panel, "evil", "airframe.yaml");
+  const config = readFileSync(evil, "utf8")
+    .replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${EVIL_OUTPUTS[0]}}`)
+    .replace("swift: apple/Generated/DesignTokens.swift", `swift: ${EVIL_OUTPUTS[1]}`);
+  if (!EVIL_OUTPUTS.every((o) => config.includes(o))) throw new Error("the demo's airframe.yaml no longer names the outputs evil moves");
+  writeFileSync(evil, config);
+  const linked = join(panel, "linked");
+  const linkedConfig = join(linked, "airframe.yaml");
+  writeFileSync(
+    linkedConfig,
+    readFileSync(linkedConfig, "utf8").replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${LINKED_OUTPUT}}`),
+  );
+  mkdirSync(join(linked, ".git", "hooks"), { recursive: true });
+  try {
+    symlinkSync(join(linked, ".git", "hooks"), join(linked, LINKED_DIR), "dir");
+  } catch {
+    // Windows without the privilege to make links: the suite skips that test.
+  }
+  const n = JSON.parse(readFileSync(join(panel, "names", SEMANTIC), "utf8")) as Record<string, { $description?: string }>;
+  const nAccent = n["accent"];
+  if (!nAccent) throw new Error(`${SEMANTIC} has no accent`);
+  nAccent.$description = NAMES_DESCRIPTION;
+  writeFileSync(join(panel, "names", SEMANTIC), `${JSON.stringify(n, null, 2)}\n`);
+  for (const rel of NAMES_FILES) {
+    mkdirSync(join(panel, "names", rel, ".."), { recursive: true });
+    writeFileSync(join(panel, "names", rel), ".n { color: var(--accent); }\n");
+  }
+  const dangling = join(panel, "dangling");
+  const danglingConfig = join(dangling, "airframe.yaml");
+  writeFileSync(
+    danglingConfig,
+    readFileSync(danglingConfig, "utf8")
+      .replace("out: {css: web/src/generated/tokens.css}", `out: {css: ${DANGLING_OUTPUTS[0]}}`)
+      .replace("swift: apple/Generated/DesignTokens.swift", `swift: ${DANGLING_OUTPUTS[1]}`),
+  );
+  mkdirSync(join(dangling, ".git", "hooks"), { recursive: true });
+  try {
+    symlinkSync(join(".git", "hooks", "pre-commit"), join(dangling, "out.css"), "file");
+    symlinkSync(join(".git", "hooks", "missing"), join(dangling, "hooks"), "dir");
+  } catch {
+    // As above: the suite skips that test.
+  }
+  return { single, tokens, restricted, hostile, perf, panel };
 }
 
 /**

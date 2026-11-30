@@ -10,7 +10,7 @@ import { OpenHeader, ProjectHeader } from "./components/AppHeader.tsx";
 import { Footer } from "./components/Footer.tsx";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
-import { hrefFor, route } from "./router.ts";
+import { hrefFor, route, routeAvailable } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
 import { app } from "./store.ts";
 import { LintPanel } from "./views/LintPanel.tsx";
@@ -42,7 +42,8 @@ const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>>
 export function App() {
   const r = route.value;
   const inProject = app.host.value !== null && r.name !== "open";
-  const View = inProject ? views[r.name as Exclude<RouteName, "open">] : undefined;
+  // A route this build cannot show is as unknown as a mistyped one.
+  const View = inProject ? (routeAvailable(r.name) ? views[r.name as Exclude<RouteName, "open">] : NotFound) : undefined;
   return (
     <>
       <a class="skip-link" href="#main">

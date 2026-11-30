@@ -121,6 +121,20 @@ describe("createClient", () => {
     ]);
   });
 
+  it("never lets an argument object replace the files", () => {
+    const { spawned, factory } = fakes();
+    const core = createClient(factory);
+    const forged = { files: { "forged.yaml": "x" } };
+    // Cast: the types refuse files here, and a caller over postMessage is not typed.
+    const opts = forged as unknown as Record<string, never>;
+    void core.show(files, "surface", opts);
+    void core.find(files, "q", opts);
+    void core.tokenSet(files, { name: "surface", set: {}, ...opts });
+    void core.componentSet(files, { id: "button", set: {}, ...opts });
+    void core.values(files, opts);
+    for (const { fn, arg } of calls(at(spawned, 0))) expect((arg as { files: unknown }).files, fn).toEqual(files);
+  });
+
   it("matches replies to calls by id, in any order", async () => {
     const { spawned, factory } = fakes();
     const core = createClient(factory);

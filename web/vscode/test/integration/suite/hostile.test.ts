@@ -29,10 +29,10 @@ describe("a hostile description (Review Focus 4)", () => {
     assert.doesNotMatch(cardMd.value, /(^|[^\\])</, "no unescaped <");
     assert.ok(!cardMd.value.includes("](command:"), "no command link in the card");
 
-    // The rest of the hover: only the Usages link, trusted for its one command.
+    // The rest of the hover: only the Usages and token panel links, trusted for those two commands.
     const commandLinks = all.flatMap((m) => [...m.value.matchAll(/\]\((command:[^?)]+)/g)].map((x) => x[1]));
-    assert.deepEqual(commandLinks, ["command:airframe.usages"]);
+    assert.deepEqual(commandLinks, ["command:airframe.usages", "command:airframe.showTokens"]);
     const usages = all.find((m) => m.value.includes("command:airframe.usages"));
-    assert.deepEqual(usages?.isTrusted, { enabledCommands: ["airframe.usages"] });
+    assert.deepEqual(usages?.isTrusted, { enabledCommands: ["airframe.usages", "airframe.showTokens"] });
   });
 });

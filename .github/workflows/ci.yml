@@ -100,8 +100,16 @@ jobs:
       - name: Build
         run: pnpm build
         working-directory: web
-      # After Build: web/app's budget test measures dist/, and with CI set
-      # it fails, rather than skips, when there is no build.
+      # The token panel's page (dist-embed/), which web/app's embed budget
+      # test and embed.spec.ts measure. The workspace build above reaches it
+      # only through web/vscode's esbuild; building it here keeps both
+      # gates real whatever that build does.
+      - name: Build the token panel's page
+        run: pnpm build:embed
+        working-directory: web/app
+      # After Build and the embed build: web/app's budget tests measure
+      # dist/ and dist-embed/, and with CI set they fail, rather than skip,
+      # when there is no build.
       - name: Test (includes the size budgets)
         run: pnpm test
         working-directory: web

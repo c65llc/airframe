@@ -4,10 +4,13 @@
 // Ported from Gantry's web/vscode. Bundles the extension into dist/:
 // extension.js (the entry point VS Code loads), worker.js (the core's
 // worker thread), and airframe.wasm with Go's wasm_exec.js, copied from
-// web/core/dist where `make wasm` puts them. With --tests it also bundles
-// the integration tests into dist-test/.
+// web/core/dist where `make wasm` puts them; and dist-embed/, the token
+// panel's page, which is web/app's embed build (vite.config.embed.ts),
+// run here with pnpm and copied in. With --tests it also bundles the
+// integration tests into dist-test/.
 
-import { copyFileSync, existsSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, existsSync, rmSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 
@@ -43,6 +46,17 @@ for (const name of ["airframe.wasm", "wasm_exec.js"]) {
   if (!existsSync(coreDist + name)) throw new Error(`web/core/dist/${name} is missing: run make wasm first`);
   copyFileSync(coreDist + name, here(`dist/${name}`));
 }
+
+// web/app's own build script, so the extension takes no dependency on Vite.
+const embed = spawnSync("pnpm", ["-F", "@c65llc/airframe-app", "build:embed"], {
+  cwd: here(".."),
+  stdio: "inherit",
+  // pnpm is a .cmd on Windows, which only a shell runs.
+  shell: process.platform === "win32",
+});
+if (embed.status !== 0) throw new Error(`web/app's embed build failed (${embed.error?.message ?? `exit ${embed.status}`})`);
+rmSync(here("dist-embed"), { recursive: true, force: true });
+cpSync(here("../app/dist-embed"), here("dist-embed"), { recursive: true });
 
 if (process.argv.includes("--tests")) {
   rmSync(here("dist-test"), { recursive: true, force: true });

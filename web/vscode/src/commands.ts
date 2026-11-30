@@ -6,7 +6,8 @@
 // opens a token as `airframe show <token> --json` prints it (the core's
 // show), in a read-only document; airframe.openApp opens the web app
 // at airframe.uijig.com/app/. Each takes a token name, or uses
-// the reference under the cursor, or asks.
+// the reference under the cursor, or asks. airframe.showTokens, the token
+// panel, is registered by extension.ts (panel.ts).
 
 import * as vscode from "vscode";
 
@@ -17,6 +18,7 @@ import { refAt } from "./tokens.ts";
 export const USAGES = "airframe.usages";
 export const SHOW_TOKEN = "airframe.showToken";
 export const OPEN_APP = "airframe.openApp";
+export const SHOW_TOKENS = "airframe.showTokens";
 
 /** The read-only documents showToken opens: airframe-token:/<project root path>/<token>.json. */
 export const TOKEN_SCHEME = "airframe-token";
@@ -44,7 +46,7 @@ export class Commands implements vscode.Disposable {
     this.projects = projects;
     this.providers = providers;
     this.subscriptions = [
-      vscode.commands.registerCommand(USAGES, (token?: unknown) => this.usages(token)),
+      vscode.commands.registerCommand(USAGES, (token?: unknown, root?: unknown) => this.usages(token, root)),
       vscode.commands.registerCommand(SHOW_TOKEN, (token?: unknown) => this.showToken(token)),
       vscode.commands.registerCommand(OPEN_APP, () => vscode.env.openExternal(vscode.Uri.parse(APP_URL))),
       vscode.workspace.registerTextDocumentContentProvider(TOKEN_SCHEME, { provideTextDocumentContent: (uri) => this.tokenText(uri) }),
@@ -57,13 +59,16 @@ export class Commands implements vscode.Disposable {
 
   /**
    * target is the project and token a command is about: the token given
-   * (in the active editor's project, or the only one), else the reference
-   * under the cursor, else one picked from the project's tokens.
+   * (in the project whose root is root, as the token panel names its own,
+   * else in the active editor's project, or the only one), else the
+   * reference under the cursor, else one picked from the project's tokens.
    */
-  private async target(arg: unknown): Promise<{ project: Project; token: string } | undefined> {
+  private async target(arg: unknown, root?: unknown): Promise<{ project: Project; token: string } | undefined> {
     const editor = vscode.window.activeTextEditor;
     const all = this.projects.all();
-    const project = (editor && this.projects.projectFor(editor.document.uri)) ?? (all.length === 1 ? all[0] : undefined);
+    // Only a root that is one of the projects' counts.
+    const named = typeof root === "string" ? all.find((p) => p.root.toString() === root) : undefined;
+    const project = named ?? (editor && this.projects.projectFor(editor.document.uri)) ?? (all.length === 1 ? all[0] : undefined);
     if (!project) return undefined;
     if (typeof arg === "string" && arg !== "") return { project, token: arg };
     if (editor) {
@@ -78,8 +83,8 @@ export class Commands implements vscode.Disposable {
     return picked ? { project, token: picked.token } : undefined;
   }
 
-  async usages(arg: unknown): Promise<void> {
-    const target = await this.target(arg);
+  async usages(arg: unknown, root?: unknown): Promise<void> {
+    const target = await this.target(arg, root);
     if (!target) return;
     const { project, token } = target;
     const usages = await project.core.usages(await this.projects.files(project), token);

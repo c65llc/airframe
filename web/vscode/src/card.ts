@@ -5,9 +5,10 @@
 // token's name, value, description, component, ruling) is project text,
 // which a hostile repository controls, so the card is untrusted Markdown
 // (isTrusted false, no HTML) and every such string goes in escaped. The
-// one link that runs a command, Usages, is a second Markdown string the
-// extension writes whole, trusted for that command only, with the token
-// name inside its percent-encoded JSON argument, never rendered.
+// links that run a command, Usages and Open in the token panel, are a
+// second Markdown string the extension writes whole, trusted for those two
+// commands only, with the token name inside their percent-encoded JSON
+// argument, never rendered.
 
 import * as vscode from "vscode";
 
@@ -18,6 +19,8 @@ import type { Model } from "./model.ts";
 
 /** The command the card's Usages link runs. */
 export const USAGES_COMMAND = "airframe.usages";
+/** The command the card's token panel link runs (commands.ts's SHOW_TOKENS). */
+export const SHOW_TOKENS_COMMAND = "airframe.showTokens";
 
 /** Where a rule's page may be: the finding's docs URL is linked only when it is one of these. */
 const DOCS_ORIGIN = "https://airframe.uijig.com/";
@@ -100,14 +103,16 @@ function ownerLine(id: string, c: Component | undefined): string {
 }
 
 /**
- * links is the card's command link, Usages, trusted for that one command:
- * its only text is the extension's, and the token name travels inside the
- * percent-encoded JSON argument.
+ * links is the card's command links, Usages and Open in the token panel,
+ * trusted for those two commands only: their only text is the
+ * extension's, and the token name travels inside the percent-encoded JSON
+ * argument.
  */
 export function links(token: string): vscode.MarkdownString {
   const md = new vscode.MarkdownString();
-  md.isTrusted = { enabledCommands: [USAGES_COMMAND] };
+  md.isTrusted = { enabledCommands: [USAGES_COMMAND, SHOW_TOKENS_COMMAND] };
   md.supportHtml = false;
-  md.appendMarkdown(`[Usages](command:${USAGES_COMMAND}?${encodeURIComponent(JSON.stringify([token]))})`);
+  const arg = encodeURIComponent(JSON.stringify([token]));
+  md.appendMarkdown(`[Usages](command:${USAGES_COMMAND}?${arg}) · [Open in the token panel](command:${SHOW_TOKENS_COMMAND}?${arg})`);
   return md;
 }

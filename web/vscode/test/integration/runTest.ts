@@ -36,6 +36,7 @@ async function main(): Promise<void> {
       ["hostile", fixtures.hostile, true],
       ["restricted", fixtures.restricted, false],
       ["perf", fixtures.perf, true],
+      ["panel", fixtures.panel, true],
     ] as const) {
       // AIRFRAME_SUITES=a,b runs only those suites, for a quick loop on one.
       const only = process.env["AIRFRAME_SUITES"]?.split(",");
@@ -57,8 +58,10 @@ async function main(): Promise<void> {
         version: VERSION,
         extensionDevelopmentPath: extension,
         extensionTestsPath: join(extension, "dist-test", "suite", "index.js"),
-        // AIRFRAME_CLI is bin/airframe (make build), which the suites compare with.
-        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace, AIRFRAME_CLI: cli },
+        // AIRFRAME_CLI is bin/airframe (make build), which the suites
+        // compare with. AIRFRAME_PANEL_TEST turns on the token panel's
+        // test-only messages (panel.ts); it is set here and nowhere else.
+        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace, AIRFRAME_CLI: cli, AIRFRAME_PANEL_TEST: "1" },
         launchArgs: [
           workspace,
           "--disable-extensions",

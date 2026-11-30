@@ -17,6 +17,9 @@ web components, Swift, Kotlin, XAML and C#):
 - **A quick fix** replaces a literal, or a `fallback-literal` fallback,
   with the token whose value it equals.
 - **Go to definition** opens the token's declaration.
+- **The token panel** (**Airframe: Show Tokens**, or the hover's "Open in the
+  token panel" link) shows the project's tokens and their contrast, and
+  edits a token, beside the editor.
 
 Every answer comes from Airframe's own core, compiled to WebAssembly and
 run inside the extension: the same code as the `airframe` CLI. The
@@ -40,7 +43,9 @@ It needs VS Code 1.105 or newer, and activates in a workspace that holds an
 
 ## Trust and privacy
 
-The extension only reads. In a workspace you have not trusted (Restricted
-Mode) everything works as in a trusted one: it never runs a program, never
-writes a file itself (a quick fix edits the open document, which you
-save), and sends nothing anywhere.
+The extension never runs a program and saves nothing itself. In a workspace
+you have not trusted (Restricted Mode) everything works as in a trusted
+one. A quick fix edits the open document, and the token panel's Apply
+edits the token file and the outputs it regenerates in the editor, open
+in a tab or not, creating a missing output empty on disk; none of them is
+saved, so you review and save them, or undo. Nothing is sent anywhere.
