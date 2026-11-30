@@ -165,10 +165,11 @@ changed".
 The extension supports
 [Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust)
 fully: in a workspace you have not trusted, hover, colours, completion,
-lint, the quick fix, the token panel and the commands work exactly as in a trusted one,
-because none of them needs trust. The extension never runs a program
-(not even the `airframe` CLI), saves nothing itself (a quick fix, and the token panel's Apply, are
-edits to open documents, which you save or discard), and has no
+lint, the quick fix, the token panel and the commands work exactly as in
+a trusted one, because none of them needs trust. The extension never
+runs a program (not even the `airframe` CLI), saves nothing itself (a
+quick fix, and the token panel's Apply, are edits to open documents,
+which you save or discard), and has no
 setting that names a program or a path.
 
 A token's description and a component's ruling come from the project, so
