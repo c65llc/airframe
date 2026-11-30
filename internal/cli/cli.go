@@ -199,8 +199,8 @@ var Commands = []Command{
 	},
 	{
 		Name:    "schema",
-		Args:    "<config|tokens|invariants|component|retired|find|usages|diff>",
-		Summary: "Print the JSON Schema of airframe.yaml, token files, invariants.yaml, component files, retired.yaml, or the output of find --json, usages --json or diff --format json.",
+		Args:    "<kind>",
+		Summary: "Print a JSON Schema: config (airframe.yaml), tokens, invariants, component, retired, lock (airframe.lock.json), or the output of find --json, usages --json, diff --format json (diff) or extends diff --format json (extends-diff).",
 	},
 	mcpCommand,
 	skillsCommand,
