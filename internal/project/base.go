@@ -46,15 +46,8 @@ type Unsupported struct{}
 
 // Base refuses e with one extends-unsupported error.
 func (Unsupported) Base(e *config.Extends, _ string) (fs.FS, BaseInfo, []diag.Diagnostic) {
-	// The ID is held in a variable until lint registers the extends IDs
-	// with their docs pages; a literal here would fail the lint package's
-	// every-emitted-ID check before then.
-	rule := "extends-unsupported"
-	return nil, BaseInfo{}, []diag.Diagnostic{{
-		Rule: rule, Severity: diag.Error, File: config.File, Path: "extends", Line: e.Line,
-		Message: "extends needs git, which this build of Airframe does not have; run the airframe CLI",
-		Docs:    diag.DocsURL(rule),
-	}}
+	return nil, BaseInfo{}, []diag.Diagnostic{onExtends(diag.Diagnostic{Rule: "extends-unsupported", Severity: diag.Error,
+		Message: "extends needs git, which this build of Airframe does not have; run the airframe CLI"}, "extends", e.Line)}
 }
 
 // DefaultBase is the BaseSource Load uses. It refuses every base; the
@@ -113,6 +106,8 @@ func relay(e *config.Extends, ds []diag.Diagnostic) []diag.Diagnostic {
 func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[string][]byte) (*baseLayer, []diag.Diagnostic, error) {
 	e := cfg.Extends
 	fsys, info, ds := src.Base(e, appDir)
+	// IsBase keys on the name, so it is the app's, whatever src echoed.
+	info.Name = e.Name
 	if c, ok := fsys.(io.Closer); ok {
 		defer c.Close()
 	}
@@ -281,12 +276,13 @@ func sortedCopy(s []string) []string {
 	return out
 }
 
-// baseTokenProblems relays every diagnostic the token parser gave on a
-// base file as extends-invalid; none means the base's tokens loaded.
+// baseTokenProblems relays every error the token parser gave on a base
+// file as extends-invalid; none means the base's tokens loaded. A warning
+// there does not stop the base loading, so it is not relayed.
 func (p *Project) baseTokenProblems(ds []diag.Diagnostic) []diag.Diagnostic {
 	var bad []diag.Diagnostic
 	for _, d := range ds {
-		if p.IsBase(d.File) {
+		if p.IsBase(d.File) && d.Severity == diag.Error {
 			bad = append(bad, d)
 		}
 	}

@@ -39,44 +39,50 @@ func (Source) Base(e *config.Extends, _ string) (fs.FS, project.BaseInfo, []diag
 			}
 		}
 		if err != nil {
-			return nil, info, []diag.Diagnostic{finding(e, "extends-unavailable", diag.Error,
-				fmt.Sprintf("base %q: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Name, local, err))}
+			return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-unavailable", Severity: diag.Error,
+				Message: fmt.Sprintf("base %q: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Name, local, err)})}
 		}
 		info.Local = abs
-		return os.DirFS(abs), info, []diag.Diagnostic{finding(e, "extends-local", diag.Warn,
-			fmt.Sprintf("base %q is read from the working tree at %s (AIRFRAME_EXTENDS_DIR), not from the pinned commit %s of %s", e.Name, abs, e.Commit, e.Repo))}
+		return os.DirFS(abs), info, []diag.Diagnostic{Local(e, abs)}
 	}
 
 	cache, err := CacheDir(e.Repo)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{unavailable(e, "(none)", err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
 	}
 	dir, err := Fetch(e.Repo, e.Commit)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
 	}
 	repo, err := gitfs.OpenBare(dir)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
 	}
 	fsys, err := repo.FS(e.Commit)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
 	}
 	return fsys, info, nil
 }
 
-// unavailable is the extends-unavailable error for a base that could not
-// be fetched or read.
-func unavailable(e *config.Extends, cache string, cause error) diag.Diagnostic {
-	return finding(e, "extends-unavailable", diag.Error,
-		fmt.Sprintf("base %q (%s at commit %s) is unavailable: %v (cache %s)", e.Name, e.Repo, e.Commit, cause, cache))
+// Unavailable is the extends-unavailable error for the base e names, which
+// could not be fetched or read from the cache at cache ("(none)" when
+// there is no cache directory) because of cause.
+func Unavailable(e *config.Extends, cache string, cause error) diag.Diagnostic {
+	return onExtends(e, diag.Diagnostic{Rule: "extends-unavailable", Severity: diag.Error,
+		Message: fmt.Sprintf("base %q (%s at commit %s) is unavailable: %v (cache %s)", e.Name, e.Repo, e.Commit, cause, cache)})
 }
 
-// finding is a diagnostic on airframe.yaml's extends line.
-func finding(e *config.Extends, rule string, sev diag.Severity, msg string) diag.Diagnostic {
-	return diag.Diagnostic{
-		Rule: rule, Severity: sev, File: config.File, Path: "extends", Line: e.Line,
-		Message: msg, Docs: diag.DocsURL(rule),
-	}
+// Local is the extends-local warning for the base e names, read from the
+// working tree at dir (AIRFRAME_EXTENDS_DIR) in place of its pinned commit.
+func Local(e *config.Extends, dir string) diag.Diagnostic {
+	return onExtends(e, diag.Diagnostic{Rule: "extends-local", Severity: diag.Warn,
+		Message: fmt.Sprintf("base %q is read from the working tree at %s (AIRFRAME_EXTENDS_DIR), not from the pinned commit %s of %s", e.Name, dir, e.Commit, e.Repo)})
+}
+
+// onExtends places d (its rule, severity and message set) on
+// airframe.yaml's extends line, linked to its rule's page.
+func onExtends(e *config.Extends, d diag.Diagnostic) diag.Diagnostic {
+	d.File, d.Path, d.Line, d.Docs = config.File, "extends", e.Line, diag.DocsURL(d.Rule)
+	return d
 }

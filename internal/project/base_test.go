@@ -398,3 +398,36 @@ func TestBaseClosed(t *testing.T) {
 		})
 	}
 }
+
+// namelessSource serves a base but echoes no name, as a careless source
+// might: IsBase must still know the base's files.
+type namelessSource struct{ fsys fs.FS }
+
+func (n namelessSource) Base(e *config.Extends, _ string) (fs.FS, BaseInfo, []diag.Diagnostic) {
+	return n.fsys, BaseInfo{Repo: e.Repo, Commit: e.Commit}, nil
+}
+
+func TestBaseNameIsTheApps(t *testing.T) {
+	p, ds, err := LoadWith(appOf(""), namelessSource{reefUI()}, "")
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	require.NotNil(t, p)
+	assert.Equal(t, "reef-ui", p.Base.Name)
+	assert.True(t, p.IsBase("extends/reef-ui/design-system/tokens/semantic.tokens.json"))
+}
+
+// Only an error in a base token file stops the load; a warning there is
+// not relayed as extends-invalid.
+func TestBaseTokenProblemsErrorsOnly(t *testing.T) {
+	p := &Project{Config: &config.Config{Extends: &config.Extends{Name: "reef-ui", Line: 3}}, Base: &BaseInfo{Name: "reef-ui"}}
+	at := "extends/reef-ui/design-system/a.tokens.json"
+	assert.Empty(t, p.baseTokenProblems([]diag.Diagnostic{{Rule: "some-warning", Severity: diag.Warn, File: at}}))
+	bad := p.baseTokenProblems([]diag.Diagnostic{
+		{Rule: "some-warning", Severity: diag.Warn, File: at},
+		{Rule: "json-syntax", Severity: diag.Error, File: at, Line: 2, Message: "bad"},
+		{Rule: "json-syntax", Severity: diag.Error, File: "design-system/app.tokens.json", Line: 2, Message: "app's own"},
+	})
+	require.Len(t, bad, 1)
+	assert.Equal(t, "extends-invalid", bad[0].Rule)
+	assert.Contains(t, bad[0].Message, at+":2: bad (json-syntax)")
+}

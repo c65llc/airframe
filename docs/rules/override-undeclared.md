@@ -21,6 +21,8 @@ List the token under `extends.overrides` in `airframe.yaml` with the reason the 
 # airframe.yaml
 extends:
   name: reef-ui
+  repo: https://github.com/dalbrecht/reef-ui.git
+  commit: 254d15f0123456789abcdef0123456789abcdef0
   overrides:
     - token: page-inset
       reason: The narrow layout needs a smaller inset.

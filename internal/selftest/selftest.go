@@ -14,7 +14,8 @@
 // retired-used is applicable there and silent). A fixture whose
 // airframe.yaml extends a base keeps that base in its base/ directory,
 // outside its content directory, and reads it from there instead of
-// through git (see fixtureBase). A gate
+// through git (see fixtureBase); a base-source file beside its
+// airframe.yaml stands in for the git source's other outcomes. A gate
 // whose self-test fails is not believed, however clean its real run reads.
 package selftest
 
@@ -24,9 +25,11 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
 )
@@ -157,17 +160,39 @@ func lintDir(fsys fs.FS, dir string) ([]diag.Diagnostic, error) {
 // airframe.yaml extends.
 const baseDir = "base"
 
+// baseSource is the file, beside a fixture's airframe.yaml, that says how
+// fixtureBase serves its base when not as the pinned commit (see Base).
+const baseSource = "base-source"
+
 // fixtureBase is the self-test's project.BaseSource: a fixture's base is
 // its base/ directory, whatever the pin says, so the self-test needs no
 // git and runs wherever the linter does.
 type fixtureBase struct{ root fs.FS }
 
-// Base serves root's base/ directory as the base e names.
-func (b fixtureBase) Base(e *config.Extends, _ string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+// Base serves root's base/ directory as the base e names, at its pin. A
+// base-source file in root changes that to another outcome of the CLI's
+// git-backed source, with the finding that source gives: "local" serves
+// base/ as a working tree named by AIRFRAME_EXTENDS_DIR (extends-local),
+// "unavailable" serves nothing, as when the pinned commit is not cached
+// and AIRFRAME_OFFLINE=1 forbids fetching it (extends-unavailable), and
+// "unsupported" refuses the base as a build without git does
+// (extends-unsupported).
+func (b fixtureBase) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
 	info := project.BaseInfo{Name: e.Name, Repo: e.Repo, Commit: e.Commit}
+	mode, _ := fs.ReadFile(b.root, baseSource)
+	switch strings.TrimSpace(string(mode)) {
+	case "unsupported":
+		return project.Unsupported{}.Base(e, appDir)
+	case "unavailable":
+		return nil, info, []diag.Diagnostic{extends.Unavailable(e, "(the self-test's fixtures)", extends.ErrOffline)}
+	}
 	sub, err := fs.Sub(b.root, baseDir)
 	if err != nil { // baseDir is a valid path, so never
 		return nil, info, nil
+	}
+	if strings.TrimSpace(string(mode)) == "local" {
+		info.Local = baseDir
+		return sub, info, []diag.Diagnostic{extends.Local(e, baseDir)}
 	}
 	return sub, info, nil
 }

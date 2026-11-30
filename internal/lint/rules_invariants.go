@@ -188,10 +188,55 @@ func emptySelector(p *project.Project, inv invariants.Invariant, msg string) dia
 	}
 }
 
-// finding is an invariant rule's finding on token t. Invariant findings are
-// not token-exemptible: an invariant is the design system's own absolute.
-func finding(rule string, t *tokens.Token, msg string) diag.Diagnostic {
-	return diag.Diagnostic{Rule: rule, Severity: diag.Error, File: t.File, Path: jsonPath(t), Line: t.Line, Message: msg}
+// finding is invariant inv's finding on token t, the other tokens it
+// compares t with in also. Invariant findings are not token-exemptible: an
+// invariant is the design system's own absolute. The finding is filed at t,
+// unless the app cannot edit what that would point at: when inv is an
+// extended base's, or t is a base token, it is filed at inv's entry in its
+// invariants.yaml instead (a virtual path for a base invariant, which is
+// how Run knows to keep it an error), and names the app's part in the
+// failure where it has one.
+func finding(p *project.Project, rule string, inv invariants.Invariant, t *tokens.Token, msg string, also ...*tokens.Token) diag.Diagnostic {
+	if !p.IsBase(inv.File) && !p.IsBase(t.File) {
+		return diag.Diagnostic{Rule: rule, Severity: diag.Error, File: t.File, Path: jsonPath(t), Line: t.Line, Message: msg}
+	}
+	if part := appPart(p, append([]*tokens.Token{t}, also...)); part != "" {
+		msg += "; " + part
+	}
+	return diag.Diagnostic{Rule: rule, Severity: diag.Error, File: inv.File, Path: inv.ID, Line: inv.Line, Message: msg}
+}
+
+// appPart names where the app enters a finding on ts: each app token at
+// its declaration, and each base token an app override changed at the app
+// values that override it. It is "" when every token is the base's alone.
+func appPart(p *project.Project, ts []*tokens.Token) string {
+	var parts []string
+	seen := map[string]bool{}
+	for _, t := range ts {
+		if seen[t.Name] {
+			continue
+		}
+		seen[t.Name] = true
+		if !p.IsBase(t.File) {
+			parts = append(parts, fmt.Sprintf("%s is declared at %s:%d", t.Name, t.File, t.Line))
+			continue
+		}
+		if !t.Overridden {
+			continue
+		}
+		var at []string
+		_, vs := t.Values()
+		for _, v := range vs {
+			if f := p.Tokens.FileOf(v); f != "" && !p.IsBase(f) {
+				at = append(at, fmt.Sprintf("%s:%d", f, v.Line))
+			}
+		}
+		parts = append(parts, fmt.Sprintf("%s is overridden at %s", t.Name, strings.Join(at, ", ")))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "app side: " + strings.Join(parts, "; ")
 }
 
 // expandForEach replaces accentGroup with every loaded accent axis and
@@ -347,8 +392,8 @@ func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 				continue
 			}
 			seen[valuePair{"", e.fv, e.bv}] = true
-			out = append(out, finding(id, fg, fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
-				inv.ID, fg.Name, bg.Name, RatioText(e.ratio), at(shownKey(e.ctx, axes, vary...)), num(inv.Min))))
+			out = append(out, finding(p, id, inv, fg, fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
+				inv.ID, fg.Name, bg.Name, RatioText(e.ratio), at(shownKey(e.ctx, axes, vary...)), num(inv.Min)), bg))
 		}
 	}
 	return out, k.tally()
@@ -451,7 +496,7 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 					continue
 				}
 				seen[v] = true
-				out = append(out, finding(id, t, fmt.Sprintf("%s: %s has hue %s%s, within %s of reserved hue %s (only %s)",
+				out = append(out, finding(p, id, inv, t, fmt.Sprintf("%s: %s has hue %s%s, within %s of reserved hue %s (only %s)",
 					inv.ID, t.Name, deg(lit.H), at(shownKey(ctx, axes, c.varies(p, t.Name))),
 					deg(inv.Tolerance), deg(inv.Hue), only)))
 			}
@@ -534,7 +579,7 @@ func ruleAccentFlip(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tal
 							continue
 						}
 						seen[valuePair{t.Name, va, vb}] = true
-						out = append(out, finding(id, t, fmt.Sprintf("%s: %s is %s in %s:%s and %s in %s:%s%s, %s apart (max %s)",
+						out = append(out, finding(p, id, inv, t, fmt.Sprintf("%s: %s is %s in %s:%s and %s in %s:%s%s, %s apart (max %s)",
 							inv.ID, t.Name, deg(ca.H), appearanceAxis, appearance[i], deg(cb.H), appearanceAxis, appearance[j],
 							at(shownKey(base, axes, c.varies(p, t.Name))), deg(d), deg(flipLimit))))
 					}
@@ -597,7 +642,7 @@ func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 					continue
 				}
 				seen[v] = true
-				out = append(out, finding(id, t, fmt.Sprintf("%s: %s is %s%s (min %spx)",
+				out = append(out, finding(p, id, inv, t, fmt.Sprintf("%s: %s is %s%s (min %spx)",
 					inv.ID, t.Name, shown, at(shownKey(ctx, axes, c.varies(p, t.Name))), num(inv.Min))))
 			}
 		})
