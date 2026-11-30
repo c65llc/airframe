@@ -19,7 +19,9 @@ import "./app.css";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { getChannel } from "./embed/channel.ts";
+import { startTestHook } from "./embed/test-hook.ts";
 import { VscodeHost } from "./host/vscode.ts";
+import { checkEmbedConfig } from "./host/vscode-messages.ts";
 import type { EmbedConfig } from "./host/vscode-messages.ts";
 import { availableRoutes, hrefFor, parseRoute, route, routeAvailable, startRouter } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
@@ -49,16 +51,11 @@ const projectName = signal("");
 
 /** readConfig is the panel page's JSON script tag, checked, or null when it is not an EmbedConfig. */
 export function readConfig(text: string | null | undefined): EmbedConfig | null {
-  let raw: unknown;
   try {
-    raw = JSON.parse(text ?? "");
+    return checkEmbedConfig(JSON.parse(text ?? ""));
   } catch {
     return null;
   }
-  if (typeof raw !== "object" || raw === null) return null;
-  const c = raw as Record<string, unknown>;
-  if (typeof c["project"] !== "string" || typeof c["route"] !== "string") return null;
-  return { project: c["project"], route: c["route"] };
 }
 
 /**
@@ -142,6 +139,9 @@ function start(): void {
   location.hash = hrefFor(ROUTES.has(wanted.name) ? wanted : { name: "tokens" });
   startRouter();
   followTheme();
+  // Under the integration tests alone: the page reports what it shows and
+  // lets the extension drive the edit form (embed/test-hook.ts).
+  if (config.test === true) startTestHook(channel, projectName);
   channel.on("reload", () => {
     app.reload().catch((err: unknown) => {
       app.notice.value = checkFailedNotice(err);

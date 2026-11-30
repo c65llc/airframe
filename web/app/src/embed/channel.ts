@@ -22,7 +22,7 @@ export interface Channel {
   /** Sends a message that has no reply (ready, usages). */
   post(msg: ToExtension): void;
   /** Hears the extension's own messages of one type; returns a function that stops it. */
-  on(type: "reload" | "project", fn: (m: FromExtension) => void): () => void;
+  on(type: Pushed["type"], fn: (m: FromExtension) => void): () => void;
 }
 
 /** The ends a Channel needs: VS Code's webview API, and where the extension's messages arrive. */

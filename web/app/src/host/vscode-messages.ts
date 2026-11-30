@@ -14,6 +14,12 @@
 // shape and size alone; the extension still takes it only when it is an
 // edit result its own core produced. The extension also tells the webview
 // when the project changed (reload) and what it is called (project).
+//
+// Under the extension's integration tests alone (EmbedConfig.test, which
+// the panel sets only when AIRFRAME_PANEL_TEST is set) three more
+// messages pass: the page reports what it shows (test-status), and the
+// extension drives the token edit form (test-preview, test-apply). The
+// page ignores the last two unless its config says test.
 
 import { checkPath } from "./host.ts";
 
@@ -28,12 +34,33 @@ export type CoreFn = (typeof CORE_FNS)[number];
 /** The most text one write may carry, all its files together, in UTF-16 code units (counted without encoding). */
 export const MAX_WRITE_BYTES = 16 * 1024 * 1024;
 
-/** What the panel's page sets on window.__AIRFRAME_EMBED__ before the bundle loads. */
+/** The most text a test-status may carry of the page's view. */
+export const MAX_TEST_TEXT = 256 * 1024;
+
+/** What the panel's page carries in its JSON script tag (id airframe-embed), which the bundle reads. */
 export interface EmbedConfig {
   /** The project folder's name, shown in the header. */
   project: string;
   /** The view the panel opens: one of the embed routes. */
   route: string;
+  /** Set only under the integration tests (AIRFRAME_PANEL_TEST): turns on the test-only messages. */
+  test?: boolean;
+}
+
+/** What the page shows, as test-status reports it under the integration tests. */
+export interface TestStatus {
+  /** The project name in the header. */
+  project: string;
+  /** The route shown. */
+  route: string;
+  /** The edit form's status line, or "" when there is none. */
+  status: string;
+  /** The app's notice, or "". */
+  notice: string;
+  /** The view's text (capped at MAX_TEST_TEXT). */
+  text: string;
+  /** Whether the edit form shows a preview. */
+  preview: boolean;
 }
 
 // ---------------------------------------------------------------------
@@ -49,7 +76,9 @@ export type ToExtension =
   /** Reveal where a token is used, in the editor. */
   | { type: "usages"; token: string }
   /** The webview's bundle is running and listening. */
-  | { type: "ready" };
+  | { type: "ready" }
+  /** Test-only: what the page shows now. */
+  | ({ type: "test-status" } & TestStatus);
 
 // ---------------------------------------------------------------------
 // Extension → webview.
@@ -60,7 +89,11 @@ export type FromExtension =
   /** The project changed (a file, or a buffer typed in): check it again. */
   | { type: "reload" }
   /** The project folder's name. */
-  | { type: "project"; name: string };
+  | { type: "project"; name: string }
+  /** Test-only: open token's edit form, fill these fields (by key) and preview. */
+  | { type: "test-preview"; token: string; fields: Record<string, string> }
+  /** Test-only: press the edit form's Apply. */
+  | { type: "test-apply" };
 
 // ---------------------------------------------------------------------
 // The guards.
@@ -204,6 +237,12 @@ export function checkToExtension(msg: unknown): Checked<ToExtension> {
         : refuse("usages names a token");
     case "ready":
       return { ok: true, value: { type: "ready" } };
+    case "test-status": {
+      const strings = ["project", "route", "status", "notice", "text"].every((k) => typeof m[k] === "string");
+      if (!strings || typeof m["preview"] !== "boolean") return refuse("test-status carries the page's project, route, status, notice, text and preview");
+      if ((m["text"] as string).length > MAX_TEST_TEXT) return refuse(`test-status's text is over ${MAX_TEST_TEXT} characters`);
+      return { ok: true, value: m as unknown as ToExtension };
+    }
     default:
       return refuse(`unknown message type ${JSON.stringify(m["type"])}`);
   }
@@ -222,7 +261,22 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
       return { ok: true, value: { type: "reload" } };
     case "project":
       return typeof msg["name"] === "string" ? { ok: true, value: msg as unknown as FromExtension } : refuse("project carries a name");
+    case "test-preview": {
+      const fields = msg["fields"];
+      if (typeof msg["token"] !== "string" || msg["token"] === "") return refuse("test-preview names a token");
+      if (!isObject(fields) || !Object.values(fields).every((v) => typeof v === "string")) return refuse("test-preview's fields are text");
+      return { ok: true, value: msg as unknown as FromExtension };
+    }
+    case "test-apply":
+      return { ok: true, value: { type: "test-apply" } };
     default:
       return refuse(`unknown message type ${JSON.stringify(msg["type"])}`);
   }
+}
+
+/** checkEmbedConfig reads the panel page's config: a project and a route, and test only when it is exactly true; else null. */
+export function checkEmbedConfig(raw: unknown): EmbedConfig | null {
+  if (!isObject(raw)) return null;
+  if (typeof raw["project"] !== "string" || typeof raw["route"] !== "string") return null;
+  return { project: raw["project"], route: raw["route"], ...(raw["test"] === true ? { test: true } : {}) };
 }

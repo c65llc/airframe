@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { checkFromExtension, checkToExtension, MAX_WRITE_BYTES } from "../../src/host/vscode-messages.ts";
+import { checkEmbedConfig, checkFromExtension, checkToExtension, MAX_TEST_TEXT, MAX_WRITE_BYTES } from "../../src/host/vscode-messages.ts";
 
 describe("checkToExtension (webview → extension)", () => {
   it("accepts every message shape", () => {
@@ -28,6 +28,7 @@ describe("checkToExtension (webview → extension)", () => {
       { type: "write", id: 4, changes: { "a/b.yaml": "text" } },
       { type: "usages", token: "color.brand" },
       { type: "ready" },
+      { type: "test-status", project: "demo", route: "tokens", status: "", notice: "", text: "Tokens", preview: false },
     ];
     for (const m of good) expect(checkToExtension(m)).toEqual({ ok: true, value: m });
   });
@@ -79,6 +80,13 @@ describe("checkToExtension (webview → extension)", () => {
       ["find file outside the project", { type: "core", id: 1, fn: "find", args: ["x", { file: "../a" }] }, /file/],
       ["find three args", { type: "core", id: 1, fn: "find", args: ["x", {}, {}] }, /find/],
       ["usages empty token", { type: "usages", token: "" }],
+      ["test-status no project", { type: "test-status", route: "tokens", status: "", notice: "", text: "", preview: false }, /test-status/],
+      ["test-status preview not boolean", { type: "test-status", project: "d", route: "tokens", status: "", notice: "", text: "", preview: "no" }, /test-status/],
+      [
+        "test-status text over the cap",
+        { type: "test-status", project: "d", route: "tokens", status: "", notice: "", text: "x".repeat(MAX_TEST_TEXT + 1), preview: false },
+        /test-status/,
+      ],
     ];
     for (const [what, msg, re] of bad) {
       const got = checkToExtension(msg);
@@ -98,6 +106,8 @@ describe("checkFromExtension (extension → webview)", () => {
       { type: "reply", id: 2, ok: false, error: "boom", name: "Error" },
       { type: "reload" },
       { type: "project", name: "design" },
+      { type: "test-preview", token: "accent", fields: { $value: '"#112233"' } },
+      { type: "test-apply" },
     ];
     for (const m of good) expect(checkFromExtension(m)).toEqual({ ok: true, value: m });
   });
@@ -108,6 +118,10 @@ describe("checkFromExtension (extension → webview)", () => {
       { type: "reply", ok: true, value: 1 },
       { type: "reply", id: 1, ok: false },
       { type: "project" },
+      { type: "test-preview", fields: {} },
+      { type: "test-preview", token: "", fields: {} },
+      { type: "test-preview", token: "accent", fields: { $value: 3 } },
+      { type: "test-preview", token: "accent", fields: [] },
       { type: "nope" },
       null,
     ];
@@ -116,5 +130,17 @@ describe("checkFromExtension (extension → webview)", () => {
       expect(got.ok).toBe(false);
       if (!got.ok) expect(got.error).not.toBe("");
     }
+  });
+});
+
+describe("checkEmbedConfig (the panel page's config)", () => {
+  it("reads a project and route, and test only when it is true", () => {
+    expect(checkEmbedConfig({ project: "demo", route: "tokens" })).toEqual({ project: "demo", route: "tokens" });
+    expect(checkEmbedConfig({ project: "demo", route: "tokens", test: true })).toEqual({ project: "demo", route: "tokens", test: true });
+    expect(checkEmbedConfig({ project: "demo", route: "tokens", test: "yes" })).toEqual({ project: "demo", route: "tokens" });
+  });
+
+  it("refuses anything else", () => {
+    for (const raw of [null, "x", [], { project: 1, route: "tokens" }, { project: "demo" }]) expect(checkEmbedConfig(raw)).toBeNull();
   });
 });
