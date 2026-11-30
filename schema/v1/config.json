@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "airframe.yaml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "content": { "type": "string", "minLength": 1 },
+    "gantry": { "type": "string", "minLength": 1 },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "readableBy": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "modes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["values"],
+        "properties": {
+          "values": {
+            "type": ["string", "array"],
+            "pattern": "^from \\S+$",
+            "items": { "type": "string", "minLength": 1 },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "base": { "type": "string", "minLength": 1 },
+          "binding": { "enum": ["runtime", "build"] },
+          "group": { "type": "string", "minLength": 1 },
+          "web": {
+            "type": "object",
+            "properties": {
+              "attr": { "type": "string", "minLength": 1 },
+              "also": { "type": "object", "additionalProperties": { "type": "string" } }
+            },
+            "additionalProperties": {
+              "type": ["string", "array"],
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "accentGroups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "emit": {
+            "type": ["string", "array"],
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "out": {
+            "description": "Output path, or emit format to output path; the only {placeholder} is the fanOut axis, in a format that fans out (swift, colorsets, kotlin, xaml)",
+            "type": ["string", "object"],
+            "additionalProperties": { "type": "string" }
+          },
+          "consumers": { "type": "array", "items": { "type": "string" } },
+          "externalProperties": {
+            "type": "array",
+            "description": "path.Match globs over custom-property names a library or script defines (--radix-*); a platform that emits css only",
+            "items": { "type": "string", "pattern": "^--" }
+          },
+          "fanOut": { "type": "string" },
+          "options": {
+            "description": "Checked by the formats the platform emits: colorsets, kotlin and xaml read options; css, json and swift read none",
+            "type": "object"
+          },
+          "wrappers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["root"],
+              "properties": {
+                "root": { "type": "string", "description": "dotted identifiers, as in AppTheme.spacing; unique per platform" },
+                "generated": { "type": "boolean", "description": "only true; exactly one of generated: true, or map and/or patterns" },
+                "map": { "type": "object", "description": "identifier member to token; non-empty", "additionalProperties": { "type": "string" } },
+                "patterns": {
+                  "type": "array",
+                  "description": "non-empty; {1}…{9} in token are match's capture groups",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["match", "token"],
+                    "properties": {
+                      "match": { "type": "string", "description": "an RE2 regular expression" },
+                      "token": { "type": "string", "description": "a non-empty token-name template" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "names": { "type": "string" }
+        }
+      }
+    },
+    "naming": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "object",
+          "additionalProperties": { "enum": ["error", "warn", "off"] }
+        }
+      }
+    }
+  }
+}
