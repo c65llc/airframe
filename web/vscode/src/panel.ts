@@ -28,7 +28,13 @@ import type { EmbedConfig, FromExtension, TestStatus, ToExtension } from "../../
 import { CHANGED_NOTICE } from "../../app/src/state.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
+import { csp, pageHtml } from "./page.ts";
+import type { PageParts } from "./page.ts";
 import type { Project, Projects } from "./projects.ts";
+
+// The page builders live in page.ts, which needs no editor, so the e2e harness builds the very page the panel serves.
+export { csp, pageHtml };
+export type { PageParts };
 
 export const PANEL_VIEW_TYPE = "airframe.tokens";
 /** Set by the integration tests' runner only: turns on the panel's test-only messages. */
@@ -44,61 +50,6 @@ export type Reply = Extract<FromExtension, { type: "reply" }>;
 /** The page asked for a write the extension will not make. */
 export class PanelRefusal extends Error {
   override name = "PanelRefusal";
-}
-
-/** The page's parts, as webview URIs, and what it shows. */
-export interface PageParts {
-  cspSource: string;
-  nonce: string;
-  script: string;
-  style: string;
-  config: EmbedConfig;
-}
-
-/**
- * csp is the page's Content-Security-Policy: only the nonce'd bundle runs,
- * and styles, fonts and images come from the extension's own files (or
- * blob:/data: images). There is no wasm and no network: the core runs in
- * the extension, never in the page.
- */
-export function csp(cspSource: string, nonce: string): string {
-  return [
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}'`,
-    `style-src ${cspSource}`,
-    `font-src ${cspSource}`,
-    `img-src ${cspSource} blob: data:`,
-  ].join("; ");
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-/**
- * pageHtml is the panel's page. The config rides in an inert JSON script
- * (the bundle reads its text) with every "<" escaped, so no project name
- * can close the script.
- */
-export function pageHtml(p: PageParts): string {
-  const config = JSON.stringify(p.config).replace(/</g, "\\u003c");
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8" />',
-    `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(csp(p.cspSource, p.nonce))}" />`,
-    '<meta name="viewport" content="width=device-width, initial-scale=1" />',
-    `<link rel="stylesheet" href="${escapeHtml(p.style)}" />`,
-    "<title>Airframe Tokens</title>",
-    "</head>",
-    "<body>",
-    '<div id="app"></div>',
-    `<script type="application/json" id="airframe-embed">${config}</script>`,
-    `<script type="module" nonce="${escapeHtml(p.nonce)}" src="${escapeHtml(p.script)}"></script>`,
-    "</body>",
-    "</html>",
-  ].join("\n");
 }
 
 /**
