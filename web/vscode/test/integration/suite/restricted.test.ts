@@ -4,11 +4,13 @@
 // Review Focus 5: in Restricted Mode (the workspace untrusted) the
 // extension still activates and every feature works read-only, and
 // nothing is written: every file of the workspace is byte for byte what
-// it was. The token panel opens and Apply works there too: its edit
+// it was. The quick fix on a lint finding edits the open document only.
+// The token panel opens and Apply works there too: its edit
 // leaves the files changed in the editor, unsaved, so the disk is still
 // as it was.
 
 import * as assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
 import * as vscode from "vscode";
 
@@ -16,6 +18,7 @@ import { APP_CSS, SEMANTIC } from "../../fixtures/fixtures.ts";
 import { airframe, airframeHover, api, completions, fileIn, inside, label, open, rule, snapshot, waitFor } from "./helpers.ts";
 
 const workspace = process.env["AIRFRAME_WORKSPACE"] ?? "";
+const cli = process.env["AIRFRAME_CLI"] ?? "";
 const css = fileIn(workspace, APP_CSS);
 const semantic = fileIn(workspace, SEMANTIC);
 
@@ -54,6 +57,33 @@ describe("Restricted Mode (Review Focus 5)", () => {
     assert.ok(colours.length > 0);
     const defs = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeDefinitionProvider", again.uri, inside(again, "--ink)", 3));
     assert.ok(defs.length > 0);
+  });
+
+  it("quick-fixes a fallback-literal finding, editing only the open document", async () => {
+    // accent's base value, as `airframe show` resolves it: a fallback equal to it is a finding.
+    const shown = JSON.parse(execFileSync(cli, ["show", "accent", "--json"], { cwd: workspace, encoding: "utf8" })) as {
+      values: { key: string; resolved?: string }[];
+    };
+    const literal = shown.values.find((v) => v.key === "default")?.resolved ?? "";
+    assert.ok(literal, "accent has a base value");
+    const doc = await open(css);
+    const editor = await vscode.window.showTextDocument(doc);
+    const line = `.fx { border-color: var(--accent, ${literal}); }`;
+    assert.ok(await editor.edit((e) => e.insert(new vscode.Position(0, 0), `${line}\n`)));
+    await waitFor("fallback-literal on the buffer", () => airframe(css).some((d) => rule(d) === "fallback-literal" && d.range.start.line === 0));
+    const finding = airframe(css).find((d) => rule(d) === "fallback-literal" && d.range.start.line === 0);
+    assert.ok(finding);
+    // An empty range at the finding: no literal is selected, so a fix offered there is the finding's.
+    const at = new vscode.Range(finding.range.start, finding.range.start);
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", css, at);
+    const fix = actions.find((a) => a.title === "Replace with token accent (var(--accent))");
+    assert.ok(fix?.edit, actions.map((a) => a.title).join(" | "));
+    assert.equal(fix.kind?.value, vscode.CodeActionKind.QuickFix.value);
+    assert.ok(await vscode.workspace.applyEdit(fix.edit));
+    assert.equal(doc.lineAt(0).text, ".fx { border-color: var(--accent, var(--accent)); }");
+    assert.ok(doc.isDirty, "the fix stays unsaved in the editor");
+    await waitFor("fallback-literal to clear", () => !airframe(css).some((d) => rule(d) === "fallback-literal"));
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
   });
 
   it("opens the token panel, and Apply leaves the edit unsaved", async () => {
