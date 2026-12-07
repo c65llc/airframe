@@ -25,7 +25,9 @@
 //      PWA needs ('wasm-unsafe-eval', worker-src 'self'), *.wasm is served
 //      as application/wasm, and 404.html is there for Pages to serve;
 //   6. no page names Starboard unless the repository page it is built from
-//      does (the spec names its sibling products).
+//      does (the spec names its sibling products), apart from the link to
+//      starboard.uijig.com that the footers carry (src/components/Siblings.astro
+//      and the landing page's footer navigation).
 //
 // Usage, from the repository root after `make build` and the site build:
 //   node website/scripts/site-check.mjs [--dist <dir>] [--bin <airframe>]
@@ -237,10 +239,12 @@ function checkHeaders(dist) {
 
 function checkNames(dist) {
   // A page may name Starboard only when the Markdown it is built from does.
+  // The footers' link to Starboard's site is the one exception.
+  const siblingLink = /<a\b[^>]*\bhref="https:\/\/starboard\.uijig\.com\/"[^>]*>\s*Starboard\s*<\/a>/g;
   const content = join(websiteDir, 'src', 'content', 'docs');
   for (const file of walkFiles(dist)) {
     if (!file.endsWith('.html') || relative(dist, file).split(sep)[0] === 'app') continue;
-    if (!/starboard/i.test(readFileSync(file, 'utf8'))) continue;
+    if (!/starboard/i.test(readFileSync(file, 'utf8').replace(siblingLink, ''))) continue;
     const slug = relative(dist, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '');
     const source = join(content, `${slug}.md`);
     const indexSource = join(content, slug, 'index.md');
