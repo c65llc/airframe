@@ -153,6 +153,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 	readme := string(b)
 	for _, want := range []string{
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
+		"git checkout --detach <full commit SHA>", "go build -mod=readonly -o <destination>/airframe ./cmd/airframe",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
 		"uses: c65llc/airframe@v0", "version: v0.13.0",
 		"**Planned (not in v0.13.0)**",
