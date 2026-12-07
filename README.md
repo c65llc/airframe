@@ -49,6 +49,18 @@ Download the archive for your platform from the repository's Releases page and p
 go install github.com/c65llc/airframe/cmd/airframe@latest
 ```
 
+`go install` checks every module it downloads against Go's checksum database. For a few hours after a release, that database may not have the new version yet: `go install …@<version>` then fails with `verifying module: … 404 Not Found` before Airframe runs. Don't work around this by turning checksum checks off (`GOSUMDB=off`, or a `GONOSUMDB` or `GOPRIVATE` that matches Airframe). Build the same commit from source instead. The repository's `go.sum` still checks every dependency:
+
+```sh
+git clone https://github.com/c65llc/airframe.git
+cd airframe
+git checkout --detach <full commit SHA>
+git rev-parse HEAD                    # must print the SHA you pinned
+go build -mod=readonly -o <destination>/airframe ./cmd/airframe
+```
+
+Pin the full 40-character SHA, not a tag or a short SHA. A tag can be moved, and a short SHA can match more than one commit.
+
 ## Quick start
 
 ```sh
