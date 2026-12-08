@@ -133,3 +133,21 @@ func TestBoardOffsetsAndDuplicateClasses(t *testing.T) {
 	once, _ := Board([]byte(`<style>.chip{color:red}</style><span class="chip chip">a</span>`), tokens)
 	assert.Empty(t, once, "one element is not a repeated pattern")
 }
+
+func TestBoardSkipsTextOnlyElements(t *testing.T) {
+	src := `<title><span class="chip"></span></title><style>.chip{color:red}</style>` +
+		`<textarea class="field"><span class="chip"></span><span class="chip"></span></TEXTAREA><span class="chip">a</span>`
+	got, _ := Board([]byte(src), tokens)
+	assert.Empty(t, got, "the spans inside <title> and <textarea> are text, so .chip is used once")
+}
+
+func TestMeasureReadsVarOutsideStrings(t *testing.T) {
+	isToken := func(n string) bool { return n == "accent" }
+	p := measure("font-family", `"var(--accent)", 'it\'s var(--accent)', sans-serif`, isToken)
+	assert.Empty(t, p.Tokens)
+	assert.True(t, p.Hardcoded())
+	p = measure("color", "VAR( --accent)", isToken)
+	assert.Equal(t, []string{"accent"}, p.Tokens)
+	p = measure("color", `var(--Accent)`, isToken)
+	assert.Equal(t, []string{"Accent"}, p.Unknown, "custom property names keep their case")
+}

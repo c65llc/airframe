@@ -153,11 +153,35 @@ func Board(src []byte, isToken func(string) bool) (patterns []Pattern, problems 
 	return patterns, problems
 }
 
-var varRef = regexp.MustCompile(`var\(\s*--([A-Za-z0-9_-]+)`)
+// varRef is a var() reference; CSS function names ignore case, custom
+// property names do not.
+var varRef = regexp.MustCompile(`(?i)var\(\s*--([A-Za-z0-9_-]+)`)
+
+// unquoted is value with its quoted strings blanked: "var(--x)" in a
+// font-family is a name, not a reference.
+func unquoted(value string) string {
+	out := []byte(value)
+	var quote byte
+	for i := 0; i < len(out); i++ {
+		c := out[i]
+		switch {
+		case quote == 0 && (c == '"' || c == '\''):
+			quote = c
+		case quote != 0 && c == '\\' && i+1 < len(out):
+			out[i], out[i+1] = ' ', ' '
+			i++
+		case quote != 0 && c == quote:
+			quote = 0
+		case quote != 0:
+			out[i] = ' '
+		}
+	}
+	return string(out)
+}
 
 func measure(name, value string, isToken func(string) bool) Prop {
 	p := Prop{Name: name, Value: value}
-	for _, m := range varRef.FindAllStringSubmatch(value, -1) {
+	for _, m := range varRef.FindAllStringSubmatch(unquoted(value), -1) {
 		if isToken(m[1]) {
 			p.Tokens = append(p.Tokens, m[1])
 		} else {
@@ -194,8 +218,9 @@ type document struct {
 }
 
 // scan reads the board's <style> blocks and every element's classes. It
-// is a tolerant scanner, not an HTML parser: comments, <script> bodies and
-// attribute values are skipped correctly, which is all a board needs.
+// is a tolerant scanner, not an HTML parser: comments, attribute values and
+// the text of <script>, <textarea> and <title> are skipped correctly, which
+// is all a board needs.
 func scan(src []byte) document {
 	doc := document{uses: map[string]use{}}
 	lower := asciiLower(src)
@@ -223,7 +248,7 @@ func scan(src []byte) document {
 		switch name {
 		case "", "/":
 			continue
-		case "style", "script":
+		case "style", "script", "textarea", "title":
 			closer := []byte("</" + name)
 			c := bytes.Index(lower[i:], closer)
 			if c < 0 {
