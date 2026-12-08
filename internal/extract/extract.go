@@ -114,8 +114,13 @@ func Board(src []byte, isToken func(string) bool) (patterns []Pattern, problems 
 	for _, st := range doc.styles {
 		sheet, ds := css.Parse("board", []byte(st.text))
 		for _, d := range ds {
-			if d.Rule == css.RuleSyntax {
+			switch d.Rule {
+			case css.RuleSyntax:
 				problems = append(problems, fmt.Sprintf("line %d: %s", st.line+d.Line-1, d.Message))
+			case css.RuleUnsupportedAtRule:
+				// Rules inside it (an @layer, say) are skipped, so the
+				// patterns may be incomplete: say so rather than look whole.
+				problems = append(problems, fmt.Sprintf("line %d: %s, so the rules inside it are not read", st.line+d.Line-1, d.Message))
 			}
 		}
 		for _, r := range sheet.Rules {

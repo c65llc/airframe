@@ -75,6 +75,12 @@ func TestBoardProblems(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func TestBoardReportsUnsupportedAtRules(t *testing.T) {
+	got, problems := Board([]byte("<style>\n@layer components {.chip {color:red}}\n</style><i class=\"chip\"></i><i class=\"chip\"></i>"), tokens)
+	assert.Equal(t, []string{"line 2: the at-rule @layer is not supported, so the rules inside it are not read"}, problems)
+	assert.Empty(t, got)
+}
+
 func TestBoardTolerance(t *testing.T) {
 	for name, src := range map[string]string{
 		"unclosed comment":   "<!-- x",
