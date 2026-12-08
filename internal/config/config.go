@@ -38,6 +38,10 @@ type Config struct {
 	// "" when airframe.yaml does not set one (package rulingref then looks
 	// for a gantry.yaml at the root).
 	Gantry string
+	// Comps are the design comps lint reads for patterns no component
+	// models: slash globs (doublestar) under the project root, in file
+	// order. Only HTML boards are read.
+	Comps []string
 	// Extends names the pinned base project this one builds on; nil when
 	// airframe.yaml has no extends block.
 	Extends *Extends
@@ -324,6 +328,18 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			return nil, &buildError{msg: fmt.Sprintf("gantry %q must name a gantry.yaml file, not a directory", n.Value), path: "gantry", line: n.Line}
 		}
 		c.Gantry = clean
+	}
+	if n := field(root, "comps"); n != nil {
+		for i, item := range n.Content {
+			v, at := item.Value, fmt.Sprintf("comps[%d]", i)
+			if _, err := underRoot("comps", v, at, item.Line); err != nil {
+				return nil, err
+			}
+			if !doublestar.ValidatePattern(v) {
+				return nil, &buildError{msg: fmt.Sprintf("comps %s is not a valid glob", v), path: at, line: item.Line}
+			}
+			c.Comps = append(c.Comps, v)
+		}
 	}
 
 	if tn := field(root, "tiers"); tn != nil {

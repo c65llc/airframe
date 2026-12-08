@@ -440,6 +440,7 @@ reason, `audited-selection-bar: <reason>`, or by the generic
 | [`component-unruled`](../rules/component-unruled.md) | error | a component with no ruling, or one not `@ruling:<id>`; with Gantry, a ruling that does not exist or is not `ruled`; the same for a `retired.yaml` entry's ruling; a ruling record that does not read |
 | [`component-incomplete`](../rules/component-incomplete.md) | error | an `implementations` key that is no configured platform; a platform with consumers and no entry; a value that is neither an existing file nor `n/a: <reason>`; an unknown `hostedBy`; a `hostedBy` cycle, once |
 | [`retired-used`](../rules/retired-used.md) | error | a consumer read of a retired token, direct or through a wrapper; a token that aliases a retired token directly; a `retired.yaml` spelling in a consumer file |
+| [`comp-pattern-unmodelled`](../rules/comp-pattern-unmodelled.md) | warn | a chip, pill, button, nav item, toolbar or other component-shaped class that an HTML design comp in `comps` repeats, when no component's `id` or `noun` names its kind |
 
 Each reports what it checked: in text output a tally line such as
 `component-unruled  5 components and retired treatments`, and in `--format
@@ -447,6 +448,18 @@ gate` a check with a `scanned` count. A rule with nothing to check says
 why (`n/a (no components declared)`), and the gate's self-test checks
 that each still fires on a fixture built to trip it and stays silent on
 a clean one.
+
+### Comps
+
+List the design comps in `airframe.yaml` as globs, `comps:
+[docs/design/comps/*.html]`, and lint reads every HTML board they match
+for the parts it repeats that no component models yet
+([`comp-pattern-unmodelled`](../rules/comp-pattern-unmodelled.md)).
+`airframe extract <board>` prints each repeated pattern with the
+properties the board gives it and the token each reads (`hardcoded` when
+it reads none), and whether a component models it; `--json` prints the
+same as an object. Model those parts before the screens that need them.
+Image comps are not read: export the board as HTML.
 
 ## Limits
 

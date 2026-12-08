@@ -1012,3 +1012,24 @@ func TestPlatformTokenFilterBadGlob(t *testing.T) {
 		assert.Equal(t, "platforms.web.tokens."+k, ds[0].Path)
 	}
 }
+
+func TestComps(t *testing.T) {
+	assert.Nil(t, mustLoad(t, "version: 1\n").Comps, "unset")
+	c := mustLoad(t, "version: 1\ncomps: [docs/comps/**/*.html, boards/home.html]\n")
+	assert.Equal(t, []string{"docs/comps/**/*.html", "boards/home.html"}, c.Comps)
+}
+
+func TestCompsMustBeGlobsUnderTheRoot(t *testing.T) {
+	for in, msg := range map[string]string{
+		"../x.html":   "comps ../x.html must be a slash path under the project root",
+		"docs/[.html": "comps docs/[.html is not a valid glob",
+	} {
+		c, ds := Load([]byte("version: 1\ncomps:\n  - ok.html\n  - '" + in + "'\n"))
+		assert.Nil(t, c, in)
+		require.Len(t, ds, 1, in)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, in)
+		assert.Equal(t, "comps[1]", ds[0].Path, in)
+		assert.Equal(t, 4, ds[0].Line, in)
+		assert.Equal(t, msg, ds[0].Message, in)
+	}
+}

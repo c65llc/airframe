@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package extract
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const board = `<!doctype html>
+<html>
+<head>
+<style>
+  .chip { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--surface-2); cursor: pointer; }
+  .chip:hover { background: red; }
+  .row > .chip { color: var(--ink) }
+  button.nav-button { height: 32px; font-weight: 600 }
+  @media (width < 600px) { .chip { padding: 2px } }
+  .title { font-size: 20px }
+  .layout { display: grid }
+  .card { box-shadow: 0 1px 2px var(--shade, black) }
+</style>
+<script>const s = "<div class='chip'>"; if (a < b) {}</script>
+</head>
+<body>
+<!-- <span class="chip">commented out</span> -->
+<div class="row layout">
+  <span class="chip">One</span> <span class=chip>Two</span>
+  <span class='chip selected'>Three</span>
+  <button class="nav-button" disabled>A</button><button class="nav-button">B</button>
+  <h1 class="title">Only once</h1>
+  <div class="card"></div><div class="card"></div>
+  <div class="layout"></div>
+  <p>1 < 2</p>
+</div>
+</body>
+</html>
+`
+
+func tokens(name string) bool { return name == "radius-pill" || name == "surface-2" || name == "ink" }
+
+func TestBoard(t *testing.T) {
+	got, problems := Board([]byte(board), tokens)
+	assert.Empty(t, problems)
+	require.Len(t, got, 3, "%+v", got)
+
+	card, chip, nav := got[0], got[1], got[2]
+	assert.Equal(t, Pattern{Class: "card", Kind: "card", Uses: 2, Line: 23, Props: []Prop{
+		{Name: "box-shadow", Value: "0 1px 2px var(--shade, black)", Unknown: []string{"shade"}},
+	}}, card)
+
+	assert.Equal(t, "chip", chip.Kind)
+	assert.Equal(t, 3, chip.Uses)
+	assert.Equal(t, 19, chip.Line)
+	assert.Equal(t, []Prop{
+		{Name: "background", Value: "var(--surface-2)", Tokens: []string{"surface-2"}},
+		{Name: "border-radius", Value: "var(--radius-pill)", Tokens: []string{"radius-pill"}},
+		{Name: "color", Value: "var(--ink)", Tokens: []string{"ink"}},
+		{Name: "padding", Value: "4px 10px"},
+	}, chip.Props, "hover and media rules are left out; cursor is not visual")
+	assert.True(t, chip.Props[3].Hardcoded())
+	assert.False(t, chip.Props[0].Hardcoded())
+
+	assert.Equal(t, "nav-button", nav.Class)
+	assert.Equal(t, "button", nav.Kind, "the last kind word wins")
+	assert.Equal(t, 2, nav.Uses)
+}
+
+func TestBoardProblems(t *testing.T) {
+	got, problems := Board([]byte("<style>\n.chip { color: red\n</style><i class=chip></i><i class=chip></i>"), tokens)
+	assert.Equal(t, []string{"line 2: unclosed '{'"}, problems)
+	assert.Empty(t, got)
+}
+
+func TestBoardTolerance(t *testing.T) {
+	for name, src := range map[string]string{
+		"unclosed comment":   "<!-- x",
+		"unclosed end tag":   "</div",
+		"unclosed tag":       "<div class=a",
+		"unclosed attribute": `<div class="a`,
+		"dangling equals":    "<div class= ",
+		"style never closed": "<style>.a{color:red}",
+		"bare key":           "<div hidden>",
+		"space then end":     "<div ",
+		"self-closing":       "<br/><img src=a.png />",
+		"text then end":      "<div class",
+		"spaced equals":      `<div class = "a">`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, _ := Board([]byte(src), tokens)
+			assert.Empty(t, got)
+		})
+	}
+}
+
+func TestKindOf(t *testing.T) {
+	for class, want := range map[string]string{
+		"chip": "chip", "filter_pill": "pill", "btn-primary": "button", "nav-item": "nav",
+		"Toolbar": "toolbar", "nav-button": "button", "hero": "", "": "",
+	} {
+		assert.Equal(t, want, KindOf(class), class)
+	}
+}
+
+func TestSubject(t *testing.T) {
+	for sel, want := range map[string]string{
+		".chip": "chip", "button.chip": "chip", ".row > .chip": "chip", ".a .b": "b",
+		".chip:hover": "", "[data-x]": "", "div": "", ".chip::before": "",
+	} {
+		got, ok := subject(sel)
+		assert.Equal(t, want, got, sel)
+		assert.Equal(t, want != "", ok, sel)
+	}
+}
+
+func TestKindsIn(t *testing.T) {
+	assert.Equal(t, map[string]bool{"tab": true, "chip": true}, KindsIn([]string{"tab-bar", "Filter chip", "hero", ""}))
+}

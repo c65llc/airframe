@@ -129,6 +129,8 @@ var allRules = []Rule{
 		Summary: "A consumer file reads a token whose tier consumers may not read, such as a primitive."},
 	{ID: "token-owner-violation", Default: diag.Error, Run: ruleOwnerViolation,
 		Summary: "A consumer file reads a component token but matches none of the component's owners globs."},
+	{ID: "comp-pattern-unmodelled", Default: diag.Warn, Run: ruleCompPatternUnmodelled,
+		Summary: "A design comp repeats a chip, pill, button, nav item, toolbar or other component-shaped pattern that no component models."},
 	{ID: "fallback-literal", Default: diag.Warn, Run: ruleFallbackLiteral,
 		Summary: "A consumer var() has a literal fallback, which hides a missing token."},
 	{ID: "wrapper-unmapped", Default: diag.Error, Run: ruleWrapperUnmapped,

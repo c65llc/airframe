@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Package extract reads a design comp, an HTML board, and lists the visual
+// patterns it repeats: each class used on two or more elements whose style
+// rules set how it looks, with the properties those rules set and the
+// token each one reads. It recognises the kinds of pattern a design system
+// models as components (chips, pills, buttons, nav items, toolbars and the
+// like) by the class name, so lint can say which have no component yet.
+//
+// A board is read as written, not rendered: properties come from rules in
+// its <style> blocks whose selector ends in the class itself, and a value
+// is matched to a token only through var(--name). Image comps cannot be
+// read this way and are left to people.
+package extract
+
+import (
+	"bytes"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/c65llc/airframe/internal/css"
+)
+
+// MinUses is how many elements must carry a class for it to be a pattern.
+const MinUses = 2
+
+// Pattern is one repeated class. Kind is the component kind its name says
+// ("" when it names none). Line is the line of its first use.
+type Pattern struct {
+	Class string `json:"class"`
+	Kind  string `json:"kind"`
+	Uses  int    `json:"uses"`
+	Line  int    `json:"line"`
+	Props []Prop `json:"props"`
+}
+
+// Prop is one property a pattern's rules set, as written last. Token is
+// the Airframe token the value reads through var(--token), if the project
+// has it; Unknown lists custom properties it reads that are not tokens.
+type Prop struct {
+	Name    string   `json:"name"`
+	Value   string   `json:"value"`
+	Tokens  []string `json:"tokens,omitempty"`
+	Unknown []string `json:"unknown,omitempty"`
+}
+
+// Hardcoded reports whether the value reads no custom property at all.
+func (p Prop) Hardcoded() bool { return len(p.Tokens) == 0 && len(p.Unknown) == 0 }
+
+// visual are the properties that make a pattern look like itself.
+var visual = map[string]bool{
+	"background": true, "background-color": true, "color": true,
+	"border": true, "border-color": true, "border-width": true, "border-style": true, "border-radius": true,
+	"border-top": true, "border-bottom": true, "border-left": true, "border-right": true,
+	"padding": true, "padding-block": true, "padding-inline": true,
+	"padding-top": true, "padding-bottom": true, "padding-left": true, "padding-right": true,
+	"height": true, "min-height": true, "width": true, "min-width": true, "gap": true,
+	"font": true, "font-family": true, "font-size": true, "font-weight": true, "line-height": true,
+	"letter-spacing": true, "text-transform": true, "text-decoration": true, "box-shadow": true, "outline": true,
+}
+
+// Kinds maps each word a class name may contain to the component kind it
+// names. Words are the class's parts split on "-" and "_".
+var Kinds = map[string]string{
+	"chip": "chip", "pill": "pill", "badge": "badge", "tag": "tag",
+	"button": "button", "btn": "button",
+	"nav": "nav", "navbar": "nav", "sidebar": "nav",
+	"tab": "tab", "tabs": "tab",
+	"toolbar": "toolbar", "topbar": "toolbar", "appbar": "toolbar",
+	"menu": "menu", "card": "card", "avatar": "avatar",
+	"input": "input", "field": "input", "search": "input",
+	"toggle": "toggle", "switch": "toggle", "checkbox": "checkbox",
+}
+
+// KindOf is the component kind class names, or "". The last word that
+// names a kind wins: nav-button is a button.
+func KindOf(class string) string {
+	kind := ""
+	for _, w := range strings.FieldsFunc(strings.ToLower(class), func(r rune) bool { return r == '-' || r == '_' }) {
+		if k, ok := Kinds[w]; ok {
+			kind = k
+		}
+	}
+	return kind
+}
+
+// KindsIn is every component kind the words of names name, such as a
+// component's ID and noun: "tab-bar" and "Filter chip" name tab and chip.
+func KindsIn(names []string) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range names {
+		for _, w := range strings.FieldsFunc(strings.ToLower(n), func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		}) {
+			if k, ok := Kinds[w]; ok {
+				out[k] = true
+			}
+		}
+	}
+	return out
+}
+
+// Board lists the patterns in the HTML board src, sorted by class.
+// isToken reports whether a custom property name (without "--") is one of
+// the project's tokens. Problems are things in the board extract could not
+// read, such as malformed CSS; they never stop it.
+func Board(src []byte, isToken func(string) bool) (patterns []Pattern, problems []string) {
+	doc := scan(src)
+	props := map[string]map[string]css.Prop{} // class -> property -> last value
+	for _, st := range doc.styles {
+		sheet, ds := css.Parse("board", []byte(st.text))
+		for _, d := range ds {
+			if d.Rule == css.RuleSyntax {
+				problems = append(problems, fmt.Sprintf("line %d: %s", st.line+d.Line-1, d.Message))
+			}
+		}
+		for _, r := range sheet.Rules {
+			if len(r.Media) > 0 {
+				continue // the board's base look, not its breakpoints
+			}
+			for _, sel := range r.Selectors {
+				cls, ok := subject(sel)
+				if !ok {
+					continue
+				}
+				for _, pr := range r.Props {
+					if !visual[pr.Name] {
+						continue
+					}
+					if props[cls] == nil {
+						props[cls] = map[string]css.Prop{}
+					}
+					props[cls][pr.Name] = pr
+				}
+			}
+		}
+	}
+	for _, cls := range slices.Sorted(maps.Keys(doc.uses)) {
+		u := doc.uses[cls]
+		if u.count < MinUses || len(props[cls]) == 0 {
+			continue
+		}
+		pt := Pattern{Class: cls, Kind: KindOf(cls), Uses: u.count, Line: u.line}
+		for _, name := range slices.Sorted(maps.Keys(props[cls])) {
+			pt.Props = append(pt.Props, measure(name, props[cls][name].Value, isToken))
+		}
+		patterns = append(patterns, pt)
+	}
+	return patterns, problems
+}
+
+var varRef = regexp.MustCompile(`var\(\s*--([A-Za-z0-9_-]+)`)
+
+func measure(name, value string, isToken func(string) bool) Prop {
+	p := Prop{Name: name, Value: value}
+	for _, m := range varRef.FindAllStringSubmatch(value, -1) {
+		if isToken(m[1]) {
+			p.Tokens = append(p.Tokens, m[1])
+		} else {
+			p.Unknown = append(p.Unknown, m[1])
+		}
+	}
+	return p
+}
+
+// subjectClass is a selector whose last compound is a class, optionally
+// after a type: ".chip", "button.chip", ".row > .chip".
+var subjectClass = regexp.MustCompile(`(?:^|[\s>+~])[a-zA-Z0-9]*\.(-?[_a-zA-Z][_a-zA-Z0-9-]*)$`)
+
+// subject is the class a selector styles, when its last compound is one
+// class (and perhaps a type) with no pseudo-class or attribute.
+func subject(sel string) (string, bool) {
+	m := subjectClass.FindStringSubmatch(strings.TrimSpace(sel))
+	if m == nil {
+		return "", false
+	}
+	return m[1], true
+}
+
+type use struct{ count, line int }
+
+type style struct {
+	text string
+	line int
+}
+
+type document struct {
+	uses   map[string]use
+	styles []style
+}
+
+// scan reads the board's <style> blocks and every element's classes. It
+// is a tolerant scanner, not an HTML parser: comments, <script> bodies and
+// attribute values are skipped correctly, which is all a board needs.
+func scan(src []byte) document {
+	doc := document{uses: map[string]use{}}
+	lower := bytes.ToLower(src)
+	line := func(i int) int { return 1 + bytes.Count(src[:i], []byte("\n")) }
+	for i := 0; i < len(src); {
+		lt := bytes.IndexByte(src[i:], '<')
+		if lt < 0 {
+			break
+		}
+		i += lt
+		if bytes.HasPrefix(src[i:], []byte("<!--")) {
+			end := bytes.Index(src[i+4:], []byte("-->"))
+			if end < 0 {
+				break
+			}
+			i += 4 + end + 3
+			continue
+		}
+		name, attrs, end := tag(src, i)
+		if end < 0 {
+			break
+		}
+		at := i
+		i = end
+		switch name {
+		case "", "/":
+			continue
+		case "style", "script":
+			closer := []byte("</" + name)
+			c := bytes.Index(lower[i:], closer)
+			if c < 0 {
+				c = len(src) - i
+			}
+			if name == "style" {
+				doc.styles = append(doc.styles, style{text: string(src[i : i+c]), line: line(i)})
+			}
+			i += c
+		}
+		for _, cls := range strings.Fields(attrs["class"]) {
+			u := doc.uses[cls]
+			if u.count == 0 {
+				u.line = line(at)
+			}
+			u.count++
+			doc.uses[cls] = u
+		}
+	}
+	return doc
+}
+
+// tag reads the tag starting at src[i] ('<'): its lowercased name ("/" for
+// an end tag, "" for <!doctype> and the like), its attributes, and the
+// index just past its '>' (-1 when it never closes).
+func tag(src []byte, i int) (string, map[string]string, int) {
+	j := i + 1
+	if j < len(src) && (src[j] == '/' || src[j] == '!' || src[j] == '?') {
+		end := bytes.IndexByte(src[j:], '>')
+		if end < 0 {
+			return "", nil, -1
+		}
+		if src[j] == '/' {
+			return "/", nil, j + end + 1
+		}
+		return "", nil, j + end + 1
+	}
+	start := j
+	for j < len(src) && isNameByte(src[j]) {
+		j++
+	}
+	if j == start {
+		return "", nil, start // a '<' in text, such as "a < b"
+	}
+	name := strings.ToLower(string(src[start:j]))
+	attrs := map[string]string{}
+	for j < len(src) {
+		for j < len(src) && (isSpace(src[j]) || src[j] == '/') {
+			j++
+		}
+		if j >= len(src) {
+			return "", nil, -1
+		}
+		if src[j] == '>' {
+			return name, attrs, j + 1
+		}
+		ks := j
+		for j < len(src) && !isSpace(src[j]) && src[j] != '=' && src[j] != '>' && src[j] != '/' {
+			j++
+		}
+		key := strings.ToLower(string(src[ks:j]))
+		for j < len(src) && isSpace(src[j]) {
+			j++
+		}
+		if j >= len(src) || src[j] != '=' {
+			attrs[key] = ""
+			continue
+		}
+		j++
+		for j < len(src) && isSpace(src[j]) {
+			j++
+		}
+		if j >= len(src) {
+			return "", nil, -1
+		}
+		if q := src[j]; q == '"' || q == '\'' {
+			end := bytes.IndexByte(src[j+1:], q)
+			if end < 0 {
+				return "", nil, -1
+			}
+			attrs[key] = string(src[j+1 : j+1+end])
+			j += end + 2
+			continue
+		}
+		vs := j
+		for j < len(src) && !isSpace(src[j]) && src[j] != '>' {
+			j++
+		}
+		attrs[key] = string(src[vs:j])
+	}
+	return "", nil, -1
+}
+
+func isNameByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-'
+}
+
+func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' }

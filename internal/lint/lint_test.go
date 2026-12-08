@@ -66,7 +66,7 @@ func TestRulesStableOrder(t *testing.T) {
 	ids := ruleIDs()
 	assert.True(t, slices.IsSorted(ids), ids)
 	assert.Equal(t, []string{
-		"accent-flip", "accent-group-partial", "component-incomplete", "component-unruled", "contrast-below",
+		"accent-flip", "accent-group-partial", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
 		"density-missing", "dimension-below", "emitted-stale", "exemption-without-reason", "fallback-literal",
 		"hue-reserved", "literal-in-semantic", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
 		"reference-undeclared", "retired-used", "tier-violation", "token-owner-violation", "token-unclassified",
@@ -74,7 +74,7 @@ func TestRulesStableOrder(t *testing.T) {
 	}, ids)
 	for _, r := range Rules() {
 		want := diag.Error
-		if r.ID == "fallback-literal" {
+		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" {
 			want = diag.Warn
 		}
 		assert.Equal(t, want, r.Default, r.ID)
