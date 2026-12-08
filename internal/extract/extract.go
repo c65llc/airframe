@@ -21,6 +21,7 @@ import (
 	"html"
 	"io/fs"
 	"maps"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -287,8 +288,12 @@ func scan(src []byte) document {
 		case "", "/":
 			continue
 		case "link":
-			// A sheet for some media only is a breakpoint, not the base look.
-			if hasToken(attrs["rel"], "stylesheet") && strings.TrimSpace(attrs["href"]) != "" && baseMedia(attrs["media"]) {
+			// A sheet for some media only is a breakpoint, not the base look;
+			// a disabled or alternate sheet does not apply until chosen.
+			_, disabled := attrs["disabled"]
+			rel := attrs["rel"]
+			if hasToken(rel, "stylesheet") && !hasToken(rel, "alternate") && !disabled &&
+				strings.TrimSpace(attrs["href"]) != "" && baseMedia(attrs["media"]) {
 				doc.styles = append(doc.styles, style{href: strings.TrimSpace(html.UnescapeString(attrs["href"])), line: line(at)})
 			}
 		case "style", "script", "textarea", "title":
@@ -369,6 +374,10 @@ func LocalSheets(fsys fs.FS, board string) SheetLoader {
 		}
 		if i := strings.IndexAny(href, "?#"); i >= 0 {
 			href = href[:i]
+		}
+		href, err := url.PathUnescape(href)
+		if err != nil {
+			return nil, fmt.Errorf("its path is not a valid URL path: %w", err)
 		}
 		name := path.Join(path.Dir(board), strings.TrimPrefix(href, "/"))
 		if !fs.ValidPath(name) {

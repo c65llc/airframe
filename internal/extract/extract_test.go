@@ -182,6 +182,8 @@ func TestBoardReadsLinkedSheets(t *testing.T) {
 	src := []byte(`<link rel="preload stylesheet" href="/_astro/site.css?v=2">
 <link rel=stylesheet href="print.css" media="print">
 <link rel="icon" href="x.ico">
+<link rel=stylesheet href="print.css" disabled>
+<link rel="alternate stylesheet" href="print.css" title="Print">
 <style>.chip { color: var(--ink) }</style>
 <i class="chip"></i><i class="chip"></i>`)
 	fsys := fstest.MapFS{
@@ -194,19 +196,22 @@ func TestBoardReadsLinkedSheets(t *testing.T) {
 	assert.Equal(t, []Prop{
 		{Name: "color", Value: "var(--ink)", Tokens: []string{"ink"}},
 		{Name: "padding", Value: "4px"},
-	}, got[0].Props, "the later <style> wins; the print sheet is not read")
+	}, got[0].Props, "the later <style> wins; print, disabled and alternate sheets are not read")
 
 	_, problems = Board(src, tokens)
 	assert.Equal(t, []string{"line 1: the stylesheet /_astro/site.css?v=2 is not read"}, problems)
 }
 
 func TestLocalSheets(t *testing.T) {
-	fsys := fstest.MapFS{"site/a.css": {Data: []byte("x")}, "a.css": {Data: []byte("root")}}
+	fsys := fstest.MapFS{"site/a.css": {Data: []byte("x")}, "a.css": {Data: []byte("root")}, "site/theme light.css": {Data: []byte("t")}}
 	load := LocalSheets(fsys, "site/board.html")
 	b, err := load("a.css#top")
 	require.NoError(t, err)
 	assert.Equal(t, "x", string(b))
-	for _, href := range []string{"https://cdn.example/a.css", "//cdn.example/a.css", "data:text/css,x", "../../a.css"} {
+	b, err = load("theme%20light.css")
+	require.NoError(t, err)
+	assert.Equal(t, "t", string(b))
+	for _, href := range []string{"%2e%2e/%2e%2e/a.css", "bad%zz.css", "https://cdn.example/a.css", "//cdn.example/a.css", "data:text/css,x", "../../a.css"} {
 		_, err := load(href)
 		assert.Error(t, err, href)
 	}
