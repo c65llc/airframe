@@ -119,3 +119,17 @@ func TestSubject(t *testing.T) {
 func TestKindsIn(t *testing.T) {
 	assert.Equal(t, map[string]bool{"tab": true, "chip": true}, KindsIn([]string{"tab-bar", "Filter chip", "hero", ""}))
 }
+
+func TestBoardOffsetsAndDuplicateClasses(t *testing.T) {
+	// İ lowercases to three bytes; the style block after it must still be read whole.
+	src := "<p>İİİİ</p><STYLE>.chip { color: red; padding: 4px; }</STYLE>" +
+		`<span class="chip chip">a</span><span class="chip">b</span>`
+	got, _ := Board([]byte(src), tokens)
+	if assert.Len(t, got, 1) {
+		assert.Equal(t, "chip", got[0].Class)
+		assert.Equal(t, 2, got[0].Uses, "a class named twice on one element is one use")
+		assert.Len(t, got[0].Props, 2)
+	}
+	once, _ := Board([]byte(`<style>.chip{color:red}</style><span class="chip chip">a</span>`), tokens)
+	assert.Empty(t, once, "one element is not a repeated pattern")
+}

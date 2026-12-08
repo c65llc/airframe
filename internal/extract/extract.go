@@ -198,7 +198,7 @@ type document struct {
 // attribute values are skipped correctly, which is all a board needs.
 func scan(src []byte) document {
 	doc := document{uses: map[string]use{}}
-	lower := bytes.ToLower(src)
+	lower := asciiLower(src)
 	line := func(i int) int { return 1 + bytes.Count(src[:i], []byte("\n")) }
 	for i := 0; i < len(src); {
 		lt := bytes.IndexByte(src[i:], '<')
@@ -234,7 +234,12 @@ func scan(src []byte) document {
 			}
 			i += c
 		}
+		seen := map[string]bool{}
 		for _, cls := range strings.Fields(attrs["class"]) {
+			if seen[cls] {
+				continue // one element is one use, however often it names the class
+			}
+			seen[cls] = true
 			u := doc.uses[cls]
 			if u.count == 0 {
 				u.line = line(at)
@@ -244,6 +249,20 @@ func scan(src []byte) document {
 		}
 	}
 	return doc
+}
+
+// asciiLower lowercases ASCII letters only, so every byte stays where it
+// was: bytes.ToLower can change the length of a non-ASCII letter (İ), and
+// the scanner indexes src with offsets found in the lowered copy.
+func asciiLower(src []byte) []byte {
+	out := make([]byte, len(src))
+	for i, b := range src {
+		if 'A' <= b && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		out[i] = b
+	}
+	return out
 }
 
 // tag reads the tag starting at src[i] ('<'): its lowercased name ("/" for
