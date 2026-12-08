@@ -40,3 +40,5 @@ node_modules/
 # (ci.yml's and release.yml's desktop-bundle jobs, release.yml's release
 # job): never committed, and ignored so GoReleaser finds the tree clean.
 /web/desktop/bundles/
+/.starboard/
+/.gantry/
