@@ -4,6 +4,8 @@
 package extract
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -235,4 +237,18 @@ func TestBoardSkipsDescriptorAtRules(t *testing.T) {
 	got, problems := Board([]byte("<style>\n@font-face { font-family: X }\n@-webkit-keyframes spin { to { color: red } }\n@supports (x) { .chip { color: red } }\n.chip { color: blue }\n</style><i class=chip></i><i class=chip></i>"), tokens)
 	assert.Equal(t, []string{"line 4: the at-rule @supports is not supported, so the rules inside it are not read"}, problems)
 	require.Len(t, got, 1)
+}
+
+func TestLocalSheetsFollowsNoSymlink(t *testing.T) {
+	dir := t.TempDir()
+	out := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(out, "x.css"), []byte(".a{color:red}"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "site"), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(out, "x.css"), filepath.Join(dir, "site", "x.css")))
+	require.NoError(t, os.Symlink(out, filepath.Join(dir, "site", "assets")))
+	load := LocalSheets(os.DirFS(dir), "site/board.html")
+	_, err := load("x.css")
+	assert.ErrorContains(t, err, "site/x.css is a symlink; not followed")
+	_, err = load("assets/x.css")
+	assert.ErrorContains(t, err, "site/assets is a symlink; not followed")
 }

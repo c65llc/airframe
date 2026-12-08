@@ -395,6 +395,16 @@ func LocalSheets(fsys fs.FS, board string) SheetLoader {
 		if !fs.ValidPath(name) {
 			return nil, errors.New("it is outside the project")
 		}
+		// As lint's other reads, a symlink is never followed, on the
+		// sheet or any folder above it, so no link leads out of the
+		// project. fs.Lstat is fs.Stat on an FS that cannot read links.
+		parts := strings.Split(name, "/")
+		for i := 1; i <= len(parts); i++ {
+			at := strings.Join(parts[:i], "/")
+			if info, err := fs.Lstat(fsys, at); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+				return nil, fmt.Errorf("%s is a symlink; not followed", at)
+			}
+		}
 		return fs.ReadFile(fsys, name)
 	}
 }
