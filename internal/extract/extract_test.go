@@ -151,3 +151,14 @@ func TestMeasureReadsVarOutsideStrings(t *testing.T) {
 	p = measure("color", `var(--Accent)`, isToken)
 	assert.Equal(t, []string{"Accent"}, p.Unknown, "custom property names keep their case")
 }
+
+func TestBoardNeedsAWholeEndTag(t *testing.T) {
+	src := `<style>.chip{color:red}</style><script>"</scripture><span class='chip'></span><span class='chip'></span>"</script >` +
+		`<span class="chip">a</span>`
+	got, _ := Board([]byte(src), tokens)
+	assert.Empty(t, got, "</scripture> does not end the script, so its spans are text")
+	got, _ = Board([]byte(`<style>.chip{color:red}</styles></style><span class="chip">a</span><span class="chip">b</span>`), tokens)
+	if assert.Len(t, got, 1) {
+		assert.Equal(t, 2, got[0].Uses)
+	}
+}

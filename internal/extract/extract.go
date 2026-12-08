@@ -249,11 +249,7 @@ func scan(src []byte) document {
 		case "", "/":
 			continue
 		case "style", "script", "textarea", "title":
-			closer := []byte("</" + name)
-			c := bytes.Index(lower[i:], closer)
-			if c < 0 {
-				c = len(src) - i
-			}
+			c := endTag(lower[i:], name)
 			if name == "style" {
 				doc.styles = append(doc.styles, style{text: string(src[i : i+c]), line: line(i)})
 			}
@@ -274,6 +270,24 @@ func scan(src []byte) document {
 		}
 	}
 	return doc
+}
+
+// endTag is the offset in lower of the end tag </name, followed by
+// whitespace, '/', '>' or the end of input (so </scripture> does not end a
+// <script>), or len(lower) when there is none.
+func endTag(lower []byte, name string) int {
+	closer := []byte("</" + name)
+	for at := 0; ; {
+		c := bytes.Index(lower[at:], closer)
+		if c < 0 {
+			return len(lower)
+		}
+		end := at + c + len(closer)
+		if end == len(lower) || strings.IndexByte(" \t\n\r\f/>", lower[end]) >= 0 {
+			return at + c
+		}
+		at = end
+	}
 }
 
 // asciiLower lowercases ASCII letters only, so every byte stays where it
