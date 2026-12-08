@@ -81,6 +81,14 @@ func TestBoardReportsUnsupportedAtRules(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func TestBoardDecodesClassReferences(t *testing.T) {
+	got, problems := Board([]byte(`<style>.chip{color:red}</style><i class="chip&#32;selected"></i><i class="chip&Tab;on"></i><i class="chip&nbsp;x"></i>`), tokens)
+	assert.Empty(t, problems)
+	require.Len(t, got, 1)
+	assert.Equal(t, "chip", got[0].Class)
+	assert.Equal(t, 2, got[0].Uses, "a decoded no-break space is not a separator")
+}
+
 func TestBoardTolerance(t *testing.T) {
 	for name, src := range map[string]string{
 		"unclosed comment":   "<!-- x",

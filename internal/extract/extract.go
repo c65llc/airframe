@@ -17,6 +17,7 @@ package extract
 import (
 	"bytes"
 	"fmt"
+	"html"
 	"maps"
 	"regexp"
 	"slices"
@@ -261,7 +262,7 @@ func scan(src []byte) document {
 			i += c
 		}
 		seen := map[string]bool{}
-		for _, cls := range strings.Fields(attrs["class"]) {
+		for _, cls := range classList(attrs["class"]) {
 			if seen[cls] {
 				continue // one element is one use, however often it names the class
 			}
@@ -275,6 +276,15 @@ func scan(src []byte) document {
 		}
 	}
 	return doc
+}
+
+// classList splits a class attribute value the way a browser does: character
+// references decoded first, then split on ASCII whitespace only (so a
+// decoded no-break space stays part of a class name).
+func classList(v string) []string {
+	return strings.FieldsFunc(html.UnescapeString(v), func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\n' || r == '\f' || r == '\r'
+	})
 }
 
 // endTag is the offset in lower of the end tag </name, followed by
