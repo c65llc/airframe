@@ -5,6 +5,7 @@ package extract
 
 import (
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,4 +176,49 @@ func TestBoardNeedsAWholeEndTag(t *testing.T) {
 	if assert.Len(t, got, 1) {
 		assert.Equal(t, 2, got[0].Uses)
 	}
+}
+
+func TestBoardReadsLinkedSheets(t *testing.T) {
+	src := []byte(`<link rel="preload stylesheet" href="/_astro/site.css?v=2">
+<link rel=stylesheet href="print.css" media="print">
+<link rel="icon" href="x.ico">
+<style>.chip { color: var(--ink) }</style>
+<i class="chip"></i><i class="chip"></i>`)
+	fsys := fstest.MapFS{
+		"dist/_astro/site.css": {Data: []byte(".chip { padding: 4px; color: red }\n.bad {")},
+		"dist/print.css":       {Data: []byte(".chip { padding: 0 }")},
+	}
+	got, problems := BoardWithSheets(src, tokens, LocalSheets(fsys, "dist/index.html"))
+	assert.Equal(t, []string{"/_astro/site.css?v=2 line 2: unclosed '{'"}, problems)
+	require.Len(t, got, 1)
+	assert.Equal(t, []Prop{
+		{Name: "color", Value: "var(--ink)", Tokens: []string{"ink"}},
+		{Name: "padding", Value: "4px"},
+	}, got[0].Props, "the later <style> wins; the print sheet is not read")
+
+	_, problems = Board(src, tokens)
+	assert.Equal(t, []string{"line 1: the stylesheet /_astro/site.css?v=2 is not read"}, problems)
+}
+
+func TestLocalSheets(t *testing.T) {
+	fsys := fstest.MapFS{"site/a.css": {Data: []byte("x")}, "a.css": {Data: []byte("root")}}
+	load := LocalSheets(fsys, "site/board.html")
+	b, err := load("a.css#top")
+	require.NoError(t, err)
+	assert.Equal(t, "x", string(b))
+	for _, href := range []string{"https://cdn.example/a.css", "//cdn.example/a.css", "data:text/css,x", "../../a.css"} {
+		_, err := load(href)
+		assert.Error(t, err, href)
+	}
+	_, err = load("missing.css")
+	assert.Error(t, err)
+	got, problems := BoardWithSheets([]byte(`<link rel=stylesheet href="https://cdn.example/a.css">`), tokens, load)
+	assert.Empty(t, got)
+	assert.Equal(t, []string{"line 1: the stylesheet https://cdn.example/a.css is not read: only a file in the project is read"}, problems)
+}
+
+func TestBoardSkipsDescriptorAtRules(t *testing.T) {
+	got, problems := Board([]byte("<style>\n@font-face { font-family: X }\n@-webkit-keyframes spin { to { color: red } }\n@supports (x) { .chip { color: red } }\n.chip { color: blue }\n</style><i class=chip></i><i class=chip></i>"), tokens)
+	assert.Equal(t, []string{"line 4: the at-rule @supports is not supported, so the rules inside it are not read"}, problems)
+	require.Len(t, got, 1)
 }

@@ -51,7 +51,7 @@ func runExtract(inv *invocation) int {
 	if err != nil {
 		return inv.fail(err)
 	}
-	patterns, problems := extract.Board(src, func(name string) bool { return p.Tokens != nil && p.Tokens.Tokens[name] != nil })
+	patterns, problems := extract.BoardWithSheets(src, func(name string) bool { return p.Tokens != nil && p.Tokens.Tokens[name] != nil }, extract.LocalSheets(p.FS, rel))
 	modelled := lint.ModelledKinds(p)
 	rep := extractReport{Board: rel, Patterns: []extractPattern{}, Problems: problems}
 	if rep.Problems == nil {
