@@ -202,6 +202,15 @@ func TestBoardReadsLinkedSheets(t *testing.T) {
 	assert.Equal(t, []string{"line 1: the stylesheet /_astro/site.css?v=2 is not read"}, problems)
 }
 
+func TestBaseMedia(t *testing.T) {
+	for _, m := range []string{"", " ", "all", "Screen", "only screen", "print, screen", "screen , print"} {
+		assert.True(t, baseMedia(m), m)
+	}
+	for _, m := range []string{"print", "screen and (min-width: 600px)", "only print", "(prefers-color-scheme: dark)"} {
+		assert.False(t, baseMedia(m), m)
+	}
+}
+
 func TestLocalSheets(t *testing.T) {
 	fsys := fstest.MapFS{"site/a.css": {Data: []byte("x")}, "a.css": {Data: []byte("root")}, "site/theme light.css": {Data: []byte("t")}}
 	load := LocalSheets(fsys, "site/board.html")

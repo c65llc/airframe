@@ -356,10 +356,22 @@ func hasToken(v, tok string) bool {
 }
 
 // baseMedia reports whether a link's media attribute applies to every
-// screen: absent, empty, all or screen.
+// screen with no condition: absent or empty, or a list holding all or
+// screen (only screen too).
 func baseMedia(m string) bool {
-	m = strings.ToLower(strings.TrimSpace(m))
-	return m == "" || m == "all" || m == "screen"
+	if strings.TrimSpace(m) == "" {
+		return true
+	}
+	for _, q := range strings.Split(strings.ToLower(m), ",") {
+		f := strings.Fields(q)
+		if len(f) > 0 && f[0] == "only" {
+			f = f[1:]
+		}
+		if len(f) == 1 && (f[0] == "all" || f[0] == "screen") {
+			return true
+		}
+	}
+	return false
 }
 
 // LocalSheets loads a board's linked stylesheets from fsys: a relative href
