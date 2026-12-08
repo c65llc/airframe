@@ -384,3 +384,17 @@ func TestParseFailed(t *testing.T) {
 		t.Error("sheet with a parse error not marked Failed")
 	}
 }
+
+func TestParseKeepsOrdinaryProperties(t *testing.T) {
+	s := mustParse(t, ".chip {\n  Padding: 4px 10px;\n  --x: 1;\n  color : var(--x) ;\n  broken\n}\n")
+	if len(s.Rules) != 1 {
+		t.Fatalf("rules = %d, want 1", len(s.Rules))
+	}
+	want := []Prop{{Name: "padding", Value: "4px 10px", Line: 2}, {Name: "color", Value: "var(--x)", Line: 4}}
+	if !slices.Equal(s.Rules[0].Props, want) {
+		t.Errorf("Props = %+v, want %+v", s.Rules[0].Props, want)
+	}
+	if s.Ignored != 3 {
+		t.Errorf("Ignored = %d, want 3: the importer still ignores them, and the broken one", s.Ignored)
+	}
+}

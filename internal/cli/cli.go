@@ -189,6 +189,12 @@ var Commands = []Command{
 	extendsCommand,
 	specimenCommand,
 	{
+		Name:    "extract",
+		Args:    "<board>",
+		Summary: "List the patterns an HTML design comp repeats, with the properties and tokens each reads and whether a component models it.",
+		Flags:   []Flag{{Name: "json", Summary: "print the same as a JSON object"}},
+	},
+	{
 		Name:    "explain",
 		Args:    "<rule-id|token>",
 		Summary: "Print a rule's documentation, or show a token and which tiers may read it.",
@@ -222,6 +228,7 @@ var handlers = map[string]func(*invocation) int{
 	"show":    runShow,
 	"usages":  runUsages,
 	"find":    runFind,
+	"extract": runExtract,
 	"diff":    runDiff,
 	"retire":  runRetire,
 	"explain": runExplain,

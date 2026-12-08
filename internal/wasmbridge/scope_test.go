@@ -162,3 +162,19 @@ func TestScopeNeverWalksOutOfTheRoot(t *testing.T) {
 		assert.Equal(t, want, underRoot(dir), dir)
 	}
 }
+
+// A board the comps globs name, outside the content directory and every
+// consumers glob, is read, so the host's lint finds its patterns too.
+func TestScopeReadsTheComps(t *testing.T) {
+	all := scopeProject(t)
+	all["airframe.yaml"] += "comps: [docs/boards/*.html]\n"
+	all["docs/boards/home.html"] = `<style>.pill { color: red; padding: 4px; }</style><span class="pill">a</span><span class="pill">b</span>`
+	all["docs/boards/notes.txt"] = "not a board\n"
+	files, full := hostSelect(t, all)
+	assert.Contains(t, full, "docs/boards/home.html")
+	assert.NotContains(t, full, "docs/boards/notes.txt")
+	want := mustCall(t, "lint", map[string]any{"files": withoutNodeModules(all)}, nil)
+	got := mustCall(t, "lint", map[string]any{"files": files}, nil)
+	assert.JSONEq(t, string(want), string(got))
+	assert.Contains(t, string(got), "comp-pattern-unmodelled")
+}

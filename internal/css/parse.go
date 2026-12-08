@@ -33,7 +33,16 @@ type Rule struct {
 	Media     []string
 	Selectors []string
 	Decls     []Decl
+	Props     []Prop
 	Line      int
+}
+
+// Prop is one declaration of an ordinary property, such as padding: its
+// name lowercased and its value trimmed. The importer ignores them;
+// extract reads them to measure a comp's patterns.
+type Prop struct {
+	Name, Value string
+	Line        int
 }
 
 // Decl is one custom-property declaration. Name includes the leading "--"
@@ -433,6 +442,9 @@ func (p *parser) decl(r *Rule, text, comment string, line int) bool {
 	name = strings.TrimSpace(name)
 	if !strings.HasPrefix(name, "--") {
 		p.sheet.Ignored++
+		if ok && name != "" {
+			r.Props = append(r.Props, Prop{Name: strings.ToLower(name), Value: strings.TrimSpace(value), Line: line})
+		}
 		return false
 	}
 	if !ok {

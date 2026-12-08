@@ -46,6 +46,8 @@ var laterRules = map[string]string{
 	"extends-tier-mismatch": "v0.16.0", "extends-unavailable": "v0.16.0", "extends-unsupported": "v0.16.0",
 	"override-not-allowed": "v0.16.0", "override-undeclared": "v0.16.0", "override-unknown": "v0.16.0",
 	"override-unused": "v0.16.0", "override-without-reason": "v0.16.0", "token-base-collision": "v0.16.0",
+	// The comp rule.
+	"comp-pattern-unmodelled": "v0.17.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

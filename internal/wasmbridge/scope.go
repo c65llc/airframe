@@ -79,6 +79,15 @@ func scope(f Files) (Scope, error) {
 			globs = append(globs, g)
 		}
 	}
+	// The design boards comp-pattern-unmodelled reads.
+	for _, g := range cfg.Comps {
+		base, _ := doublestar.SplitPattern(g)
+		if !underRoot(base) {
+			continue
+		}
+		walk.add(path.Clean(base))
+		globs = append(globs, g)
+	}
 	gantry := cmp.Or(cfg.Gantry, rulingref.DefaultFile)
 	named.add(gantry)
 	rulings := ""

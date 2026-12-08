@@ -1,0 +1,3 @@
+version: 1
+content: design-system
+comps: [design/*.html]

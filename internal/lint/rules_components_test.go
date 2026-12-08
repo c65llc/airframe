@@ -18,7 +18,7 @@ import (
 )
 
 // componentRuleIDs are the rules this file covers.
-var componentRuleIDs = []string{"component-unruled", "component-incomplete", "retired-used"}
+var componentRuleIDs = []string{"component-unruled", "component-incomplete", "retired-used", "comp-pattern-unmodelled"}
 
 // componentFS is consumerFS with every component file replaced: comps
 // maps a component id to the body after its id, tokens and owners lines.
