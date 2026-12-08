@@ -11,7 +11,7 @@ A design comp repeats a chip, pill, button, nav item, toolbar or other component
 
 The parts a comp repeats are what give it its look: its chips, pills, buttons, nav rows and toolbars. When no component models one, each screen that needs it styles it by hand, or leaves the browser's default (an underlined link, a boxy button), and the build drifts from the comp one pull request at a time while every token check passes. Modelling the part first, with its tokens, gives every screen the same one.
 
-The rule reads the HTML boards that `comps` in `airframe.yaml` matches. A pattern is a class that two or more elements carry and that the board's styles give a look (background, border, radius, padding, size, type). Its kind comes from the class name: `chip`, `filter-pill`, `btn-primary` and `nav-item` are a chip, a pill, a button and a nav item. A component models a kind when its `id` or `noun` names it: `components/filter-chip.yaml`, or a `noun` of "Filter chip", models chips. Image comps are not read; boards exported as HTML are.
+The rule reads the HTML boards that `comps` in `airframe.yaml` matches. A pattern is a class that two or more elements carry and that the board's styles (its `<style>` blocks and the project stylesheets it links) give a look (background, border, radius, padding, size, type). Its kind comes from the class name: `chip`, `filter-pill`, `btn-primary` and `nav-item` are a chip, a pill, a button and a nav item. A component models a kind when its `id` or `noun` names it: `components/filter-chip.yaml`, or a `noun` of "Filter chip", models chips. Image comps are not read; boards exported as HTML are.
 
 ## Fix
 

@@ -4,7 +4,10 @@
 package extract
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,4 +178,77 @@ func TestBoardNeedsAWholeEndTag(t *testing.T) {
 	if assert.Len(t, got, 1) {
 		assert.Equal(t, 2, got[0].Uses)
 	}
+}
+
+func TestBoardReadsLinkedSheets(t *testing.T) {
+	src := []byte(`<link rel="preload stylesheet" href="/_astro/site.css?v=2">
+<link rel=stylesheet href="print.css" media="print">
+<link rel="icon" href="x.ico">
+<link rel=stylesheet href="print.css" disabled>
+<link rel="alternate stylesheet" href="print.css" title="Print">
+<style>.chip { color: var(--ink) }</style>
+<i class="chip"></i><i class="chip"></i>`)
+	fsys := fstest.MapFS{
+		"dist/_astro/site.css": {Data: []byte(".chip { padding: 4px; color: red }\n.bad {")},
+		"dist/print.css":       {Data: []byte(".chip { padding: 0 }")},
+	}
+	got, problems := BoardWithSheets(src, tokens, LocalSheets(fsys, "dist/index.html"))
+	assert.Equal(t, []string{"/_astro/site.css?v=2 line 2: unclosed '{'"}, problems)
+	require.Len(t, got, 1)
+	assert.Equal(t, []Prop{
+		{Name: "color", Value: "var(--ink)", Tokens: []string{"ink"}},
+		{Name: "padding", Value: "4px"},
+	}, got[0].Props, "the later <style> wins; print, disabled and alternate sheets are not read")
+
+	_, problems = Board(src, tokens)
+	assert.Equal(t, []string{"line 1: the stylesheet /_astro/site.css?v=2 is not read"}, problems)
+}
+
+func TestBaseMedia(t *testing.T) {
+	for _, m := range []string{"", " ", "all", "Screen", "only screen", "print, screen", "screen , print"} {
+		assert.True(t, baseMedia(m), m)
+	}
+	for _, m := range []string{"print", "screen and (min-width: 600px)", "only print", "(prefers-color-scheme: dark)"} {
+		assert.False(t, baseMedia(m), m)
+	}
+}
+
+func TestLocalSheets(t *testing.T) {
+	fsys := fstest.MapFS{"site/a.css": {Data: []byte("x")}, "a.css": {Data: []byte("root")}, "site/theme light.css": {Data: []byte("t")}}
+	load := LocalSheets(fsys, "site/board.html")
+	b, err := load("a.css#top")
+	require.NoError(t, err)
+	assert.Equal(t, "x", string(b))
+	b, err = load("theme%20light.css")
+	require.NoError(t, err)
+	assert.Equal(t, "t", string(b))
+	for _, href := range []string{"%2e%2e/%2e%2e/a.css", "bad%zz.css", "https://cdn.example/a.css", "//cdn.example/a.css", "data:text/css,x", "../../a.css"} {
+		_, err := load(href)
+		assert.Error(t, err, href)
+	}
+	_, err = load("missing.css")
+	assert.Error(t, err)
+	got, problems := BoardWithSheets([]byte(`<link rel=stylesheet href="https://cdn.example/a.css">`), tokens, load)
+	assert.Empty(t, got)
+	assert.Equal(t, []string{"line 1: the stylesheet https://cdn.example/a.css is not read: only a file in the project is read"}, problems)
+}
+
+func TestBoardSkipsDescriptorAtRules(t *testing.T) {
+	got, problems := Board([]byte("<style>\n@font-face { font-family: X }\n@-webkit-keyframes spin { to { color: red } }\n@supports (x) { .chip { color: red } }\n.chip { color: blue }\n</style><i class=chip></i><i class=chip></i>"), tokens)
+	assert.Equal(t, []string{"line 4: the at-rule @supports is not supported, so the rules inside it are not read"}, problems)
+	require.Len(t, got, 1)
+}
+
+func TestLocalSheetsFollowsNoSymlink(t *testing.T) {
+	dir := t.TempDir()
+	out := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(out, "x.css"), []byte(".a{color:red}"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "site"), 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(out, "x.css"), filepath.Join(dir, "site", "x.css")))
+	require.NoError(t, os.Symlink(out, filepath.Join(dir, "site", "assets")))
+	load := LocalSheets(os.DirFS(dir), "site/board.html")
+	_, err := load("x.css")
+	assert.ErrorContains(t, err, "site/x.css is a symlink; not followed")
+	_, err = load("assets/x.css")
+	assert.ErrorContains(t, err, "site/assets is a symlink; not followed")
 }

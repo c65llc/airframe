@@ -459,7 +459,12 @@ for the parts it repeats that no component models yet
 properties the board gives it and the token each reads (`hardcoded` when
 it reads none), and whether a component models it; `--json` prints the
 same as an object. Model those parts before the screens that need them.
-Image comps are not read: export the board as HTML.
+Image comps are not read: export the board as HTML. A board's styles are
+its `<style>` blocks and the stylesheets its `<link rel="stylesheet">`
+tags name, read from the project beside the board (a root-relative
+`/assets/site.css` too, as in a built site's folder). A remote sheet is
+not read, and extract says so; a sheet for `print` or another media only
+is left out, as `@media` rules are.
 
 ## Limits
 

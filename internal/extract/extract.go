@@ -16,9 +16,13 @@ package extract
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"html"
+	"io/fs"
 	"maps"
+	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -110,18 +114,46 @@ func KindsIn(names []string) map[string]bool {
 // the project's tokens. Problems are things in the board extract could not
 // read, such as malformed CSS; they never stop it.
 func Board(src []byte, isToken func(string) bool) (patterns []Pattern, problems []string) {
+	return BoardWithSheets(src, isToken, nil)
+}
+
+// SheetLoader reads the stylesheet a board's <link rel="stylesheet"> names.
+type SheetLoader func(href string) ([]byte, error)
+
+// BoardWithSheets is Board, also reading each linked stylesheet through
+// load, in document order with the <style> blocks, as a browser cascades
+// them. A sheet load cannot read, or every sheet when load is nil, is a
+// problem: the patterns are then incomplete, and extract says so rather
+// than look whole.
+func BoardWithSheets(src []byte, isToken func(string) bool, load SheetLoader) (patterns []Pattern, problems []string) {
 	doc := scan(src)
 	props := map[string]map[string]css.Prop{} // class -> property -> last value
 	for _, st := range doc.styles {
-		sheet, ds := css.Parse("board", []byte(st.text))
+		text, where := st.text, func(l int) string { return fmt.Sprintf("line %d", st.line+l-1) }
+		if st.href != "" {
+			if load == nil {
+				problems = append(problems, fmt.Sprintf("line %d: the stylesheet %s is not read", st.line, st.href))
+				continue
+			}
+			data, err := load(st.href)
+			if err != nil {
+				problems = append(problems, fmt.Sprintf("line %d: the stylesheet %s is not read: %v", st.line, st.href, err))
+				continue
+			}
+			text, where = string(data), func(l int) string { return fmt.Sprintf("%s line %d", st.href, l) }
+		}
+		sheet, ds := css.Parse("board", []byte(text))
 		for _, d := range ds {
 			switch d.Rule {
 			case css.RuleSyntax:
-				problems = append(problems, fmt.Sprintf("line %d: %s", st.line+d.Line-1, d.Message))
+				problems = append(problems, fmt.Sprintf("%s: %s", where(d.Line), d.Message))
 			case css.RuleUnsupportedAtRule:
+				if holdsNoRules(d.Message) {
+					continue
+				}
 				// Rules inside it (an @layer, say) are skipped, so the
 				// patterns may be incomplete: say so rather than look whole.
-				problems = append(problems, fmt.Sprintf("line %d: %s, so the rules inside it are not read", st.line+d.Line-1, d.Message))
+				problems = append(problems, fmt.Sprintf("%s: %s, so the rules inside it are not read", where(d.Line), d.Message))
 			}
 		}
 		for _, r := range sheet.Rules {
@@ -213,9 +245,10 @@ func subject(sel string) (string, bool) {
 
 type use struct{ count, line int }
 
+// style is a <style> block's text, or a linked stylesheet's href.
 type style struct {
-	text string
-	line int
+	text, href string
+	line       int
 }
 
 type document struct {
@@ -254,6 +287,15 @@ func scan(src []byte) document {
 		switch name {
 		case "", "/":
 			continue
+		case "link":
+			// A sheet for some media only is a breakpoint, not the base look;
+			// a disabled or alternate sheet does not apply until chosen.
+			_, disabled := attrs["disabled"]
+			rel := attrs["rel"]
+			if hasToken(rel, "stylesheet") && !hasToken(rel, "alternate") && !disabled &&
+				strings.TrimSpace(attrs["href"]) != "" && baseMedia(attrs["media"]) {
+				doc.styles = append(doc.styles, style{href: strings.TrimSpace(html.UnescapeString(attrs["href"])), line: line(at)})
+			}
 		case "style", "script", "textarea", "title":
 			c := endTag(lower[i:], name)
 			if name == "style" {
@@ -285,6 +327,86 @@ func classList(v string) []string {
 	return strings.FieldsFunc(html.UnescapeString(v), func(r rune) bool {
 		return r == ' ' || r == '\t' || r == '\n' || r == '\f' || r == '\r'
 	})
+}
+
+// descriptorAtRules hold descriptors or frames, never a class rule, so
+// skipping one loses no pattern.
+var descriptorAtRules = []string{"@font-face", "@keyframes", "@property", "@counter-style", "@page", "@font-feature-values", "@font-palette-values", "@view-transition"}
+
+// holdsNoRules reports whether an unsupported at-rule diagnostic names one
+// of descriptorAtRules, vendor prefix aside.
+func holdsNoRules(msg string) bool {
+	f := strings.Fields(msg) // "the at-rule @name is not supported"
+	if len(f) < 3 {
+		return false
+	}
+	name := strings.ToLower(f[2])
+	if strings.HasPrefix(name, "@-") {
+		if i := strings.Index(name[2:], "-"); i >= 0 {
+			name = "@" + name[2+i+1:]
+		}
+	}
+	return slices.Contains(descriptorAtRules, name)
+}
+
+// hasToken reports whether the space-separated list v holds tok, ignoring
+// ASCII case, as rel does.
+func hasToken(v, tok string) bool {
+	return slices.ContainsFunc(classList(v), func(t string) bool { return strings.EqualFold(t, tok) })
+}
+
+// baseMedia reports whether a link's media attribute applies to every
+// screen with no condition: absent or empty, or a list holding all or
+// screen (only screen too).
+func baseMedia(m string) bool {
+	if strings.TrimSpace(m) == "" {
+		return true
+	}
+	for _, q := range strings.Split(strings.ToLower(m), ",") {
+		f := strings.Fields(q)
+		if len(f) > 0 && f[0] == "only" {
+			f = f[1:]
+		}
+		if len(f) == 1 && (f[0] == "all" || f[0] == "screen") {
+			return true
+		}
+	}
+	return false
+}
+
+// LocalSheets loads a board's linked stylesheets from fsys: a relative href
+// from the board's folder, and a root-relative one (/x.css) from the
+// board's folder too, as for a board exported, or a site built, with its
+// assets beside it. A remote or data: href is not read.
+func LocalSheets(fsys fs.FS, board string) SheetLoader {
+	return func(href string) ([]byte, error) {
+		lower := strings.ToLower(href)
+		if strings.Contains(lower, "://") || strings.HasPrefix(lower, "//") || strings.HasPrefix(lower, "data:") {
+			return nil, errors.New("only a file in the project is read")
+		}
+		if i := strings.IndexAny(href, "?#"); i >= 0 {
+			href = href[:i]
+		}
+		href, err := url.PathUnescape(href)
+		if err != nil {
+			return nil, fmt.Errorf("its path is not a valid URL path: %w", err)
+		}
+		name := path.Join(path.Dir(board), strings.TrimPrefix(href, "/"))
+		if !fs.ValidPath(name) {
+			return nil, errors.New("it is outside the project")
+		}
+		// As lint's other reads, a symlink is never followed, on the
+		// sheet or any folder above it, so no link leads out of the
+		// project. fs.Lstat is fs.Stat on an FS that cannot read links.
+		parts := strings.Split(name, "/")
+		for i := 1; i <= len(parts); i++ {
+			at := strings.Join(parts[:i], "/")
+			if info, err := fs.Lstat(fsys, at); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+				return nil, fmt.Errorf("%s is a symlink; not followed", at)
+			}
+		}
+		return fs.ReadFile(fsys, name)
+	}
 }
 
 // endTag is the offset in lower of the end tag </name, followed by

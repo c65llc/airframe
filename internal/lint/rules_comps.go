@@ -76,7 +76,7 @@ func ruleCompPatternUnmodelled(p *project.Project, c *Context) ([]diag.Diagnosti
 			continue
 		}
 		tally.Files++
-		patterns, _ := extract.Board(src, isToken)
+		patterns, _ := extract.BoardWithSheets(src, isToken, extract.LocalSheets(p.FS, f))
 		for _, pt := range patterns {
 			tally.Items++
 			if pt.Kind == "" || modelled[pt.Kind] {
