@@ -51,6 +51,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": ["binaries/airframe"],
     "category": "DeveloperTool",
     "shortDescription": "Browse, check and edit a design system's tokens",
     "license": "AGPL-3.0-only",

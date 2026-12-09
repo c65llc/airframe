@@ -42,3 +42,5 @@ node_modules/
 /web/desktop/bundles/
 /.starboard/
 /.gantry/
+# The CLI the desktop app carries (make desktop-cli)
+/web/desktop/src-tauri/binaries/

@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-app desktop-test desktop-bundle site
+.PHONY: help build design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-cli desktop-app desktop-test desktop-bundle site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -111,7 +111,13 @@ vscode-package: wasm web-install ## Package web/vscode as airframe-vscode-$(VERS
 # --locked.
 DESKTOP_CRATE := web/desktop/src-tauri/Cargo.toml
 
-desktop-app: wasm web-install
+# The airframe CLI the app carries (bundle.externalBin), which the menu's
+# Install Command Line Tools… puts on PATH, built for this machine at
+# VERSION.
+desktop-cli: ## Build the CLI the desktop app carries into web/desktop/src-tauri/binaries
+	sh scripts/build-desktop-cli.sh $(VERSION)
+
+desktop-app: wasm web-install desktop-cli
 	cd web && pnpm --filter "@c65llc/airframe-app..." build
 	cd web/app && AIRFRAME_DESKTOP=1 pnpm exec vite build
 	sh scripts/check-desktop-bundles.sh --app web/app/dist-desktop
