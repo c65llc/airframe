@@ -68,7 +68,7 @@ jobs:
           GOBIN: ${{ runner.temp }}/design-tools
         run: |
           go install github.com/c65llc/gantry/cmd/gantry@v0.11.0
-          go install github.com/c65llc/starboard/cmd/starboard@v0.5.0
+          go install github.com/c65llc/starboard/cmd/starboard@v0.6.0
           PATH="$GOBIN:$PATH" make design-check
 
   # The web workspace (ported from Starboard's web job): the wasm build's
