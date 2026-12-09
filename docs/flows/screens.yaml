@@ -6,6 +6,9 @@ screens:
     presentation: route
     files:
       web: [web/app/src/App.tsx, web/app/src/views/Open.tsx]
+    comp:
+      web-narrow: docs/flows/comps/site.app.web-narrow.png
+      web-wide: docs/flows/comps/site.app.web-wide.png
     layout:
       - {region: projects, kind: header, label: Open an Airframe project}
       - {region: open-folder, kind: primary-action, label: Open folder…}
@@ -17,6 +20,9 @@ screens:
     presentation: root
     files:
       web: [website/src/pages/index.astro]
+    comp:
+      web-narrow: docs/flows/comps/site.home.web-narrow.png
+      web-wide: docs/flows/comps/site.home.web-wide.png
     layout:
       - region: navigation
         kind: nav
@@ -32,6 +38,9 @@ screens:
     presentation: route
     files:
       web: [README.md]
+    comp:
+      web-narrow: docs/flows/comps/site.start.web-narrow.png
+      web-wide: docs/flows/comps/site.start.web-wide.png
     layout:
       - {region: install, kind: text, label: Install}
       - {region: quick-start, kind: text, label: Quick start}
