@@ -19,6 +19,10 @@ name: ci
 on:
   push:
   pull_request:
+  # comps.yml starts it on the branch it pushed comps to: a push made with
+  # GITHUB_TOKEN starts no workflow, so without this the comps commit would
+  # go unchecked.
+  workflow_dispatch:
 
 permissions:
   contents: read
