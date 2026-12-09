@@ -42,9 +42,12 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     macOS from the app menu's **Check for Updates…** (Windows and Linux
     have no menu bar), it reads the newest release's `latest.json` on
     GitHub and, if it names a newer version, asks in a native dialog before
-    downloading anything. The update is installed only if its signature
+    downloading anything. The download is kept only if its signature
     checks against the public key in `tauri.conf.json` and names that
-    version (`requireSignedVersion`); then the app restarts. On Windows the
+    version (`requireSignedVersion`). A second dialog then asks to restart, saying to save
+    unsaved work first, as quitting would; only then is it installed and
+    the app restarted. The check times out after 30 s and the download
+    after 15 min. On Windows the
     install is the release's own NSIS setup. The page has no part in it:
     no command, event or permission. Development builds (`0.0.0…`) and
     Linux builds other than the AppImage do not check, and

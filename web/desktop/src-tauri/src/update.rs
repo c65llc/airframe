@@ -2,13 +2,19 @@
 // Copyright 2026 C65 LLC
 
 //! Updates (tauri-plugin-updater). At launch, and on macOS from the app
-//! menu's Check for Updates… (Windows and Linux have no menu bar), the app reads the newest release's `latest.json` on GitHub
-//! (tauri.conf.json's `plugins.updater.endpoints`). If it names a newer
+//! menu's Check for Updates… (Windows and Linux have no menu bar), the app
+//! reads the newest release's `latest.json` on GitHub (tauri.conf.json's
+//! `plugins.updater.endpoints`). If it names a newer
 //! version, a native dialog asks before anything is downloaded; on yes, the
-//! update is downloaded, its signature checked against the public key in
+//! update is downloaded and its signature checked against the public key in
 //! tauri.conf.json (bound to the version it announces:
-//! `requireSignedVersion`), installed, and the app restarts. Nothing is
-//! installed unasked and nothing unsigned is installed.
+//! `requireSignedVersion`). A second dialog then asks to restart, saying to
+//! save any unsaved work first, as quitting would; only on yes is it
+//! installed and the app restarted. So nothing is installed unasked, nothing
+//! unsigned is installed, and the app never closes while the user may still
+//! be typing in it. The check gives up after CHECK_TIMEOUT and the download
+//! after DOWNLOAD_TIMEOUT, so a stalled connection ends in an error, not a
+//! check that never finishes.
 //!
 //! The page has no part in it: no command, event or permission. Rust makes
 //! the request, shows the dialogs and runs the installer, which on Windows
@@ -22,6 +28,7 @@
 
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -29,6 +36,25 @@ use tauri_plugin_updater::UpdaterExt;
 
 /// The macOS app menu's entry Check for Updates….
 pub const ID_CHECK: &str = "check-updates";
+
+/// The app's name, as the dialogs say it.
+const APP: &str = "Airframe";
+
+/// Where the user checks again, as the dialogs say it.
+const CHECK_AGAIN: &str = if cfg!(target_os = "macos") {
+    "from Airframe → Check for Updates…"
+} else {
+    "by opening Airframe again"
+};
+
+/// Where every release can be downloaded by hand.
+const RELEASES: &str = "https://github.com/c65llc/airframe/releases";
+
+/// How long reading latest.json may take.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How long downloading the update may take.
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
 /// The environment variable that turns off the check at launch.
 pub const OPT_OUT: &str = "AIRFRAME_NO_UPDATE_CHECK";
@@ -92,8 +118,27 @@ pub fn skip(
 /// offer is the question asked when version is out and current runs.
 pub fn offer(version: &str, current: &str) -> String {
     format!(
-        "Airframe {version} is available. You have {current}.\n\n\
-         Install it now? Airframe closes to install it and opens again when it is done."
+        "{APP} {version} is available. You have {current}.\n\n\
+         Download it now? {APP} asks again before it closes to install it."
+    )
+}
+
+/// ready is the question asked once version is downloaded and verified.
+pub fn ready(version: &str) -> String {
+    format!(
+        "{APP} {version} is downloaded and ready to install.\n\n\
+         Save any unsaved work first: {APP} closes to install it, as when you \
+         quit, and opens again when it is done."
+    )
+}
+
+/// failed is what a dialog says when doing (\"check for updates\", ...)
+/// failed with error: what failed, why, and what to do next.
+pub fn failed(doing: &str, error: &str) -> String {
+    format!(
+        "Could not {doing}: {error}\n\n\
+         Check your internet connection and try again {CHECK_AGAIN}, \
+         or download the newest release from {RELEASES}."
     )
 }
 
@@ -109,12 +154,12 @@ fn tell<R: Runtime>(app: &AppHandle<R>, kind: MessageDialogKind, text: impl Into
 /// About in the app menu. Windows and Linux keep having no menu bar.
 #[cfg(target_os = "macos")]
 pub fn macos_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
     let menu = Menu::default(app)?;
     if let Some(app_menu) = menu.items()?.first().and_then(|k| k.as_submenu().cloned()) {
         let item = MenuItem::with_id(app, ID_CHECK, "Check for Updates…", true, None::<&str>)?;
         let separator = PredefinedMenuItem::separator(app)?;
-        let ours: [&dyn tauri::menu::IsMenuItem<R>; 2] = [&item, &separator];
+        let ours: [&dyn IsMenuItem<R>; 2] = [&item, &separator];
         app_menu.insert_items(&ours, 1)?;
     }
     Ok(menu)
@@ -146,7 +191,7 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, manual: bool) {
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let found = match app.updater() {
+        let found = match app.updater_builder().timeout(CHECK_TIMEOUT).build() {
             Ok(updater) => updater.check().await,
             Err(e) => Err(e),
         };
@@ -158,18 +203,18 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, manual: bool) {
                     tell(
                         &app,
                         MessageDialogKind::Info,
-                        format!("You have the newest Airframe, {current}."),
+                        format!("You have the newest {APP}, {current}."),
                     );
                 }
             }
             Err(e) => {
                 done();
-                eprintln!("airframe: could not check for updates: {e}");
+                eprintln!("{}: could not check for updates: {e}", APP.to_lowercase());
                 if manual {
                     tell(
                         &app,
                         MessageDialogKind::Warning,
-                        format!("Could not check for updates: {e}"),
+                        failed("check for updates", &e.to_string()),
                     );
                 }
             }
@@ -177,13 +222,13 @@ pub fn check<R: Runtime>(app: &AppHandle<R>, manual: bool) {
     });
 }
 
-fn ask<R: Runtime>(app: AppHandle<R>, update: tauri_plugin_updater::Update, current: String) {
+fn ask<R: Runtime>(app: AppHandle<R>, mut update: tauri_plugin_updater::Update, current: String) {
     app.dialog()
         .message(offer(&update.version, &current))
-        .title("Update Airframe")
+        .title(format!("Update {APP}"))
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Install and Restart".to_string(),
+            "Download".to_string(),
             "Later".to_string(),
         ))
         .show(move |yes| {
@@ -191,22 +236,43 @@ fn ask<R: Runtime>(app: AppHandle<R>, update: tauri_plugin_updater::Update, curr
                 done();
                 return;
             }
+            update.timeout = Some(DOWNLOAD_TIMEOUT);
             tauri::async_runtime::spawn(async move {
-                // On Windows this runs the setup and the app exits here.
-                match update.download_and_install(|_, _| {}, || {}).await {
-                    Ok(()) => app.restart(),
-                    Err(e) => {
-                        done();
-                        eprintln!("airframe: could not install the update: {e}");
-                        tell(
-                            &app,
-                            MessageDialogKind::Error,
-                            format!("Could not install the update: {e}"),
-                        );
-                    }
+                // download checks the signature: what it returns is verified.
+                match update.download(|_, _| {}, || {}).await {
+                    Ok(bytes) => restart(app, update, bytes),
+                    Err(e) => fail(&app, "download the update", &e.to_string()),
                 }
             });
         });
+}
+
+fn restart<R: Runtime>(app: AppHandle<R>, update: tauri_plugin_updater::Update, bytes: Vec<u8>) {
+    app.dialog()
+        .message(ready(&update.version))
+        .title(format!("Update {APP}"))
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Restart Now".to_string(),
+            "Later".to_string(),
+        ))
+        .show(move |yes| {
+            if !yes {
+                done();
+                return;
+            }
+            // On Windows this runs the setup and the app exits here.
+            match update.install(bytes) {
+                Ok(()) => app.restart(),
+                Err(e) => fail(&app, "install the update", &e.to_string()),
+            }
+        });
+}
+
+fn fail<R: Runtime>(app: &AppHandle<R>, doing: &str, error: &str) {
+    done();
+    eprintln!("{}: could not {doing}: {error}", APP.to_lowercase());
+    tell(app, MessageDialogKind::Error, failed(doing, error));
 }
 
 #[cfg(test)]
@@ -253,6 +319,24 @@ mod tests {
         assert!(!opted_out(Some(OsString::from("0"))));
         assert!(opted_out(Some(OsString::from("1"))));
         assert!(opted_out(Some(OsString::from("yes"))));
+    }
+
+    #[test]
+    fn restarting_says_to_save_first() {
+        let text = ready("0.8.0");
+        assert!(text.starts_with("Airframe 0.8.0 is downloaded"), "{text}");
+        assert!(text.contains("Save any unsaved work first"), "{text}");
+    }
+
+    #[test]
+    fn a_failure_says_what_failed_why_and_what_to_do() {
+        let text = failed("download the update", "timed out");
+        assert!(
+            text.starts_with("Could not download the update: timed out"),
+            "{text}"
+        );
+        assert!(text.contains(&format!("try again {CHECK_AGAIN}")), "{text}");
+        assert!(text.contains(RELEASES), "{text}");
     }
 
     #[test]
