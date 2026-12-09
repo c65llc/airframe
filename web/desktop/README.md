@@ -20,8 +20,8 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
   commands; `desktop-messages.ts` guards every argument and answer. Core
   runs in the page's worker, as in the PWA: scope, lint, edit, build and
   diff are all the wasm core's.
-- **Rust** (`src-tauri/src/`) does file I/O, watching and windowing, and
-  nothing else.
+- **Rust** (`src-tauri/src/`) does file I/O, watching, windowing and
+  updates (`update.rs`), and nothing else.
   - `confine.rs`: the one guard every path goes through. A path is
     project-relative, written with `/`; `..`, absolute paths, backslashes,
     drive and verbatim prefixes, symbolic links that lead out of the root,
@@ -38,6 +38,18 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     passing over `.git`, `node_modules` and the paths the app's own write
     just wrote. On Linux it registers folder by folder, so `.git` and
     `node_modules` are never watched at all.
+  - `update.rs`: updates (`tauri-plugin-updater`). At launch, and on
+    macOS from the app menu's **Check for Updates…** (Windows and Linux
+    have no menu bar), it reads the newest release's `latest.json` on
+    GitHub and, if it names a newer version, asks in a native dialog before
+    downloading anything. The update is installed only if its signature
+    checks against the public key in `tauri.conf.json` and names that
+    version (`requireSignedVersion`); then the app restarts. On Windows the
+    install is the release's own NSIS setup. The page has no part in it:
+    no command, event or permission. Development builds (`0.0.0…`) and
+    Linux builds other than the AppImage do not check, and
+    `AIRFRAME_NO_UPDATE_CHECK=1` turns the launch check off. The signing
+    side is in `docs/releasing.md` (Desktop updates).
   - `main.rs`: the commands, and the window's navigation guard: it may
     go to the app's own origin alone (`tauri://localhost`,
     `http(s)://tauri.localhost`, a debug build's dev URL), so it never
@@ -65,4 +77,5 @@ From the repository root:
 
 Every crate is pinned exactly (`=x.y.z`) and locked in the committed
 `Cargo.lock`, each version published at least three days before it was
-added; the only Tauri plugin is `tauri-plugin-dialog`.
+added; the only Tauri plugins are `tauri-plugin-dialog` and
+`tauri-plugin-updater`.

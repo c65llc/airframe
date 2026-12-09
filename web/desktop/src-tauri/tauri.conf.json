@@ -36,6 +36,18 @@
       "freezePrototype": true
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk4OENGMjYwNTEzRTQwNTgKUldSWVFENVJZUEtNbUt3anR5OWlya1JsRHB4UkVOaUpqU2Z5L2prQjh4aTlnWmJWV0lXeXU2cEYK",
+      "endpoints": [
+        "https://github.com/c65llc/airframe/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

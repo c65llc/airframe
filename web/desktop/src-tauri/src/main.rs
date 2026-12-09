@@ -12,7 +12,10 @@
 //! added only through the folder dialog (open_dialog) or a recent checkout
 //! (open_recent), and every path goes through confine. All of Airframe's
 //! logic (scope, lint, edit, build, diff) stays in the wasm core in the
-//! page; Rust does file I/O, watching and windowing, and nothing else.
+//! page; Rust does file I/O, watching, windowing and updates (update.rs:
+//! at launch, and from the macOS app menu, it checks GitHub for a newer
+//! release and installs it only when the user says yes and its signature
+//! checks out), and nothing else.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -20,6 +23,7 @@ mod confine;
 mod fsops;
 mod git;
 mod recents;
+mod update;
 mod watch;
 
 use std::borrow::Cow;
@@ -604,8 +608,17 @@ fn context() -> tauri::Context<tauri::Wry> {
 
 fn main() {
     let context = context();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(update::macos_menu);
+    builder
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == update::ID_CHECK {
+                update::check(app, true);
+            }
+        })
         .manage(Desktop::new(recents::recents_file()))
         // The window is made here (tauri.conf.json's has "create": false),
         // so it carries the navigation guard from its first page.
@@ -627,6 +640,7 @@ fn main() {
                     })
                     .build()?;
             }
+            update::check(app.handle(), false);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

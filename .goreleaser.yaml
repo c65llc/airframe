@@ -69,5 +69,9 @@ release:
     # release.yml's desktop-bundle job builds them, and its release job
     # downloads them into web/desktop/bundles/ after
     # scripts/check-desktop-bundles.sh passes.
+    # Airframe_* includes the updater's .app.tar.gz and the .sig files
+    # release.yml's desktop-sign job wrote; latest.json is the update
+    # manifest the app reads from the newest release.
     - glob: web/desktop/bundles/Airframe_*
     - glob: web/desktop/bundles/airframe-desktop.sha256
+    - glob: web/desktop/bundles/latest.json

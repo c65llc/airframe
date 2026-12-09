@@ -11,7 +11,7 @@ by hand.
 |-------|--------------|
 | [`release-drafter.yml`](../.github/workflows/release-drafter.yml) + [config](../.github/release-drafter.yml) | On every push to `main`, keeps one **draft** release named after the next version (`vX.Y.Z`) with notes from the merged PRs, grouped by their Conventional Commit type. On PRs its `autolabel` job labels them from their Conventional Commit title (else their branch prefix, such as `feat/`), and its `release-label` job fails until the PR carries a label that picks the version bump: `enhancement` for minor; `bug`, `documentation`, `chore`, `ci`, `test`, `perf` or `dependencies` for patch; `breaking` (by hand) for major. |
 | [`.goreleaser.yaml`](../.goreleaser.yaml) | GoReleaser v2.20.3: builds `cmd/airframe` for darwin, linux and windows on amd64 and arm64 (`CGO_ENABLED=0`, version injected into `internal/version.Version`), archives them as `airframe_<version>_<os>_<arch>.tar.gz` (`.zip` on windows) and writes `checksums.txt` (SHA-256); it also attaches the VS Code extension, `airframe-vscode-<version>.vsix` and `airframe-vscode.sha256`, and the desktop app's unsigned bundles, `Airframe_<version>_aarch64.dmg`, `Airframe_<version>_x64-setup.exe`, `Airframe_<version>_amd64.AppImage` and `airframe-desktop.sha256` (`release.extra_files`, globs that fail the release when they match nothing). Its own changelog is off. |
-| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `vscode-package` (read-only token too) builds the VS Code extension with `make vscode-package VERSION=<version>`, checks it with `scripts/check-vsix.sh` and hands the `.vsix` and its SHA-256 on as an artifact, so the third-party JavaScript a build runs never runs beside the write token. Job `desktop-bundle` (read-only token, one runner each for macOS, Windows and Linux) builds the desktop app's bundle for that OS with `make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=<version>` (which checks the page and the app it carries with `scripts/check-desktop-bundles.sh`), stages it under its release name, checks it and hands it and its SHA-256 on as an artifact. Job `release` (holds `contents: write`, runs no tests and no JavaScript) downloads those artifacts, checks the `.vsix` is the one named for the tag and that its SHA-256 matches, checks the bundles are exactly the expected three, each matching its leg's SHA-256, writes `airframe-desktop.sha256`, and runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives, `checksums.txt`, the `.vsix`, the bundles and their SHA-256 files, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
+| [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `vscode-package` (read-only token too) builds the VS Code extension with `make vscode-package VERSION=<version>`, checks it with `scripts/check-vsix.sh` and hands the `.vsix` and its SHA-256 on as an artifact, so the third-party JavaScript a build runs never runs beside the write token. Job `desktop-bundle` (read-only token, one runner each for macOS, Windows and Linux) builds the desktop app's bundle for that OS with `make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=<version>` (which checks the page and the app it carries with `scripts/check-desktop-bundles.sh`), stages it under its release name (the macOS leg also tars the `.app` as `Airframe_<version>_aarch64.app.tar.gz`, the updater's macOS bundle), checks it and hands it and its SHA-256 on as an artifact. Job `desktop-sign` (read-only token, after `desktop-bundle`; the only job that sees the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, and it builds nothing) checks the bundles against their legs' SHA-256, installs only the Tauri CLI from the lockfile with install scripts off, signs the `.app.tar.gz`, the setup `.exe` and the AppImage with `tauri signer sign --app-version <version>`, checks each signature with minisign against `plugins.updater.pubkey` in `tauri.conf.json` and that it names the version, writes the update manifest `latest.json` (`scripts/desktop-latest-json.sh`) and uploads the `.sig` files and `latest.json` with their SHA-256. Job `release` (holds `contents: write`, runs no tests and no JavaScript) downloads those artifacts, checks the `.vsix` is the one named for the tag and that its SHA-256 matches, checks the bundles are exactly the expected four with the updater's three `.sig` files, each matching its job's SHA-256, writes `airframe-desktop.sha256`, and runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives, `checksums.txt`, the `.vsix`, the bundles and their SHA-256 files, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
 | [`site.yml`](../.github/workflows/site.yml) | Builds the website (`website/`) and checks it against the binary and the repository: `ci.yml`'s `site` job, when a change touches what the site is built from. `make site` runs the same locally. |
 | [`publish.yml`](../.github/workflows/publish.yml) | Builds the website for a release and moves the `live` branch, which Cloudflare Pages serves. See [Publishing the website](#publishing-the-website). |
 | [`action.yml`](../action.yml) | The GitHub Action. It downloads a release's archive and `checksums.txt`, verifies the SHA-256 and only then runs the binary. |
@@ -54,10 +54,11 @@ releases are cut only with the repository owner's explicit approval.
 
 4. **Watch `Release`.** When it finishes, the release `v0.1.0` is published
    with the draft's notes, six archives, `checksums.txt`,
-   `airframe-vscode-0.1.0.vsix` and `airframe-vscode.sha256`, the three
+   `airframe-vscode-0.1.0.vsix` and `airframe-vscode.sha256`, the
    desktop bundles (`Airframe_0.1.0_aarch64.dmg`,
-   `Airframe_0.1.0_x64-setup.exe`, `Airframe_0.1.0_amd64.AppImage`) and
-   `airframe-desktop.sha256`, and `v0` and `v0.1` point at the tagged commit:
+   `Airframe_0.1.0_x64-setup.exe`, `Airframe_0.1.0_amd64.AppImage`, and the
+   updater's `Airframe_0.1.0_aarch64.app.tar.gz`), the updater's `.sig`
+   files and `latest.json`, with `airframe-desktop.sha256`, and `v0` and `v0.1` point at the tagged commit:
 
    ```bash
    gh release view v0.1.0 --json assets --jq '.assets[].name'
@@ -264,6 +265,37 @@ go run github.com/goreleaser/goreleaser/v2@v2.20.3 check
 go run github.com/goreleaser/goreleaser/v2@v2.20.3 release --snapshot --clean   # writes dist/ (gitignored); publishes nothing
 dist/airframe_*/airframe version
 ```
+
+## Desktop updates
+
+The desktop app updates itself (`web/desktop/src-tauri/src/update.rs`): at
+launch and on macOS from the app menu's **Check for Updates…** it reads
+`https://github.com/c65llc/airframe/releases/latest/download/latest.json`,
+which is the newest stable release's (a pre-release is never "latest"), and
+asks before it installs anything. It installs only a bundle whose signature
+checks against `plugins.updater.pubkey` in `tauri.conf.json` and names the
+version `latest.json` announces (`requireSignedVersion`). Development builds
+(`0.0.0…`) and Linux builds other than the AppImage do not check;
+`AIRFRAME_NO_UPDATE_CHECK=1` turns the launch check off.
+
+- **The key.** The private key and its password are the repository secrets
+  `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; the
+  maintainer keeps the only other copy offline. A release without them
+  fails in `desktop-sign`, before anything is published.
+- **Never lose it.** Installed apps trust only the public key they were
+  built with. A release signed with a new key is refused by every app
+  installed before it, whose users then have to download the new release
+  by hand. To rotate the key, ship one release that carries the new public
+  key, signed with the old one, and switch the secrets after it.
+- **Code signing comes first.** When the bundles are code signed (an Apple
+  Developer ID with notarisation, a Windows certificate), that happens in
+  `desktop-bundle`, before `desktop-sign` signs the result: the updater's
+  signature covers the file exactly as published.
+- **What works unsigned.** The updater downloads with its own HTTP client,
+  so the file carries no quarantine flag (macOS) or Mark of the Web
+  (Windows), and replaces the `.app`, runs the setup or swaps the AppImage
+  without a Gatekeeper or SmartScreen prompt. The first download from the
+  website still gets those prompts until the bundles are code signed.
 
 ## Future
 
