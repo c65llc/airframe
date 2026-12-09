@@ -18,8 +18,10 @@ with each release since v0.13.0.
 ## Install
 
 Each [release](https://github.com/c65llc/airframe/releases) carries the
-bundles and one checksum file (the [home page](https://airframe.uijig.com/)
-links the current release's bundles directly):
+bundles and one checksum file. The home page's
+[Download section](https://airframe.uijig.com/#download) links the current
+release's bundle for each OS, puts yours first and walks through
+installing it:
 
 | OS | File |
 |----|------|
