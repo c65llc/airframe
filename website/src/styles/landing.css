@@ -174,7 +174,7 @@ h2 { font-size: clamp(2.25rem, 5.65vw, 4.6rem); }
 .corners::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
 .features h2, .workflow-copy { padding: 1rem .8rem; }
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 3.8vw, 3.3rem); margin-top: clamp(1.75rem, 4vw, 3.5rem); }
-.feature-grid-pair { grid-template-columns: repeat(2, 1fr); margin-top: clamp(1.25rem, 3vw, 2.5rem); }
+.feature-grid-more { margin-top: clamp(1.25rem, 3vw, 2.5rem); }
 .feature-grid article { border-top: 1px solid var(--light-rule); padding-top: 1rem; }
 h3 { font-size: clamp(1.25rem, 2.3vw, 1.9rem); line-height: 1.15; letter-spacing: -.035em; }
 .feature-grid p { color: var(--ink-muted); margin-top: .85rem; line-height: 1.55; }
@@ -233,7 +233,7 @@ h3 { font-size: clamp(1.25rem, 2.3vw, 1.9rem); line-height: 1.15; letter-spacing
   .hero-grid { gap: 2.5rem; }
   .blueprint { width: min(100%, 33rem); margin-inline: auto; }
   .tier { font-size: clamp(.82rem, 2.6vw, 1rem); }
-  .feature-grid, .feature-grid-pair { grid-template-columns: 1fr; }
+  .feature-grid { grid-template-columns: 1fr; }
   .desktop-break { display: none; }
   .site-header { flex-wrap: wrap; padding-block: .85rem; gap: .7rem 1rem; }
   .site-header nav { order: 1; width: 100%; min-height: 2.1rem; }
