@@ -24,6 +24,9 @@ features:
   migrate:
     title: Adopt and change safely
     summary: Import an existing CSS theme as tokens, with a check that the built CSS resolves to the same values. Diff tokens between git refs. Rename a token everywhere it is spelled, then rebuild.
+  comps:
+    title: Model what your comps repeat
+    summary: Point lint at your HTML design comps, and it warns about each chip, button, toolbar or other part a board repeats that no component models yet. Model those parts before the screens that need them.
 workflow:
   heading: From source
   continuation: to build.
