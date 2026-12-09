@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-//! Updates (tauri-plugin-updater). At launch, and on macOS from the app
-//! menu's Check for Updates… (Windows and Linux have no menu bar), the app
+//! Updates (tauri-plugin-updater). At launch, and from Check for Updates…
+//! (the Airframe menu on macOS, Help elsewhere: menu.rs), the app
 //! reads the newest release's `latest.json` on GitHub (tauri.conf.json's
 //! `plugins.updater.endpoints`). If it names a newer
 //! version, a native dialog asks before anything is downloaded; on yes, the
@@ -34,7 +34,7 @@ use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
-/// The macOS app menu's entry Check for Updates….
+/// The menu entry Check for Updates….
 pub const ID_CHECK: &str = "check-updates";
 
 /// The app's name, as the dialogs say it.
@@ -44,7 +44,7 @@ const APP: &str = "Airframe";
 const CHECK_AGAIN: &str = if cfg!(target_os = "macos") {
     "from Airframe → Check for Updates…"
 } else {
-    "by opening Airframe again"
+    "from Help → Check for Updates…"
 };
 
 /// Where every release can be downloaded by hand.
@@ -148,21 +148,6 @@ fn tell<R: Runtime>(app: &AppHandle<R>, kind: MessageDialogKind, text: impl Into
         .title("Airframe")
         .kind(kind)
         .show(|_| {});
-}
-
-/// macos_menu is Tauri's standard macOS menu with Check for Updates… after
-/// About in the app menu. Windows and Linux keep having no menu bar.
-#[cfg(target_os = "macos")]
-pub fn macos_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
-    use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
-    let menu = Menu::default(app)?;
-    if let Some(app_menu) = menu.items()?.first().and_then(|k| k.as_submenu().cloned()) {
-        let item = MenuItem::with_id(app, ID_CHECK, "Check for Updates…", true, None::<&str>)?;
-        let separator = PredefinedMenuItem::separator(app)?;
-        let ours: [&dyn IsMenuItem<R>; 2] = [&item, &separator];
-        app_menu.insert_items(&ours, 1)?;
-    }
-    Ok(menu)
 }
 
 fn done() {

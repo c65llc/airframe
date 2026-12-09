@@ -81,8 +81,9 @@ check for updates.
 
 ## Updates
 
-Once installed, the app keeps itself up to date. At launch, and on macOS
-from **Airframe → Check for Updates…**, it looks at the newest release on
+Once installed, the app keeps itself up to date. At launch, and from
+**Check for Updates…** (in the **Airframe** menu on macOS, the **Help**
+menu on Windows and Linux), it looks at the newest release on
 GitHub. When there is a newer one, it asks whether to download it; once
 the download is verified, it asks again before it closes to install it, so
 save any unsaved work first. On Windows the release's own installer runs;
@@ -94,6 +95,42 @@ offered, before it installs anything. Only the AppImage updates itself on
 Linux. Set `AIRFRAME_NO_UPDATE_CHECK=1` to skip the check at launch. A
 copy installed before the app could update itself needs one last download
 by hand.
+
+## Command line tools
+
+The app carries the `airframe` command, so installing the app is all it
+takes to get the command line too. Choose **Install Command Line Tools…**
+(in the **Airframe** menu on macOS, the **Help** menu on Windows and
+Linux), confirm, then open a new terminal window and run:
+
+```bash
+airframe version
+```
+
+| OS | What it does |
+|----|--------------|
+| macOS | Links `/usr/local/bin/airframe` to the command inside `Airframe.app`. macOS asks for your password if you cannot write to `/usr/local/bin`. Because it is a link, each update of the app updates the command too. |
+| Windows | Copies `airframe.exe` to `%LOCALAPPDATA%\uijig\bin` and adds that folder to your own PATH (no administrator needed). |
+| Linux | Copies `airframe` to `~/.local/bin`. If that folder is not on your PATH yet, the app says how to add it. |
+
+On Windows and Linux the app checks its copy each time it opens and
+replaces it when an update has brought a newer one. If an `airframe`
+that the app did not install is already there, the app asks before it
+replaces it.
+
+On macOS, move the app to Applications and open it from there first: a
+link to an app still on the disk image, or not yet moved, would stop
+working, so the app asks you to move it.
+
+Prefer the terminal? On macOS the same link is one command:
+
+```bash
+sudo ln -sf /Applications/Airframe.app/Contents/MacOS/airframe /usr/local/bin/airframe
+```
+
+The command is also published on its own, for machines without the app:
+each release carries `airframe_<version>_<os>_<arch>` archives, and
+`go install github.com/c65llc/airframe/cmd/airframe@latest` builds it.
 
 ## Open a project
 
@@ -175,10 +212,13 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
   variables that could point git at another repository or config removed. It takes only a branch or tag the repository lists, so a ref
   such as `--output=x`, a path inside a tree, or a ref that does not exist
   never reaches git. It writes nothing to `.git`. Opening a project runs
-  nothing.
+  nothing. The only other processes it starts are an update's installer
+  and, when you install the command line tools, `osascript` (macOS, for
+  the password prompt) or PowerShell (Windows, for your PATH).
 - It **makes no network request.** Its page security policy allows none,
   its window cannot leave the app's own page (a navigation anywhere else
-  is refused), and it has no auto-update. Links to the web (the docs, the
+  is refused); only the update check, made by the app itself and not the
+  page, reaches GitHub. Links to the web (the docs, the
   source, each finding's rule page) show as their address in plain text,
   for you to open in your browser; the app opens nothing itself.
 

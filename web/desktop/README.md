@@ -20,8 +20,9 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
   commands; `desktop-messages.ts` guards every argument and answer. Core
   runs in the page's worker, as in the PWA: scope, lint, edit, build and
   diff are all the wasm core's.
-- **Rust** (`src-tauri/src/`) does file I/O, watching, windowing and
-  updates (`update.rs`), and nothing else.
+- **Rust** (`src-tauri/src/`) does file I/O, watching, windowing,
+  updates (`update.rs`) and the command line tools (`cli.rs`), and nothing
+  else.
   - `confine.rs`: the one guard every path goes through. A path is
     project-relative, written with `/`; `..`, absolute paths, backslashes,
     drive and verbatim prefixes, symbolic links that lead out of the root,
@@ -38,9 +39,12 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     passing over `.git`, `node_modules` and the paths the app's own write
     just wrote. On Linux it registers folder by folder, so `.git` and
     `node_modules` are never watched at all.
-  - `update.rs`: updates (`tauri-plugin-updater`). At launch, and on
-    macOS from the app menu's **Check for Updates…** (Windows and Linux
-    have no menu bar), it reads the newest release's `latest.json` on
+  - `menu.rs`: the native menu. On macOS, Tauri's standard one with
+    **Check for Updates…** and **Install Command Line Tools…** after About
+    in the Airframe menu; on Windows and Linux, a menu bar with one menu,
+    **Help**, holding the same two.
+  - `update.rs`: updates (`tauri-plugin-updater`). At launch, and from the
+    menu's **Check for Updates…**, it reads the newest release's `latest.json` on
     GitHub and, if it names a newer version, asks in a native dialog before
     downloading anything. The download is kept only if its signature
     checks against the public key in `tauri.conf.json` and names that
@@ -53,6 +57,20 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     Linux builds other than the AppImage do not check, and
     `AIRFRAME_NO_UPDATE_CHECK=1` turns the launch check off. The signing
     side is in `docs/releasing.md` (Desktop updates).
+  - `cli.rs`: the menu's **Install Command Line Tools…**. The app carries
+    the `airframe` CLI beside its own executable (`bundle.externalBin`,
+    built by `make desktop-cli` into `src-tauri/binaries/`, named for the
+    Rust target triple as Tauri expects). On macOS it links
+    `/usr/local/bin/airframe` to it, asking for an administrator's password
+    through `osascript` only when the user cannot write there; an app run
+    from the disk image or translocated is asked to move to Applications
+    first. On Windows it copies it to `%LOCALAPPDATA%\uijig\bin` and adds
+    that folder to the user's PATH with PowerShell (the folder passed in an
+    environment variable); on Linux it copies it to `~/.local/bin`. A copy
+    is noted in `<config dir>/airframe/cli-installed` and replaced at each
+    launch when the app carries a different one. Anything at the target
+    the app did not install is replaced only when the user confirms. The
+    page has no part in it.
   - `main.rs`: the commands, and the window's navigation guard: it may
     go to the app's own origin alone (`tauri://localhost`,
     `http(s)://tauri.localhost`, a debug build's dev URL), so it never
