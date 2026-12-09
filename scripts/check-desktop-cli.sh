@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 C65 LLC
 #
-# Checks that a desktop bundle carries the gantry CLI (bundle.externalBin)
+# Checks that a desktop bundle carries the airframe CLI (bundle.externalBin)
 # where File → Install Command Line Tools… looks for it, beside the app's
 # own executable, and, where the runner can run it, that it runs and
 # reports VERSION.
@@ -23,8 +23,8 @@ trap 'rm -rf "$work"' EXIT
 
 runs() { # runs CLI: it reports the version
   got=$("$1" version)
-  if [ "$got" != "gantry $version" ]; then
-    echo "check-desktop-cli: $1 version said '$got', not 'gantry $version'" >&2
+  if [ "$got" != "airframe $version" ]; then
+    echo "check-desktop-cli: $1 version said '$got', not 'airframe $version'" >&2
     exit 1
   fi
 }
@@ -33,9 +33,9 @@ case $kind in
   dmg)
     hdiutil attach -nobrowse -readonly -mountpoint "$work/mnt" "$bundle" > /dev/null
     status=0
-    cli="$work/mnt/Gantry.app/Contents/MacOS/gantry"
+    cli="$work/mnt/Airframe.app/Contents/MacOS/airframe"
     if [ ! -x "$cli" ]; then
-      echo "check-desktop-cli: no executable Gantry.app/Contents/MacOS/gantry in $bundle" >&2
+      echo "check-desktop-cli: no executable Airframe.app/Contents/MacOS/airframe in $bundle" >&2
       status=1
     else
       archs=$(lipo -archs "$cli")
@@ -52,20 +52,20 @@ case $kind in
     [ "$status" -eq 0 ] || exit 1
     ;;
   exe)
-    if ! 7z l "$bundle" | tr -d '\r' | grep -Eq '(^|[ /\\])gantry\.exe$'; then
-      echo "check-desktop-cli: $bundle installs no gantry.exe" >&2
+    if ! 7z l "$bundle" | tr -d '\r' | grep -Eq '(^|[ /\\])airframe\.exe$'; then
+      echo "check-desktop-cli: $bundle installs no airframe.exe" >&2
       7z l "$bundle" >&2 || true
       exit 1
     fi
-    (cd "$work" && 7z e -y "$bundle" -r gantry.exe > /dev/null)
-    runs "$work/gantry.exe"
+    7z e -y -o"$work" "$bundle" -r airframe.exe > /dev/null
+    runs "$work/airframe.exe"
     ;;
   appimage)
     abs=$(cd "$(dirname "$bundle")" && pwd)/$(basename "$bundle")
-    (cd "$work" && "$abs" --appimage-extract usr/bin/gantry > /dev/null)
-    cli="$work/squashfs-root/usr/bin/gantry"
+    (cd "$work" && "$abs" --appimage-extract usr/bin/airframe > /dev/null)
+    cli="$work/squashfs-root/usr/bin/airframe"
     if [ ! -x "$cli" ]; then
-      echo "check-desktop-cli: no executable usr/bin/gantry in $bundle" >&2
+      echo "check-desktop-cli: no executable usr/bin/airframe in $bundle" >&2
       exit 1
     fi
     runs "$cli"
@@ -75,4 +75,4 @@ case $kind in
     exit 2
     ;;
 esac
-echo "check-desktop-cli: $kind carries gantry $version"
+echo "check-desktop-cli: $kind carries airframe $version"
