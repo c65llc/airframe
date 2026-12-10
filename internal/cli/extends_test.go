@@ -572,3 +572,67 @@ func TestExtendsBaseInSubfolder(t *testing.T) {
 	assert.Contains(t, out+stderr, "schema-invalid")
 	assert.Contains(t, out+stderr, `extends.path "../app-design" must be a clean slash path inside the base's repo`)
 }
+
+// TestExtendsUpdatePath: when the base's repository moves it to another
+// folder, update --path moves the pin there with the commit, with the
+// same report and validation: without --path the app does not load at
+// the new commit and nothing is written; a path airframe.yaml would refuse
+// exits 2 before anything is compared; --path . moves it back to the
+// root, removing the key.
+func TestExtendsUpdatePath(t *testing.T) {
+	f := newExtendsFixture(t)
+	f.base.Git("mv", "design-system", "ui-design-system")
+	f.base.Git("mv", "airframe.yaml", "ui-airframe.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.base.Dir, "ui"), 0o755))
+	f.base.Git("mv", "ui-design-system", "ui/design-system")
+	f.base.Git("mv", "ui-airframe.yaml", "ui/airframe.yaml")
+	c := f.base.Commit("C: the base moves to ui/")
+	before := f.config(t)
+
+	code, _, stderr := run("--root", f.dir, "extends", "update", "--to", c)
+	assert.Equal(t, ExitFindings, code, stderr)
+	assert.Contains(t, stderr, "the project does not load with the base at "+c)
+	assert.Equal(t, before, f.config(t), "nothing written")
+
+	code, _, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "../ui")
+	assert.Equal(t, ExitUsage, code)
+	assert.Contains(t, stderr, `--path ../ui: extends.path "../ui" must be a clean slash path inside the base's repo`)
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr := run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	got := f.mask(out)
+	assert.Contains(t, got, "in . → reef-ui@")
+	assert.Contains(t, got, " in ui")
+	assert.Contains(t, got, "app impact:")
+	assert.Contains(t, got, "would set extends.commit <A> → "+c+" and extends.path . → ui in airframe.yaml")
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--to", c, "--path", "ui", "--format", "json")
+	require.Equal(t, ExitOK, code, stderr)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	assert.Empty(t, schema.Validate("extends-diff", doc))
+	assert.Equal(t, ".", doc["from"].(map[string]any)["path"])
+	assert.Equal(t, "ui", doc["to"].(map[string]any)["path"])
+
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "airframe.yaml: extends.commit <A> → "+c+", extends.path . → ui\n")
+	assert.Equal(t, strings.Replace(before, "  commit: "+f.a+"  # the base commit this app is built against\n",
+		"  commit: "+c+"  # the base commit this app is built against\n  path: ui\n", 1), f.config(t))
+	code, out, stderr = run("--root", f.dir, "extends", "status")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "commit: "+c+"\npath: ui\n")
+
+	// Already there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "nothing to update")
+
+	// And back to the root at B, which has the base there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", f.b, "--path", ".")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "extends.path ui → .")
+	assert.Equal(t, strings.Replace(before, f.a, f.b, 1), f.config(t))
+}

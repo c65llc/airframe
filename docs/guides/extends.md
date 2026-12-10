@@ -572,6 +572,19 @@ airframe rename --base ink text
 If the project does not load with the base at the new commit, update
 reports why, writes nothing and exits 1: the pin stays where it was.
 
+**When the base moves to another folder** of its repository, a commit
+with no `airframe.yaml` at the old `path` no longer loads. `--path P`
+moves the pin there with the commit: `airframe extends update --to <ref>
+--path ui` compares the base at the pin in its old folder with the base
+at `<ref>` in `ui/`, prints the same report (each side names its folder:
+`reef-ui@254d15f0c1e2 (pin) in app-design → reef-ui@fabd5f17c897 (main)
+in ui`), and rewrites both `commit:` and `path:`, adding `path:` after
+`commit:` when the base was at the root. `--path .` moves it to the
+root and removes the key. The path is checked as `airframe.yaml` checks
+it before anything is fetched, and refused with exit 2. `extends diff
+--path P` previews the same comparison, and the JSON report's `from` and
+`to` then each carry their `path`.
+
 Now `lint` reports every place the app reads the removed name:
 
 ```text
@@ -637,7 +650,8 @@ folder is read: the root project is not the base, and is not merged in.
   `extends/reef-ui/app-design/…`).
 - **The pin is still the repository's commit.** Fetching, the cache,
   `extends status`, `extends diff` and `extends update` work as for a base
-  at the root, and compare the folder at both commits. `extends status`
+  at the root, and compare the folder at both commits; `--path` moves the
+  base to another folder ([Moving the pin](#moving-the-pin)). `extends status`
   prints a `path:` line, and the `extends diff --format json` report has
   a `path` key.
 - **The lock records it.** `airframe.lock.json` gains `"path":
