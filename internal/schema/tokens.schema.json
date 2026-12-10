@@ -154,6 +154,7 @@
       "anyOf": [
         { "$ref": "#/$defs/alias" },
         { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/relativeColor" },
         { "$ref": "#/$defs/dimension" },
         { "type": "number" },
         { "$ref": "#/$defs/fontFamily" },
@@ -183,6 +184,29 @@
         "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
         "hex": { "type": "string" }
       }
+    },
+    "relativeColor": {
+      "description": "A colour derived from another colour token by OKLCH channel arithmetic, as CSS relative colour syntax derives one: each channel is a number or an expression over the source's l, c, h and alpha (numbers, + - * /, parentheses, min, max, clamp, calc). An omitted alpha keeps the source's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colorSpace", "from", "components"],
+      "properties": {
+        "colorSpace": { "const": "oklch" },
+        "from": { "$ref": "#/$defs/alias" },
+        "components": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/channel" },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "alpha": { "$ref": "#/$defs/channel" }
+      }
+    },
+    "channel": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "string", "minLength": 1 }
+      ]
     },
     "dimension": {
       "type": "object",

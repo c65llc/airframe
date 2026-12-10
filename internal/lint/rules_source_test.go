@@ -110,6 +110,18 @@ func TestTierViolation(t *testing.T) {
 		{"primitive_literal_ok", `
   "moss-2": { "$type": "color", "$value": ` + oklch(141) + `, ` + ext(`"tier": "primitive"`) + ` }`,
 			nil},
+		// A derived colour is a new colour: a palette step derives from
+		// its seed, a primitive from a primitive.
+		{"primitive_derives_from_primitive_ok", `
+  "moss-2": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l - 0.1", "c", "h"] }, ` + ext(`"tier": "primitive"`) + ` }`,
+			nil},
+		{"primitive_derives_from_semantic", `
+  "ground": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
+  "moss-2": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{ground}", "components": ["l - 0.1", "c", "h"] }, ` + ext(`"tier": "primitive"`) + ` }`,
+			[]string{`primitive token "moss-2" derives from "ground"; a primitive may derive a colour only from another primitive`}},
+		{"component_derives_from_primitive", `
+  "tab-bg": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l", "c", "h"], "alpha": 0.5 }, ` + ext(`"tier": "component", "component": "tabstrip"`) + ` }`,
+			[]string{`component token "tab-bg" (tabstrip) derives from "moss-1" (primitive); a component token may read semantic tokens, its own component's tokens or shared tokens`}},
 		{"semantic_reads_component", `
   "ground": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
   "tab-bg": { "$type": "color", "$value": "{ground}", ` + ext(`"tier": "component", "component": "tabstrip"`) + ` },
@@ -144,14 +156,15 @@ func TestLiteralInSemantic(t *testing.T) {
 	p := load(t, map[string]string{"a.tokens.json": `{ ` + primitives + `,
   "surface": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic", "modes": { "appearance:dark": `+oklch(140)+` }`) + ` },
   "ink": { "$type": "color", "$value": ` + oklch(140) + `, ` + ext(`"tier": "semantic"`) + ` },
-  "edge": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` }
+  "edge": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
+  "edge-hover": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l - 0.08", "c", "h"] }, ` + ext(`"tier": "semantic"`) + ` }
 }`})
 	ds, tally := ruleFindings(t, p, "literal-in-semantic")
 	assert.Equal(t, []string{
 		`semantic token "surface" is a literal (mode appearance:dark); alias a primitive instead`,
 		`semantic token "ink" is a literal; alias a primitive instead`,
-	}, messages(ds))
-	assert.Equal(t, 3, tally.Items, "the semantic tokens")
+	}, messages(ds), "a colour derived from a primitive reads it, as an alias does")
+	assert.Equal(t, 4, tally.Items, "the semantic tokens")
 }
 
 func TestDensityMissing(t *testing.T) {

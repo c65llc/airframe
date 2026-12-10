@@ -20,7 +20,9 @@ public class DesignTokens(
     }
 
     public val accent: Color get() = colors.accent
+    public val accentHover: Color get() = colors.accentHover
     public val blue500: Color get() = colors.blue500
+    public val blue700: Color get() = colors.blue700
     public val buttonBg: Color get() = colors.buttonBg
     public val buttonInk: Color get() = colors.buttonInk
 
@@ -42,7 +44,9 @@ public class DesignTokens(
 
 public data class DesignColors(
     public val accent: Color,
+    public val accentHover: Color,
     public val blue500: Color,
+    public val blue700: Color,
     public val buttonBg: Color,
     public val buttonInk: Color,
     public val gray50: Color,
@@ -55,7 +59,9 @@ public data class DesignColors(
 public object DesignColorValues {
     public val light: DesignColors = DesignColors(
         accent = Color(0xFF1C69E3),
+        accentHover = Color(0xFF004FC8),
         blue500 = Color(0xFF1C69E3),
+        blue700 = Color(0xFF003CA6),
         buttonBg = Color(0xFF1C69E3),
         buttonInk = Color(0xFFF6F9FB),
         gray50 = Color(0xFFF6F9FB),
@@ -67,7 +73,9 @@ public object DesignColorValues {
 
     public val dark: DesignColors = DesignColors(
         accent = Color(0xFF1C69E3),
+        accentHover = Color(0xFF3E89FF),
         blue500 = Color(0xFF1C69E3),
+        blue700 = Color(0xFF003CA6),
         buttonBg = Color(0xFF1C69E3),
         buttonInk = Color(0xFF13161A),
         gray50 = Color(0xFFF6F9FB),

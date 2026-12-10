@@ -20,10 +20,16 @@ const Namespace = "com.c65llc.airframe"
 // color.OKLCH, Dim, float64 (number, fontWeight), []string (fontFamily),
 // Duration, [4]float64 (cubicBezier) or []Shadow. Line is where the value
 // starts in its file.
+//
+// A derived colour (a relative colour, "from") has Alias set to its source
+// and Derive to the channel arithmetic applied to the source's resolved
+// colour: it is an alias edge for every check of the alias graph, but its
+// value is a new colour, which Resolve computes.
 type Value struct {
-	Alias string
-	Lit   any
-	Line  int
+	Alias  string
+	Derive *Derive
+	Lit    any
+	Line   int
 }
 
 // Dim is a dimension literal; Unit is "px" or "rem".
@@ -110,6 +116,7 @@ type Set struct {
 	origin   map[*Value]string // the file each value was declared in
 	restated map[string]bool   // base tokens an app declaration named
 	dups     map[string]bool   // names declared by more than one token (token-duplicate)
+	memo     *memo             // derived colours by the values that produce them (Resolve)
 }
 
 // Restated is the set of base tokens an app file declared again, whether

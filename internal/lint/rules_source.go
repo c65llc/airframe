@@ -166,19 +166,32 @@ func ruleTierViolation(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 				continue // alias-unresolved or token-unclassified reports it
 			}
 			why := readable(t, target)
+			verb := "aliases"
+			if kv.v.Derive != nil {
+				verb = "derives from"
+				if t.Tier == tierPrimitive {
+					// A derived colour is a new colour, not a second
+					// name for one: a palette's steps derive from its
+					// seed, primitives from primitives.
+					why = ""
+					if target.Tier != tierPrimitive {
+						why = "a primitive may derive a colour only from another primitive"
+					}
+				}
+			}
 			if why == "" {
 				continue
 			}
 			var msg string
 			switch t.Tier {
 			case tierPrimitive:
-				msg = fmt.Sprintf("primitive token %q aliases %q%s; %s", t.Name, target.Name, inMode(kv.key), why)
+				msg = fmt.Sprintf("primitive token %q %s %q%s; %s", t.Name, verb, target.Name, inMode(kv.key), why)
 			case tierComponent:
-				msg = fmt.Sprintf("component token %q (%s) aliases %q (%s)%s; %s",
-					t.Name, t.Component, target.Name, describe(target), inMode(kv.key), why)
+				msg = fmt.Sprintf("component token %q (%s) %s %q (%s)%s; %s",
+					t.Name, t.Component, verb, target.Name, describe(target), inMode(kv.key), why)
 			default:
-				msg = fmt.Sprintf("%s token %q aliases %q (%s)%s; %s",
-					t.Tier, t.Name, target.Name, describe(target), inMode(kv.key), why)
+				msg = fmt.Sprintf("%s token %q %s %q (%s)%s; %s",
+					t.Tier, t.Name, verb, target.Name, describe(target), inMode(kv.key), why)
 			}
 			out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
 		}

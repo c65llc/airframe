@@ -204,6 +204,9 @@ func TestGamutRefusesWhatIsNotAColour(t *testing.T) {
 		"not a colour",
 		json.RawMessage(`{"colorSpace":"srgb","components":[1,0,0]}`),
 		json.RawMessage(`{"colorSpace":"oklch","components":[2,0,0]}`),
+		// A relative colour is no colour until a project resolves it:
+		// the picker starts from what the token resolves to instead.
+		json.RawMessage(`{"colorSpace":"oklch","from":"{blue.500}","components":["l - 0.1","c","h"]}`),
 		json.RawMessage(`12`),
 		json.RawMessage(`null`),
 	} {

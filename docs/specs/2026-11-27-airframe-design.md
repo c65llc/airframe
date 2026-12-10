@@ -181,6 +181,8 @@ Every format `airframe.yaml` accepts is built: v0.5.0 builds the `css`, `json`, 
     "emit": ["css", "swift", "kotlin", "xaml"] } } } } }
 ```
 
+A colour `$value` may also be a relative colour, derived from another colour token by OKLCH channel arithmetic as CSS relative colour syntax derives one: `{"colorSpace": "oklch", "from": "{accent}", "components": ["l - 0.06", "c", "h"], "alpha": "alpha * 0.5"}`. It resolves per context after its source, is an alias edge for the alias rules, and is emitted everywhere as the colour it resolves to (see `docs/guides/colors.md`).
+
 **Component** (`components/tabstrip.yaml`). The inventory is built: `id`, `tokens`, `owners` and `shared` are checked against the token files, and the consumer rules read `owners`; `ruling` is resolved against Gantry when a `gantry.yaml` is present (`component-unruled`), and `implementations` and `hostedBy` are held complete and true (`component-incomplete`). `airframe show <component>` prints it (see `docs/guides/components.md`):
 
 ```yaml

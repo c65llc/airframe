@@ -24,7 +24,10 @@ import (
 // token file's root marks as its own (tokens.Set.Widgets).
 // Every axis is listed with its values ([] for a deferred axis, whose values
 // a later stage loads) and its base, the value "value" is, when it has one.
-// component and widget are present only when the token has one.
+// component and widget are present only when the token has one. derived,
+// present only when the token's own $value is a derived colour, records
+// the derivation (DerivedDTCG, from naming the source token); value and
+// modes still hold the colours it resolves to.
 // Tokens are sorted by name, mode keys by (pair count, key). Every value is
 // resolved to its DTCG literal. A token lists every mode key that can change
 // its value: its own, those of the tokens it reaches through aliases, and
@@ -58,6 +61,9 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 			return nil, err
 		}
 		entry.set("value", v)
+		if d := t.Default; d != nil && d.Derive != nil {
+			entry.set("derived", DerivedDTCG(d.Derive, d.Alias))
+		}
 		byKey := &object{}
 		for _, k := range modeKeys(p.Tokens, t) {
 			v, err := resolved(p.Tokens, t.Name, k)
@@ -154,6 +160,25 @@ func DTCGValue(lit any) any {
 		return out
 	}
 	return nil
+}
+
+// DerivedDTCG is a derived colour in DTCG form: colorSpace, from (as
+// written, or source when the derivation records none), components (a
+// number or an expression each) and alpha when it sets one.
+func DerivedDTCG(d *tokens.Derive, source string) any {
+	o := &object{}
+	o.set("colorSpace", "oklch")
+	from := d.From
+	if from == "" {
+		from = "{" + source + "}"
+	}
+	o.set("from", from)
+	lch, alpha := d.Components()
+	o.set("components", lch[:])
+	if alpha != nil {
+		o.set("alpha", alpha)
+	}
+	return o
 }
 
 func unit(v float64, u string) *object {

@@ -68,6 +68,9 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	var err *shapeErr
 	switch typ {
 	case "color":
+		if _, rel := n.Fields["from"]; rel && n.Kind == ojson.Object {
+			return parseRelative(n, path)
+		}
 		lit, err = parseColor(n, path)
 	case "dimension":
 		if n.Kind == ojson.Number && unit != "" {
@@ -122,7 +125,8 @@ func keys(n *ojson.Node, path string, allowed ...string) *shapeErr {
 
 // ParseColor reads data, one DTCG colour $value literal (an oklch colour
 // object), as the parser reads a colour token's value: the same keys,
-// ranges and messages. An alias is not a literal, so it is refused.
+// ranges and messages. An alias is not a literal, so it is refused, and
+// nor is a relative colour (one with from).
 func ParseColor(data []byte) (color.OKLCH, error) {
 	n, err := ojson.Parse(data)
 	if err != nil {
@@ -141,6 +145,9 @@ func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
 			return color.OKLCH{}, bad(n, path, `a color must be an alias "{group.token}" or an oklch color object`)
 		}
 		return color.OKLCH{}, bad(n, path, "a color must be an oklch color object")
+	}
+	if f, rel := n.Fields["from"]; rel {
+		return color.OKLCH{}, bad(f, path+".from", "a relative colour (from) is only allowed as a colour token's own value; give a literal oklch colour here")
 	}
 	if e := keys(n, path, "colorSpace", "components", "alpha", "hex"); e != nil {
 		return color.OKLCH{}, e

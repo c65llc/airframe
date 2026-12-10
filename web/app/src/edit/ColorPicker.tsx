@@ -27,11 +27,14 @@ interface Lcha {
 /** The colour the picker starts from when the field holds none it can read. */
 const FALLBACK = "oklch(60% 0.1 250)";
 
-/** startColor is what the field's text gives the picker to start from: a DTCG colour literal, else the token's resolved value, else FALLBACK. */
+/**
+ * startColor is what the field's text gives the picker to start from: a DTCG colour literal, else the token's resolved value, else FALLBACK.
+ * A relative colour (one with from) is no literal: the picker starts from what it resolves to.
+ */
 export function startColor(text: string, resolved: string | undefined): ColorInput {
   try {
     const v = JSON.parse(text) as unknown;
-    if (typeof v === "object" && v !== null && !Array.isArray(v) && (v as Record<string, unknown>)["colorSpace"] === "oklch") {
+    if (typeof v === "object" && v !== null && !Array.isArray(v) && (v as Record<string, unknown>)["colorSpace"] === "oklch" && !("from" in v)) {
       return v as ColorInput;
     }
   } catch {

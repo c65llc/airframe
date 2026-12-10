@@ -72,9 +72,9 @@ export interface BuildResult {
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;
-  /** The value in CSS spelling. */
+  /** The value in CSS spelling: var(--target) for an alias, oklch(from var(--source) …) for a derived (relative) colour. */
   value: string;
-  /** The alias chain, from the token to the literal. */
+  /** The alias chain, from the token to the literal; a derived colour's source is on it as an alias target is. */
   chain: string[];
   resolved?: string;
   /** Why the chain stops short. */

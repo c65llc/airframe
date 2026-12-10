@@ -3,7 +3,8 @@
 
 // The tier browser's inspector (its side-panel pattern after Starboard's
 // Inspector): one token as the core's show reports it, each mode key with
-// its alias chain and resolved value, the names each emitter writes for
+// its alias chain (and, for a derived colour, its relative colour syntax)
+// and resolved value, the names each emitter writes for
 // it, and the ways on: its usages and its edit page. Every string here is
 // the project's and is rendered as text.
 
@@ -136,6 +137,13 @@ export function TokenInspector({ token, close }: Props) {
                 </th>
                 <td>
                   <code>{v.chain.join(" → ")}</code>
+                  {v.value.startsWith("oklch(from ") ? (
+                    <>
+                      <br />
+                      <span class="token-inspector__note">derived: </span>
+                      <code>{v.value}</code>
+                    </>
+                  ) : null}
                 </td>
                 <td>{v.problem ? <span class="value--error">{v.problem}</span> : <code>{v.resolved ?? v.value}</code>}</td>
               </tr>
