@@ -188,4 +188,10 @@ test("controls are the system's: buttons, segmented controls, search fields and 
   const button = page.getByRole("button", { name: "Check" });
   expect(isGrey(await colourOf(button, "background-color"))).toBe(true);
   expect(Number.parseFloat(await style(button, "border-top-left-radius"))).toBeGreaterThan(0);
+  // A select: the Specimen view's sheet picker, at the control height on the neutral fill.
+  await page.getByRole("navigation", { name: "Project" }).getByRole("link", { name: "Specimen" }).click();
+  const select = page.getByRole("combobox", { name: "Sheet" });
+  expect(await height(select)).toBeGreaterThanOrEqual(22);
+  expect(await height(select)).toBeLessThanOrEqual(30);
+  expect(isGrey(await colourOf(select, "background-color"))).toBe(true);
 });
