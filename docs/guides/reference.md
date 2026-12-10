@@ -995,7 +995,8 @@ by `airframe schema`:
 json` (see [the extends guide](extends.md#moving-the-pin)), and
 `airframe schema lock` describes `airframe.lock.json`, which `build`
 writes at the root of a project that extends a base: `generated`,
-`version` (1), `extends` (`name`, `repo`, and `commit`, or `local` for a
-base read from `AIRFRAME_EXTENDS_DIR`) and `tokens`, every base token
+`version` (1), `extends` (`name`, `repo`, `commit`, or `local` for a
+base read from `AIRFRAME_EXTENDS_DIR`, and `path` only when the base is
+in a subfolder of its repo) and `tokens`, every base token
 sorted by name (each `name`, `type`, `tier`, and `overridable` or
 `retired` only when true). It holds no values.

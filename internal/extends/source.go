@@ -16,9 +16,12 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 )
 
-// Source is the git-backed project.BaseSource: the base at its pinned
-// commit from the cache, fetched when missing, or the working tree named
-// by AIRFRAME_EXTENDS_DIR.
+// Source is the git-backed project.BaseSource: the base repo at its
+// pinned commit from the cache, fetched when missing, or the working tree
+// named by AIRFRAME_EXTENDS_DIR. Either way it serves the repo from its
+// root: AIRFRAME_EXTENDS_DIR names a checkout of the base's repo, not the
+// base's directory in it, and the loader descends into extends.path in
+// both, so one variable serves a base at the root and one in a subfolder.
 type Source struct {
 	// Offline serves only what the cache holds, as AIRFRAME_OFFLINE=1
 	// does, for one caller (the editor hook) without changing the
@@ -29,10 +32,11 @@ type Source struct {
 
 var _ project.BaseSource = Source{}
 
-// Base returns the base e names. Under AIRFRAME_EXTENDS_DIR it reads that
-// directory's working tree, with one extends-local warning. Otherwise it
-// fetches the pinned commit and serves its tree from the cache as a
-// *gitfs.FS, which the caller closes. A repo given as a relative path is
+// Base returns the repo of the base e names, from its root (the loader
+// applies e.Path). Under AIRFRAME_EXTENDS_DIR it reads that directory's
+// working tree, with one extends-local warning. Otherwise it fetches the
+// pinned commit and serves its tree from the cache as a *gitfs.FS, which
+// the caller closes. A repo given as a relative path is
 // appDir's (see RepoLocation). Any failure is one extends-unavailable
 // error naming the repo, commit, cache path and cause, with a nil FS.
 func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
@@ -47,7 +51,7 @@ func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo,
 		}
 		if err != nil {
 			return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-unavailable", Severity: diag.Error,
-				Message: fmt.Sprintf("base %q: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Name, local, err)})}
+				Message: fmt.Sprintf("%s: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Label(), local, err)})}
 		}
 		info.Local = abs
 		return os.DirFS(abs), info, []diag.Diagnostic{Local(e, abs)}
@@ -113,14 +117,22 @@ func scpLike(repo string) bool {
 // there is no cache directory) because of cause.
 func Unavailable(e *config.Extends, cache string, cause error) diag.Diagnostic {
 	return onExtends(e, diag.Diagnostic{Rule: "extends-unavailable", Severity: diag.Error,
-		Message: fmt.Sprintf("base %q (%s at commit %s) is unavailable: %v (cache %s)", e.Name, e.Repo, e.Commit, cause, cache)})
+		Message: fmt.Sprintf("base %q (%s at commit %s%s) is unavailable: %v (cache %s)", e.Name, e.Repo, e.Commit, pathNote(e), cause, cache)})
 }
 
 // Local is the extends-local warning for the base e names, read from the
 // working tree at dir (AIRFRAME_EXTENDS_DIR) in place of its pinned commit.
 func Local(e *config.Extends, dir string) diag.Diagnostic {
 	return onExtends(e, diag.Diagnostic{Rule: "extends-local", Severity: diag.Warn,
-		Message: fmt.Sprintf("base %q is read from the working tree at %s (AIRFRAME_EXTENDS_DIR), not from the pinned commit %s of %s", e.Name, dir, e.Commit, e.Repo)})
+		Message: fmt.Sprintf("%s is read from the working tree at %s (AIRFRAME_EXTENDS_DIR), not from the pinned commit %s of %s", e.Label(), dir, e.Commit, e.Repo)})
+}
+
+// pathNote is ", path <p>" for a base in a subfolder of its repo, else "".
+func pathNote(e *config.Extends) string {
+	if e.Path == "" {
+		return ""
+	}
+	return ", path " + e.Path
 }
 
 // onExtends places d (its rule, severity and message set) on

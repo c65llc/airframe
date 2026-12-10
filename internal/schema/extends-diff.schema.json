@@ -30,6 +30,11 @@
       "type": "string",
       "description": "the base's repository, from extends.repo"
     },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "the base's directory in its repository, from extends.path; present only when the base is not at the repository's root"
+    },
     "from": {
       "$ref": "#/$defs/pin"
     },

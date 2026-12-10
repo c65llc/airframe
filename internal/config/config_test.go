@@ -987,6 +987,45 @@ func TestExtendsUnknownKey(t *testing.T) {
 	assert.Contains(t, ds[0].Path, "extends")
 }
 
+// TestExtendsPath: extends.path names the base's directory in its repo,
+// a clean relative slash path; absent or empty is the repo's root.
+func TestExtendsPath(t *testing.T) {
+	for _, v := range []string{"app-design", "packages/app-design", "a.b/c"} {
+		c := mustLoad(t, extendsPre+"  path: "+v+"\n")
+		assert.Equal(t, v, c.Extends.Path, v)
+		assert.Equal(t, `base "reef-ui" (path `+v+`)`, c.Extends.Label())
+	}
+	c := mustLoad(t, extendsPre)
+	assert.Equal(t, "", c.Extends.Path)
+	assert.Equal(t, `base "reef-ui"`, c.Extends.Label())
+	assert.Equal(t, "", mustLoad(t, extendsPre+"  path: \"\"\n").Extends.Path, "empty is the root")
+
+	for v, want := range map[string]string{
+		".":            "names the repo's root; leave path out",
+		"./":           "names the repo's root; leave path out",
+		"/app-design":  "must be a clean slash path inside the base's repo",
+		"../sibling":   "must be a clean slash path",
+		"..":           "must be a clean slash path",
+		"a/../b":       "must be a clean slash path",
+		"./app-design": "must be a clean slash path",
+		"app-design/":  "must be a clean slash path",
+		"a//b":         "must be a clean slash path",
+		`'a\b'`:        "must be a clean slash path",
+		"C:/x":         "must be a clean slash path",
+	} {
+		_, ds := Load([]byte(extendsPre + "  path: " + v + "\n"))
+		require.Len(t, ds, 1, v)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, v)
+		assert.Equal(t, "extends.path", ds[0].Path, v)
+		assert.Equal(t, 6, ds[0].Line, v)
+		assert.Contains(t, ds[0].Message, want, v)
+	}
+	_, ds := Load([]byte(extendsPre + "  path: [a]\n"))
+	require.NotEmpty(t, ds)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends.path", ds[0].Path)
+}
+
 func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
 	c := mustLoad(t, extendsPre+"  overrides:\n    - token: page-inset\n      reason: \"\"\n")
 	assert.Equal(t, "", c.Extends.Overrides[0].Reason)

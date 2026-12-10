@@ -48,10 +48,22 @@ type Config struct {
 }
 
 // Extends is the extends block: a base project pinned to one commit.
+// Path is the directory of the base's airframe.yaml inside the repo, a
+// clean slash path such as "app-design", or "" for the repo's root.
 type Extends struct {
 	Name, Repo, Commit string
+	Path               string
 	Overrides          []Override // in file order
 	Line               int        // line of the extends key
+}
+
+// Label names the base in a message: base "reef-ui", with its path in
+// the repo when it has one (base "app-chrome" (path app-design)).
+func (e *Extends) Label() string {
+	if e.Path == "" {
+		return fmt.Sprintf("base %q", e.Name)
+	}
+	return fmt.Sprintf("base %q (path %s)", e.Name, e.Path)
 }
 
 // Override records a deliberate redefinition of one base token. Reason may
@@ -375,6 +387,12 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			Name: field(en, "name").Value, Repo: field(en, "repo").Value,
 			Commit: field(en, "commit").Value,
 		}
+		if n := field(en, "path"); n != nil && n.Value != "" {
+			if err := checkBasePath(n.Value, n.Line); err != nil {
+				return nil, err
+			}
+			x.Path = n.Value
+		}
 		ks, _ := mapping(root)
 		for _, k := range ks {
 			if k.Value == "extends" {
@@ -561,6 +579,22 @@ func buildAxis(key, n *yaml.Node) (Axis, *buildError) {
 		}
 	}
 	return a, nil
+}
+
+// checkBasePath rejects an extends.path that is not a clean, relative
+// slash path inside the base's repo: absolute, with a "." or ".." segment,
+// an empty segment or a trailing slash, a backslash, or a drive letter.
+// "." is refused too: the repo's root is written by leaving path out.
+func checkBasePath(v string, line int) *buildError {
+	clean := path.Clean(v)
+	switch {
+	case clean == ".":
+		return &buildError{msg: fmt.Sprintf("extends.path %q names the repo's root; leave path out for a base at the root", v), path: "extends.path", line: line}
+	case strings.Contains(v, `\`) || driveLetter.MatchString(v) || path.IsAbs(v) ||
+		clean != v || clean == ".." || strings.HasPrefix(clean, "../"):
+		return &buildError{msg: fmt.Sprintf("extends.path %q must be a clean slash path inside the base's repo, relative to its root, such as app-design", v), path: "extends.path", line: line}
+	}
+	return nil
 }
 
 func isBareRoot(s string) bool { return strings.TrimSpace(s) == ":root" }

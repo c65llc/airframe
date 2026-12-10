@@ -22,6 +22,7 @@ and a network, which are marked.
 - [What build writes: the lock file](#what-build-writes-the-lock-file)
 - [Finding base tokens](#finding-base-tokens)
 - [Moving the pin](#moving-the-pin)
+- [Base in a subfolder](#base-in-a-subfolder)
 - [Developing the base and an app together](#developing-the-base-and-an-app-together)
 - [Fetching, the cache and CI](#fetching-the-cache-and-ci)
 - [What lint reports](#what-lint-reports)
@@ -30,7 +31,8 @@ and a network, which are marked.
 ## The base
 
 A base is an ordinary Airframe project: an `airframe.yaml` at the root of a
-git repository, token files under its `content` directory (default
+git repository (or in a folder of one: see
+[Base in a subfolder](#base-in-a-subfolder)), token files under its `content` directory (default
 `design-system/`) and, if it has them, an `invariants.yaml` and a
 `retired.yaml`. It needs nothing to be extended, and it is linted and
 built by its own CI as any project is. Two things matter to the apps that
@@ -121,6 +123,9 @@ platforms:
 - **`repo`** is anything git can fetch over `https`, `ssh` or `file`: a URL
   or a local path.
 - **`commit`** is the pin.
+- **`path`** (optional) is the folder of the repository that holds the
+  base's `airframe.yaml`, when it is not the root. See
+  [Base in a subfolder](#base-in-a-subfolder).
 - **`overrides`** lists the base tokens the app changes, each with a
   reason. See [Overriding a base token](#overriding-a-base-token).
 
@@ -494,6 +499,59 @@ wrote web/src/generated/tokens.css
 The base was renamed with `airframe rename` in its own repository, which
 moves its consumers there. Pin it, `rename --base`, `build`, `lint`.
 
+## Base in a subfolder
+
+A repository's root project is often its own: the website's tokens, say.
+A design system several apps share can then live beside it, in a folder of
+the same repository, and the apps name that folder with `path`:
+
+```yaml
+extends:
+  name: reef-ui
+  repo: https://github.com/example/reef-ui.git
+  commit: 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6
+  path: app-design
+```
+
+The base is then the project whose `airframe.yaml` is
+`app-design/airframe.yaml` at the pinned commit, and nothing outside that
+folder is read: the root project is not the base, and is not merged in.
+
+- **`path` is a clean, relative slash path**: no leading `/`, no `.` or
+  `..` segments, no trailing slash, no backslash. Leave it out (or empty)
+  for the root; `path: .` is refused, so there is one way to write the
+  root. A path that is not clean is `schema-invalid` on `extends.path`.
+- **Everything in the base resolves inside the folder.** Its `content`
+  directory, its `invariants.yaml` and its `retired.yaml` are found under
+  `app-design/`, as they would be if the folder were a repository of its
+  own, and its files keep those paths under `extends/<name>/` in messages
+  (`extends/reef-ui/design-system/semantic.tokens.json`, not
+  `extends/reef-ui/app-design/…`).
+- **The pin is still the repository's commit.** Fetching, the cache,
+  `extends status`, `extends diff` and `extends update` work as for a base
+  at the root, and compare the folder at both commits. `extends status`
+  prints a `path:` line, and the `extends diff --format json` report has
+  a `path` key.
+- **The lock records it.** `airframe.lock.json` gains `"path":
+  "app-design"` in its `extends` object, after `commit`, so moving the
+  base to another folder makes the lock stale, as moving the pin does. A
+  base at the root has no `path` key.
+- **Messages name it.** Findings about the base as a whole say
+  `base "reef-ui" (path app-design)`, so a repository with two projects
+  says which one is meant.
+- **`AIRFRAME_EXTENDS_DIR` names the repository's working tree**, not the
+  folder: `path` is applied under it, as it is to the pinned commit. One
+  variable, set to one checkout, serves an app on a root base and an app
+  on a subfolder base alike.
+
+A folder the repository does not have at the pin, or one without an
+`airframe.yaml`, is [`extends-invalid`](../rules/extends-invalid.md),
+naming the path, the repository and the commit. With a misspelt path:
+
+```text
+airframe.yaml:2: error extends-invalid: base "reef-ui" (path app-desing): no directory app-desing in https://github.com/example/reef-ui.git at commit 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6 (extends)
+```
+
 ## Developing the base and an app together
 
 To change the base and see the app over the change before the base is
@@ -504,7 +562,9 @@ AIRFRAME_EXTENDS_DIR=../reef-ui airframe lint
 ```
 
 Airframe then reads that directory's **working tree** instead of the pin,
-uncommitted edits included. It is loud on purpose:
+uncommitted edits included. The variable names a checkout of the base's
+repository: with [`path`](#base-in-a-subfolder) set, the base is read from
+that folder of the checkout. It is loud on purpose:
 
 - every command prints [`extends-local`](../rules/extends-local.md), a
   warning naming the directory and the commit it replaces, and
@@ -595,7 +655,7 @@ everything about the app's own files.
 | Rule | Severity | When |
 | --- | --- | --- |
 | [`extends-unavailable`](../rules/extends-unavailable.md) | error | git is missing, the fetch failed, the commit is absent, or fetching is off and it is not cached |
-| [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, it has an `extends` of its own, or it is the app |
+| [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
 | [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use |
 | [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis of the base is missing from the app or differs |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |

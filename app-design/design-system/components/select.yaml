@@ -1,0 +1,13 @@
+# Drawn as a bordered button with a double chevron; regular and small.
+id: select
+noun: Select
+ruling: "@ruling:chrome-select"
+tokens:
+  - select-h
+  - select-h-small
+  - select-bg
+  - select-border
+  - select-chevron
+# The apps that extend this base declare their own copy of this component,
+# with their owners and implementations: a base's components are not loaded.
+shared: true

@@ -129,6 +129,9 @@ func TestGuideExtends(t *testing.T) {
 		})
 	}
 	outputs = append(outputs, contrast(""))
+	outputs = append(outputs, lintWith(func(app map[string]string) { // a path the base's repo does not have
+		app["airframe.yaml"] = strings.Replace(app["airframe.yaml"], "  overrides:\n", "  path: app-desing\n  overrides:\n", 1)
+	}))
 	assert.Contains(t, contrast("lint: {rules: {contrast-below: off}}\n"), "error contrast-below", "lint.rules cannot turn a base invariant off")
 	assert.Contains(t, contrast("lint: {rules: {contrast-below: warn}}\n"), "error contrast-below", "or lower it")
 
@@ -141,7 +144,7 @@ func TestGuideExtends(t *testing.T) {
 		findingBlocks++
 		assert.True(t, slicesContainsLine(outputs, f), "lint prints the finding the guide quotes: %s", f)
 	}
-	assert.Equal(t, 3, findingBlocks, "the guide quotes one finding for each mistake")
+	assert.Equal(t, 4, findingBlocks, "the guide quotes one finding for each mistake")
 
 	// The app builds and lints clean; every command prints what is quoted.
 	dir := t.TempDir()
@@ -189,6 +192,38 @@ func TestGuideExtends(t *testing.T) {
 	code, _, stderr := run("--root", dir2, "rename", "ink", "text")
 	assert.Equal(t, ExitFindings, code)
 	assert.Contains(t, g.findings, strings.TrimRight(strings.TrimPrefix(stderr, ""), "\n"), "the guide quotes the rename refusal")
+
+	// Base in a subfolder: the guide's base moved under app-design/ of a
+	// repo whose root holds a project of its own, and the app naming the
+	// folder with path, builds and lints as before; the lock records the
+	// path, and the root project's tokens are not merged in.
+	sub := map[string]string{
+		"airframe.yaml":            "version: 1\ncontent: website\n",
+		"website/site.tokens.json": `{"site-ink": {"$type": "color", "$value": "#000000", "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}`,
+	}
+	for k, v := range g.base {
+		sub["app-design/"+k] = v
+	}
+	useBase(t, sub)
+	dir3 := t.TempDir()
+	app := map[string]string{}
+	for k, v := range g.app {
+		app[k] = v
+	}
+	app["airframe.yaml"] = strings.Replace(app["airframe.yaml"], "  overrides:\n", "  path: app-design\n  overrides:\n", 1)
+	require.Contains(t, g.text, "  commit: "+g.pin+"\n  path: app-design\n", "the guide shows path where the test puts it")
+	writeApp(t, dir3, app)
+	code, stdout, stderr := run("--root", dir3, "build")
+	require.Equal(t, ExitOK, code, stdout+stderr)
+	code, stdout, stderr = run("--root", dir3, "lint", "--strict")
+	assert.Equal(t, ExitOK, code, stdout+stderr)
+	lock, err := os.ReadFile(filepath.Join(dir3, "airframe.lock.json"))
+	require.NoError(t, err)
+	assert.Equal(t, strings.Replace(g.written["airframe.lock.json"], `"commit": "`+g.pin+`"`, `"commit": "`+g.pin+`",`+"\n    \"path\": \"app-design\"", 1), string(lock),
+		"the lock is the guide's, with path after commit")
+	css, err := os.ReadFile(filepath.Join(dir3, "web/src/generated/tokens.css"))
+	require.NoError(t, err)
+	assert.Equal(t, g.written["web/src/generated/tokens.css"], string(css), "the outputs are as for a base at the root")
 
 	// The pin the guide writes is the one its console blocks print.
 	assert.Contains(t, g.text, "extends.commit "+g.pin+" →")

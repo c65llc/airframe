@@ -34,6 +34,7 @@ type lockExtends struct {
 	Name   string `json:"name"`
 	Repo   string `json:"repo"`
 	Commit string `json:"commit"`
+	Path   string `json:"path,omitempty"`
 }
 
 type lockToken struct {
@@ -45,10 +46,11 @@ type lockToken struct {
 }
 
 // Lock is p's airframe.lock.json, nil when p extends no base. It names
-// the base and its pinned commit ("local" when the base was read from a
-// working tree, so a lock built that way is stale against the pin) and
-// lists every base token by name, sorted, with its type and tier and the
-// flags overridable and retired when true. It holds no values: it is a
+// the base, its pinned commit ("local" when the base was read from a
+// working tree, so a lock built that way is stale against the pin) and,
+// for a base in a subfolder of its repo, its path there, and lists every
+// base token by name, sorted, with its type and tier and the flags
+// overridable and retired when true. It holds no values: it is a
 // lock, not a copy. An app override keeps a base token in the list.
 func Lock(p *project.Project) []byte {
 	if p == nil || p.Base == nil || p.Tokens == nil {
@@ -57,7 +59,7 @@ func Lock(p *project.Project) []byte {
 	doc := lockDoc{
 		Generated: lockGenerated,
 		Version:   1,
-		Extends:   lockExtends{Name: p.Base.Name, Repo: p.Base.Repo, Commit: lockCommit(p.Base)},
+		Extends:   lockExtends{Name: p.Base.Name, Repo: p.Base.Repo, Commit: lockCommit(p.Base), Path: p.Base.Path},
 		Tokens:    []lockToken{},
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Tokens.Tokens)) {
