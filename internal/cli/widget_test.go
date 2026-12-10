@@ -124,6 +124,10 @@ func TestWidgetDeclareRefusals(t *testing.T) {
 			"the widget picks tokens the design system does not have: no-such (region price's text)"},
 		{"own token undeclared", strings.Replace(widgetScreens, "accent-ink", "price-card-price-text", 1), []string{"declare", "price-card"}, ExitFindings,
 			"price-card-price-text (region price's text): it is this widget's own token, but " + widgetFile + " does not declare it"},
+		{"name clash", strings.Replace(widgetScreens, "          - {region: badge, widget: plain}\n",
+			"          - {region: rows, kind: list, item: {kind: card, style: {surface: surface}}}\n          - {region: rows-item, kind: text, style: {surface: surface}}\n", 1),
+			[]string{"declare", "price-card"}, ExitFindings,
+			"two of the widget's picks would mint the same token: price-card-rows-item-surface; rename one of the regions named rows-item"},
 		{"no starboard", widgetScreens, []string{"declare", "price-card", "--from-starboard", "nowhere"}, ExitFindings, "no Starboard project"},
 	}
 	for _, tc := range cases {

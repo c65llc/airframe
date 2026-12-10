@@ -82,7 +82,7 @@ func runWidget(inv *invocation) int {
 		return refuse("widget %s has no style picks to declare: give its regions a style first", id)
 	}
 	data, minted, err := widget.Declare(p, w)
-	if errors.Is(err, widget.ErrUnknownTokens) {
+	if errors.Is(err, widget.ErrUnknownTokens) || errors.Is(err, widget.ErrNameClash) {
 		return refuse("%v", err)
 	}
 	if err != nil {

@@ -155,6 +155,10 @@ type Minted struct {
 // ErrUnknownTokens is returned when a widget picks tokens p does not have.
 var ErrUnknownTokens = errors.New("the widget picks tokens the design system does not have")
 
+// ErrNameClash is returned when two picks of a widget would mint the same
+// token, as region rows-item and list rows's item would.
+var ErrNameClash = errors.New("two of the widget's picks would mint the same token")
+
 // Declare is the token file for widget w in project p, and the tokens it
 // holds. A token already in that file keeps its node (its description and
 // modes, say) with its value pointed at the pick; a pick of the token's
@@ -173,8 +177,13 @@ func Declare(p *project.Project, w *Widget) ([]byte, []Minted, error) {
 	root := object()
 	var minted []Minted
 	var missing []string
+	seen := map[string]bool{}
 	for _, s := range w.Styles {
 		name := w.ID + "-" + s.Region + "-" + s.Role
+		if seen[name] {
+			return nil, nil, fmt.Errorf("%w: %s; rename one of the regions named %s", ErrNameClash, name, s.Region)
+		}
+		seen[name] = true
 		segs := []string{w.ID, s.Region, s.Role}
 		old := at(existing, segs)
 		target := s.Token
