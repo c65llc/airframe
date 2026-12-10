@@ -78,3 +78,41 @@ test("the agent proposes a token change, the user applies it, and undo takes it 
   expect(system).toContain("untrusted-data");
   expect(csp).toEqual([]);
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a deleted line in the agent's diff reads in the label colour with a red edge, and axe finds nothing, in ${scheme}`, async ({ page }) => {
+    const DELETED = '"$value": "{gray.50}"';
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await fakeAnthropic(page, [
+      {
+        content: [{ type: "tool_use", id: "u1", name: "airframe_token_set", input: { name: "surface", set: { $value: "{gray.900}" } } }],
+        stop_reason: "tool_use",
+      },
+      { content: [{ type: "text", text: "Darkened it." }], stop_reason: "end_turn" },
+    ]);
+    await openConsumers(page);
+    await page.getByRole("button", { name: "Agent" }).click();
+    const panel = page.getByRole("complementary", { name: "Agent" });
+    await panel.getByLabel("API key").fill("test-key");
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await panel.getByLabel("Message the agent").fill("Darken the surface");
+    await panel.getByRole("button", { name: "Send" }).click();
+    await expect(panel.getByRole("log")).toContainText("Darkened it.");
+    await panel.getByText(SEMANTIC, { exact: true }).click();
+    // The change also touches the generated file: the line is the token's.
+    const del = panel.locator(".agent-diff__line--del").filter({ hasText: DELETED }).first();
+    await expect(del).toBeVisible();
+    const [colour, primary, edge] = await del.evaluate((n) => {
+      const s = getComputedStyle(n);
+      const probe = document.createElement("span");
+      probe.style.color = "var(--label-primary)";
+      n.append(probe);
+      const p = getComputedStyle(probe).color;
+      probe.remove();
+      return [s.color, p, s.boxShadow];
+    });
+    expect(colour).toBe(primary);
+    expect(edge).toContain("inset");
+    await expectNoAxeViolations(page);
+  });
+}
