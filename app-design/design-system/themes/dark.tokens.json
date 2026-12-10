@@ -67,6 +67,12 @@
   "status-ok": {
     "$value": "{white.a580}"
   },
+  "status-error-text": {
+    "$value": "{red.300}"
+  },
+  "status-warn-text": {
+    "$value": "{amber.400}"
+  },
   "shadow-control": {
     "$value": "{elevation.hairline-dark}"
   },

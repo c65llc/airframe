@@ -99,13 +99,16 @@
   --leading-body: var(--ratio-138);
   --on-accent: var(--gray-255);
   --orange-600: oklch(56.82% 0.1384 56.42);
+  --orange-700: oklch(51% 0.124 56.42);
   --pane-w: var(--dim-300);
   --radius-lg: var(--dim-10);
   --radius-md: var(--dim-6);
   --radius-sm: var(--dim-4);
   --ratio-138: 1.38;
+  --red-300: oklch(73.5% 0.162 27.67);
   --red-400: oklch(70.94% 0.1831 27.67);
   --red-600: oklch(55.82% 0.2046 29.78);
+  --red-700: oklch(52.5% 0.2 29.78);
   --row-h: var(--dim-28);
   --search-field-bg: var(--fill-quiet);
   --search-field-glyph: var(--label-secondary);
@@ -146,8 +149,11 @@
   --space-5: var(--dim-20);
   --space-6: var(--dim-24);
   --status-error: var(--red-600);
+  --status-error-text: var(--red-700);
   --status-ok: var(--black-a560);
+  --status-ok-text: var(--label-secondary);
   --status-warn: var(--orange-600);
+  --status-warn-text: var(--orange-700);
   --text-body: var(--dim-13);
   --text-caption: var(--dim-11);
   --text-large: var(--dim-20);
@@ -197,8 +203,10 @@
     --shadow-control: var(--elevation-hairline-dark);
     --shadow-popover: var(--elevation-float-dark);
     --status-error: var(--red-400);
+    --status-error-text: var(--red-300);
     --status-ok: var(--white-a580);
     --status-warn: var(--amber-400);
+    --status-warn-text: var(--amber-400);
   }
 }
 
@@ -224,8 +232,10 @@
   --shadow-control: var(--elevation-hairline-dark);
   --shadow-popover: var(--elevation-float-dark);
   --status-error: var(--red-400);
+  --status-error-text: var(--red-300);
   --status-ok: var(--white-a580);
   --status-warn: var(--amber-400);
+  --status-warn-text: var(--amber-400);
 }
 
 :root[data-density='touch'] {

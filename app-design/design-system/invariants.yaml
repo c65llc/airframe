@@ -8,6 +8,16 @@
 - {id: label-secondary-on-toolbar, kind: contrast, fg: label-secondary, bg: bg-toolbar, min: 4.5, forEach: [appearance]}
 - {id: label-primary-on-control, kind: contrast, fg: label-primary, bg: bg-control, min: 4.5, forEach: [appearance]}
 - {id: on-accent-on-accent, kind: contrast, fg: on-accent, bg: accent, min: 4.5, forEach: [appearance]}
+# Status text: an error or warning said in words holds 4.5:1 on the window
+# and the sidebar. On fill-quiet (a translucent track over either) the
+# values were checked by hand, composited over each: at least 4.8:1. An
+# invariant cannot composite a translucent background yet.
+- {id: status-error-text-on-window, kind: contrast, fg: status-error-text, bg: bg-window, min: 4.5, forEach: [appearance]}
+- {id: status-error-text-on-sidebar, kind: contrast, fg: status-error-text, bg: bg-sidebar, min: 4.5, forEach: [appearance]}
+- {id: status-warn-text-on-window, kind: contrast, fg: status-warn-text, bg: bg-window, min: 4.5, forEach: [appearance]}
+- {id: status-warn-text-on-sidebar, kind: contrast, fg: status-warn-text, bg: bg-sidebar, min: 4.5, forEach: [appearance]}
+- {id: status-ok-text-on-window, kind: contrast, fg: status-ok-text, bg: bg-window, min: 4.5, forEach: [appearance]}
+- {id: status-ok-text-on-sidebar, kind: contrast, fg: status-ok-text, bg: bg-sidebar, min: 4.5, forEach: [appearance]}
 # Non-text contrast (WCAG 1.4.11): status glyphs and the neutral accent
 # read against the window. The focus ring is not held here: the spec's
 # black at 38% is 2.68:1 on white (black at 42% would reach 3:1).
@@ -15,12 +25,12 @@
 - {id: status-warn-on-window, kind: contrast, fg: status-warn, bg: bg-window, min: 3, forEach: [appearance]}
 - {id: accent-on-window, kind: contrast, fg: accent, bg: bg-window, min: 3, forEach: [appearance]}
 # No colour accent: every colour is achromatic (OKLCH chroma below 0.02)
-# except the error and warning glyphs. A reserved hue of 0 with a
+# except the error and warning glyphs and text. A reserved hue of 0 with a
 # tolerance of 180 covers the whole hue circle.
 - id: chrome-no-hue
   kind: hue-reserved
   hue: 0
   tolerance: 180
-  only: [status-error, status-warn, red-*, orange-*, amber-*]
+  only: [status-error, status-warn, status-error-text, status-warn-text, red-*, orange-*, amber-*]
 # No control is shorter than the spec's 22px small control, in any density.
 - {id: control-target-floor, kind: min-dimension, match: "*-h", min: 22, densities: all}

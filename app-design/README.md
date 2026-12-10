@@ -9,7 +9,9 @@ and group box).
 
 The chrome carries **no colour accent**. The primary button is near-black in
 light and near-white in dark, selection and focus are grey, and links are
-underlined text. Only the error and warning glyphs have a hue. Brand identity
+underlined text. Only the error and warning glyphs, and error and warning
+text (`status-error-text`, `status-warn-text`, which hold 4.5:1 where the
+glyph colours do not), have a hue. Brand identity
 (app icon, name and tagline) is not here: it appears only on each app's start
 screen, and each app adds it as its own tokens.
 
@@ -39,7 +41,7 @@ Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 | `design-system/tokens/component.tokens.json` | Each component's own sizes and colours |
 | `design-system/themes/` | The dark appearance and the macOS overlay title bar |
 | `design-system/components/` | The component inventory; each cites a `chrome-*` ruling |
-| `design-system/invariants.yaml` | Label contrast of at least 4.5:1 on every chrome surface in both appearances, the status glyphs and neutral accent at 3:1, no hue outside the status colours, and the control-height floor |
+| `design-system/invariants.yaml` | Label contrast of at least 4.5:1 on every chrome surface in both appearances, status text at 4.5:1 on window and sidebar, the status glyphs and neutral accent at 3:1, no hue outside the status colours, and the control-height floor |
 | `design-system/retired.yaml` | The old per-app brand hues and self-hosted fonts, so they can't come back in an app |
 | `dist/chrome.tokens.css` | The generated CSS, which proves the base builds. Apps generate their own. |
 

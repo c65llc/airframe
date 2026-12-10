@@ -209,6 +209,36 @@
       }
     }
   },
+  "status-error-text": {
+    "$type": "color",
+    "$value": "{red.700}",
+    "$description": "Error text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-error is for glyphs only.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "status-warn-text": {
+    "$type": "color",
+    "$value": "{orange.700}",
+    "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "status-ok-text": {
+    "$type": "color",
+    "$value": "{label-secondary}",
+    "$description": "OK text: grey, as label-secondary, not green.",
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
   "shadow-control": {
     "$type": "shadow",
     "$value": "{elevation.hairline}",

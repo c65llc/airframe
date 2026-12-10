@@ -597,6 +597,42 @@
           "tier": "primitive"
         }
       }
+    },
+    "700": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.525,
+          0.2,
+          29.78
+        ],
+        "hex": "#c31d11"
+      },
+      "$description": "Error red for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet.",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "300": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.735,
+          0.162,
+          27.67
+        ],
+        "hex": "#ff7c6f"
+      },
+      "$description": "Error red for text on dark surfaces: 4.5:1 on window, sidebar and fill-quiet.",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
     }
   },
   "orange": {
@@ -612,6 +648,24 @@
         "hex": "#b25d00"
       },
       "$description": "Warning orange for light surfaces.",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "700": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.51,
+          0.124,
+          56.42
+        ],
+        "hex": "#9a5001"
+      },
+      "$description": "Warning orange for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet.",
       "$extensions": {
         "com.c65llc.airframe": {
           "tier": "primitive"
