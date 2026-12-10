@@ -198,7 +198,7 @@ func TestChromaAboveSchemaInvalid(t *testing.T) {
 		"- {id: m, kind: max-chroma, max: 0}\n":                     `invariant "m" (max-chroma) needs match or only, and a max of 0 or more`,
 		"- {id: m, kind: max-chroma, match: \"chrome-*\"}\n":        `invariant "m" (max-chroma) needs match or only, and a max of 0 or more`,
 		"- {id: m, kind: max-chroma, match: \"[\", max: 0}\n":       `invariant "m": bad pattern "["`,
-		"- {id: m, kind: max-chroma, only: [\"nope-*\"], max: 0}\n": "m: nope-* selects no colour tokens",
+		"- {id: m, kind: max-chroma, only: [\"nope-*\"], max: 0}\n": "m: nope-* selects no tokens",
 	} {
 		ds, _ := ruleFindings(t, loadInv(t, tokens, invs), "chroma-above")
 		require.Len(t, ds, 1, invs)
