@@ -94,6 +94,11 @@
         "component": { "type": "string", "minLength": 1 },
         "shared": { "type": "boolean" },
         "chrome": { "type": "string", "minLength": 1 },
+        "widget": {
+          "description": "The Starboard widget this token was declared for.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
         "density": {
           "description": "Shorthand for modes[\"density:<value>\"]; a bare number takes the $value unit.",
           "type": "object",

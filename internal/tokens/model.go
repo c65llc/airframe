@@ -60,13 +60,16 @@ type Token struct {
 	Name                                       string
 	Path                                       []string
 	Type, Tier, Component, Description, Chrome string
-	Shared, Retired, Overridable               bool
-	Layer                                      string
-	Overridden                                 bool
-	Default                                    *Value
-	Modes                                      map[config.ModeKey]*Value
-	Exempt                                     map[string]string
-	Emit                                       []string
+	// Widget is the Starboard widget this token was declared for, or "":
+	// a widget's tokens are the ones its styled regions paint with.
+	Widget                       string
+	Shared, Retired, Overridable bool
+	Layer                        string
+	Overridden                   bool
+	Default                      *Value
+	Modes                        map[config.ModeKey]*Value
+	Exempt                       map[string]string
+	Emit                         []string
 	// Names maps an emit format to this token's spelling in it, which wins
 	// over the config's naming template.
 	Names map[string]string

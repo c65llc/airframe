@@ -21,7 +21,9 @@ import (
 var (
 	nameRE  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	aliasRE = regexp.MustCompile(`^\{([^{}]+)\}$`)
-	bom     = []byte{0xEF, 0xBB, 0xBF}
+	// WidgetRE is the form of a widget ID, as Starboard writes it.
+	WidgetRE = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	bom      = []byte{0xEF, 0xBB, 0xBF}
 )
 
 // supported lists the $types Airframe understands.
@@ -278,6 +280,7 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 // ext is a token's Airframe extension fields as read.
 type ext struct {
 	tier, component, chrome string
+	widget                  string
 	shared, retired         bool
 	overridable             bool
 	emit                    []string
@@ -326,6 +329,13 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 			e.component = str(k, v)
 		case "chrome":
 			e.chrome = str(k, v)
+		case "widget":
+			switch w := str(k, v); {
+			case w == "" && v.Kind == ojson.String, w != "" && !WidgetRE.MatchString(w):
+				p.invalid(file, at+".widget", v.Line, "widget %q is not a widget ID: lowercase letters, digits and hyphens, starting with a letter", w)
+			default:
+				e.widget = w
+			}
 		case "shared":
 			e.shared = boolean(k, v)
 		case "retired":
@@ -506,7 +516,7 @@ func (p *parser) merge(d decl) {
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
-			Chrome: e.chrome, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
+			Chrome: e.chrome, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
 			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml,
 			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
@@ -608,7 +618,7 @@ func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) 
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "chrome", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
+var metaKeys = []string{"tier", "component", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.
