@@ -23,3 +23,7 @@ Amicus-derived DTCG source. Shared and platform/environment edits are exported a
 UI save/reopen/reset/restore; both native hosts consume independent CLI generation.
 This covers typed token-backed style properties. Arbitrary behavior props, editing
 axis definitions and full native accessibility/IME/environment QA remain open.
+
+A follow-up regression also proves a partial preview context fills omitted axes from
+configured bases without mutating the caller's map. Browser previews and native
+full-context resolution therefore agree on explicit base-valued variants.

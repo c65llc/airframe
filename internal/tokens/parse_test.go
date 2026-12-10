@@ -601,6 +601,14 @@ modes:
 	set, ds := Parse(cfg, map[string][]byte{"row.tokens.json": []byte(`{"gap":{"$type":"number","$value":8,"$extensions":{"com.c65llc.airframe":{"modes":{"appearance:light+density:compact":12}}}}}`)})
 	require.Empty(t, ds)
 	require.Empty(t, set.Check())
+	partial := config.Context{"density": "compact"}
+	inheritedBase, err := set.Resolve("gap", partial)
+	require.NoError(t, err)
+	assert.Equal(t, float64(12), inheritedBase.Lit, "omitted appearance resolves at its configured light base")
+	own, key := set.ValueFor("gap", partial)
+	assert.Equal(t, float64(12), own.Lit)
+	assert.Equal(t, config.ModeKey("appearance:light+density:compact"), key)
+	assert.Equal(t, config.Context{"density": "compact"}, partial, "resolution must not mutate the caller's context")
 	for _, tc := range []struct {
 		appearance, density string
 		want                float64

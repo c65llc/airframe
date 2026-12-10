@@ -34,11 +34,12 @@ func (s *Set) ValueFor(name string, ctx config.Context) (*Value, config.ModeKey)
 	if t == nil {
 		return nil, ""
 	}
-	return t.valueFor(ctx)
+	return t.valueFor(s.withBaseContext(ctx))
 }
 
 // Resolve follows the named token's aliases in ctx down to a literal.
 func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
+	ctx = s.withBaseContext(ctx)
 	var chain []string
 	for {
 		if slices.Contains(chain, name) {
@@ -315,4 +316,19 @@ func (s *Set) ambiguities(t *Token) []diag.Diagnostic {
 		}
 	}
 	return out
+}
+
+// Partial authoring/inspection contexts mean configured base values for omitted
+// axes. Copy rather than mutate the caller's map; alias chains use the same context.
+func (s *Set) withBaseContext(ctx config.Context) config.Context {
+	full := make(config.Context, len(ctx)+len(s.axes))
+	for name, value := range ctx {
+		full[name] = value
+	}
+	for _, axis := range s.axes {
+		if _, given := full[axis.Name]; !given && axis.Base != "" {
+			full[axis.Name] = axis.Base
+		}
+	}
+	return full
 }

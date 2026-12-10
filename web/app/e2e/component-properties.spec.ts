@@ -41,6 +41,9 @@ test("component properties edit shared values, constrain explicit base environme
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);
+  // A blank selector previews that axis at its configured base, just like a host.
+  await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("");
+  await expect(page.getByText("Saved effective value: 16px.", { exact: false })).toBeVisible();
   const saved = await hostFiles(page);
   expect(saved[path]).toContain('"appearance:light+density:compact+platform:macos"');
   expect(saved["generated/DesignTokens.kt"]).toContain("16.dp");
