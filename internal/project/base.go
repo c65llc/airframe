@@ -25,17 +25,22 @@ import (
 
 // BaseInfo describes the base project an app extends, as its BaseSource
 // found it. Local is the directory read in place of the pinned commit,
-// "" when the pin was read. Config is the base's own airframe.yaml, nil
-// until the loader has read it.
+// "" when the pin was read: the base repo's working tree, which Path is
+// under. Path is extends.path, the base's directory in its repo ("" for
+// the root). Config is the base's own airframe.yaml, nil until the loader
+// has read it.
 type BaseInfo struct {
 	Name, Repo, Commit, Local string
+	Path                      string
 	Config                    *config.Config
 }
 
-// BaseSource turns an app's extends block into the base project's files.
-// appDir is the app's absolute root when known, "" otherwise. A source
-// that cannot supply the base returns a nil FS and at least one error
-// diagnostic on airframe.yaml's extends line.
+// BaseSource turns an app's extends block into the base repo's files:
+// the whole tree from the repo's root, whatever e.Path says. The loader
+// descends into e.Path itself, so every source serves a base in a
+// subfolder alike. appDir is the app's absolute root when known, ""
+// otherwise. A source that cannot supply the base returns a nil FS and
+// at least one error diagnostic on airframe.yaml's extends line.
 type BaseSource interface {
 	Base(e *config.Extends, appDir string) (fs.FS, BaseInfo, []diag.Diagnostic)
 }
@@ -75,7 +80,7 @@ func onExtends(d diag.Diagnostic, path string, line int) diag.Diagnostic {
 func invalidBase(e *config.Extends, format string, a ...any) diag.Diagnostic {
 	return diag.Diagnostic{
 		Rule: "extends-invalid", Severity: diag.Error, File: config.File, Path: "extends", Line: e.Line,
-		Message: fmt.Sprintf("base %q: ", e.Name) + fmt.Sprintf(format, a...), Docs: diag.DocsURL("extends-invalid"),
+		Message: e.Label() + ": " + fmt.Sprintf(format, a...), Docs: diag.DocsURL("extends-invalid"),
 	}
 }
 
@@ -107,7 +112,7 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 	e := cfg.Extends
 	fsys, info, ds := src.Base(e, appDir)
 	// IsBase keys on the name, so it is the app's, whatever src echoed.
-	info.Name = e.Name
+	info.Name, info.Path = e.Name, e.Path
 	if c, ok := fsys.(io.Closer); ok {
 		defer c.Close()
 	}
@@ -117,8 +122,24 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 	if fsys == nil {
 		return nil, append(ds, invalidBase(e, "the base could not be read")), nil
 	}
-	if info.Local != "" && appDir != "" && sameDir(info.Local, appDir) {
-		return nil, append(ds, invalidBase(e, "the base directory %s points at this project; a project cannot extend itself", info.Local)), nil
+	if info.Local != "" && appDir != "" {
+		if dir := filepath.Join(info.Local, filepath.FromSlash(e.Path)); sameDir(dir, appDir) {
+			return nil, append(ds, invalidBase(e, "the base directory %s points at this project; a project cannot extend itself", dir)), nil
+		}
+	}
+	if e.Path != "" {
+		// config.Load checked that Path is a clean relative path, so
+		// fs.Sub accepts it.
+		fi, err := fs.Stat(fsys, e.Path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || err == nil && !fi.IsDir():
+			return nil, append(ds, invalidBase(e, "no directory %s in %s", e.Path, where(e, info))), nil
+		case err != nil:
+			return nil, nil, fmt.Errorf("read base %s: %w", e.Path, err)
+		}
+		if fsys, err = fs.Sub(fsys, e.Path); err != nil {
+			return nil, nil, fmt.Errorf("read base %s: %w", e.Path, err)
+		}
 	}
 	prefix := BasePrefix + e.Name + "/"
 	read := func(name string) ([]byte, bool, error) {
@@ -138,7 +159,11 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 		return nil, nil, err
 	}
 	if !ok {
-		return nil, append(ds, invalidBase(e, "no %s at the root of %s at commit %s", config.File, e.Repo, e.Commit)), nil
+		at := "at the root"
+		if e.Path != "" {
+			at = "in " + e.Path + "/"
+		}
+		return nil, append(ds, invalidBase(e, "no %s %s of %s", config.File, at, where(e, info))), nil
 	}
 	bcfg, cds := config.Load(cfgData)
 	if len(cds) > 0 {
@@ -201,6 +226,15 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 	return l, ds, nil
 }
 
+// where names the tree the base was read from, for a message: its repo at
+// the pinned commit, or the working tree that replaced it.
+func where(e *config.Extends, info BaseInfo) string {
+	if info.Local != "" {
+		return fmt.Sprintf("the working tree at %s (AIRFRAME_EXTENDS_DIR)", info.Local)
+	}
+	return fmt.Sprintf("%s at commit %s", e.Repo, e.Commit)
+}
+
 // sameDir reports whether a and b name one directory once symlinks are
 // resolved (on macOS /var is /private/var).
 func sameDir(a, b string) bool {
@@ -219,7 +253,7 @@ func modeMismatches(e *config.Extends, base, app *config.Config) []diag.Diagnost
 	var out []diag.Diagnostic
 	bad := func(format string, a ...any) {
 		out = append(out, onExtends(diag.Diagnostic{Rule: "extends-mode-mismatch", Severity: diag.Error,
-			Message: fmt.Sprintf("base %q: ", e.Name) + fmt.Sprintf(format, a...)}, "extends", e.Line))
+			Message: e.Label() + ": " + fmt.Sprintf(format, a...)}, "extends", e.Line))
 	}
 	for _, b := range base.Axes {
 		i := slices.IndexFunc(app.Axes, func(a config.Axis) bool { return a.Name == b.Name })
@@ -265,7 +299,7 @@ func tierMismatches(e *config.Extends, base, app *config.Config) []diag.Diagnost
 			continue
 		}
 		out = append(out, onExtends(diag.Diagnostic{Rule: "extends-tier-mismatch", Severity: diag.Error,
-			Message: fmt.Sprintf("base %q: ", e.Name) + msg}, "extends", e.Line))
+			Message: e.Label() + ": " + msg}, "extends", e.Line))
 	}
 	return out
 }
