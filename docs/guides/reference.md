@@ -26,6 +26,9 @@ None of these writes a file. Three write:
 - **`airframe specimen`:** draws the colour, type and spacing tokens as
   SVG sheets.
 
+To declare a Starboard widget's token picks as tokens of their own, see
+[Widgets from Starboard](widgets.md).
+
 Each of the writers works out every change before it writes anything,
 and `rename` and `retire` take `--dry-run` to print the changes and stop.
 All six read the project as `lint` does, so a project that does not load

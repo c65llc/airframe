@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const widgetScreens = `widgets:
+  price-card:
+    title: Price card
+    layout:
+      - region: card
+        kind: section
+        style: {surface: surface, border: accent}
+        children:
+          - {region: price, kind: text, style: {text: accent-ink}}
+          - {region: badge, widget: plain}
+  plain:
+    title: Plain
+    layout:
+      - {region: box, kind: section}
+`
+
+// widgetProject is testdata/minimal with a Starboard project beside it
+// whose screens.yaml is screens.
+func widgetProject(t *testing.T, screens string) string {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../../testdata/minimal")))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "starboard.yaml"), []byte("version: 1\ncontent: flows\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "flows"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "flows/screens.yaml"), []byte(screens), 0o644))
+	return dir
+}
+
+const widgetFile = "design-system/widgets/price-card.tokens.json"
+
+func TestWidgetDeclare(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "price-card", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "would declare widget price-card: 3 tokens in "+widgetFile+"\n"+
+		"  price-card-card-border -> accent\n  price-card-card-surface -> surface\n  price-card-price-text -> accent-ink\n")
+	assert.Contains(t, stdout, `"widget": "price-card"`)
+	assert.NoFileExists(t, filepath.Join(dir, widgetFile), "a dry run writes nothing")
+
+	code, stdout, stderr = run("--root", dir, "widget", "declare", "price-card")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "declared widget price-card: 3 tokens")
+	assert.Contains(t, stdout, "run airframe build")
+	src := readFile(t, dir, widgetFile)
+	assert.Contains(t, src, `"$value": "{accent-ink}"`)
+	assert.Contains(t, src, `"tier": "semantic"`)
+	_, stdout, _ = run("--root", dir, "show", "price-card-price-text")
+	assert.Contains(t, stdout, "tier: semantic")
+}
+
+func TestWidgetDeclareAgain(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	require.Equal(t, ExitOK, func() int { c, _, _ := run("--root", dir, "widget", "declare", "price-card"); return c }())
+	// A hand edit to a declared token stays, and a pick of the widget's own
+	// token keeps the value that token has.
+	edited := strings.Replace(readFile(t, dir, widgetFile), "The surface of region card in widget price-card.", "Tuned by hand.", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, widgetFile), []byte(edited), 0o644))
+	screens := strings.Replace(widgetScreens, "surface: surface,", "surface: price-card-card-surface,", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "flows/screens.yaml"), []byte(screens), 0o644))
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "price-card")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "  price-card-card-surface -> surface\n")
+	assert.Contains(t, readFile(t, dir, widgetFile), "Tuned by hand.")
+}
+
+func TestWidgetDeclareFromElsewhere(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	sb := filepath.Join(dir, "sb")
+	require.NoError(t, os.MkdirAll(filepath.Join(sb, "docs/flows"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(sb, "starboard.yaml"), []byte("version: 1\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(sb, "docs/flows/screens.yaml"), []byte(
+		"widgets:\n  tag:\n    layout:\n      - region: list\n        kind: list\n        item: {kind: card, style: {surface: surface}}\n"), 0o644))
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "tag", "--from-starboard", sb)
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "  tag-list-item-surface -> surface\n", "a list's item takes <list>-item")
+}
+
+func TestWidgetDeclareRefusals(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	cases := []struct {
+		name    string
+		screens string
+		args    []string
+		code    int
+		want    string
+	}{
+		{"no subcommand", widgetScreens, nil, ExitUsage, "missing subcommand; use declare"},
+		{"bad subcommand", widgetScreens, []string{"link"}, ExitUsage, "unknown subcommand link; use declare"},
+		{"no id", widgetScreens, []string{"declare"}, ExitUsage, "widget declare takes one widget ID"},
+		{"unknown widget", widgetScreens, []string{"declare", "nope"}, ExitFindings, "no widget nope; the Starboard project defines price-card, plain"},
+		{"no widgets", "screens: {}\n", []string{"declare", "x"}, ExitFindings, "defines no widgets"},
+		{"no picks", widgetScreens, []string{"declare", "plain"}, ExitFindings, "widget plain has no style picks to declare"},
+		{"unknown token", strings.Replace(widgetScreens, "accent-ink", "no-such", 1), []string{"declare", "price-card"}, ExitFindings,
+			"the widget picks tokens the design system does not have: no-such (region price's text)"},
+		{"own token undeclared", strings.Replace(widgetScreens, "accent-ink", "price-card-price-text", 1), []string{"declare", "price-card"}, ExitFindings,
+			"price-card-price-text (region price's text): it is this widget's own token, but " + widgetFile + " does not declare it"},
+		{"no starboard", widgetScreens, []string{"declare", "price-card", "--from-starboard", "nowhere"}, ExitFindings, "no Starboard project"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "flows/screens.yaml"), []byte(tc.screens), 0o644))
+			code, _, stderr := run(append([]string{"--root", dir, "widget"}, tc.args...)...)
+			assert.Equal(t, tc.code, code)
+			assert.Contains(t, stderr, tc.want)
+			assert.NoFileExists(t, filepath.Join(dir, widgetFile))
+		})
+	}
+}
