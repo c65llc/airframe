@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -380,7 +379,7 @@ func lintTool(s *server, raw json.RawMessage) (toolResult, error) {
 		return toolResult{}, err
 	}
 	// As lint --json: a project that did not load reports why.
-	dir, err := filepath.Abs(s.dir)
+	dir, err := s.absDir()
 	if err != nil {
 		return toolResult{}, err
 	}

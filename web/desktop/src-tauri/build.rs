@@ -19,6 +19,17 @@ fn main() {
             "git_refs",
             "git_list",
             "git_read",
+            "agent_key_status",
+            "agent_key_set",
+            "agent_key_delete",
+            "agent_request",
+            "acp_agents",
+            "acp_set_custom",
+            "acp_start",
+            "acp_prompt",
+            "acp_permission",
+            "acp_cancel",
+            "acp_stop",
         ]),
     ))
     .expect("failed to run tauri-build");

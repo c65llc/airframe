@@ -35,6 +35,12 @@ export type Entry =
 export interface Pending {
   before: Record<string, string | null>;
   after: Record<string, string | null>;
+  /**
+   * The edits the tools made, in order, where core reports them (Gantry's
+   * agentCall): an app that writes only what its own edit makes replays
+   * them to apply the changes.
+   */
+  ops: unknown[];
 }
 
 /** A change the user applied, which undo can take back while the files still hold it. */
@@ -52,7 +58,7 @@ export interface SessionDeps {
    * expected, and says how it went (state.ts EditOutcome); it rejects when
    * they no longer do.
    */
-  apply: (changes: Record<string, string | null>, expected: Record<string, string | null>) => Promise<ApplyOutcome>;
+  apply: (changes: Record<string, string | null>, expected: Record<string, string | null>, ops: unknown[]) => Promise<ApplyOutcome>;
   transport: Transport;
   provider: () => { kind: ProviderKind; baseUrl: string; model: string };
   /** The project's name, for the system prompt. */
@@ -62,6 +68,8 @@ export interface SessionDeps {
    * undo leaves the files the agent's change created and says so.
    */
   canDelete?: boolean;
+  /** Whether an applied change can be undone (default true): not where the app writes only what its own edit makes. */
+  canUndo?: boolean;
 }
 
 /** How the app's write went: saved, kept for download, kept in memory unsaved, or not made. */
@@ -115,7 +123,9 @@ export function createSession(deps: SessionDeps) {
   function merge(result: AgentResult, base: Files): void {
     const paths = Object.keys(result.changes);
     if (paths.length === 0) return;
-    const was = pending.value ?? { before: {}, after: {} };
+    const was = pending.value ?? { before: {}, after: {}, ops: [] };
+    const made = (result as { ops?: unknown }).ops;
+    const ops = Array.isArray(made) ? [...was.ops, ...(made as unknown[])] : was.ops;
     const before = new Map(Object.entries(was.before));
     const after = new Map(Object.entries(was.after));
     for (const path of paths) {
@@ -134,6 +144,7 @@ export function createSession(deps: SessionDeps) {
         ? {
             before: Object.fromEntries(before),
             after: Object.fromEntries(after),
+            ops,
           }
         : null;
   }
@@ -232,14 +243,14 @@ export function createSession(deps: SessionDeps) {
     const p = pending.value;
     if (!p) return;
     try {
-      const outcome = await deps.apply(p.after, p.before);
+      const outcome = await deps.apply(p.after, p.before, p.ops);
       const why = notMade(outcome);
       if (why) {
         push({ kind: "note", tone: "error", text: `Not applied: ${why} Discard the changes and ask the agent again.` });
         return;
       }
       batch(() => {
-        applied.value = { before: p.before, after: p.after };
+        applied.value = deps.canUndo === false ? null : { before: p.before, after: p.after };
         pending.value = null;
       });
       push({
@@ -277,7 +288,7 @@ export function createSession(deps: SessionDeps) {
     const back = Object.fromEntries(Object.entries(a.before).filter(([p]) => !kept.includes(p)));
     const expected = Object.fromEntries(Object.entries(a.after).filter(([p]) => !kept.includes(p)));
     try {
-      const outcome = await deps.apply(back, expected);
+      const outcome = await deps.apply(back, expected, []);
       const why = notMade(outcome);
       if (why) {
         push({ kind: "note", tone: "error", text: `Could not undo: ${why}` });

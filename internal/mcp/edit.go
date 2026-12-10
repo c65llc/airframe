@@ -216,6 +216,17 @@ func plan(fsys fs.FS, dir string, p *project.Project, changed map[string][]byte,
 	return pl, nil
 }
 
+// writeRoot writes files through the root, as the CLI does.
+func (s *server) writeRoot(files map[string][]byte) ([]string, error) {
+	// As the CLI: writing a symbolic link would replace it with a file.
+	for name := range files {
+		if fi, err := s.root.Lstat(filepath.FromSlash(name)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			return nil, failf("refused: a file the edit would write is a symbolic link; edit the file it points to by hand, or replace the link with the file. Nothing was written")
+		}
+	}
+	return project.WriteStaged(s.root, files)
+}
+
 // commit runs the pipeline for the formatted sources an edit changed and,
 // unless it is a preview, writes them and the outputs through the root.
 // check and versionOf are plan's.
@@ -238,13 +249,7 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 	if !preview {
 		all := maps.Clone(pl.Sources)
 		maps.Copy(all, pl.Outputs)
-		// As the CLI: writing a symbolic link would replace it with a file.
-		for name := range all {
-			if fi, err := s.root.Lstat(filepath.FromSlash(name)); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-				return toolResult{audit: done}, failf("refused: a file the edit would write is a symbolic link; edit the file it points to by hand, or replace the link with the file. Nothing was written")
-			}
-		}
-		written, err := project.WriteStaged(s.root, all)
+		written, err := s.write(all)
 		done.written = written
 		if err != nil {
 			return toolResult{audit: done}, err

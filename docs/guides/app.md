@@ -9,7 +9,7 @@ It shows exactly what the CLI computes. The app runs Airframe's own Go
 core, compiled to WebAssembly, in a worker: lint, resolution, contrast,
 naming, diff and every edit are the core's, never a second implementation
 in the browser. Nothing leaves your machine. There is no server, no
-account and no telemetry, and the fonts are served with the app.
+account and no telemetry, and the fonts are served with the app. Only if you set up the [Agent panel](agent-panel.md) does the app send anything: the project's files go to the AI provider or coding agent you chose, as the agent reads them.
 
 The app ships in v0.11.0. The website publishes it at
 `https://airframe.uijig.com/app/` with each release after v0.11.0; you can

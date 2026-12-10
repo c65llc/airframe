@@ -55,7 +55,7 @@ import (
 var baseSource project.BaseSource = project.Unsupported{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -235,6 +235,29 @@ var funcs = map[string]func(arg []byte) (any, error){
 	},
 	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
 	"gamut": gamut,
+	// agentTools and agentCall are the app's agent chat panel's tools: the
+	// MCP server's, run on the files the page holds (internal/mcp/agent.go).
+	"agentTools": func(arg []byte) (any, error) {
+		var a struct{}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return mcp.AgentTools(), nil
+	},
+	"agentCall": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files           `json:"files"`
+			Name  string          `json:"name"`
+			Args  json.RawMessage `json:"args"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		if _, err := a.Files.fs("files"); err != nil {
+			return nil, err
+		}
+		return mcp.AgentCall(a.Files, a.Name, a.Args)
+	},
 	"triggers": func(arg []byte) (any, error) {
 		var a struct{}
 		if err := decode(arg, &a); err != nil {

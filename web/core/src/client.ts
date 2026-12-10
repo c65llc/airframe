@@ -8,6 +8,8 @@
 
 import type { FnName, FromWorker, ToWorker } from "./protocol.ts";
 import type {
+  AgentCatalog,
+  AgentResult,
   BuildResult,
   CanReadResult,
   ColorInput,
@@ -81,6 +83,14 @@ export interface AirframeCore {
   gamut(files: Files, color: ColorInput): Promise<GamutResult>;
   /** Where each adapter's references open and the characters that trigger completion there (TriggersResult); it takes no project. */
   triggers(): Promise<TriggersResult>;
+  /** The agent chat panel's tools: the MCP server's, less airframe_diff (no git in the page). */
+  agentTools(): Promise<AgentCatalog>;
+  /**
+   * Runs one of agentTools' tools on files, as the MCP server would on a
+   * folder, and returns its result and the files it would change. Nothing
+   * is written.
+   */
+  agentCall(files: Files, name: string, args: unknown): Promise<AgentResult>;
   /** Stops the worker and rejects what is in flight; a later call starts a new one. */
   close(): void;
 }
@@ -256,6 +266,8 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     literals: (files, file, text) => call("literals", { files, file, text }),
     gamut: (files, color) => call("gamut", { files, color }),
     triggers: () => call("triggers", {}),
+    agentTools: () => call("agentTools", {}),
+    agentCall: (files, name, args) => call("agentCall", { files, name, args: args ?? {} }),
     close: () => stop(new Error("airframe core closed")),
   };
 }

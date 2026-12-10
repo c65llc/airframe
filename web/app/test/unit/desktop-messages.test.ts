@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { checkArgs, checkFilesChanged, checkRefusal, checkResult, COMMANDS, inDesktop, MAX_SCOPE } from "../../src/host/desktop-messages.ts";
+import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, COMMANDS, inDesktop, MAX_SCOPE } from "../../src/host/desktop-messages.ts";
 import type { Command } from "../../src/host/desktop-messages.ts";
 
 describe("inDesktop", () => {
@@ -138,18 +138,19 @@ describe("checkResult (Rust → page)", () => {
   });
 
   it("knows every command Rust registers", () => {
+    const all = [...COMMANDS, ...AGENT_COMMANDS].sort();
     // build.rs lists the commands, each needing a permission; capabilities/default.json grants them.
     const crate = new URL("../../../desktop/src-tauri/", import.meta.url);
     const build = readFileSync(new URL("build.rs", crate), "utf8");
     const listed = [...(build.match(/commands\(&\[([^\]]*)\]/)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    expect(listed.sort()).toEqual([...COMMANDS].sort());
+    expect(listed.sort()).toEqual(all);
     const caps = JSON.parse(readFileSync(new URL("capabilities/default.json", crate), "utf8")) as { permissions: string[] };
     const allowed = caps.permissions.filter((p) => p.startsWith("allow-")).map((p) => p.slice(6).replaceAll("-", "_"));
-    expect(allowed.sort()).toEqual([...COMMANDS].sort());
+    expect(allowed.sort()).toEqual(all);
     // main.rs hands Tauri the same list.
     const main = readFileSync(new URL("src/main.rs", crate), "utf8");
     const handled = (main.match(/generate_handler!\[([^\]]*)\]/)?.[1] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    expect(handled.sort()).toEqual([...COMMANDS].sort());
+    expect(handled.sort()).toEqual(all);
   });
 });
 

@@ -9,6 +9,7 @@ import type { ComponentType } from "preact";
 import { OpenHeader, ProjectHeader } from "./components/AppHeader.tsx";
 import { Footer } from "./components/Footer.tsx";
 import { Toasts } from "./components/Toasts.tsx";
+import { AgentPanel } from "./components/AgentPanel.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route, routeAvailable } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
@@ -57,6 +58,7 @@ export function App() {
       ) : (
         <Open />
       )}
+      {View ? <AgentPanel /> : null}
       <Footer />
       <Toasts />
     </>

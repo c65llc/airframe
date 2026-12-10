@@ -24,7 +24,9 @@ export type FnName =
   | "complete"
   | "literals"
   | "gamut"
-  | "triggers";
+  | "triggers"
+  | "agentTools"
+  | "agentCall";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

@@ -196,4 +196,9 @@ func projectFile(arg, file string) (string, error) {
 
 // absDir is the project directory as an absolute path, which the base's
 // local-override self-compare is made against.
-func (s *server) absDir() (string, error) { return filepath.Abs(s.dir) }
+func (s *server) absDir() (string, error) {
+	if s.dir == "" {
+		return "", nil // the agent panel's copy in memory has no folder
+	}
+	return filepath.Abs(s.dir)
+}

@@ -261,11 +261,12 @@ describe("session", () => {
   const REG = "docs/flows/screens.yaml";
 
   /** setup: a fake core whose set tool appends its id to the registry, a scripted model, and a fake app write. */
-  function setup(bodies: unknown[], canDelete?: boolean) {
+  function setup(bodies: unknown[], canDelete?: boolean, canUndo?: boolean) {
     let files: Files = { "airframe.yaml": "version: 1\n", [REG]: "screens:\n" };
     const writes: { changes: Record<string, string | null>; expected: Record<string, string | null> }[] = [];
     const seen: Files[] = [];
     let outcome: ApplyOutcome = "saved";
+    const applied: unknown[][] = [];
     let during: (() => void) | null = null;
     const { transport, sent } = scripted(bodies);
     const session = createSession({
@@ -283,11 +284,13 @@ describe("session", () => {
             ],
             isError: false,
             changes: { [REG]: `${f[REG] ?? ""}  ${id}\n` },
+            ...(id.startsWith("op-") ? { ops: [{ op: "add", id }] } : {}),
           });
         },
       },
       files: () => files,
-      apply: (changes, expected) => {
+      apply: (changes, expected, ops) => {
+        applied.push(ops);
         for (const [p, t] of Object.entries(expected)) if ((files[p] ?? null) !== t) return Promise.reject(new Error("the files changed since"));
         writes.push({ changes, expected });
         if (outcome === "reloaded" || outcome === "discarded") return Promise.resolve(outcome);
@@ -298,6 +301,7 @@ describe("session", () => {
       provider: () => ({ kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5" }),
       projectName: () => "travel",
       ...(canDelete === undefined ? {} : { canDelete }),
+      ...(canUndo === undefined ? {} : { canUndo }),
     });
     return {
       session,
@@ -307,6 +311,7 @@ describe("session", () => {
       files: () => files,
       setFiles: (f: Files) => (files = f),
       setOutcome: (o: ApplyOutcome) => (outcome = o),
+      applied,
       setDuring: (fn: (() => void) | null) => (during = fn),
     };
   }
@@ -318,7 +323,7 @@ describe("session", () => {
     const t = setup([use("a"), use("b"), say("Added a and b.")]);
     await t.session.send("add two screens");
     expect(t.writes).toEqual([]);
-    expect(t.session.pending.value).toEqual({ before: { [REG]: "screens:\n" }, after: { [REG]: "screens:\n  a\n  b\n" } });
+    expect(t.session.pending.value).toEqual({ before: { [REG]: "screens:\n" }, after: { [REG]: "screens:\n  a\n  b\n" }, ops: [] });
     expect(t.seen[1]?.[REG]).toBe("screens:\n  a\n");
     expect(t.session.entries.value.map((e) => e.kind)).toEqual(["user", "tool", "tool", "assistant"]);
     const system = (t.sent[0]?.body as { system: string }).system;
@@ -391,13 +396,29 @@ describe("session", () => {
     // As if the change had also created a file.
     const p = t.session.pending.value;
     if (!p) throw new Error("no proposal");
-    t.session.pending.value = { before: { ...p.before, "new.yaml": null }, after: { ...p.after, "new.yaml": "x\n" } };
+    t.session.pending.value = { before: { ...p.before, "new.yaml": null }, after: { ...p.after, "new.yaml": "x\n" }, ops: [] };
     await t.session.applyPending();
     expect(t.files()["new.yaml"]).toBe("x\n");
     await t.session.undoApplied();
     expect(t.writes.at(-1)).toEqual({ changes: { [REG]: "screens:\n" }, expected: { [REG]: "screens:\n  a\n" } });
     expect(t.files()["new.yaml"]).toBe("x\n");
     expect(t.session.entries.value.at(-1)).toMatchObject({ text: expect.stringContaining("The files it created stay: new.yaml.") });
+  });
+
+  it("collects the edits core reports, hands them to apply, and offers no undo where asked", async () => {
+    const t = setup([use("op-a"), use("op-b"), say("ok")], undefined, false);
+    await t.session.send("add");
+    expect(t.session.pending.value?.ops).toEqual([
+      { op: "add", id: "op-a" },
+      { op: "add", id: "op-b" },
+    ]);
+    await t.session.applyPending();
+    expect(t.applied.at(-1)).toEqual([
+      { op: "add", id: "op-a" },
+      { op: "add", id: "op-b" },
+    ]);
+    expect(t.session.pending.value).toBeNull();
+    expect(t.session.applied.value).toBeNull();
   });
 
   it("an undo that finds the files changed says so", async () => {
