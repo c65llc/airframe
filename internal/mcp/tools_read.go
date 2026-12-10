@@ -96,7 +96,7 @@ var readTools = []tool{
 	},
 	{
 		name: "airframe_contrast", title: "Check the contrast pairs",
-		description: "The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context \"\" when it has none), in file order; empty when none is declared. A cell that does not pass is a contrast-below finding in airframe_lint.",
+		description: "The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context \"\" when it has none), in file order; empty when none is declared. When the invariant's bg is a stack of translucent layers, bg is the top layer, stack lists every layer bottom first and composite is the #rrggbb they composite to in sRGB; a cell whose bottom layer is translucent has ratio 0 and a problem saying so. A cell that does not pass is a contrast-below finding in airframe_lint.",
 		input:       object(nil, map[string]any{}),
 		run:         contrastTool,
 	},

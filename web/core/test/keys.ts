@@ -136,11 +136,14 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   invariant: true,
   fg: true,
   bg: true,
+  stack: false,
+  composite: false,
   context: true,
   ratio: true,
   ratioText: true,
   min: true,
   pass: true,
+  problem: false,
 };
 
 export const DIFF: Fields<DiffReport> = {

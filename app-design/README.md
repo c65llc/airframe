@@ -40,7 +40,7 @@ Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 | `design-system/tokens/component.tokens.json` | Each component's own sizes and colours |
 | `design-system/themes/` | The dark appearance and the macOS overlay title bar |
 | `design-system/components/` | The component inventory; each cites a `chrome-*` ruling |
-| `design-system/invariants.yaml` | Label contrast of at least 4.5:1 on every chrome surface in both appearances, status text at 4.5:1 on window and sidebar, the status glyphs and neutral accent at 3:1, no hue outside the status colours, and the control-height floor |
+| `design-system/invariants.yaml` | Label contrast of at least 4.5:1 on every chrome surface in both appearances, including the translucent fills stacked over them (a selected or hovered row over the sidebar, a hovered or pressed toolbar button), status text at 4.5:1 on window and sidebar and on `fill-quiet` over either, the status glyphs and neutral accent at 3:1, no hue outside the status colours, and the control-height floor |
 | `design-system/retired.yaml` | The old per-app brand hues and self-hosted fonts, so they can't come back in an app |
 | `dist/chrome.tokens.css` | The generated CSS, which proves the base builds. Apps generate their own. |
 

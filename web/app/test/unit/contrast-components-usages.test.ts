@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { Component, ContrastCell, UsageRef } from "@c65llc/airframe-core";
 
-import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../../src/contrast/matrix.ts";
+import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText, onLayers } from "../../src/contrast/matrix.ts";
 import { coverage } from "../../src/inventory/coverage.ts";
 import { byPlatform, readerLabel, viaLabel } from "../../src/usages/group.ts";
 
@@ -64,16 +64,30 @@ describe("contrast matrix", () => {
 
   it("has a row per pair of each invariant, holding its cells by context", () => {
     const rows = contrastRows(cells);
-    expect(rows.map((r) => [r.invariant, r.fg, r.bg, [...r.cells.keys()]])).toEqual([
-      ["ink-on-surface", "ink", "surface", ["appearance:light", "appearance:dark"]],
+    expect(rows.map((r) => [r.invariant, r.fg, r.on, [...r.cells.keys()]])).toEqual([
+      ["ink-on-surface", "ink", ["surface"], ["appearance:light", "appearance:dark"]],
       [
         "accent-text",
         "accent-ink",
-        "accent",
+        ["accent"],
         ["app:notes+appearance:light", "app:notes+appearance:dark", "app:tasks+appearance:light", "app:tasks+appearance:dark"],
       ],
     ]);
     expect(invariantsOf(cells)).toEqual(["ink-on-surface", "accent-text"]);
+  });
+
+  it("names a stacked background from the top layer down, one row per stack", () => {
+    const stacked = [
+      cell({ invariant: "row", fg: "label", bg: "selection", stack: ["sidebar", "selection"], composite: "#dcdcdc" }),
+      cell({ invariant: "row", fg: "label", bg: "selection", stack: ["sidebar", "selection"], context: "appearance:dark" }),
+      cell({ invariant: "row", fg: "label", bg: "selection", stack: ["window", "selection"] }),
+    ];
+    expect(onLayers(cell({ bg: "selection", stack: ["sidebar", "selection"] }))).toEqual(["selection", "sidebar"]);
+    expect(onLayers(cell({}))).toEqual(["surface"]);
+    expect(contrastRows(stacked).map((r) => [r.on, [...r.cells.keys()]])).toEqual([
+      [["selection", "sidebar"], ["appearance:light", "appearance:dark"]],
+      [["selection", "window"], ["appearance:light"]],
+    ]);
   });
 
   it("filters to failing rows and the columns where they fail, and to one invariant", () => {

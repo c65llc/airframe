@@ -182,3 +182,45 @@ func TestInGamutWithinATolerance(t *testing.T) {
 		t.Error("DeltaE ignores alpha and is 0 for one colour")
 	}
 }
+
+func TestOverAndStack(t *testing.T) {
+	white := OKLCH{1, 0, 0, 1}
+	black := OKLCH{0, 0, 0, 1}
+	// 50% black over white is 0.5 in each gamma-encoded channel, as a
+	// browser composites it (not in linear light).
+	got := Stack(white, OKLCH{0, 0, 0, 0.5})
+	near(t, "half r", got.R, 0.5, 1e-9)
+	near(t, "half g", got.G, 0.5, 1e-9)
+	near(t, "half b", got.B, 0.5, 1e-9)
+	near(t, "half alpha", got.Alpha, 1, 1e-9)
+	// Two 50% layers of black leave a quarter of the white.
+	got = Stack(white, OKLCH{0, 0, 0, 0.5}, OKLCH{0, 0, 0, 0.5})
+	near(t, "quarter", got.R, 0.25, 1e-9)
+	// An opaque layer hides everything below it.
+	got = Stack(white, OKLCH{0, 0, 0, 0.5}, black)
+	near(t, "covered", got.R, 0, 1e-9)
+	// A translucent bottom keeps its alpha; one over another composes.
+	near(t, "alone", Stack(OKLCH{0, 0, 0, 0.4}).Alpha, 0.4, 1e-9)
+	o := Over(RGB{1, 1, 1, 0.5}, RGB{0, 0, 0, 0.5})
+	near(t, "over alpha", o.Alpha, 0.75, 1e-9)
+	near(t, "over r", o.R, 0.5/0.75, 1e-9)
+	if z := Over(RGB{}, RGB{}); z != (RGB{}) {
+		t.Errorf("transparent over transparent = %v", z)
+	}
+	if h := Stack(white, OKLCH{0, 0, 0, 0.5}).Hex(); h != "#808080" {
+		t.Errorf("hex = %s, want #808080", h)
+	}
+	if !white.Opaque() || (OKLCH{0, 0, 0, 0.999}).Opaque() {
+		t.Error("Opaque")
+	}
+}
+
+func TestContrastOnMatchesContrast(t *testing.T) {
+	fg := OKLCH{0, 0, 0, 0.88}
+	bg := OKLCH{0.96, 0, 0, 1}
+	near(t, "same", ContrastOn(fg, Stack(bg)), Contrast(fg, bg), 1e-12)
+	// Contrast takes bg as opaque, whatever its alpha.
+	near(t, "bg alpha ignored", Contrast(fg, OKLCH{0.96, 0, 0, 0.1}), Contrast(fg, bg), 1e-12)
+	// Black text on 50% black over white: text luminance 0, bg 0.214.
+	near(t, "stacked", ContrastOn(OKLCH{0, 0, 0, 1}, Stack(OKLCH{1, 0, 0, 1}, OKLCH{0, 0, 0, 0.5})), (0.2140411+0.05)/0.05, 1e-3)
+}

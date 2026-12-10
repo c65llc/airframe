@@ -222,6 +222,12 @@ shared: false
   bg: accent-soft
   min: 4.5
   forEach: [accentGroup, appearance]
+- id: row-label-contrast
+  kind: contrast                         # bg may be a stack, bottom first: each layer composited over the one below in sRGB
+  fg: label-primary
+  bg: [bg-sidebar, fill-selected]        # the selected row's translucent fill over the sidebar; the bottom layer must be opaque
+  min: 4.5
+  forEach: [appearance]
 - id: touch-floor
   kind: min-dimension
   match: "*-target*"

@@ -16,7 +16,7 @@ import (
 
 var contrastCommand = Command{
 	Name:    "contrast",
-	Summary: "Print the contrast matrix: each contrast invariant's fg over bg in every context it applies to, with the ratio, the minimum and pass or fail; exit 1 when a pair fails.",
+	Summary: "Print the contrast matrix: each contrast invariant's fg over bg (a stack of layers composited, when bg lists several) in every context it applies to, with the ratio, the minimum and pass or fail; exit 1 when a pair fails.",
 	Flags:   []Flag{{Name: "json", Summary: "print the cells as a JSON array"}},
 }
 
@@ -56,8 +56,10 @@ func runContrast(inv *invocation) int {
 }
 
 // writeContrast writes the matrix as a table grouped by invariant: one
-// heading per invariant naming its pair and minimum, then a row per
-// context.
+// heading per invariant naming its pair (a stacked background from the
+// top layer down) and minimum, then a row per context. A stacked pair's row
+// ends with the background its layers composite to; a row with no ratio
+// says why instead.
 func writeContrast(w io.Writer, cells []lint.ContrastCell, failing int) {
 	if len(cells) == 0 {
 		_, _ = io.WriteString(w, "no contrast pairs: invariants.yaml declares no contrast invariant that resolves\n")
@@ -73,7 +75,7 @@ func writeContrast(w io.Writer, cells []lint.ContrastCell, failing int) {
 				b.WriteString("\n")
 			}
 			prev = c.Invariant
-			fmt.Fprintf(&b, "%s: %s on %s (min %s)\n", c.Invariant, c.FG, c.BG, minText(c.Min))
+			fmt.Fprintf(&b, "%s: %s on %s (min %s)\n", c.Invariant, c.FG, c.OnText(), minText(c.Min))
 		}
 		ctx, verdict := c.Context, "pass"
 		if ctx == "" {
@@ -82,7 +84,14 @@ func writeContrast(w io.Writer, cells []lint.ContrastCell, failing int) {
 		if !c.Pass {
 			verdict = "FAIL"
 		}
-		fmt.Fprintf(tw, "  %s\t%s\t%s\n", ctx, c.RatioText, verdict)
+		switch {
+		case c.Problem != "":
+			fmt.Fprintf(tw, "  %s\t%s\t%s\n", ctx, verdict, c.Problem)
+		case c.Composite != "":
+			fmt.Fprintf(tw, "  %s\t%s\t%s\ton %s\n", ctx, c.RatioText, verdict, c.Composite)
+		default:
+			fmt.Fprintf(tw, "  %s\t%s\t%s\n", ctx, c.RatioText, verdict)
+		}
 	}
 	_ = tw.Flush()
 	fmt.Fprintf(&b, "\n%d %s, %d failing\n", len(cells), plural(len(cells), "cell", "cells"), failing)

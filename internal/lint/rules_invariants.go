@@ -328,53 +328,116 @@ type valuePair struct {
 }
 
 // contrastCheck is one contrast invariant evaluated in one context: fg
-// over bg, both resolved to colours there.
+// over its background, each token resolved to a colour there. vals holds
+// fg's value, then each background layer's, bottom first. bg is the
+// background composited (color.Stack). When the bottom layer is
+// translucent, open is its alpha and ratio is 0: there is no opaque
+// background to measure on.
 type contrastCheck struct {
-	ctx    config.Context
-	fv, bv *tokens.Value
-	ratio  float64
+	ctx   config.Context
+	vals  []*tokens.Value
+	bg    color.RGB
+	ratio float64
+	open  float64
+}
+
+// translucent reports whether the check's bottom layer is translucent.
+func (e contrastCheck) translucent() bool { return e.open > 0 }
+
+// key identifies the check's resolved values, to dedupe findings the same
+// values produce in many contexts.
+func (e contrastCheck) key() string {
+	var b strings.Builder
+	for _, v := range e.vals {
+		fmt.Fprintf(&b, "%p;", v)
+	}
+	return b.String()
 }
 
 // contrastChecks evaluates the contrast invariant inv in every context over
-// its forEach axes where both its tokens resolve to colours, in Contexts
+// its forEach axes where its tokens all resolve to colours, in Contexts
 // order. bad is the schema-invalid finding for an invariant that cannot be
-// evaluated, which then has no checks; fg and bg are its tokens, and axes
-// its expanded forEach. Lint and the contrast matrix share it, so both read
-// the same ratios.
-func contrastChecks(p *project.Project, c *Context, inv invariants.Invariant) (fg, bg *tokens.Token, axes []string, out []contrastCheck, bad *diag.Diagnostic) {
-	if inv.FG == "" || inv.BG == "" || inv.Min <= 0 {
+// evaluated, which then has no checks; fg is its foreground, bg its
+// background layers bottom first (one, unless bg is a stack), and axes its
+// expanded forEach. Each layer is composited over the one below in
+// gamma-encoded sRGB, as browsers do, and fg over the result. Lint and the
+// contrast matrix share it, so both read the same ratios.
+func contrastChecks(p *project.Project, c *Context, inv invariants.Invariant) (fg *tokens.Token, bg []*tokens.Token, axes []string, out []contrastCheck, bad *diag.Diagnostic) {
+	if inv.FG == "" || len(inv.BG) == 0 || inv.Min <= 0 {
 		d := badInvariant(p, inv, " (%s) needs fg, bg and a min above 0", inv.Kind)
 		return nil, nil, nil, nil, &d
 	}
 	fg, why := colorToken(p, "fg", inv.FG)
-	if why == "" {
-		_, why = colorToken(p, "bg", inv.BG)
+	for _, name := range inv.BG {
+		if why != "" {
+			break
+		}
+		var t *tokens.Token
+		if t, why = colorToken(p, "bg", name); why == "" {
+			bg = append(bg, t)
+		}
 	}
 	if why != "" {
 		d := badInvariant(p, inv, "%s", why)
 		return nil, nil, nil, nil, &d
 	}
-	bg = p.Tokens.Tokens[inv.BG]
 	axes, err := expandForEach(p.Config, inv.ForEach)
 	if err != nil {
 		d := badInvariant(p, inv, ": forEach: %v", err)
 		return nil, nil, nil, nil, &d
 	}
+	all := append([]*tokens.Token{fg}, bg...)
 	for _, ctx := range p.Config.Contexts(axes) {
 		key := fullKey(ctx)
-		fv, bv := c.resolve(p, fg.Name, ctx, key), c.resolve(p, bg.Name, ctx, key)
-		fc, ok1 := asColor(fv)
-		bc, ok2 := asColor(bv)
-		if !ok1 || !ok2 {
+		e := contrastCheck{ctx: ctx, vals: make([]*tokens.Value, len(all))}
+		lits := make([]color.OKLCH, len(all))
+		ok := true
+		for i, t := range all {
+			e.vals[i] = c.resolve(p, t.Name, ctx, key)
+			if lits[i], ok = asColor(e.vals[i]); !ok {
+				break
+			}
+		}
+		if !ok {
 			continue
 		}
-		out = append(out, contrastCheck{ctx: ctx, fv: fv, bv: bv, ratio: color.Contrast(fc, bc)})
+		if bottom := lits[1]; !bottom.Opaque() {
+			e.open = math.Max(bottom.Alpha, 1e-9) // fully transparent is still open
+		} else {
+			e.bg = color.Stack(lits[1:]...)
+			e.ratio = color.ContrastOn(lits[0], e.bg)
+		}
+		out = append(out, e)
 	}
 	return fg, bg, axes, out, nil
 }
 
+// onText names a contrast invariant's background as its finding does:
+// the layer fg sits on first, then each layer under it ("fill-selected
+// over bg-sidebar"), so a single token is just its name.
+func onText(bg []*tokens.Token) string {
+	names := make([]string, len(bg))
+	for i, t := range bg {
+		names[len(bg)-1-i] = t.Name
+	}
+	return strings.Join(names, " over ")
+}
+
+// translucentText says why a check whose bottom layer is translucent has
+// no ratio, for the finding and the matrix's problem.
+func translucentText(bg []*tokens.Token, alpha float64) string {
+	a := num(math.Round(alpha*1000) / 1000)
+	if len(bg) == 1 {
+		return fmt.Sprintf("%s is translucent (alpha %s) with nothing under it", bg[0].Name, a)
+	}
+	return fmt.Sprintf("the bottom layer %s is translucent (alpha %s)", bg[0].Name, a)
+}
+
 // ruleContrastBelow checks each contrast invariant in every context over
-// its forEach axes: fg over bg must reach min.
+// its forEach axes: fg over its background, composited when that is a
+// stack, must reach min. A background whose bottom layer is translucent in
+// some context has nothing opaque to measure on there, which is a finding
+// too.
 func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "contrast-below"
 	invs := ofKind(p, kindContrast)
@@ -389,16 +452,37 @@ func ruleContrastBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 			out = append(out, *bad)
 			continue
 		}
-		vary := []map[string]bool{c.varies(p, fg.Name), c.varies(p, bg.Name)}
-		seen := map[valuePair]bool{}
+		vary := []map[string]bool{c.varies(p, fg.Name)}
+		files := []string{inv.File, fg.File}
+		for _, t := range bg {
+			vary = append(vary, c.varies(p, t.Name))
+			files = append(files, t.File)
+		}
+		on := onText(bg)
+		seen := map[string]bool{}
 		for _, e := range evaluated {
-			k.add(inv.File, fg.File, bg.File)
-			if e.ratio >= inv.Min || seen[valuePair{"", e.fv, e.bv}] {
+			k.add(files...)
+			if (!e.translucent() && e.ratio >= inv.Min) || seen[e.key()] {
 				continue
 			}
-			seen[valuePair{"", e.fv, e.bv}] = true
-			out = append(out, finding(p, id, inv, fg, fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
-				inv.ID, fg.Name, bg.Name, RatioText(e.ratio), at(shownKey(e.ctx, axes, vary...)), num(inv.Min)), bg))
+			seen[e.key()] = true
+			where := at(shownKey(e.ctx, axes, vary...))
+			var msg string
+			switch {
+			case e.translucent() && len(bg) == 1:
+				msg = fmt.Sprintf("%s: %s on %s: %s%s, so there is no opaque background to measure on; list the surface under it first, as in bg: [<surface>, %s] (min %s)",
+					inv.ID, fg.Name, on, translucentText(bg, e.open), where, bg[0].Name, num(inv.Min))
+			case e.translucent():
+				msg = fmt.Sprintf("%s: %s on %s: %s%s, so the stack has no opaque background to measure on; the first bg layer must be opaque (min %s)",
+					inv.ID, fg.Name, on, translucentText(bg, e.open), where, num(inv.Min))
+			case len(bg) > 1:
+				msg = fmt.Sprintf("%s: %s on %s is %s%s, composited to %s (min %s)",
+					inv.ID, fg.Name, on, RatioText(e.ratio), where, e.bg.Hex(), num(inv.Min))
+			default:
+				msg = fmt.Sprintf("%s: %s on %s is %s%s (min %s)",
+					inv.ID, fg.Name, on, RatioText(e.ratio), where, num(inv.Min))
+			}
+			out = append(out, finding(p, id, inv, fg, msg, bg...))
 		}
 	}
 	return out, k.tally()
@@ -412,16 +496,34 @@ func RatioText(ratio float64) string { return fmt.Sprintf("%.2f:1", ratio) }
 // invariant, fg over bg, in one context over its forEach axes, with the
 // ratio contrast-below measures there, and that ratio as its finding
 // writes it (RatioText). Context is the canonical mode key of the iterated
-// axes, "" for an invariant with no forEach.
+// axes, "" for an invariant with no forEach. BG is the layer fg sits on:
+// the only one, or the top of a stack. For a stack, Stack lists every
+// layer bottom first and Composite is the background they composite to,
+// as #rrggbb. Problem says why a cell has no ratio (its bottom layer is
+// translucent there); such a cell has ratio 0 and does not pass.
 type ContrastCell struct {
-	Invariant string  `json:"invariant"`
-	FG        string  `json:"fg"`
-	BG        string  `json:"bg"`
-	Context   string  `json:"context"`
-	Ratio     float64 `json:"ratio"`
-	RatioText string  `json:"ratioText"`
-	Min       float64 `json:"min"`
-	Pass      bool    `json:"pass"`
+	Invariant string   `json:"invariant"`
+	FG        string   `json:"fg"`
+	BG        string   `json:"bg"`
+	Stack     []string `json:"stack,omitempty"`
+	Composite string   `json:"composite,omitempty"`
+	Context   string   `json:"context"`
+	Ratio     float64  `json:"ratio"`
+	RatioText string   `json:"ratioText"`
+	Min       float64  `json:"min"`
+	Pass      bool     `json:"pass"`
+	Problem   string   `json:"problem,omitempty"`
+}
+
+// OnText names the cell's background as its contrast-below finding does:
+// bg, or for a stack each layer from the top down, joined by " over ".
+func (c ContrastCell) OnText() string {
+	if len(c.Stack) == 0 {
+		return c.BG
+	}
+	names := slices.Clone(c.Stack)
+	slices.Reverse(names)
+	return strings.Join(names, " over ")
 }
 
 // Matrix is every declared contrast invariant of p evaluated in each of
@@ -440,15 +542,27 @@ func Matrix(p *project.Project) []ContrastCell {
 		if bad != nil {
 			continue
 		}
+		var stack []string
+		if len(bg) > 1 {
+			for _, t := range bg {
+				stack = append(stack, t.Name)
+			}
+		}
 		for _, e := range evaluated {
 			shown := config.Context{}
 			for _, a := range axes {
 				shown[a] = e.ctx[a]
 			}
-			out = append(out, ContrastCell{
-				Invariant: inv.ID, FG: fg.Name, BG: bg.Name, Context: fullKey(shown),
+			cell := ContrastCell{
+				Invariant: inv.ID, FG: fg.Name, BG: bg[len(bg)-1].Name, Stack: stack, Context: fullKey(shown),
 				Ratio: e.ratio, RatioText: RatioText(e.ratio), Min: inv.Min, Pass: e.ratio >= inv.Min,
-			})
+			}
+			if e.translucent() {
+				cell.RatioText, cell.Pass, cell.Problem = "", false, translucentText(bg, e.open)
+			} else if stack != nil {
+				cell.Composite = e.bg.Hex()
+			}
+			out = append(out, cell)
 		}
 	}
 	return out

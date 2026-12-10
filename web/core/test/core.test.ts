@@ -245,8 +245,17 @@ describe("airframe.wasm", () => {
     expect(bad.length).toBeGreaterThan(0);
     const messages = (await core.lint(failing)).errors.filter((d) => d.rule === "contrast-below").map((d) => d.message);
     for (const c of bad) {
-      expect(messages.some((m) => m.startsWith(`${c.invariant}: ${c.fg} on ${c.bg} is ${c.ratioText}`))).toBe(true);
+      // A stacked bg is named from the top layer down.
+      const on = c.stack ? [...c.stack].reverse().join(" over ") : c.bg;
+      expect(messages.some((m) => m.startsWith(`${c.invariant}: ${c.fg} on ${on} is ${c.ratioText}`))).toBe(true);
     }
+    // The fixture's stacked pair: black at 60% on black at 50% over white.
+    const stacked = bad.filter((c) => c.stack);
+    expect(stacked.map((c) => [c.bg, c.stack, c.composite, c.ratioText])).toEqual([
+      ["selection", ["paper", "selection"], "#808080", "3.18:1"],
+      ["selection", ["paper", "selection"], "#808080", "3.18:1"],
+    ]);
+    for (const c of bad) expect(keysMatch(c, CONTRAST_CELL)).toEqual(none);
     expect(await core.matrix(files)).toEqual([]); // no invariants declared
   });
 

@@ -605,7 +605,9 @@ whose sheet to draw. Its result is SVG, fenced as `kind="svg"`, with no
 
 `airframe_contrast` takes no arguments. It returns the contrast matrix:
 each contrast invariant's pair in every context over its `forEach` axes,
-with the ratio, the minimum and whether it passes. `structuredContent`
+with the ratio, the minimum and whether it passes. A pair whose `bg` is a
+stack of translucent layers adds `stack` and the `composite` colour its
+layers make. `structuredContent`
 holds the array as `{"cells": [...]}`:
 
 <!-- mcp: call -->
