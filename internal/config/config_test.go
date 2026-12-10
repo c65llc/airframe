@@ -995,13 +995,30 @@ func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
 func TestPlatformTokenFilter(t *testing.T) {
 	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      exclude: [status-awaiting-you-*]\n")
 	f := c.Platforms[0].Tokens
-	assert.False(t, f.Allows("status-awaiting-you-ink"))
-	assert.True(t, f.Allows("accent"))
+	assert.False(t, f.Allows("status-awaiting-you-ink", "semantic"))
+	assert.True(t, f.Allows("accent", "semantic"))
 	inc := TokenFilter{Include: []string{"accent*"}, Exclude: []string{"accent-soft"}}
-	assert.True(t, inc.Allows("accent-ink"))
-	assert.False(t, inc.Allows("accent-soft"), "exclude wins")
-	assert.False(t, inc.Allows("space-4"))
-	assert.True(t, TokenFilter{}.Allows("anything"))
+	assert.True(t, inc.Allows("accent-ink", "semantic"))
+	assert.False(t, inc.Allows("accent-soft", "semantic"), "exclude wins")
+	assert.False(t, inc.Allows("space-4", "semantic"))
+	assert.True(t, TokenFilter{}.Allows("anything", ""))
+}
+
+func TestPlatformTokenFilterTiers(t *testing.T) {
+	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, component]\n      exclude: [accent-soft]\n")
+	f := c.Platforms[0].Tokens
+	assert.Equal(t, []string{"semantic", "component"}, f.Tiers)
+	assert.True(t, f.Allows("accent", "semantic"))
+	assert.True(t, f.Allows("button-bg", "component"))
+	assert.False(t, f.Allows("gray-500", "primitive"), "a tier not listed")
+	assert.False(t, f.Allows("odd", ""), "an unclassified token has no listed tier")
+	assert.False(t, f.Allows("accent-soft", "semantic"), "exclude still wins")
+
+	_, ds := Load([]byte("version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, brand]\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Contains(t, ds[0].Message, `tokens.tiers names tier "brand", which tiers does not define; defined: component, primitive, semantic`)
+	assert.Equal(t, 7, ds[0].Line)
 }
 
 func TestPlatformTokenFilterBadGlob(t *testing.T) {
