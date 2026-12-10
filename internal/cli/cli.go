@@ -186,6 +186,7 @@ var Commands = []Command{
 	diffCommand,
 	renameCommand,
 	retireCommand,
+	widgetCommand,
 	extendsCommand,
 	specimenCommand,
 	{

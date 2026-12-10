@@ -638,7 +638,7 @@ report.
 values, where `null` removes a key:
 
 - `$value`, `$type` and `$description`;
-- `tier`, `component`, `emit` (a list of formats) and `retired`;
+- `tier`, `component`, `widget` (the Starboard widget the token was declared for), `emit` (a list of formats) and `retired`;
 - `density.<value>`, such as `density.compact`;
 - `modes.<mode key>`, such as `modes.appearance:dark`: a mode value goes
   beside the token's existing value for that key, else into the project's

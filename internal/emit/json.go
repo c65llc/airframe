@@ -17,10 +17,11 @@ import (
 // JSON writes the neutral token contract:
 //
 //	{ "$comment": header, "version": 1, "modes": {axis: {values, base}},
-//	  "tokens": {name: {type, tier, component, value, modes: {key: value}}} }
+//	  "tokens": {name: {type, tier, component, widget, value, modes: {key: value}}} }
 //
 // Every axis is listed with its values ([] for a deferred axis, whose values
 // a later stage loads) and its base, the value "value" is, when it has one.
+// component and widget are present only when the token has one.
 // Tokens are sorted by name, mode keys by (pair count, key). Every value is
 // resolved to its DTCG literal. A token lists every mode key that can change
 // its value: its own, those of the tokens it reaches through aliases, and
@@ -45,6 +46,9 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 		}
 		if t.Component != "" {
 			entry.set("component", t.Component)
+		}
+		if t.Widget != "" {
+			entry.set("widget", t.Widget)
 		}
 		v, err := resolved(p.Tokens, t.Name, "")
 		if err != nil {

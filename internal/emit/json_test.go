@@ -87,6 +87,24 @@ func TestJSONModeClosure(t *testing.T) {
 	assert.Len(t, m, 3)
 }
 
+// TestJSONWidget: a token declared for a Starboard widget names it in the
+// contract, and a token without one has no widget key.
+func TestJSONWidget(t *testing.T) {
+	p := big576With(t, `{
+  "base": { "$type": "number", "$value": 0, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "card-surface": { "$type": "number", "$value": "{base}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "widget": "price-card" } } } }`)
+	out, err := JSON(p, config.Platform{Name: "json", Emit: []string{"json"}})
+	require.NoError(t, err)
+	var doc struct {
+		Tokens map[string]map[string]json.RawMessage `json:"tokens"`
+	}
+	for _, b := range out {
+		require.NoError(t, json.Unmarshal(b, &doc))
+	}
+	assert.JSONEq(t, `"price-card"`, string(doc.Tokens["card-surface"]["widget"]))
+	assert.NotContains(t, doc.Tokens["base"], "widget")
+}
+
 // TestJSONModesDeferredAxis: a deferred axis is listed with no values, and
 // with its base when it declares one.
 func TestJSONModesDeferredAxis(t *testing.T) {

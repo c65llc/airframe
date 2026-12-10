@@ -161,6 +161,13 @@ func TestTokenSet(t *testing.T) {
 	assert.NotContains(t, extOf(tokenNodeJSON(t, root, componentFile, "button", "bg")), "density", "an emptied object goes too")
 	assert.Equal(t, map[string]any{"tier": "component", "component": "button"}, extOf(tokenNodeJSON(t, root, componentFile, "button", "bg")))
 
+	// widget, then removed.
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{"widget": "price-card"}}, &r)
+	p, _ = loaded(t, root)
+	assert.Equal(t, "price-card", p.Tokens.Tokens["accent-ink"].Widget)
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{"widget": nil}}, &r)
+	assert.Empty(t, clean(t, root).Tokens.Tokens["accent-ink"].Widget)
+
 	// $type on a token, then removed back to the group's.
 	ok(t, root, "airframe_token_set", map[string]any{"name": "gap-sm", "set": map[string]any{"$type": "dimension"}}, &r)
 	assert.Equal(t, "dimension", tokenNodeJSON(t, root, semanticFile, "gap", "sm")["$type"])

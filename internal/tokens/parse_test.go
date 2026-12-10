@@ -231,6 +231,29 @@ func TestExtensionFields(t *testing.T) {
 	assert.Equal(t, "a.tokens.json", s.FileOf(tok.Default))
 }
 
+func TestWidgetField(t *testing.T) {
+	s, ds := parse(t, map[string]string{"a.tokens.json": `{
+  "ok": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "widget": "price-card" } } },
+  "upper": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "widget": "Price Card" } } },
+  "empty": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "widget": "" } } },
+  "num": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "widget": 3 } } }
+}`})
+	assert.Equal(t, "price-card", s.Tokens["ok"].Widget)
+	for _, n := range []string{"upper", "empty", "num"} {
+		assert.Empty(t, s.Tokens[n].Widget, n)
+	}
+	var msgs []string
+	for _, d := range ds {
+		assert.Equal(t, "schema-invalid", d.Rule)
+		msgs = append(msgs, d.Message)
+	}
+	assert.Equal(t, []string{
+		`widget "Price Card" is not a widget ID: lowercase letters, digits and hyphens, starting with a letter`,
+		`widget "" is not a widget ID: lowercase letters, digits and hyphens, starting with a letter`,
+		"widget must be a string",
+	}, msgs)
+}
+
 func TestOrderAcrossFiles(t *testing.T) {
 	s := mustParse(t, map[string]string{
 		"b.tokens.json": `{ "z": { "$type": "number", "$value": 1 }, "a": { "$type": "number", "$value": 1 } }`,

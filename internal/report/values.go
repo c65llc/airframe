@@ -234,6 +234,9 @@ func tokenSetFields(s *tokens.Set, t *tokens.Token) map[string]any {
 	if t.Component != "" {
 		out["component"] = t.Component
 	}
+	if t.Widget != "" {
+		out["widget"] = t.Widget
+	}
 	if len(t.Emit) > 0 {
 		out["emit"] = append([]string{}, t.Emit...)
 	}
