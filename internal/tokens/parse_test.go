@@ -589,3 +589,16 @@ func TestSchemaXAMLResource(t *testing.T) {
 	assert.NotEmpty(t, schema.Validate("tokens", doc("dimension", dim, `1`)))
 	assert.NotEmpty(t, schema.Validate("tokens", doc("number", num, `"thickness"`)))
 }
+
+// A file's root may mark it as a Starboard widget's: the widget is in
+// Widgets even when the file declares no token.
+func TestFileWidgetMarker(t *testing.T) {
+	s := mustParse(t, map[string]string{
+		"a.tokens.json":         `{"x": {"$type": "number", "$value": 1}}`,
+		"widgets/b.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "plain"}}}`,
+		"widgets/a.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "card"}}, "card-x": {"$type": "number", "$value": 2}}`,
+	})
+	assert.Equal(t, []string{"card", "plain"}, s.Widgets)
+	_, ds := parse(t, map[string]string{"a.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "Card"}}, "x": {"$type": "number", "$value": 1}}`})
+	assert.Contains(t, only(t, ds, "schema-invalid").Message, "widget must be a widget ID")
+}

@@ -98,6 +98,10 @@ const LayerBase = "base"
 type Set struct {
 	Tokens map[string]*Token
 	Order  []string
+	// Widgets are the Starboard widgets a token file's root marks as its
+	// own (airframe widget declare), sorted; a widget with no style picks
+	// is declared by its marker alone.
+	Widgets []string
 
 	axes     []config.Axis     // the config's axes, for enumerating contexts
 	origin   map[*Value]string // the file each value was declared in

@@ -119,7 +119,6 @@ func TestWidgetDeclareRefusals(t *testing.T) {
 		{"no id", widgetScreens, []string{"declare"}, ExitUsage, "widget declare takes one widget ID"},
 		{"unknown widget", widgetScreens, []string{"declare", "nope"}, ExitFindings, "no widget nope; the Starboard project defines price-card, plain"},
 		{"no widgets", "screens: {}\n", []string{"declare", "x"}, ExitFindings, "defines no widgets"},
-		{"no picks", widgetScreens, []string{"declare", "plain"}, ExitFindings, "widget plain has no style picks to declare"},
 		{"unknown token", strings.Replace(widgetScreens, "accent-ink", "no-such", 1), []string{"declare", "price-card"}, ExitFindings,
 			"the widget picks tokens the design system does not have: no-such (region price's text)"},
 		{"own token undeclared", strings.Replace(widgetScreens, "accent-ink", "price-card-price-text", 1), []string{"declare", "price-card"}, ExitFindings,
@@ -139,4 +138,60 @@ func TestWidgetDeclareRefusals(t *testing.T) {
 			assert.NoFileExists(t, filepath.Join(dir, widgetFile))
 		})
 	}
+}
+
+// A widget with no style picks is declared by its file's root marker
+// alone, which the JSON contract lists, so Starboard can link it.
+func TestWidgetDeclareNoPicks(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "plain")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "declared widget plain: 0 tokens in design-system/widgets/plain.tokens.json\n")
+	assert.JSONEq(t, `{"$extensions": {"com.c65llc.airframe": {"widget": "plain"}}}`, readFile(t, dir, "design-system/widgets/plain.tokens.json"))
+	code, _, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, readFile(t, dir, "design-system/generated/json/tokens.json"), "\"widgets\": [\n    \"plain\"\n  ]")
+}
+
+// A pick of a base component's token mints a component token of that
+// component, listed in an app file over the base's; a widget named like
+// a component says so.
+func TestWidgetDeclareComponentPick(t *testing.T) {
+	base := map[string]string{
+		"airframe.yaml": "version: 1\n",
+		"design-system/a.tokens.json": `{
+  "ink": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.2, 0, 0]}, "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}},
+  "button-bg": {"$type": "color", "$value": "{ink}", "$extensions": {"com.c65llc.airframe": {"tier": "component", "component": "button"}}},
+  "sidebar-bg": {"$type": "color", "$value": "{ink}", "$extensions": {"com.c65llc.airframe": {"tier": "component", "component": "sidebar"}}}
+}`,
+		"design-system/components/button.yaml":  "id: button\nruling: \"@ruling:button\"\ntokens: [button-bg]\nshared: true\n",
+		"design-system/components/sidebar.yaml": "id: sidebar\nruling: \"@ruling:sidebar\"\ntokens: [sidebar-bg]\nowners: [src/**]\n",
+	}
+	useBase(t, base)
+	dir := t.TempDir()
+	writeApp(t, dir, map[string]string{
+		"airframe.yaml":                 "version: 1\nextends:\n  name: reef-ui\n  repo: https://example.com/reef-ui.git\n  commit: 254d15f0123456789abcdef0123456789abcdef0\nplatforms:\n  json: {emit: [json]}\n",
+		"design-system/app.tokens.json": `{"brand": {"$type": "color", "$value": "{ink}", "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}`,
+		"starboard.yaml":                "version: 1\ncontent: flows\n",
+		"flows/screens.yaml":            "widgets:\n  button:\n    layout:\n      - {region: face, kind: section, style: {surface: button-bg, text: brand}}\n  side:\n    layout:\n      - {region: list, kind: section, style: {surface: sidebar-bg}}\n",
+	})
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "button")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, "note: widget button has the id of component button of base reef-ui")
+	assert.Contains(t, stdout, "  button-face-surface -> button-bg (component button)\n  button-face-text -> brand\n")
+	assert.Contains(t, stdout, "listed its tokens in design-system/components/button.yaml\n")
+	assert.Equal(t, "id: button\ntokens: [button-face-surface]\n", readFile(t, dir, "design-system/components/button.yaml"))
+	src := readFile(t, dir, "design-system/widgets/button.tokens.json")
+	assert.Contains(t, src, `"tier": "component"`)
+	assert.Contains(t, src, `"component": "button"`)
+	code, stdout, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stdout+stderr)
+	_, stdout, stderr = run("--root", dir, "lint", "--strict")
+	assert.NotContains(t, stdout+stderr, "error tier-violation")
+	assert.NotContains(t, stdout+stderr, "error schema-invalid")
+
+	// A base component that is not shared needs the app's owners first.
+	code, _, stderr = run("--root", dir, "widget", "declare", "side")
+	assert.Equal(t, ExitFindings, code)
+	assert.Contains(t, stderr, "the widget picks a component's tokens of base component sidebar, which is not shared: add design-system/components/sidebar.yaml with its owners in this project, then declare again")
 }

@@ -17,8 +17,11 @@ import (
 // JSON writes the neutral token contract:
 //
 //	{ "$comment": header, "version": 1, "modes": {axis: {values, base}},
-//	  "tokens": {name: {type, tier, component, widget, value, modes: {key: value}}} }
+//	  "tokens": {name: {type, tier, component, widget, value, modes: {key: value}}},
+//	  "widgets": [id] }
 //
+// widgets, present only when there are any, lists the Starboard widgets a
+// token file's root marks as its own (tokens.Set.Widgets).
 // Every axis is listed with its values ([] for a deferred axis, whose values
 // a later stage loads) and its base, the value "value" is, when it has one.
 // component and widget are present only when the token has one.
@@ -73,6 +76,9 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	doc.set("version", 1)
 	doc.set("modes", modes)
 	doc.set("tokens", toks)
+	if len(p.Tokens.Widgets) > 0 {
+		doc.set("widgets", p.Tokens.Widgets)
+	}
 
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
