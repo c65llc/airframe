@@ -6,14 +6,18 @@
 // read-write and is remembered in Recent; elsewhere it opens view-only from
 // a directory picker or a drop, and edits download as files. In the desktop
 // app (web/desktop) a folder opens read-write by its path, through the
-// native folder dialog, and Recent lists the checkouts the app remembers.
+// native folder dialog, and Recent lists the checkouts the app remembers;
+// until the `airframe` command is installed, the start screen also offers
+// it (CliPrompt).
 
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { CliPrompt } from "../components/CliPrompt.tsx";
 import { canOpenInPlace, restoreRecent } from "../host/fsaccess.ts";
 import type { RecentEntry } from "../host/fsaccess.ts";
 import type { RecentCheckout } from "../host/desktop-messages.ts";
 import {
+  cliSetup,
   desktop,
   desktopRecents,
   openDesktopFolder,
@@ -251,6 +255,8 @@ export function Open() {
             </p>
           ) : null}
         </section>
+
+        {cliSetup ? <CliPrompt setup={cliSetup} /> : null}
 
         {checkouts.length > 0 ? (
           <section class="recent" aria-labelledby="recent-title">
