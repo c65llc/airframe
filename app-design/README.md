@@ -18,13 +18,12 @@ screen, and each app adds it as its own tokens.
 ## Who extends it
 
 Each app's `airframe.yaml` extends this project, pinned at a full commit
-(`extends: {name: app-design, repo: …, commit: …, path: app-design}`, once
-`extends` accepts a `path`). Then each app's `airframe build` emits that
-app's `chrome.css`. An app must declare the same `modes` as this project's
-`airframe.yaml` (`appearance`, `density`, `titlebar`). The base's components
-are not loaded by an app that extends it, so each app declares its own
-`components/<id>.yaml` for the components it builds, with its owners and
-implementations, listing the same tokens. Most apps exclude the primitives
+(`extends: {name: app-design, repo: …, commit: …, path: app-design}`).
+Then each app's `airframe build` emits that app's `chrome.css`. An app
+inherits this project's mode axes (`appearance`, `density`, `titlebar`). The
+base's components are read as the app's defaults; an app adds a
+`components/<id>.yaml` only to name its own owners and implementations for
+a component it builds (see Base components in docs/guides/extends.md). Most apps exclude the primitives
 from their output (`tokens: {exclude: [gray-*, black-*, white-*, red-*,
 orange-*, amber-*, dim-*, elevation-*, font-system-*, weight-[0-9]*,
 ratio-*]}`), which inlines their values.

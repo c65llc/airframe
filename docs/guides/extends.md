@@ -18,11 +18,13 @@ and a network, which are marked.
 - [Reading and adding tokens](#reading-and-adding-tokens)
 - [Overriding a base token](#overriding-a-base-token)
 - [The base's invariants hold](#the-bases-invariants-hold)
+- [Base components](#base-components)
 - [Which tokens a platform gets](#which-tokens-a-platform-gets)
 - [What build writes: the lock file](#what-build-writes-the-lock-file)
 - [Finding base tokens](#finding-base-tokens)
 - [Moving the pin](#moving-the-pin)
 - [Base in a subfolder](#base-in-a-subfolder)
+- [A base in the same repository](#a-base-in-the-same-repository)
 - [Developing the base and an app together](#developing-the-base-and-an-app-together)
 - [Fetching, the cache and CI](#fetching-the-cache-and-ci)
 - [What lint reports](#what-lint-reports)
@@ -38,8 +40,10 @@ git repository (or in a folder of one: see
 built by its own CI as any project is. Two things matter to the apps that
 extend it:
 
-- Its `modes` (and `tiers`, if it declares any): the app has to declare
-  the same ones. See [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md).
+- Its `modes`: an app inherits them, and may restate one only to spell
+  it for the web its own way. Its `tiers`, if it declares any: the app
+  has to declare the same ones. See
+  [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md).
 - Which tokens it lets an app change. A token is **locked** unless its
   first declaration marks it `overridable: true` in the Airframe extension
   block.
@@ -121,17 +125,30 @@ platforms:
   messages, in the generated files' headers and in the base's virtual
   paths (`extends/<name>/…`).
 - **`repo`** is anything git can fetch over `https`, `ssh` or `file`: a URL
-  or a local path.
+  or a local path. `repo: .` is the repository the app is in; see
+  [A base in the same repository](#a-base-in-the-same-repository).
 - **`commit`** is the pin.
 - **`path`** (optional) is the folder of the repository that holds the
   base's `airframe.yaml`, when it is not the root. See
   [Base in a subfolder](#base-in-a-subfolder).
 - **`overrides`** lists the base tokens the app changes, each with a
   reason. See [Overriding a base token](#overriding-a-base-token).
+- **`exempt`** (optional) relaxes a base invariant for some of the app's
+  own tokens, each with a reason. See
+  [The app's own tokens under the base's rules](#the-apps-own-tokens-under-the-bases-rules).
 
-The app declares the axes the base declares (same name, same values in the
-same order, same `base`), and may add axes of its own. Its selectors,
-attributes, bindings and platforms are its own: the base's are ignored.
+**The base's mode axes are the app's.** An axis the app's `modes:` leaves
+out is the base's, as the base declares it: values, `base`, binding and
+web spellings. The app may restate an axis to spell it for the web its
+own way (other selectors, an attribute, `also` conditions), but its
+values (in the same order) and `base` must be the base's; anything else
+is [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md). It may
+add axes of its own. An axis the base reads from a file (`values: from
+<file>`) is not inherited, since the file is the base's: the app declares
+it. A `fanOut` in the app's `platforms` must name an axis the app itself
+declares, because platforms are read before the base is. The app above
+restates `appearance` as the base has it, which is allowed; it could
+leave `modes:` out. Platforms are the app's own: the base's are ignored.
 
 ## Reading and adding tokens
 
@@ -253,10 +270,101 @@ invariants are **always errors**: the app's `lint.rules` cannot lower or
 turn them off. The way out is a value that holds the invariant, or a
 change to the base.
 
+### The app's own tokens under the base's rules
+
+A base invariant that picks its tokens by name (`hue-reserved`'s `only`,
+`min-dimension`'s `match`) covers the app's tokens too, which is mostly
+the point: a base with no colour accent keeps its apps from adding one.
+Two things keep that from getting in the way.
+
+**An alias of an allowed token is allowed.** `hue-reserved` lets a token
+through when, in the context checked, it aliases (directly or through
+other aliases) a token its `only` list names. With
+`only: [status-error, status-warn]`, an app's `color-error: {status-error}`
+passes: it is `status-error`'s colour.
+
+**The app can exempt its own tokens, with a reason.** A deliberate
+exception, such as a brand colour on a start screen under a base with no
+colour, is listed in `extends.exempt`:
+
+```yaml
+extends:
+  name: reef-ui
+  repo: https://github.com/example/reef-ui.git
+  commit: 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6
+  exempt:
+    - invariant: chrome-no-hue
+      tokens: [brand-*]
+      reason: The start screen's brand mark is the only colour in the app.
+```
+
+- **`invariant`** is the id of one of the base's invariants of kind
+  `hue-reserved` or `min-dimension`. Another kind names its tokens, which
+  are the base's, so there is nothing of the app's to exempt; an id the
+  base does not have, or a malformed glob, is `schema-invalid` at the
+  entry.
+- **`tokens`** are `path.Match` globs over token names. They match the
+  **app's own tokens only**: a base token, overridden or not, is held to
+  the base's invariants whatever the globs say.
+- **`reason`** is required. Each finding an exemption escapes is listed
+  in the gate JSON's `exemptions` with its rule, the token's file and
+  line, the reason, and `extends.exempt` as the marker, so it is visible
+  in review.
+
+An app's own invariants need no exemption: the app edits them.
+
 Lint does not report the base's own findings at all: the base's CI lints
 the base, and the app cannot fix them. A base file that does not load is
 [`extends-invalid`](../rules/extends-invalid.md), with the message to move
 the pin.
+
+## Base components
+
+The base's `components/` are read too, as the app's **defaults**: every
+component the base declares is a component of the app, with the base's
+tokens, noun, ruling, `hostedBy` and `shared`. An app does not declare a
+component again just to read its tokens.
+
+- **A shared base component needs nothing in the app.** Its tokens are
+  readable by any consumer, as `shared: true` says.
+- **A base component that is not shared** is read only by files the app
+  names: the base's `owners` and `implementations` name files in the
+  base's repository, so they are dropped. Until the app gives it owners,
+  every read of its tokens is
+  [`token-owner-violation`](../rules/token-owner-violation.md), saying
+  where to declare them.
+**An app file over a base component** is a
+`<content>/components/<id>.yaml` of the app with the base component's
+id. It is merged over the base's:
+
+| Field | In the merged component |
+| --- | --- |
+| `tokens` | The base's, then any the app lists that the base does not. List the app's own component tokens of that component here. |
+| `owners`, `implementations` | The app's only. |
+| `noun`, `ruling`, `hostedBy` | The app's when it sets them, otherwise the base's. |
+| `shared` | The app's when it sets it, otherwise the base's: `shared: false` takes a shared base component back to its owners. |
+
+`owners` is required in an app file only when the merged component is
+not shared. A file that adds owners to the base's `sidebar` and one
+  token of the app's own:
+
+```yaml
+# design-system/components/sidebar.yaml
+id: sidebar
+tokens: [sidebar-edge]
+owners: [web/src/sidebar/**]
+implementations:
+  web: web/src/sidebar/Sidebar.tsx
+```
+
+The base's own CI lints its components, so findings about what the app
+takes from the base unchanged are not the app's: a component the app
+does not lay a file over is not held to `implementations`, and a ruling
+it inherits is resolved, and reported, as the base's (dropped, as every
+rule finding in a base file is). An app component token that names a
+base component the app has no file for is `schema-invalid` at the token:
+list it in the component's app file. A base component file that does not
+load is [`extends-invalid`](../rules/extends-invalid.md).
 
 ## Which tokens a platform gets
 
@@ -552,6 +660,41 @@ naming the path, the repository and the commit. With a misspelt path:
 airframe.yaml:2: error extends-invalid: base "reef-ui" (path app-desing): no directory app-desing in https://github.com/example/reef-ui.git at commit 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6 (extends)
 ```
 
+## A base in the same repository
+
+When the base and the app live in one repository (the base in a folder
+beside the app, named with `path`), write `repo: .`:
+
+```yaml
+extends:
+  name: app-design
+  repo: .
+  commit: 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6
+  path: app-design
+```
+
+`.` is the git repository holding the app's `airframe.yaml`, whichever
+folder of it the app is in; it is not a path relative to the app. The
+base is read from that repository's own objects at the pinned commit:
+nothing is fetched, the cache is not used, and the pin is still the
+commit, so the app moves to a new base deliberately, with
+`airframe extends update`, as with any other repo. The base's folder may
+not be the app's own (`extends-invalid`).
+
+**A clone without the commit** (a shallow CI checkout, or a pin on a
+branch that a squash merge left behind) cannot read the pin. Airframe
+then reads the repository's **working tree** instead and says so with an
+[`extends-local`](../rules/extends-local.md) warning naming the commit,
+just as `AIRFRAME_EXTENDS_DIR` does: `lint --strict` fails, and `build`
+writes `local` as the commit in the lock. In CI, check out enough
+history to hold the pin (`fetch-depth: 0` with `actions/checkout`, or
+`git fetch origin <commit>` before the first Airframe command), and pin
+commits that are on the default branch: after a squash merge, move the
+pin to the merged commit with `airframe extends update`.
+
+`extends status`, `extends diff` and `extends update` take `.` as the
+repository's root on disk, and `--to` defaults to its `HEAD`.
+
 ## Developing the base and an app together
 
 To change the base and see the app over the change before the base is
@@ -656,8 +799,8 @@ everything about the app's own files.
 | --- | --- | --- |
 | [`extends-unavailable`](../rules/extends-unavailable.md) | error | git is missing, the fetch failed, the commit is absent, or fetching is off and it is not cached |
 | [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
-| [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use |
-| [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis of the base is missing from the app or differs |
+| [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use, or `repo: .` and the clone lacks the pinned commit |
+| [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis the app restates has other values or another base, or a base axis read from a file is missing |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |
 | [`extends-unsupported`](../rules/extends-unsupported.md) | error | `extends` in a host with no git |
 | [`token-base-collision`](../rules/token-base-collision.md) | error | the app restates a locked base token |
@@ -683,9 +826,8 @@ base's changes as token changes.
 
 - **One base**, and a base cannot itself extend another. Both are
   [`extends-invalid`](../rules/extends-invalid.md).
-- **The base's components and platforms are not loaded.** Its `components/`
-  directory is ignored, and an app's components cite rulings in the app's
-  own repository.
+- **The base's platforms are not loaded.** Its components are, as
+  [defaults](#base-components); its owners and implementations are not.
 - **Not in the WebAssembly hosts.** The VS Code extension, the web app and
   the desktop app run the core without git, so a project with `extends`
   reports [`extends-unsupported`](../rules/extends-unsupported.md) in them

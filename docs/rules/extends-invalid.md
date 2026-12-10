@@ -5,7 +5,7 @@ since: v0.16.0
 
 # extends-invalid
 
-The base named under `extends` cannot be used: its config or token files do not load, `extends.path` names a folder the base's repository does not have or one without an `airframe.yaml`, it extends a project of its own, or it is this project.
+The base named under `extends` cannot be used: its config, token or component files do not load, `extends.path` names a folder the base's repository does not have or one without an `airframe.yaml`, it extends a project of its own, or it is this project.
 
 ## Why
 

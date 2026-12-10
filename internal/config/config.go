@@ -54,7 +54,16 @@ type Extends struct {
 	Name, Repo, Commit string
 	Path               string
 	Overrides          []Override // in file order
+	Exempt             []Exempt   // in file order
 	Line               int        // line of the extends key
+}
+
+// Exempt relaxes one of the base's invariants for the app's own tokens
+// whose names match Tokens (path.Match globs), for Reason.
+type Exempt struct {
+	Invariant, Reason string
+	Tokens            []string
+	Line              int // line of the list item
 }
 
 // Label names the base in a message: base "reef-ui", with its path in
@@ -402,6 +411,12 @@ func build(root *yaml.Node) (*Config, *buildError) {
 		if on := field(en, "overrides"); on != nil {
 			for _, it := range on.Content {
 				x.Overrides = append(x.Overrides, Override{Token: field(it, "token").Value, Reason: field(it, "reason").Value, Line: it.Line})
+			}
+		}
+		if xn := field(en, "exempt"); xn != nil {
+			for _, it := range xn.Content {
+				x.Exempt = append(x.Exempt, Exempt{Invariant: field(it, "invariant").Value, Reason: field(it, "reason").Value,
+					Tokens: stringList(field(it, "tokens")), Line: it.Line})
 			}
 		}
 		c.Extends = x

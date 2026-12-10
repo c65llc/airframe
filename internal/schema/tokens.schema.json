@@ -20,6 +20,11 @@
                 "mode": {
                   "description": "Every token in this file is an override under this mode key (axis:value pairs joined by +).",
                   "$ref": "#/$defs/modeKey"
+                },
+                "widget": {
+                  "description": "The Starboard widget this file declares tokens for (airframe widget declare); it declares the widget even when the file has no tokens.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
                 }
               }
             }

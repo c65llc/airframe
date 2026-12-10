@@ -9,6 +9,7 @@ tokens:
   - toolbar-button-label
   - toolbar-button-bg-hover
   - toolbar-button-bg-pressed
-# The apps that extend this base declare their own copy of this component,
-# with their owners and implementations: a base's components are not loaded.
+# Apps that extend this base read this component as a default. An app adds
+# its owners and implementations in its own components/<id>.yaml when it
+# needs them (see docs/guides/extends.md, Base components).
 shared: true

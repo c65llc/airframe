@@ -217,8 +217,10 @@ func (p *parser) group(file string, n *ojson.Node, path []string, inherited stri
 	return mode, typ, ok
 }
 
-// rootExt reads the Airframe extension on a file root: only "mode" is
-// allowed. It reports and returns ok=false when the mode is unusable.
+// rootExt reads the Airframe extension on a file root: "mode" and
+// "widget" are allowed. It reports and returns ok=false when the mode is
+// unusable. A widget ID marks the file as that Starboard widget's
+// (airframe widget declare), and is added to the set's Widgets.
 func (p *parser) rootExt(file, at string, ext *ojson.Node) (string, bool) {
 	if ext.Kind != ojson.Object {
 		p.invalid(file, at, ext.Line, "%s must be an object", Namespace)
@@ -228,8 +230,17 @@ func (p *parser) rootExt(file, at string, ext *ojson.Node) (string, bool) {
 	mode := ""
 	for _, k := range ext.Keys {
 		v := ext.Fields[k]
+		if k == "widget" {
+			if v.Kind != ojson.String || !WidgetRE.MatchString(v.Str) {
+				p.invalid(file, at+".widget", v.Line, "widget must be a widget ID: lowercase letters, digits and hyphens, starting with a letter")
+			} else if !slices.Contains(p.set.Widgets, v.Str) {
+				p.set.Widgets = append(p.set.Widgets, v.Str)
+				slices.Sort(p.set.Widgets)
+			}
+			continue
+		}
 		if k != "mode" {
-			p.invalid(file, at+"."+k, v.Line, "unknown key %q at the file root (only \"mode\" is allowed)", k)
+			p.invalid(file, at+"."+k, v.Line, "unknown key %q at the file root (only \"mode\" and \"widget\" are allowed)", k)
 			continue
 		}
 		if v.Kind != ojson.String || strings.TrimSpace(v.Str) == "" {

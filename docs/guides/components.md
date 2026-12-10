@@ -80,7 +80,9 @@ implementations:
 | `implementations` | for each platform with consumers | Platform name to the file that builds it there, or `"n/a: <reason>"` (§4). |
 
 Any other key is `schema-invalid`, and `airframe fmt` rewrites the file
-in canonical form. Both files the button names exist:
+in canonical form. In a project that
+[extends a base](extends.md#base-components), the base's components are
+loaded too, and a file of the same id is laid over the base's. Both files the button names exist:
 
 ```tsx
 // web/src/button/Button.tsx

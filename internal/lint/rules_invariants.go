@@ -497,7 +497,8 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 				k.add(inv.File, t.File)
 				lit, ok := asColor(v)
 				if allowed || !ok || color.Achromatic(lit) || seen[v] ||
-					color.HueDistance(lit.H, inv.Hue) > inv.Tolerance {
+					color.HueDistance(lit.H, inv.Hue) > inv.Tolerance ||
+					aliasesAllowed(p, t.Name, ctx, inv.Only) || c.baseExempt(p, id, inv, t) {
 					continue
 				}
 				seen[v] = true
@@ -511,6 +512,37 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 		}
 	}
 	return out, k.tally()
+}
+
+// aliasesAllowed reports whether token name reaches, through its aliases
+// in ctx, a token whose name matches an only glob: color-error aliasing
+// status-error is status-error's colour, which only allows.
+func aliasesAllowed(p *project.Project, name string, ctx config.Context, only []string) bool {
+	for range len(p.Tokens.Tokens) { // a cycle does not resolve, so ends sooner
+		v, _ := p.Tokens.ValueFor(name, ctx)
+		if v == nil || v.Alias == "" {
+			return false
+		}
+		if name = v.Alias; matchesAny(name, only) {
+			return true
+		}
+	}
+	return false
+}
+
+// baseExempt reports whether the app exempts its own token t from base
+// invariant inv (extends.exempt), and records the exemption if so.
+func (c *Context) baseExempt(p *project.Project, rule string, inv invariants.Invariant, t *tokens.Token) bool {
+	if p.Config.Extends == nil || p.IsBase(t.File) || !p.IsBase(inv.File) {
+		return false
+	}
+	for _, x := range p.Config.Extends.Exempt {
+		if x.Invariant == inv.ID && matchesAny(t.Name, x.Tokens) {
+			c.exemptions = append(c.exemptions, Exemption{Rule: rule, File: t.File, Line: t.Line, Marker: "extends.exempt", Reason: x.Reason})
+			return true
+		}
+	}
+	return false
 }
 
 // ruleAccentFlip checks each same-hue-across-appearances invariant: for
@@ -687,7 +719,7 @@ func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
 				}
 				k.add(inv.File, t.File)
 				msg := test(inv, v)
-				if msg == "" || seen[v] {
+				if msg == "" || seen[v] || c.baseExempt(p, id, inv, t) {
 					continue
 				}
 				seen[v] = true

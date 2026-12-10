@@ -40,7 +40,7 @@ const (
 
 // reefUI is a base modelled on reef-ui: two primitives, two semantic
 // tokens (surface overridable, ink locked), one contrast invariant, a
-// retired treatment and a component the app must not inherit.
+// retired treatment and a shared component the app inherits.
 func reefUI() MemFS {
 	return MemFS{
 		"airframe.yaml": "version: 1\n" + appearance,
@@ -58,7 +58,7 @@ func reefUI() MemFS {
 }`,
 		"design-system/invariants.yaml":        baseInv,
 		"design-system/retired.yaml":           "- id: flush-left-bar\n  spellings:\n    css: [\"inset 3px 0 0\"]\n  marker: audited-bar\n",
-		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\ntokens: [ink]\n",
+		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\nshared: true\nowners: [src/**]\nimplementations: {web: src/Button.tsx}\n",
 	}
 }
 
@@ -135,8 +135,15 @@ func TestLoadMergesBase(t *testing.T) {
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/invariants.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/retired.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/airframe.yaml")
-	assert.NotContains(t, p.Components, "button")
-	assert.NotContains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	require.Contains(t, p.Components, "button")
+	b := p.Components["button"]
+	assert.True(t, b.Base)
+	assert.True(t, b.Shared)
+	assert.Equal(t, "extends/reef-ui/design-system/components/button.yaml", b.File)
+	assert.Empty(t, b.Owners, "a base's owners name its own files")
+	assert.Empty(t, b.Implementations)
+	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	assert.Empty(t, p.ComponentFiles)
 	require.Len(t, p.Invariants, 2)
 	assert.Equal(t, "ink-on-surface", p.Invariants[0].ID)
 	assert.Equal(t, "extends/reef-ui/design-system/invariants.yaml", p.Invariants[0].File)
@@ -171,7 +178,6 @@ func TestModeMismatch(t *testing.T) {
 	for name, modes := range map[string]string{
 		"values": "modes:\n  appearance: {values: [light, dim], binding: runtime, web: {light: \":root\", dim: [\":root[data-theme='dim']\"]}}\n",
 		"base":   "modes:\n  appearance: {values: [light, dark], base: dark, binding: runtime, web: {light: \":root[data-theme='light']\", dark: [\":root\"]}}\n",
-		"absent": "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			app := appOf("")
@@ -184,6 +190,27 @@ func TestModeMismatch(t *testing.T) {
 			assert.Contains(t, d.Message, "appearance")
 		})
 	}
+	t.Run("absent axis is the base's", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		require.Len(t, p.Config.Axes, 1)
+		assert.Equal(t, p.Base.Config.Axes[0], p.Config.Axes[0], "the base's axis, web spellings included")
+	})
+	t.Run("web spelled the app's way", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		assert.Equal(t, "data-theme", p.Config.Axes[0].Web.Attr)
+	})
+	t.Run("deferred base axis must be declared", func(t *testing.T) {
+		base := reefUI()
+		base["airframe.yaml"] = "version: 1\n" + appearance + "  accent: {values: from accents.yaml, binding: runtime}\n"
+		_, ds := loadWith(t, appOf(""), base)
+		assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `"accent", which takes its values from accents.yaml`)
+	})
 	t.Run("extra axis", func(t *testing.T) {
 		app := appOf("")
 		app["airframe.yaml"] = "version: 1\n" + appearance +
@@ -522,7 +549,7 @@ func TestBaseSubfolderLocal(t *testing.T) {
 // path, so a repo with two projects says which one disagrees.
 func TestBaseSubfolderMismatchNamesPath(t *testing.T) {
 	app := appOf("")
-	app["airframe.yaml"] = "version: 1\n" + extendsCfg + subfolderCfg
+	app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dim], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg + subfolderCfg
 	p, ds := loadWith(t, app, inSubfolder("app-design", reefUI()))
 	assert.Nil(t, p)
 	assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `base "reef-ui" (path app-design): `)

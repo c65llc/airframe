@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/c65llc/airframe/internal/diag"
@@ -22,7 +24,8 @@ var widgetCommand = Command{
 	Args:  "declare <id>",
 	Short: "declare <id> [--from-starboard DIR] [--dry-run]",
 	Summary: "Declare a Starboard widget as tokens: one semantic token per style pick of its regions, " +
-		"<id>-<region>-<role>, aliasing the token picked and marked with the widget, written to <content>/widgets/<id>.tokens.json.",
+		"<id>-<region>-<role>, aliasing the token picked and marked with the widget, written to <content>/widgets/<id>.tokens.json " +
+		"(a component token, listed in its component, when the pick is a component's token).",
 	Flags: []Flag{
 		{Name: "from-starboard", Arg: "DIR", Summary: "the Starboard project to read the widget from (default: the Airframe project's root)"},
 		{Name: "dry-run", Summary: "print the token file and write nothing"},
@@ -78,8 +81,13 @@ func runWidget(inv *invocation) int {
 		return refuse("the Starboard project at %s defines no widgets", from)
 	case w == nil:
 		return refuse("no widget %s; the Starboard project defines %s", id, strings.Join(ids, ", "))
-	case len(w.Styles) == 0:
-		return refuse("widget %s has no style picks to declare: give its regions a style first", id)
+	}
+	if c := p.Components[id]; c != nil {
+		from := ""
+		if c.Base {
+			from = " of base " + p.Base.Name
+		}
+		_, _ = fmt.Fprintf(inv.stderr, "airframe widget declare: note: widget %s has the id of component %s%s, so its tokens are named %s-<region>-<role> beside the component's; if the two are not one thing, rename the widget in Starboard\n", id, id, from, id)
 	}
 	data, minted, err := widget.Declare(p, w)
 	if errors.Is(err, widget.ErrUnknownTokens) || errors.Is(err, widget.ErrNameClash) {
@@ -93,7 +101,15 @@ func runWidget(inv *invocation) int {
 		return inv.fail(err)
 	}
 	file := widget.File(p, id)
-	files := map[string][]byte{file: out}
+	files, err := widget.ComponentFiles(p, minted)
+	if errors.Is(err, widget.ErrComponent) {
+		return refuse("%v", err)
+	}
+	if err != nil {
+		return inv.fail(err)
+	}
+	comps := slices.Sorted(maps.Keys(files))
+	files[file] = out
 	np, nds, err := reloadWith(p, files)
 	if err != nil {
 		return inv.fail(err)
@@ -118,7 +134,14 @@ func runWidget(inv *invocation) int {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s widget %s: %d tokens in %s\n", verb, id, len(minted), file)
 	for _, m := range minted {
-		fmt.Fprintf(&b, "  %s -> %s\n", m.Name, m.Target)
+		fmt.Fprintf(&b, "  %s -> %s", m.Name, m.Target)
+		if m.Component != "" {
+			fmt.Fprintf(&b, " (component %s)", m.Component)
+		}
+		b.WriteString("\n")
+	}
+	for _, f := range comps {
+		fmt.Fprintf(&b, "%s its tokens in %s\n", map[bool]string{true: "would list", false: "listed"}[dry], f)
 	}
 	if dry {
 		b.Write(out)

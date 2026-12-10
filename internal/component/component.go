@@ -33,6 +33,11 @@ const Tier = "component"
 // by any consumer. Noun, Ruling, HostedBy and Implementations are accepted
 // and type-checked, and given rules later. HostedBy is "" when null or
 // unset. Line is the line of the record's top-level mapping.
+//
+// In an app that extends a base, a component may come from the base's
+// components/ (see FromBase and Over). Base is then true when no app file
+// lays anything over it: File is the base's virtual path, and it has no
+// owners or implementations, which name files in the base's repository.
 type Component struct {
 	ID, File        string
 	Line            int
@@ -41,12 +46,27 @@ type Component struct {
 	Noun, Ruling    string
 	HostedBy        string
 	Implementations map[string]string
+	Base            bool
 
 	tokensLine int   // line of the tokens key; 0 when unset
 	tokenLines []int // line of each Tokens item
 	// lines are the lines of the ruling and hostedBy values, of the
 	// implementations key, and of each implementations.<platform> value.
 	lines map[string]int
+	// inherited is how many of Tokens, at the front, the base listed:
+	// the base's CI checked them, so Check does not.
+	inherited  int
+	sharedSet  bool   // the file sets shared
+	rulingFile string // the file the ruling is from, when not File
+}
+
+// RulingAt is the file and line of the component's ruling: the base's
+// when an app file over a base component gives none of its own.
+func (c *Component) RulingAt() (string, int) {
+	if c.rulingFile != "" {
+		return c.rulingFile, c.lines["ruling"]
+	}
+	return c.File, c.LineOf("ruling")
 }
 
 // LineOf is the line of at in the file: "ruling", "hostedBy",
@@ -75,7 +95,23 @@ var driveLetter = regexp.MustCompile(`^[A-Za-z]:`)
 // Parse reads the component file at file, a repo-relative path whose
 // basename (minus .yaml) the id must equal. On any diagnostic it returns
 // nil; every diagnostic carries file.
-func Parse(file string, data []byte) (*Component, []diag.Diagnostic) {
+func Parse(file string, data []byte) (*Component, []diag.Diagnostic) { return Over(nil, file, data) }
+
+// FromBase is base component c as an extending app sees it before any app
+// file is laid over it: Base set, and no owners or implementations.
+func FromBase(c *Component) *Component {
+	b := *c
+	b.Base, b.Owners, b.Implementations = true, nil, nil
+	b.inherited = len(b.Tokens)
+	return &b
+}
+
+// Over is Parse for an app's file over base component base (nil for none):
+// the app's owners and implementations, its noun, ruling and hostedBy
+// when it sets them and the base's otherwise, shared as the app sets it or
+// else as the base does, and the base's tokens followed by any the app
+// lists too. Owners are required unless the result is shared.
+func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnostic) {
 	root, bad := schema.DecodeYAML(data)
 	if bad != nil {
 		bad.File = file
@@ -116,6 +152,7 @@ func Parse(file string, data []byte) (*Component, []diag.Diagnostic) {
 			}
 		case "shared":
 			c.Shared = v.Value == "true" // the schema checked it is a boolean
+			c.sharedSet = true
 		case "tokens":
 			c.tokensLine = n.Content[i].Line
 			for j, it := range v.Content {
@@ -161,6 +198,9 @@ func Parse(file string, data []byte) (*Component, []diag.Diagnostic) {
 		return nil, []diag.Diagnostic{invalid(file, "id", idNode.Line,
 			"id %s must equal the file's basename (%s)", c.ID, want)}
 	}
+	if base != nil {
+		c.over(base)
+	}
 	if !c.Shared && len(c.Owners) == 0 {
 		line := c.Line
 		if ownersNode != nil {
@@ -170,6 +210,30 @@ func Parse(file string, data []byte) (*Component, []diag.Diagnostic) {
 			"component %s: owners is required and non-empty unless shared: true; owners are declared, never inferred", c.ID)}
 	}
 	return c, nil
+}
+
+// over fills what c, an app's file, leaves to base b.
+func (c *Component) over(b *Component) {
+	if c.Noun == "" {
+		c.Noun = b.Noun
+	}
+	if _, ok := c.lines["ruling"]; !ok && b.Ruling != "" {
+		c.Ruling, c.rulingFile = b.Ruling, b.File
+		c.lines["ruling"] = b.LineOf("ruling")
+	}
+	if _, ok := c.lines["hostedBy"]; !ok {
+		c.HostedBy = b.HostedBy
+	}
+	if !c.sharedSet {
+		c.Shared = b.Shared
+	}
+	toks, lines := slices.Clone(b.Tokens), slices.Clone(b.tokenLines)
+	for i, t := range c.Tokens {
+		if !slices.Contains(b.Tokens, t) {
+			toks, lines = append(toks, t), append(lines, c.tokenLines[i])
+		}
+	}
+	c.Tokens, c.tokenLines, c.inherited = toks, lines, len(b.Tokens)
 }
 
 // ownerProblem says what is wrong with owner glob g, or "" when it is a
@@ -212,8 +276,9 @@ func Check(cs map[string]*Component, set *tokens.Set) []diag.Diagnostic {
 	slices.Sort(ids)
 	for _, id := range ids {
 		c := cs[id]
-		for i, name := range c.Tokens {
-			at, line := "tokens."+strconv.Itoa(i), c.tokenLines[i]
+		for i, name := range c.Tokens[c.inherited:] {
+			i += c.inherited
+			at, line := "tokens."+strconv.Itoa(i-c.inherited), c.tokenLines[i]
 			t, ok := set.Tokens[name]
 			switch {
 			case !ok:
@@ -238,6 +303,13 @@ func Check(cs map[string]*Component, set *tokens.Set) []diag.Diagnostic {
 		}
 		c, ok := cs[t.Component]
 		if !ok || slices.Contains(c.Tokens, name) {
+			continue
+		}
+		if c.Base {
+			// No app file to fix: the finding is the token's.
+			out = append(out, invalid(t.File, strings.Join(t.Path, "."), t.Line,
+				"%s is a component-tier token of base component %s, which only the base lists; list it in %s/%s.yaml in this project (an app file over the base's)",
+				name, c.ID, Dir, c.ID))
 			continue
 		}
 		line := c.tokensLine
