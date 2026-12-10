@@ -210,6 +210,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 		var dup []diag.Diagnostic
 		invs, dup = base.dropDuplicates(invs)
 		all = append(all, dup...)
+		all = append(all, exemptChecks(cfg.Extends, base.invariants)...)
 		invs = slices.Concat(base.invariants, invs)
 	}
 	p.Invariants = invs

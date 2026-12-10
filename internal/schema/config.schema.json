@@ -33,6 +33,20 @@
               "reason": { "type": "string" }
             }
           }
+        },
+        "exempt": {
+          "type": "array",
+          "description": "base invariants relaxed for some of the app's own tokens, each with its reason",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["invariant", "tokens", "reason"],
+            "properties": {
+              "invariant": { "type": "string", "minLength": 1, "description": "the id of an invariant of the base" },
+              "tokens": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "globs of the app's own token names the invariant does not hold for" },
+              "reason": { "type": "string", "pattern": "\\S", "description": "why these tokens may break the base's invariant" }
+            }
+          }
         }
       }
     },

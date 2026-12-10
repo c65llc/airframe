@@ -1072,3 +1072,18 @@ func TestCompsMustBeGlobsUnderTheRoot(t *testing.T) {
 		assert.Equal(t, msg, ds[0].Message, in)
 	}
 }
+
+func TestExtendsExempt(t *testing.T) {
+	c := mustLoad(t, extendsPre+"  exempt:\n    - {invariant: no-hue, tokens: [brand-*, logo], reason: the start screen's brand}\n")
+	assert.Equal(t, []Exempt{{Invariant: "no-hue", Tokens: []string{"brand-*", "logo"}, Reason: "the start screen's brand", Line: 7}}, c.Extends.Exempt)
+	for entry, path := range map[string]string{
+		"{invariant: no-hue, tokens: [brand-*]}":              "extends.exempt.0",
+		"{invariant: no-hue, tokens: [brand-*], reason: ' '}": "extends.exempt.0.reason",
+		"{invariant: no-hue, tokens: [], reason: r}":          "extends.exempt.0.tokens",
+	} {
+		_, ds := Load([]byte(extendsPre + "  exempt:\n    - " + entry + "\n"))
+		require.Len(t, ds, 1, entry)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, entry)
+		assert.Equal(t, path, ds[0].Path, entry)
+	}
+}

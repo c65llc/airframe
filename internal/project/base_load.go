@@ -352,6 +352,33 @@ func overridableInApp(set *tokens.Set) []diag.Diagnostic {
 	return out
 }
 
+// exemptChecks is schema-invalid, at its entry, for each extends.exempt
+// entry that names no invariant of the base, or one that selects no
+// tokens by name (only hue-reserved and min-dimension do), or whose tokens
+// has a malformed glob.
+func exemptChecks(e *config.Extends, base []invariants.Invariant) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, x := range e.Exempt {
+		msg := ""
+		i := slices.IndexFunc(base, func(inv invariants.Invariant) bool { return inv.ID == x.Invariant })
+		switch {
+		case i < 0:
+			msg = fmt.Sprintf("exempt: base %q has no invariant %q", e.Name, x.Invariant)
+		case base[i].Kind != "hue-reserved" && base[i].Kind != "min-dimension":
+			msg = fmt.Sprintf("exempt: invariant %q is %s, which names its tokens; only hue-reserved and min-dimension invariants, which select tokens by name, can exempt the app's", x.Invariant, base[i].Kind)
+		}
+		for _, g := range x.Tokens {
+			if _, err := path.Match(g, ""); err != nil && msg == "" {
+				msg = fmt.Sprintf("exempt: tokens: bad pattern %q", g)
+			}
+		}
+		if msg != "" {
+			out = append(out, onExtends(diag.Diagnostic{Rule: "schema-invalid", Severity: diag.Error, Message: msg}, "extends.exempt", x.Line))
+		}
+	}
+	return out
+}
+
 // overrideChecks checks each extends.overrides entry against the merged
 // set, at the entry's line: override-unknown when the base has no such
 // token, override-not-allowed when the base token is not overridable,

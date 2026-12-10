@@ -30,3 +30,5 @@ func (l *baseLayer) dropDuplicates(invs []invariants.Invariant) ([]invariants.In
 func overridableInApp(*tokens.Set) []diag.Diagnostic { return nil }
 
 func overrideChecks(*config.Extends, *tokens.Set) []diag.Diagnostic { return nil }
+
+func exemptChecks(*config.Extends, []invariants.Invariant) []diag.Diagnostic { return nil }

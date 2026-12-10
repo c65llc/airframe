@@ -131,6 +131,9 @@ platforms:
   [Base in a subfolder](#base-in-a-subfolder).
 - **`overrides`** lists the base tokens the app changes, each with a
   reason. See [Overriding a base token](#overriding-a-base-token).
+- **`exempt`** (optional) relaxes a base invariant for some of the app's
+  own tokens, each with a reason. See
+  [The app's own tokens under the base's rules](#the-apps-own-tokens-under-the-bases-rules).
 
 **The base's mode axes are the app's.** An axis the app's `modes:` leaves
 out is the base's, as the base declares it: values, `base`, binding and
@@ -264,6 +267,49 @@ its virtual path, and names the app-side cause. Findings from a base's
 invariants are **always errors**: the app's `lint.rules` cannot lower or
 turn them off. The way out is a value that holds the invariant, or a
 change to the base.
+
+### The app's own tokens under the base's rules
+
+A base invariant that picks its tokens by name (`hue-reserved`'s `only`,
+`min-dimension`'s `match`) covers the app's tokens too, which is mostly
+the point: a base with no colour accent keeps its apps from adding one.
+Two things keep that from getting in the way.
+
+**An alias of an allowed token is allowed.** `hue-reserved` lets a token
+through when, in the context checked, it aliases (directly or through
+other aliases) a token its `only` list names. With
+`only: [status-error, status-warn]`, an app's `color-error: {status-error}`
+passes: it is `status-error`'s colour.
+
+**The app can exempt its own tokens, with a reason.** A deliberate
+exception, such as a brand colour on a start screen under a base with no
+colour, is listed in `extends.exempt`:
+
+```yaml
+extends:
+  name: reef-ui
+  repo: https://github.com/example/reef-ui.git
+  commit: 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6
+  exempt:
+    - invariant: chrome-no-hue
+      tokens: [brand-*]
+      reason: The start screen's brand mark is the only colour in the app.
+```
+
+- **`invariant`** is the id of one of the base's invariants of kind
+  `hue-reserved` or `min-dimension`. Another kind names its tokens, which
+  are the base's, so there is nothing of the app's to exempt; an id the
+  base does not have, or a malformed glob, is `schema-invalid` at the
+  entry.
+- **`tokens`** are `path.Match` globs over token names. They match the
+  **app's own tokens only**: a base token, overridden or not, is held to
+  the base's invariants whatever the globs say.
+- **`reason`** is required. Each finding an exemption escapes is listed
+  in the gate JSON's `exemptions` with its rule, the token's file and
+  line, the reason, and `extends.exempt` as the marker, so it is visible
+  in review.
+
+An app's own invariants need no exemption: the app edits them.
 
 Lint does not report the base's own findings at all: the base's CI lints
 the base, and the app cannot fix them. A base file that does not load is
