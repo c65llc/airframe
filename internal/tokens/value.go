@@ -157,6 +157,9 @@ func parseColor(n *ojson.Node, path string, hexes *[]HexNote) (color.OKLCH, *sha
 	if f, rel := n.Fields["from"]; rel {
 		return color.OKLCH{}, bad(f, path+".from", "a relative colour (from) is only allowed as a colour token's own value; give a literal oklch colour here")
 	}
+	if f, rel := n.Fields["from"]; rel {
+		return color.OKLCH{}, bad(f, path+".from", "a relative colour (from) is only allowed as a colour token's own value; give a literal oklch colour here")
+	}
 	if e := keys(n, path, "colorSpace", "components", "alpha", "hex"); e != nil {
 		return color.OKLCH{}, e
 	}
