@@ -11,9 +11,11 @@ A component dimension lacks a value for every density and gives no chrome reason
 
 A component box that is sized for one density is wrong in the others, usually cramped on touch. So a tier-3 dimension says what it is at every density, or says why it doesn't vary.
 
+A component dimension whose value is an alias needs no table of its own for a density its target already gives a value for: an alias to a semantic `row-h` that sets every density follows it. The target may be further down an alias chain, and a target with a `chrome` reason covers every density. An alias to a token that is the same at every density still needs a table or a reason.
+
 ## Fix
 
-Add a `density` value for every value of the density axis, or set `chrome` to the reason the size is fixed.
+Add a `density` value for every value of the density axis, alias a token that has one for every density, or set `chrome` to the reason the size is fixed.
 
 ## Example
 

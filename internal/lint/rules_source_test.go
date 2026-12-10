@@ -184,6 +184,30 @@ func TestDensityMissing(t *testing.T) {
 	}
 }
 
+// A component dimension that aliases a token which already varies by
+// density (directly or down an alias chain) follows that token's values,
+// so it needs no density table of its own; one that aliases a fixed token
+// or covers only some densities still does.
+func TestDensityMissingAliasCovered(t *testing.T) {
+	dim := func(v int) string { return fmt.Sprintf(`{ "value": %d, "unit": "px" }`, v) }
+	p := load(t, map[string]string{"a.tokens.json": `{
+  "row-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic", "density": { "compact": 32, "relaxed": 44 }`) + ` },
+  "row-h-alt": { "$type": "dimension", "$value": "{row-h}", ` + ext(`"tier": "semantic"`) + ` },
+  "half-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic", "density": { "compact": 32 }`) + ` },
+  "flat-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic"`) + ` },
+  "list-row-h": { "$type": "dimension", "$value": "{row-h}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-chain-h": { "$type": "dimension", "$value": "{row-h-alt}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-half-h": { "$type": "dimension", "$value": "{half-h}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-flat-h": { "$type": "dimension", "$value": "{flat-h}", ` + ext(`"tier": "component", "component": "list"`) + ` }
+}`})
+	ds, tally := ruleFindings(t, p, "density-missing")
+	assert.Equal(t, []string{
+		`component dimension "list-half-h" has no density value for relaxed; give every density a value or set chrome: "<reason>"`,
+		`component dimension "list-flat-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`,
+	}, messages(ds))
+	assert.Equal(t, 4, tally.Items)
+}
+
 func TestDensityMissingWithoutDensityAxis(t *testing.T) {
 	p := loadWith(t, "version: 1\n", map[string]string{"a.tokens.json": `{
   "tab-h": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, ` + ext(`"tier": "component", "component": "tabstrip"`) + ` } }`})
