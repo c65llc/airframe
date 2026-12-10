@@ -11,6 +11,7 @@ import { browserKeys, desktopKeys } from "./keys.ts";
 import { createLocalChoice, createLocalSession } from "./local.ts";
 import type { LocalBridge, LocalSession } from "./local.ts";
 import type { KeyBackend } from "./keys.ts";
+import { rebuilt } from "./rebuild.ts";
 import { createSession } from "./session.ts";
 import { createAgentSettings } from "./settings.ts";
 
@@ -87,7 +88,8 @@ export const agent = createSession({
   core: getCore(),
   files: () => app.files.value,
   // A record edit's check: written only if the host and the app still hold expected.
-  apply: (changes, expected) => app.applyRecordEdit(expected, () => Promise.resolve(changes)),
+  // Sources are checked; outputs are rebuilt from the files as they are then.
+  apply: (changes, expected, _ops, generated) => app.applyRecordEdit(expected, rebuilt(getCore(), changes, generated)),
   transport: (req) => agentKeys.value.transport(req),
   provider: () => agentSettings.settings.value,
   projectName: () => app.host.value?.name ?? "project",
