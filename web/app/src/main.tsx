@@ -36,9 +36,17 @@ if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) =
 // In the desktop app: File → Close Project (⇧⌘W, menu.rs) goes back to the
 // start screen, as the project menu's Close Project does; and on macOS the
 // window's traffic lights sit over the page (main.rs, the overlay title
-// bar), so the chrome leaves room for them (the titlebar mode, data-chrome).
+// bar), so the chrome leaves room for them (the titlebar mode, data-chrome),
+// but for in full screen, where macOS hides them.
 if (desktop) {
-  if (/Mac/.test(navigator.platform)) document.documentElement.dataset["chrome"] = "mac-overlay";
+  if (/Mac/.test(navigator.platform)) {
+    document.documentElement.dataset["chrome"] = "mac-overlay";
+    void import("./host/window-chrome.ts")
+      .then((m) => m.followMacChrome(m.tauriWindow(), document.documentElement))
+      .catch((err: unknown) => {
+        console.warn("Airframe could not follow the window into full screen; the toolbar keeps room for the window's buttons there.", err);
+      });
+  }
   void import("./host/desktop.ts")
     .then((m) => m.onMenuClose(m.tauriBridge(), () => closeProject()))
     .catch((err: unknown) => {
