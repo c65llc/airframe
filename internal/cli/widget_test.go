@@ -78,6 +78,21 @@ func TestWidgetDeclareAgain(t *testing.T) {
 	assert.Contains(t, readFile(t, dir, widgetFile), "Tuned by hand.")
 }
 
+func TestWidgetDeclareKeepsAliasesWhole(t *testing.T) {
+	dir := widgetProject(t, widgetScreens)
+	require.Equal(t, ExitOK, func() int { c, _, _ := run("--root", dir, "widget", "declare", "price-card"); return c }())
+	// Another token aliases a widget token; dropping that pick would leave it dangling.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "design-system/tokens/extra.tokens.json"),
+		[]byte(`{"promo": {"$type": "color", "$value": "{price-card-price-text}", "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}`), 0o644))
+	before := readFile(t, dir, widgetFile)
+	screens := strings.Replace(widgetScreens, ", style: {text: accent-ink}", "", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "flows/screens.yaml"), []byte(screens), 0o644))
+	code, stdout, stderr := run("--root", dir, "widget", "declare", "price-card")
+	assert.Equal(t, ExitFindings, code, stdout)
+	assert.Contains(t, stderr, "price-card-price-text")
+	assert.Equal(t, before, readFile(t, dir, widgetFile), "nothing is written")
+}
+
 func TestWidgetDeclareFromElsewhere(t *testing.T) {
 	dir := widgetProject(t, widgetScreens)
 	sb := filepath.Join(dir, "sb")

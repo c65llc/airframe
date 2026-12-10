@@ -98,6 +98,11 @@ func runWidget(inv *invocation) int {
 	if err != nil {
 		return inv.fail(err)
 	}
+	if np != nil && np.Tokens != nil {
+		// Load parses; aliases are checked apart. A token the new file
+		// drops may still be aliased, and picks can alias each other.
+		nds = append(nds, np.Tokens.Check()...)
+	}
 	if np == nil || hasErrors(nds) {
 		diag.WriteText(inv.stderr, nds, nil)
 		return ExitFindings
