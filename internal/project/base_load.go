@@ -352,7 +352,7 @@ func overridableInApp(set *tokens.Set) []diag.Diagnostic {
 	return out
 }
 
-// exemptChecks is schema-invalid, at its entry, for each extends.exempt
+// exemptChecks is extends-invalid, at its entry, for each extends.exempt
 // entry that names no invariant of the base, or one that selects no
 // tokens by name (only hue-reserved and min-dimension do), or whose tokens
 // has a malformed glob.
@@ -373,7 +373,7 @@ func exemptChecks(e *config.Extends, base []invariants.Invariant) []diag.Diagnos
 			}
 		}
 		if msg != "" {
-			out = append(out, onExtends(diag.Diagnostic{Rule: "schema-invalid", Severity: diag.Error, Message: msg}, "extends.exempt", x.Line))
+			out = append(out, onExtends(diag.Diagnostic{Rule: "extends-invalid", Severity: diag.Error, Message: msg}, "extends.exempt", x.Line))
 		}
 	}
 	return out

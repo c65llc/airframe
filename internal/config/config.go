@@ -286,6 +286,10 @@ func Load(data []byte) (*Config, []diag.Diagnostic) {
 	if ds := schema.Validate("config", &root); len(ds) > 0 {
 		for i := range ds {
 			ds[i].File = File
+			if ds[i].Rule == schema.RuleID {
+				ds[i].Rule = shapeRule(ds[i].Path)
+				ds[i].Docs = diag.DocsURL(ds[i].Rule)
+			}
 		}
 		return nil, ds
 	}
@@ -294,9 +298,19 @@ func Load(data []byte) (*Config, []diag.Diagnostic) {
 	}
 	c, err := build(root.Content[0])
 	if err != nil {
-		return nil, []diag.Diagnostic{diagnostic("schema-invalid", err.msg, err.path, err.line)}
+		return nil, []diag.Diagnostic{diagnostic(shapeRule(err.path), err.msg, err.path, err.line)}
 	}
 	return c, nil
+}
+
+// shapeRule is the rule for a shape error at path: extends-invalid inside
+// the extends block, so one block reports under one family of rules with
+// the errors found loading the base, and schema-invalid elsewhere.
+func shapeRule(path string) string {
+	if path == "extends" || strings.HasPrefix(path, "extends.") {
+		return "extends-invalid"
+	}
+	return schema.RuleID
 }
 
 type buildError struct {

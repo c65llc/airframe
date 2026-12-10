@@ -5,7 +5,7 @@ since: v0.1.0
 
 # schema-invalid
 
-A file does not match its schema: an unknown key, a missing field, or a value of the wrong shape.
+A file does not match its schema: an unknown key, a missing field, or a value of the wrong shape. A shape error inside `airframe.yaml`'s `extends` block is [`extends-invalid`](extends-invalid.md) instead, with the same message and path.
 
 ## Why
 
