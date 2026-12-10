@@ -1,0 +1,32 @@
+# fmt leaves the outputs alone; when they are out of date after it writes,
+# it hints at airframe build on stderr, and still exits 0.
+exec airframe fmt
+stdout '^design-system/a.tokens.json$'
+stderr '^hint: 1 generated output is out of date; run airframe build$'
+
+exec airframe build
+stdout 'wrote out/tokens.css'
+
+# With the outputs current, a rewrite gives no hint.
+cp unformatted.json design-system/a.tokens.json
+exec airframe fmt
+stdout '^design-system/a.tokens.json$'
+! stderr .
+
+# --check writes nothing, so it gives no hint either.
+cp unformatted.json design-system/a.tokens.json
+rm out/tokens.css
+exits 1 airframe fmt --check
+! stderr .
+
+-- airframe.yaml --
+version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: [":root[data-theme='dark']"]}}
+platforms:
+  web: {emit: css, out: out/tokens.css}
+-- design-system/a.tokens.json --
+{"gap":{"$extensions": {"com.c65llc.airframe": {"tier":"primitive"}},"$value":4,"$type":"number"}}
+-- unformatted.json --
+{"gap":{"$extensions": {"com.c65llc.airframe": {"tier":"primitive"}},"$value":4,"$type":"number"}}
