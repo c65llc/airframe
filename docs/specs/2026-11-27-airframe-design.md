@@ -127,7 +127,8 @@ modes:                    # every axis a token value may vary on
 # never names a base value, and lint checks the base context (the unset render) like any other.
 accentGroups: { required: [accent, accent-ink, accent-contrast, accent-on-ink, accent-soft] }   # any mode with `group: accent` must set all five
 platforms:
-  web:     { emit: css, out: dist/web/tokens.css, consumers: ["web/**/*.{css,tsx}"], externalProperties: ["--radix-*", "--font-*"] }   # a var() of a library's property is foreign, not undeclared
+  web:     { emit: css, out: dist/web/tokens.css, consumers: ["web/**/*.{css,tsx}"], externalProperties: ["--radix-*", "--font-*"],   # a var() of a library's property is foreign, not undeclared
+             options: { declarations: { base: { color-scheme: light }, "appearance:dark": { color-scheme: dark } } } }   # plain declarations per mode key, at the top of its blocks
   apple:                   # emitters may fan out per build-bound mode value
     emit: [swift, colorsets]             # a shared .swift + one asset-catalog colorset per colour token (P3, light/dark)
     out: { swift: ios/Shared/DesignTokens.swift, colorsets: "ios/{app}/Assets.xcassets/Tokens/" }
@@ -164,6 +165,8 @@ naming: { css: "--{name}", swift: "DesignTokens.{camel}", kotlin: "DesignTokens.
 lint:
   rules: { fallback-literal: error, contrast-below: error }
 ```
+
+A platform that emits `css` may declare `options.declarations`: plain CSS declarations that are not tokens, such as `color-scheme`, keyed by `base` (the `:root` block) or a mode key (`appearance:dark`, `appearance:dark+density:touch`). The css emitter writes them at the top of every block of that key, before the custom properties, in file order, and writes the key's blocks even when no token has a value there. A key that names an axis's base value, an unknown axis or value, or the same block twice is `schema-invalid`; so is a custom property (`--x`, which is a token's to declare) or a value holding `;`, `{` or `}`. They are a platform's, so an app that extends a base declares its own.
 
 Every format `airframe.yaml` accepts is built: v0.5.0 builds the `css`, `json`, `swift`, `colorsets`, `kotlin` and `xaml` (WinUI 3 resource dictionaries) formats. With nothing left unbuilt, `emit-unsupported` is retired (v0.5.0); its rule page stays.
 
@@ -271,7 +274,7 @@ shared: false
 ### 6.5 CLI
 
 ```
-airframe init [--profile P]                       # v0.1.2
+airframe init [--profile P]                       # v0.1.2; P is minimal (the default) or base, a project apps extend
 airframe fmt [--check]                            # v0.1.2
 airframe lint [--json|--format text|json|github|gate] [--strict]   # v0.1.2
 airframe build [--check] [--platform <p>]...      # v0.1.2; --check = drift gate

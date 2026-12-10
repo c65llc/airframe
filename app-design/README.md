@@ -26,7 +26,19 @@ base's components are read as the app's defaults; an app adds a
 a component it builds (see Base components in docs/guides/extends.md). Most apps exclude the primitives
 from their output (`tokens: {exclude: [gray-*, black-*, white-*, red-*,
 orange-*, amber-*, dim-*, elevation-*, font-system-*, weight-[0-9]*,
-ratio-*]}`), which inlines their values.
+ratio-*]}`), which inlines their values. Platforms are not inherited, so
+an app that wants each appearance's `color-scheme` in its CSS declares it on
+its own css platform, as this project does:
+
+```yaml
+options:
+  declarations:
+    base: {color-scheme: light}
+    "appearance:dark": {color-scheme: dark}
+```
+
+That replaces any hand-written `color-scheme` rules for `:root`,
+`[data-theme]` and `prefers-color-scheme`.
 
 Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 
@@ -41,7 +53,7 @@ Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 | `design-system/themes/` | The dark appearance and the macOS overlay title bar |
 | `design-system/components/` | The component inventory; each cites a `chrome-*` ruling |
 | `design-system/invariants.yaml` | Label contrast of at least 4.5:1 on every chrome surface in both appearances, including the translucent fills stacked over them (a selected or hovered row over the sidebar, a hovered or pressed toolbar button), status text at 4.5:1 on window and sidebar and on `fill-quiet` over either, the status glyphs and neutral accent at 3:1, no hue outside the status colours, and the control-height floor |
-| `design-system/retired.yaml` | The old per-app brand hues and self-hosted fonts, so they can't come back in an app |
+| `design-system/retired.yaml` | The old per-app brand hues and self-hosted fonts, so they can't come back in an app. This project has no consumers, so its own lint searches none of these spellings (`retired-used` notes them n/a); each app's lint searches its own code for them |
 | `dist/chrome.tokens.css` | The generated CSS, which proves the base builds. Apps generate their own. |
 
 ## How to change it

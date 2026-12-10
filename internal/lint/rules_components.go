@@ -91,20 +91,26 @@ func ruleComponentUnruled(p *project.Project, c *Context) ([]diag.Diagnostic, di
 	for _, comp := range sortedComponents(p) {
 		tally.Items++
 		files[comp.File] = true
-		msg := ""
-		if comp.Ruling == "" {
-			msg = fmt.Sprintf(`component %s has no ruling; a component with no ruling is not in the system: add ruling: "@ruling:<id>"`, comp.ID)
-		} else if why := rulingProblem(ix, comp.Ruling); why != "" && why != "-" {
-			msg = fmt.Sprintf("component %s: %s", comp.ID, why)
-		}
-		if msg != "" {
-			// A ruling an app file inherits from a base component is the
-			// base's: filed there, it is the base's to fix.
-			file, line := comp.RulingAt()
+		if len(comp.Rulings) == 0 {
+			file, line, at := comp.RulingAt(0)
 			out = append(out, diag.Diagnostic{
-				Rule: id, Severity: diag.Error, File: file, Path: "ruling", Line: line,
-				Message: msg, Docs: diag.DocsURL(id),
+				Rule: id, Severity: diag.Error, File: file, Path: at, Line: line,
+				Message: fmt.Sprintf(`component %s has no ruling; a component with no ruling is not in the system: add ruling: "@ruling:<id>"`, comp.ID),
+				Docs:    diag.DocsURL(id),
 			})
+			continue
+		}
+		// Each ruling of a list is checked on its own. A ruling an app
+		// file inherits from a base component is the base's: filed there,
+		// it is the base's to fix.
+		for i, r := range comp.Rulings {
+			if why := rulingProblem(ix, r); why != "" && why != "-" {
+				file, line, at := comp.RulingAt(i)
+				out = append(out, diag.Diagnostic{
+					Rule: id, Severity: diag.Error, File: file, Path: at, Line: line,
+					Message: fmt.Sprintf("component %s: %s", comp.ID, why), Docs: diag.DocsURL(id),
+				})
+			}
 		}
 	}
 	for i, t := range p.Retired {
@@ -136,7 +142,7 @@ func ruleComponentUnruled(p *project.Project, c *Context) ([]diag.Diagnostic, di
 // ruling.
 func hasRuling(p *project.Project) bool {
 	for _, comp := range p.Components {
-		if comp.Ruling != "" {
+		if len(comp.Rulings) > 0 {
 			return true
 		}
 	}
@@ -288,7 +294,9 @@ func hostCycles(cs map[string]*component.Component) [][]string {
 // spellings, as airframe-exempt retired-used does. It also reports, at its
 // key in retired.yaml, a spellings entry for an adapter that reads none of
 // the consumer files, which is never searched: dead config, as a consumers
-// glob that matches no file is. It examines every resolved reference,
+// glob that matches no file is. With no consumer files to search, as in a
+// base, its tally notes that the spellings were not searched. It examines
+// every resolved reference,
 // every token, every (file, treatment) spelling search and every
 // spellings key.
 func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
@@ -315,8 +323,19 @@ func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 		}
 		tally.Files += len(files)
 	}
-	s, _ := c.consumerScan(p)
+	s, na := c.consumerScan(p)
 	if s == nil {
+		// The treatments' spellings are searched in consumer code, and
+		// there is none to search: say so, so a clean run does not read as
+		// a clean search. A base has no consumers; the apps that extend it
+		// search theirs.
+		if n := len(p.Retired); n > 0 {
+			noun := "treatments'"
+			if n == 1 {
+				noun = "treatment's"
+			}
+			tally.Note = fmt.Sprintf("retired.yaml spellings n/a (%s): the %d %s spellings are not searched here; a project that extends this one searches its own consumers for them", na, n, noun)
+		}
 		return out, tally
 	}
 	tally.Files += consumerFiles(s)

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/format"
@@ -390,7 +391,7 @@ func TestComponentSet(t *testing.T) {
 	p, _ := loaded(t, root)
 	c := p.Components["button"]
 	assert.Equal(t, "Button", c.Noun)
-	assert.Equal(t, "@ruling:button", c.Ruling)
+	assert.Equal(t, []string{"@ruling:button"}, c.Rulings)
 	assert.Equal(t, map[string]string{"web": "web/src/button/Button.tsx"}, c.Implementations)
 	assert.Equal(t, componentVersion(p, c), r.RecordVersion)
 	src := read(t, root, buttonYAML)
@@ -662,6 +663,44 @@ func TestTokenVersionInheritsGroupType(t *testing.T) {
 }
 
 // m-7: a created component's tokens are a flow list.
+// description, a list of rulings and variants are set like the other
+// keys; a variant reading a token the component does not list is refused.
+func TestComponentSetVariants(t *testing.T) {
+	root := fixture(t, "consumers")
+	var r writeResult
+	ok(t, root, "airframe_component_set", map[string]any{"id": "button", "set": map[string]any{
+		"description": "A pressable control.",
+		"ruling":      []any{"@ruling:button", "@ruling:chrome"},
+		"variants": []any{
+			map[string]any{"id": "primary", "description": "The one accent action.", "tokens": []any{"button-bg"}},
+			map[string]any{"id": "plain"},
+		},
+	}}, &r)
+	assert.Equal(t, []string{buttonYAML}, r.Written)
+	src := read(t, root, buttonYAML)
+	assert.Contains(t, src, "description: A pressable control.\nruling:\n  - '@ruling:button'\n  - '@ruling:chrome'\nvariants:\n  - id: primary\n    description: The one accent action.\n    tokens: [button-bg]\n  - id: plain\n")
+	p, _ := loaded(t, root)
+	c := p.Components["button"]
+	assert.Equal(t, "A pressable control.", c.Description)
+	assert.Equal(t, []string{"@ruling:button", "@ruling:chrome"}, c.Rulings)
+	assert.Equal(t, []component.Variant{{ID: "primary", Description: "The one accent action.", Tokens: []string{"button-bg"}}, {ID: "plain"}}, c.Variants)
+
+	// A single ruling is written as the string form.
+	ok(t, root, "airframe_component_set", map[string]any{"id": "button", "set": map[string]any{"ruling": "@ruling:button"}}, &r)
+	assert.Contains(t, read(t, root, buttonYAML), "ruling: '@ruling:button'\n")
+
+	before := snapshot(t, root)
+	for want, set := range map[string]map[string]any{
+		"ruling must be":                    {"ruling": 5},
+		"variants must be a list":           {"variants": []any{map[string]any{"id": "a", "colour": "red"}}},
+		"description must be a string":      {"description": []any{"x"}},
+		"refused: the edit would leave the": {"variants": []any{map[string]any{"id": "a", "tokens": []any{"nope"}}}},
+	} {
+		assert.Contains(t, fails(t, root, "airframe_component_set", map[string]any{"id": "button", "set": set}), want)
+		assert.Equal(t, before, snapshot(t, root), want)
+	}
+}
+
 func TestComponentCreateTokensFlow(t *testing.T) {
 	root := fixture(t, "consumers")
 	var r writeResult

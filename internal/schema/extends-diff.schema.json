@@ -139,6 +139,11 @@
           "type": "string",
           "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
           "description": "the commit it names"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the base's folder in its repository on this side (. for the root), present only when --path moves it"
         }
       }
     },

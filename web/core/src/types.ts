@@ -98,6 +98,13 @@ export interface Ruling {
   supersededBy?: string;
 }
 
+/** report.Variant: one of a component's named forms and the owned tokens it reads. */
+export interface ComponentVariant {
+  id: string;
+  description: string;
+  tokens: string[];
+}
+
 /** report.ComponentToken: a token a component owns. */
 export interface ComponentToken {
   name: string;
@@ -114,7 +121,12 @@ export interface ConsumerFile {
 export interface Component {
   id: string;
   noun: string;
+  description: string;
+  /** The first of rulings (an empty ref when there are none), for readers of one ruling. */
   ruling: Ruling;
+  /** Every ruling the component answers to, in file order. */
+  rulings: Ruling[];
+  variants: ComponentVariant[];
   shared: boolean;
   hostedBy: string;
   hosts: string[];
@@ -299,7 +311,7 @@ export interface TokenSetArgs {
 /** A component edit, as airframe_component_set takes it without preview, format and baseVersion. */
 export interface ComponentSetArgs {
   id: string;
-  /** Each key to its new value; null removes it (noun, ruling, tokens, owners, implementations[.<platform>], hostedBy, shared). */
+  /** Each key to its new value; null removes it (noun, description, ruling, tokens, variants, owners, implementations[.<platform>], hostedBy, shared). */
   set: Record<string, unknown>;
   create?: boolean;
 }

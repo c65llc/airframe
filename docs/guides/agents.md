@@ -451,10 +451,18 @@ record's `recordVersion`, which an edit passes back (see section 7):
 {
   "id": "button",
   "noun": "Button",
+  "description": "",
   "ruling": {
     "ref": "@ruling:button",
     "status": "unchecked"
   },
+  "rulings": [
+    {
+      "ref": "@ruling:button",
+      "status": "unchecked"
+    }
+  ],
+  "variants": [],
   "shared": false,
   "hostedBy": "",
   "hosts": [],
@@ -675,8 +683,10 @@ With `create: true` it adds a token instead, at `path` (default: its name)
 in `file`, a token file under the content directory.
 
 `airframe_component_set` takes the component's `id` and `set`: `noun`,
-`ruling`, `tokens`, `owners`, `implementations.<platform>` (a file, or
-`n/a: reason`), `hostedBy` and `shared`. Other keys and comments in the
+`description`, `ruling` (`"@ruling:<id>"`, or a list of them), `tokens`,
+`variants` (a list of `{id, description, tokens}`), `owners`,
+`implementations.<platform>` (a file, or `n/a: reason`), `hostedBy` and
+`shared`. Other keys and comments in the
 file stay. With `create: true` it writes a new `components/<id>.yaml`.
 
 Both take `preview` and `format`. **Call with `preview: true` first:** it

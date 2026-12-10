@@ -8,3 +8,10 @@ platforms:
   web:
     emit: [css]
     out: {css: dist/chrome.tokens.css}
+    # Each appearance's color-scheme, so form controls and scroll bars
+    # follow it. Platforms are not inherited: an app that extends this base
+    # declares the same in its own airframe.yaml.
+    options:
+      declarations:
+        base: {color-scheme: light}
+        "appearance:dark": {color-scheme: dark}

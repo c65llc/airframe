@@ -177,6 +177,57 @@ func TestRepin(t *testing.T) {
 	assert.ErrorContains(t, err, "not "+pinA)
 }
 
+// TestRepath: extends.path is replaced in place, added after the commit
+// (block or flow), or removed for the root, every other byte kept.
+func TestRepath(t *testing.T) {
+	for name, tc := range map[string]struct{ in, to, want string }{
+		"replace": {
+			"extends:\n  commit: " + pinA + "\n  path: app-design  # the base\n  name: x\n", "ui/design",
+			"extends:\n  commit: " + pinA + "\n  path: ui/design  # the base\n  name: x\n",
+		},
+		"replace quoted": {
+			"extends:\n  commit: " + pinA + "\n  path: \"app-design\"\n", "ui",
+			"extends:\n  commit: " + pinA + "\n  path: \"ui\"\n",
+		},
+		"add after the commit": {
+			"extends:\n  name: x\n  commit: " + pinA + "  # pinned\n  overrides: []\n", "ui",
+			"extends:\n  name: x\n  commit: " + pinA + "  # pinned\n  path: ui\n  overrides: []\n",
+		},
+		"add, CRLF": {
+			"extends:\r\n  commit: " + pinA + "\r\n  name: x\r\n", "ui",
+			"extends:\r\n  commit: " + pinA + "\r\n  path: ui\r\n  name: x\r\n",
+		},
+		"add at the end of the file": {
+			"extends:\n  commit: " + pinA, "ui",
+			"extends:\n  commit: " + pinA + "\n  path: ui",
+		},
+		"add, flow": {
+			"extends: {name: x, commit: '" + pinA + "', repo: y}\n", "ui",
+			"extends: {name: x, commit: '" + pinA + "', path: ui, repo: y}\n",
+		},
+		"remove": {
+			"extends:\n  commit: " + pinA + "\n  path: ui  # the base\n  name: x\n", "",
+			"extends:\n  commit: " + pinA + "\n  name: x\n",
+		},
+		"remove, flow": {
+			"extends: {name: x, commit: " + pinA + ", path: \"ui\", repo: y}\n", "",
+			"extends: {name: x, commit: " + pinA + ", repo: y}\n",
+		},
+		"unchanged": {
+			"extends:\n  commit: " + pinA + "\n  path: ui\n", "ui",
+			"extends:\n  commit: " + pinA + "\n  path: ui\n",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := Repath([]byte(tc.in), tc.to)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, string(got))
+		})
+	}
+	_, err := Repath([]byte("version: 1\n"), "ui")
+	assert.ErrorContains(t, err, "no extends.commit")
+}
+
 func TestResolve(t *testing.T) {
 	r := gittest.New(t)
 	r.Write(map[string]string{"a": "1"})

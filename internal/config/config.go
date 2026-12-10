@@ -155,7 +155,14 @@ type Platform struct {
 	ExternalProperties []string
 	// Tokens filters which tokens the platform emits.
 	Tokens TokenFilter
+	// CSSDeclarations are the css option declarations: plain CSS
+	// declarations (color-scheme: dark) the css emitter writes into the
+	// block of a mode key, "" for the :root block, in file order.
+	CSSDeclarations map[ModeKey][]Declaration
 }
+
+// Declaration is one plain CSS declaration, property: value.
+type Declaration struct{ Property, Value string }
 
 // Wrapper declares one hand-written wrapper root on a platform: a read of
 // Root.<member> in a consumer file is a token read. A Generated wrapper's
@@ -746,7 +753,7 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	}
 	if o := field(n, "options"); o != nil {
 		p.Options = decodeMap(o)
-		if err := checkOptions(p, o); err != nil {
+		if err := checkOptions(&p, o, axes); err != nil {
 			return p, err
 		}
 	} else if slices.Contains(p.Emit, "kotlin") {
@@ -865,9 +872,10 @@ func decodeValue(n *yaml.Node) any {
 }
 
 // formatOptions lists, per emit format, the options its emitter reads, in
-// the order a diagnostic lists them. css, json and swift read none: swift
+// the order a diagnostic lists them. json and swift read none: swift
 // takes its colours from the colorsets catalog, whose emitter reads gamut.
 var formatOptions = map[string][]string{
+	"css":       {"declarations"},
 	"colorsets": {"gamut", "accentColor"},
 	"kotlin":    {"package", "sharedOut", "colorSpace", "gamut", "material3Scheme"},
 	"xaml":      {"gamut", "highContrast"},
@@ -877,7 +885,7 @@ var formatOptions = map[string][]string{
 // name. An option no emitted format reads would be silently ignored, so it
 // is refused; then each format that reads options checks the ones it
 // knows. An option two formats read (gamut) must suit both.
-func checkOptions(p Platform, o *yaml.Node) *buildError {
+func checkOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 	var known, takers []string
 	for _, f := range Formats {
 		if _, ok := formatOptions[f]; ok {
@@ -907,21 +915,86 @@ func checkOptions(p Platform, o *yaml.Node) *buildError {
 		}
 		return &buildError{msg: fmt.Sprintf("platform %s: unknown option %s; known: %s", p.Name, k.Value, strings.Join(known, ", ")), path: at, line: k.Line}
 	}
+	if slices.Contains(p.Emit, "css") {
+		if err := checkCSSOptions(p, o, axes); err != nil {
+			return err
+		}
+	}
 	if slices.Contains(p.Emit, "colorsets") {
-		if err := checkColorsetsOptions(p, o); err != nil {
+		if err := checkColorsetsOptions(*p, o); err != nil {
 			return err
 		}
 	}
 	if slices.Contains(p.Emit, "kotlin") {
-		if err := checkKotlinOptions(p, o); err != nil {
+		if err := checkKotlinOptions(*p, o); err != nil {
 			return err
 		}
 	}
 	if slices.Contains(p.Emit, "xaml") {
-		if err := checkXAMLOptions(p, o); err != nil {
+		if err := checkXAMLOptions(*p, o); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// cssProperty is a plain CSS property name: not a custom property, which
+// is the tokens' to declare.
+var cssProperty = regexp.MustCompile(`^-?[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+
+// checkCSSOptions validates the css options of a platform that emits css
+// and sets p.CSSDeclarations; checkOptions has already refused unknown
+// keys. declarations maps "base" (the :root block) or a mode key to the
+// plain declarations written into that key's blocks.
+func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
+	d := field(o, "declarations")
+	if d == nil {
+		return nil
+	}
+	at := "platforms." + p.Name + ".options.declarations"
+	if d.Kind != yaml.MappingNode {
+		return &buildError{msg: fmt.Sprintf("platform %s: declarations must map base or a mode key (appearance:dark) to CSS declarations", p.Name), path: at, line: d.Line}
+	}
+	cfg := &Config{Axes: axes}
+	out := map[ModeKey][]Declaration{}
+	ks, vs := mapping(d)
+	for i, k := range ks {
+		kat := at + "." + k.Value
+		var key ModeKey
+		if k.Value != "base" {
+			mk, err := cfg.ParseModeKey(k.Value)
+			if err != nil || mk == "" {
+				why := "it is empty"
+				if err != nil {
+					why = err.Error()
+				}
+				return &buildError{msg: fmt.Sprintf("platform %s: declarations key %q is not base or a mode key: %s", p.Name, k.Value, why), path: kat, line: k.Line}
+			}
+			if ax, v, ok := cfg.BasePair(mk); ok {
+				return &buildError{msg: fmt.Sprintf("platform %s: declarations key %s names %s's base value %s, which is the :root block; write it under base", p.Name, k.Value, ax, v), path: kat, line: k.Line}
+			}
+			key = mk
+		}
+		if _, dup := out[key]; dup {
+			return &buildError{msg: fmt.Sprintf("platform %s: declarations key %s names the same block as an earlier key", p.Name, k.Value), path: kat, line: k.Line}
+		}
+		if vs[i].Kind != yaml.MappingNode || len(vs[i].Content) == 0 {
+			return &buildError{msg: fmt.Sprintf("platform %s: declarations.%s must map CSS properties to values, such as color-scheme: dark", p.Name, k.Value), path: kat, line: vs[i].Line}
+		}
+		pks, pvs := mapping(vs[i])
+		for j, pk := range pks {
+			pat := kat + "." + pk.Value
+			if !cssProperty.MatchString(pk.Value) {
+				return &buildError{msg: fmt.Sprintf("platform %s: %q is not a CSS property name; declarations hold plain properties such as color-scheme, and custom properties are tokens", p.Name, pk.Value), path: pat, line: pk.Line}
+			}
+			v := strings.TrimSpace(pvs[j].Value)
+			if pvs[j].Kind != yaml.ScalarNode || pvs[j].ShortTag() == "!!null" || v == "" || strings.ContainsAny(v, ";{}") {
+				return &buildError{msg: fmt.Sprintf("platform %s: %s's value must be one CSS value, with no ; { or }", p.Name, pk.Value), path: pat, line: pvs[j].Line}
+			}
+			out[key] = append(out[key], Declaration{Property: pk.Value, Value: v})
+		}
+	}
+	p.CSSDeclarations = out
 	return nil
 }
 

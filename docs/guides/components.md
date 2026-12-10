@@ -58,8 +58,16 @@ A component is `<content>/components/<id>.yaml`:
 # design-system/components/button.yaml
 id: button
 noun: Button
+description: The app's push button; one filled primary per screen.
 ruling: "@ruling:button"
 tokens: [button-bg, button-ink]
+variants:
+  - id: primary
+    description: Filled with button-bg, the label in button-ink.
+    tokens: [button-bg, button-ink]
+  - id: plain
+    description: Borderless; the label in button-ink on the surface.
+    tokens: [button-ink]
 owners:
   - web/src/button/**
   - apple/Sources/Button*.swift
@@ -72,8 +80,10 @@ implementations:
 | --- | --- | --- |
 | `id` | yes | The component's id, kebab-case; it equals the file's basename. |
 | `noun` | no | What people call it, for `show` and the inventory. |
-| `ruling` | yes | `"@ruling:<id>"`: the Gantry ruling it answers to (§3). |
+| `description` | no | What it is and when to use it, for `show` and the inventory. |
+| `ruling` | yes | `"@ruling:<id>"`: the Gantry ruling it answers to (§3), or a list of them when more than one ruling governs it. |
 | `tokens` | no | The component tokens it owns. Each must exist, be tier `component` and say `component: <id>`; every token that names the component must be listed. |
+| `variants` | no | Its named forms: each an `id` (kebab-case, unique in the component), an optional `description`, and the `tokens` it reads, each one the component lists in `tokens`. |
 | `owners` | unless `shared` | Repo-relative globs: the files allowed to read its tokens. Declared, never inferred. |
 | `shared` | no | `true` lets any consumer read its tokens. Default `false`. |
 | `hostedBy` | no | The container component that hosts this one (§5), or `null`. |
@@ -107,6 +117,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 `ruling` is always checked for its shape: `@ruling:` followed by an id of
 `a-z`, `0-9` and `-`, starting with a letter or digit. A missing or
 misspelt ruling is [`component-unruled`](../rules/component-unruled.md).
+
+A component that more than one ruling governs lists them all, and each is
+checked on its own, as `ruling: ["@ruling:chrome-toolbar",
+"@ruling:chrome-buttons"]`; a finding names the one at fault by its index
+(`ruling.1`).
 
 When the repository is also a Gantry
 project, the reference is resolved against Gantry's records. Airframe
@@ -283,6 +298,7 @@ Gantry, and who reads its tokens, from the same consumer scan lint runs:
 $ airframe show button
 button
 noun: Button
+description: The app's push button; one filled primary per screen.
 ruling: @ruling:button (ruled)
 shared: false
 hostedBy: -
@@ -290,6 +306,11 @@ hosts: split-button
 tokens:
   button-bg: component
   button-ink: component
+variants:
+  primary: Filled with button-bg, the label in button-ink.
+    tokens: button-bg, button-ink
+  plain: Borderless; the label in button-ink on the surface.
+    tokens: button-ink
 owners:
   apple/Sources/Button*.swift
   web/src/button/**
@@ -303,19 +324,31 @@ consumers:
     web/src/button/Button.tsx: 2 references
 ```
 
-`--json` prints the same fields with stable keys. A superseded ruling
-carries its replacement in `supersededBy`, which is omitted otherwise:
+A component with several rulings lists each with its status on the
+`ruling:` line, comma separated. `--json` prints the same fields with
+stable keys: `rulings` holds every ruling, and `ruling` repeats the first
+for readers of the one-ruling form. A superseded ruling carries its
+replacement in `supersededBy`, which is omitted otherwise:
 
 ```text
 $ airframe show menu --json
 {
   "id": "menu",
   "noun": "Menu",
+  "description": "",
   "ruling": {
     "ref": "@ruling:old-menu",
     "status": "superseded",
     "supersededBy": "menu"
   },
+  "rulings": [
+    {
+      "ref": "@ruling:old-menu",
+      "status": "superseded",
+      "supersededBy": "menu"
+    }
+  ],
+  "variants": [],
   "shared": false,
   "hostedBy": "",
   "hosts": [],
@@ -398,6 +431,12 @@ is optional, a list of entries:
   - Single-quoted YAML keeps `\` as typed: `swift: ['\.frame\(width: 3\)']`.
   - Double quotes need `\\` for each `\`: `swift: ["\\.frame\\(width: 3\\)"]`, as above.
 - **`marker`** (optional) is the treatment's own escape word (§9).
+
+Spellings are searched only in consumer files. A project that declares no
+consumers, such as a base that apps [extend](extends.md), searches none:
+its `retired-used` tally notes `retired.yaml spellings n/a (no platform
+declares consumers)`, and each app that extends it searches its own
+consumers for the base's treatments.
 
 `airframe schema retired` prints the file's JSON Schema, and `airframe
 fmt` formats it. A spelling in a component's code is a finding, naming

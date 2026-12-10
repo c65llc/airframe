@@ -97,10 +97,10 @@ with the app's name; the version is only in About.
   accent value). Each cell gives the ratio as lint writes it, the minimum,
   and pass or fail in words. Filter to the failing cells, or to one
   invariant.
-- **Components** (`#/components`): each component's noun, ruling and
-  status, and on each platform its implementation, its `n/a` reason, or
-  **missing**. A component's page (`#/components/<id>`) lists the tokens
-  it owns, its owners and hosts, and the files that read its tokens on
+- **Components** (`#/components`): each component's noun, rulings and
+  their status, and on each platform its implementation, its `n/a` reason, or
+  **missing**. A component's page (`#/components/<id>`) adds its
+  description and variants, and lists the tokens it owns, its owners and hosts, and the files that read its tokens on
   each platform, with counts.
 - **Usages** (`#/usages/<token>`): every read of a token, by platform, at
   file, line and column: the text as written, whether it is direct or
@@ -119,8 +119,9 @@ A token's edit page (`#/tokens/<name>/edit`) has its value, type,
 description, tier, component, emit list, retired flag, for a dimension its
 XAML resource type (`xaml`, see the [Windows guide](windows.md)), a value
 for each density, and its other mode values. A component's
-(`#/components/<id>/edit`) has its noun, ruling, tokens, owners, host,
-shared flag and an implementation for each platform. Values are DTCG JSON:
+(`#/components/<id>/edit`) has its noun, description, rulings (one per
+line), tokens, owners, host, shared flag and an implementation for each
+platform; its variants are edited in the file. Values are DTCG JSON:
 an alias in quotes, such as `"{gray.50}"`, or a literal object.
 
 ### The colour picker

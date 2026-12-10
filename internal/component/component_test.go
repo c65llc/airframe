@@ -40,6 +40,31 @@ implementations: { web: web/src/tabstrip/TabStrip.tsx, android: "n/a: phone only
 	assert.Equal(t, "shell", c.HostedBy)
 	assert.Equal(t, map[string]string{"web": "web/src/tabstrip/TabStrip.tsx", "android": "n/a: phone only"}, c.Implementations)
 
+	// description, a list of rulings, and variants naming owned tokens.
+	c = mustParse(t, `id: tabstrip
+description: The row of tabs above a document.
+ruling: ["@ruling:tab-strip", "@ruling:chrome-toolbar"]
+tokens: [tabstrip-h, tabstrip-gap]
+variants:
+  - id: compact
+    description: Shorter tabs for a dense window.
+    tokens: [tabstrip-h]
+  - id: plain
+owners: [x/**]
+`)
+	assert.Equal(t, "The row of tabs above a document.", c.Description)
+	assert.Equal(t, []string{"@ruling:tab-strip", "@ruling:chrome-toolbar"}, c.Rulings)
+	assert.Equal(t, []Variant{{ID: "compact", Description: "Shorter tabs for a dense window.", Tokens: []string{"tabstrip-h"}}, {ID: "plain"}}, c.Variants)
+	f, line, at := c.RulingAt(1)
+	assert.Equal(t, file, f)
+	assert.Equal(t, 3, line)
+	assert.Equal(t, "ruling.1", at)
+	c = mustParse(t, "id: tabstrip\nowners: [x/**]\nruling: \"@ruling:a\"\n")
+	assert.Equal(t, []string{"@ruling:a"}, c.Rulings)
+	_, line, at = c.RulingAt(0)
+	assert.Equal(t, 3, line)
+	assert.Equal(t, "ruling", at)
+
 	// shared: true needs no owners; hostedBy may be null.
 	c = mustParse(t, "id: tabstrip\nshared: true\nhostedBy: null\n")
 	assert.True(t, c.Shared)
@@ -59,7 +84,17 @@ implementations: { web: web/src/tabstrip/TabStrip.tsx, android: "n/a: phone only
 		{"implementations value a number", "id: tabstrip\nowners: [x/**]\nimplementations: { web: 5 }\n", "implementations.web", "string"},
 		{"implementations value a timestamp", "id: tabstrip\nowners: [x/**]\nimplementations: { web: 2026-01-01 }\n", "implementations.web", "must be a string"},
 		{"noun a number", "id: tabstrip\nowners: [x/**]\nnoun: 5\n", "noun", "string"},
-		{"ruling a list", "id: tabstrip\nowners: [x/**]\nruling: [a]\n", "ruling", "string"},
+		{"ruling a map", "id: tabstrip\nowners: [x/**]\nruling: {a: b}\n", "ruling", "string"},
+		{"ruling an empty list", "id: tabstrip\nowners: [x/**]\nruling: []\n", "ruling", ""},
+		{"ruling a list with a number", "id: tabstrip\nowners: [x/**]\nruling: ['@ruling:a', 5]\n", "ruling.1", "string"},
+		{"ruling a list with a duplicate", "id: tabstrip\nowners: [x/**]\nruling: ['@ruling:a', '@ruling:a']\n", "ruling", ""},
+		{"description a number", "id: tabstrip\nowners: [x/**]\ndescription: 5\n", "description", "string"},
+		{"variants a map", "id: tabstrip\nowners: [x/**]\nvariants: {a: b}\n", "variants", "array"},
+		{"variant without an id", "id: tabstrip\nowners: [x/**]\nvariants: [{description: x}]\n", "variants.0", "id"},
+		{"variant id not kebab-case", "id: tabstrip\nowners: [x/**]\nvariants: [{id: Primary}]\n", "variants.0.id", ""},
+		{"variant unknown key", "id: tabstrip\nowners: [x/**]\nvariants: [{id: a, colour: red}]\n", "variants.0.colour", "unknown key"},
+		{"variant listed twice", "id: tabstrip\nowners: [x/**]\nvariants: [{id: a}, {id: a}]\n", "variants.1.id", "listed twice"},
+		{"variant reads a token the component does not own", "id: tabstrip\nowners: [x/**]\ntokens: [tabstrip-h]\nvariants: [{id: a, tokens: [tabstrip-gap]}]\n", "variants.0.tokens", "does not list"},
 		{"hostedBy a bool", "id: tabstrip\nowners: [x/**]\nhostedBy: true\n", "hostedBy", ""},
 		{"tokens a string", "id: tabstrip\nowners: [x/**]\ntokens: tabstrip-h\n", "tokens", "array"},
 		{"tokens duplicate", "id: tabstrip\nowners: [x/**]\ntokens: [a, a]\n", "tokens", ""},
@@ -120,7 +155,7 @@ func TestSpec63ComponentExampleLoads(t *testing.T) {
 
 	c := mustParse(t, block)
 	assert.Equal(t, "tabstrip", c.ID)
-	assert.Equal(t, "@ruling:tab-strip", c.Ruling)
+	assert.Equal(t, []string{"@ruling:tab-strip"}, c.Rulings)
 	assert.Equal(t, []string{"tabstrip-h", "tabstrip-max-w", "tabstrip-gap"}, c.Tokens)
 	assert.Len(t, c.Owners, 2)
 	assert.Equal(t, "", c.HostedBy)

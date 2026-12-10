@@ -120,7 +120,7 @@ var Commands = []Command{
 	{
 		Name:    "init",
 		Summary: "Write a starter project here (or in --root) and build it; never overwrites airframe.yaml.",
-		Flags:   []Flag{{Name: "profile", Arg: "P", Summary: "start from profile P (default: minimal)"}},
+		Flags:   []Flag{{Name: "profile", Arg: "P", Summary: "start from profile P: minimal (the default), or base, a project for apps to extend"}},
 	},
 	{
 		Name:    "fmt",

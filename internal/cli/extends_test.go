@@ -572,3 +572,117 @@ func TestExtendsBaseInSubfolder(t *testing.T) {
 	assert.Contains(t, out+stderr, "schema-invalid")
 	assert.Contains(t, out+stderr, `extends.path "../app-design" must be a clean slash path inside the base's repo`)
 }
+
+// TestExtendsUpdatePath: when the base's repository moves it to another
+// folder, update --path moves the pin there with the commit, with the
+// same report and validation: without --path the app does not load at
+// the new commit and nothing is written; a path airframe.yaml would refuse
+// exits 2 before anything is compared; --path . moves it back to the
+// root, removing the key.
+func TestExtendsUpdatePath(t *testing.T) {
+	f := newExtendsFixture(t)
+	f.base.Git("mv", "design-system", "ui-design-system")
+	f.base.Git("mv", "airframe.yaml", "ui-airframe.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.base.Dir, "ui"), 0o755))
+	f.base.Git("mv", "ui-design-system", "ui/design-system")
+	f.base.Git("mv", "ui-airframe.yaml", "ui/airframe.yaml")
+	c := f.base.Commit("C: the base moves to ui/")
+	before := f.config(t)
+
+	code, _, stderr := run("--root", f.dir, "extends", "update", "--to", c)
+	assert.Equal(t, ExitFindings, code, stderr)
+	assert.Contains(t, stderr, "the project does not load with the base at "+c)
+	assert.Equal(t, before, f.config(t), "nothing written")
+
+	code, _, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "../ui")
+	assert.Equal(t, ExitUsage, code)
+	assert.Contains(t, stderr, `--path ../ui: extends.path "../ui" must be a clean slash path inside the base's repo`)
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr := run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	got := f.mask(out)
+	assert.Contains(t, got, "in . → reef-ui@")
+	assert.Contains(t, got, " in ui")
+	assert.Contains(t, got, "app impact:")
+	assert.Contains(t, got, "would set extends.commit <A> → "+c+" and extends.path . → ui in airframe.yaml")
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--to", c, "--path", "ui", "--format", "json")
+	require.Equal(t, ExitOK, code, stderr)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	assert.Empty(t, schema.Validate("extends-diff", doc))
+	assert.Equal(t, ".", doc["from"].(map[string]any)["path"])
+	assert.Equal(t, "ui", doc["to"].(map[string]any)["path"])
+
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "airframe.yaml: extends.commit <A> → "+c+", extends.path . → ui\n")
+	assert.Equal(t, strings.Replace(before, "  commit: "+f.a+"  # the base commit this app is built against\n",
+		"  commit: "+c+"  # the base commit this app is built against\n  path: ui\n", 1), f.config(t))
+	code, out, stderr = run("--root", f.dir, "extends", "status")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "commit: "+c+"\npath: ui\n")
+
+	// Already there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "nothing to update")
+
+	// And back to the root at B, which has the base there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", f.b, "--path", ".")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "extends.path ui → .")
+	assert.Equal(t, strings.Replace(before, f.a, f.b, 1), f.config(t))
+}
+
+// TestInitBaseProfile: init --profile base writes a base that lints clean
+// with no consumers, and an app that extends it (overriding the one
+// overridable token) loads, builds and lints clean over it.
+func TestInitBaseProfile(t *testing.T) {
+	r := gittest.New(t)
+	code, out, stderr := run("--root", r.Dir, "init", "--profile", "base")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "README.md\n")
+	assert.Contains(t, out, "design-system/invariants.yaml\n")
+	assert.Contains(t, out, "wrote dist/tokens.css")
+	cfg, err := os.ReadFile(filepath.Join(r.Dir, "airframe.yaml"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(cfg), "consumers:", "a base's readers are its apps")
+	readme, err := os.ReadFile(filepath.Join(r.Dir, "README.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(readme), "extends:\n  name: my-base")
+	code, out, stderr = run("--root", r.Dir, "lint", "--strict")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.Contains(t, out, "reference-undeclared  n/a (no platform declares consumers)")
+	pin := r.Commit("the base")
+
+	t.Setenv("AIRFRAME_CACHE", t.TempDir())
+	t.Setenv("AIRFRAME_OFFLINE", "")
+	t.Setenv("AIRFRAME_EXTENDS_DIR", "")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	old := project.DefaultBase
+	project.DefaultBase = extends.Source{}
+	t.Cleanup(func() { project.DefaultBase = old })
+	url := "file://" + filepath.ToSlash(r.Dir)
+	if !strings.HasPrefix(filepath.ToSlash(r.Dir), "/") {
+		url = "file:///" + filepath.ToSlash(r.Dir)
+	}
+	app := t.TempDir()
+	files := map[string]string{
+		"airframe.yaml": "version: 1\nextends:\n  name: my-base\n  repo: " + url + "\n  commit: " + pin +
+			"\n  overrides:\n    - token: accent\n      reason: The app's brand accent.\nplatforms:\n  web:\n    emit: [css]\n    out: {css: web/src/tokens.css}\n    consumers: [\"web/src/**/*.tsx\"]\n",
+		"design-system/app.tokens.json": "{\n  \"accent\": {\n    \"$value\": \"{amber.300}\"\n  }\n}\n",
+		"web/src/App.tsx":               "export const App = () => <main style={{ color: \"var(--ink)\", background: \"var(--surface)\" }} />;\n",
+	}
+	for name, data := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(app, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(app, name), []byte(data), 0o600))
+	}
+	code, out, stderr = run("--root", app, "build")
+	require.Equal(t, ExitOK, code, out+stderr)
+	code, out, stderr = run("--root", app, "lint")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.NotContains(t, out, "error ")
+}

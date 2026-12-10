@@ -449,6 +449,9 @@ func WriteImpactMarkdown(w io.Writer, d Diff, i Impact) error {
 type Pin struct {
 	Ref    string `json:"ref"`
 	Commit string `json:"commit"`
+	// Path is the base's folder in its repository on this side ("." for
+	// the root), set only when --path moves it.
+	Path string `json:"path,omitempty"`
 }
 
 // ImpactReport is the JSON document extends diff --format json writes:

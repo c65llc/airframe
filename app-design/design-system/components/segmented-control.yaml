@@ -1,8 +1,6 @@
-# A fill-quiet track with a raised selected segment (bg-control and
-# shadow-raised, weight-medium). The toolbar's view switcher; links keep
-# aria-current. Regular and small sizes.
 id: segmented-control
 noun: Segmented control
+description: A fill-quiet track with a raised selected segment (bg-control and shadow-raised, weight-medium). The toolbar's view switcher; links keep aria-current.
 ruling: "@ruling:chrome-segmented-control"
 tokens:
   - segmented-control-h
@@ -13,6 +11,13 @@ tokens:
   - segmented-control-track-bg
   - segmented-control-selected-bg
   - segmented-control-selected-shadow
+variants:
+  - id: regular
+    description: The standard height.
+    tokens: [segmented-control-h]
+  - id: small
+    description: The small height.
+    tokens: [segmented-control-h-small]
 # Apps that extend this base read this component as a default. An app adds
 # its owners and implementations in its own components/<id>.yaml when it
 # needs them (see docs/guides/extends.md, Base components).

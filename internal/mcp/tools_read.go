@@ -45,7 +45,7 @@ var readTools = []tool{
 	},
 	{
 		name: "airframe_show", title: "Show a token or a component",
-		description: "One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its ruling, tokens, owners, implementations, hosts and consumer files. A name that is both is the token unless component is true. The result adds recordVersion, the version of the record's source, to pass back as baseVersion when editing it.",
+		description: "One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its noun, description, rulings, tokens, variants, owners, implementations, hosts and consumer files. A name that is both is the token unless component is true. The result adds recordVersion, the version of the record's source, to pass back as baseVersion when editing it.",
 		input: object([]string{"name"}, map[string]any{
 			"name":      str("A token name, with - or the DTCG path's . (accent-bg or accent.bg), or a component ID."),
 			"component": boolean("Show the component of that name, even when a token has it too."),

@@ -43,6 +43,7 @@ import type {
   ValuesAxis,
   ValuesResult,
   ValuesToken,
+  ComponentVariant,
   TriggersResult,
   WrapperOpener,
 } from "../src/types.ts";
@@ -87,7 +88,10 @@ export const SHOWN_VALUE: Fields<ShownValue> = { key: true, value: true, chain: 
 export const COMPONENT: Fields<Component> = {
   id: true,
   noun: true,
+  description: true,
   ruling: true,
+  rulings: true,
+  variants: true,
   shared: true,
   hostedBy: true,
   hosts: true,
@@ -102,6 +106,8 @@ export const COMPONENTS: Fields<ComponentsResult> = { platforms: true, component
 export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false };
 
 export const COMPONENT_TOKEN: Fields<ComponentToken> = { name: true, tier: true };
+
+export const VARIANT: Fields<ComponentVariant> = { id: true, description: true, tokens: true };
 
 export const CONSUMER_FILE: Fields<ConsumerFile> = { file: true, references: true };
 

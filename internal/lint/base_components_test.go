@@ -19,7 +19,8 @@ func compBase() project.MemFS {
   "button-bg": { "$type": "color", "$value": "{surface}", `+ext(`"tier": "component", "component": "button"`)+` },
   "sidebar-bg": { "$type": "color", "$value": "{surface}", `+ext(`"tier": "component", "component": "sidebar"`)+` }`, "")
 	b["design-system/components/button.yaml"] = "id: button\nnoun: Button\nruling: \"@ruling:button\"\ntokens: [button-bg]\nshared: true\n"
-	b["design-system/components/sidebar.yaml"] = "id: sidebar\nruling: \"@ruling:sidebar\"\ntokens: [sidebar-bg]\nowners: [src/Sidebar.css]\n"
+	b["design-system/components/sidebar.yaml"] = "id: sidebar\ndescription: The source list.\nruling: \"@ruling:sidebar\"\ntokens: [sidebar-bg]\n" +
+		"variants: [{id: plain, tokens: [sidebar-bg]}]\nowners: [src/Sidebar.css]\n"
 	return b
 }
 
@@ -64,8 +65,11 @@ func TestBaseComponents(t *testing.T) {
 	s := p.Components["sidebar"]
 	assert.False(t, s.Base)
 	assert.Equal(t, []string{"sidebar-bg", "sidebar-edge"}, s.Tokens)
-	assert.Equal(t, "@ruling:sidebar", s.Ruling)
-	file, _ := s.RulingAt()
+	assert.Equal(t, []string{"@ruling:sidebar"}, s.Rulings)
+	assert.Equal(t, "The source list.", s.Description, "the base's description stays")
+	require.Len(t, s.Variants, 1, "the base's variants stay")
+	assert.Equal(t, "plain", s.Variants[0].ID)
+	file, _, _ := s.RulingAt(0)
 	assert.Equal(t, "extends/reef-ui/design-system/components/sidebar.yaml", file)
 	for _, rule := range []string{"token-owner-violation", "component-incomplete", "component-unruled", "schema-invalid", "tier-violation"} {
 		assert.Empty(t, withRule(res.Diagnostics, rule), rule)

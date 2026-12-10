@@ -1,10 +1,18 @@
 {
   "id": "button",
   "noun": "Button",
+  "description": "",
   "ruling": {
     "ref": "@ruling:button",
     "status": "unchecked"
   },
+  "rulings": [
+    {
+      "ref": "@ruling:button",
+      "status": "unchecked"
+    }
+  ],
+  "variants": [],
   "shared": false,
   "hostedBy": "",
   "hosts": [

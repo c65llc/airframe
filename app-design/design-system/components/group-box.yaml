@@ -1,7 +1,6 @@
-# A bordered box (radius-lg, separator border, no shadow) holding rows
-# separated by hairlines; used on the start screen and for the CLI prompt.
 id: group-box
 noun: Group box
+description: A bordered box (radius-lg, separator border, no shadow) holding rows separated by hairlines; used on the start screen and for the CLI prompt.
 ruling: "@ruling:chrome-group-box"
 tokens:
   - group-box-radius

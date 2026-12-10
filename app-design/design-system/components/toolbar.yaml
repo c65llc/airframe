@@ -1,8 +1,6 @@
-# The unified toolbar (toolbar-h): project menu, segmented view switcher,
-# problems indicator and pane toggles, with a separator below. Toolbar buttons
-# are borderless; a toggled one is fill-selected.
 id: toolbar
 noun: Toolbar
+description: "The unified toolbar (toolbar-h): project menu, segmented view switcher, problems indicator and pane toggles, with a separator below. Toolbar buttons are borderless; a toggled one is fill-selected."
 ruling: "@ruling:chrome-toolbar"
 tokens:
   - toolbar-bg

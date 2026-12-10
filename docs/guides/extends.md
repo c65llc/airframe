@@ -32,7 +32,10 @@ and a network, which are marked.
 
 ## The base
 
-A base is an ordinary Airframe project: an `airframe.yaml` at the root of a
+A base is an ordinary Airframe project (`airframe init --profile base`
+writes a starter one: the modes, primitive and semantic tokens, a dark
+theme, an `invariants.yaml`, a css platform with no consumers and a README
+on how apps extend it): an `airframe.yaml` at the root of a
 git repository (or in a folder of one: see
 [Base in a subfolder](#base-in-a-subfolder)), token files under its `content` directory (default
 `design-system/`) and, if it has them, an `invariants.yaml` and a
@@ -256,6 +259,11 @@ would bypass the two-sided agreement.
 
 The base's `invariants.yaml` (and `retired.yaml`) are read too. The app's
 invariants are added after them, and a duplicate `id` is `schema-invalid`.
+The base's retired treatments are searched in the **app's** consumer
+files, by the app's lint. The base's own lint cannot search them: a base
+declares no consumers, so its `retired-used` tally notes `retired.yaml
+spellings n/a (no platform declares consumers)`, and a clean base run
+says nothing about whether a retired spelling is back in an app.
 The invariants are evaluated on the **final** values, so an override that
 breaks one fails. Say `surface` were overridden (listed, and declared in
 `design-system/app.tokens.json`) to `{gray.900}`, the colour of `ink`:
@@ -322,7 +330,7 @@ the pin.
 
 The base's `components/` are read too, as the app's **defaults**: every
 component the base declares is a component of the app, with the base's
-tokens, noun, ruling, `hostedBy` and `shared`. An app does not declare a
+tokens, noun, description, rulings, variants, `hostedBy` and `shared`. An app does not declare a
 component again just to read its tokens.
 
 - **A shared base component needs nothing in the app.** Its tokens are
@@ -341,7 +349,7 @@ id. It is merged over the base's:
 | --- | --- |
 | `tokens` | The base's, then any the app lists that the base does not. List the app's own component tokens of that component here. |
 | `owners`, `implementations` | The app's only. |
-| `noun`, `ruling`, `hostedBy` | The app's when it sets them, otherwise the base's. |
+| `noun`, `description`, `ruling`, `variants`, `hostedBy` | The app's when it sets them, otherwise the base's. An app's `ruling` or `variants` replaces the base's whole list; a variant the app sets may read the app's own tokens of the component. |
 | `shared` | The app's when it sets it, otherwise the base's: `shared: false` takes a shared base component back to its owners. |
 
 `owners` is required in an app file only when the merged component is
@@ -572,6 +580,19 @@ airframe rename --base ink text
 If the project does not load with the base at the new commit, update
 reports why, writes nothing and exits 1: the pin stays where it was.
 
+**When the base moves to another folder** of its repository, a commit
+with no `airframe.yaml` at the old `path` no longer loads. `--path P`
+moves the pin there with the commit: `airframe extends update --to <ref>
+--path ui` compares the base at the pin in its old folder with the base
+at `<ref>` in `ui/`, prints the same report (each side names its folder:
+`reef-ui@254d15f0c1e2 (pin) in app-design → reef-ui@fabd5f17c897 (main)
+in ui`), and rewrites both `commit:` and `path:`, adding `path:` after
+`commit:` when the base was at the root. `--path .` moves it to the
+root and removes the key. The path is checked as `airframe.yaml` checks
+it before anything is fetched, and refused with exit 2. `extends diff
+--path P` previews the same comparison, and the JSON report's `from` and
+`to` then each carry their `path`.
+
 Now `lint` reports every place the app reads the removed name:
 
 ```text
@@ -637,7 +658,8 @@ folder is read: the root project is not the base, and is not merged in.
   `extends/reef-ui/app-design/…`).
 - **The pin is still the repository's commit.** Fetching, the cache,
   `extends status`, `extends diff` and `extends update` work as for a base
-  at the root, and compare the folder at both commits. `extends status`
+  at the root, and compare the folder at both commits; `--path` moves the
+  base to another folder ([Moving the pin](#moving-the-pin)). `extends status`
   prints a `path:` line, and the `extends diff --format json` report has
   a `path` key.
 - **The lock records it.** `airframe.lock.json` gains `"path":
@@ -828,6 +850,9 @@ base's changes as token changes.
   [`extends-invalid`](../rules/extends-invalid.md).
 - **The base's platforms are not loaded.** Its components are, as
   [defaults](#base-components); its owners and implementations are not.
+  So a css platform's `options.declarations` (plain declarations such as
+  `color-scheme: dark` per mode key) is not inherited either: an app
+  that wants them declares them on its own css platform.
 - **Not in the WebAssembly hosts.** The VS Code extension, the web app and
   the desktop app run the core without git, so a project with `extends`
   reports [`extends-unsupported`](../rules/extends-unsupported.md) in them

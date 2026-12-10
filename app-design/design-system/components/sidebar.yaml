@@ -1,8 +1,6 @@
-# The full-height source list (sidebar-w) on bg-sidebar with a separator
-# on its trailing edge: a top strip as tall as the toolbar, the scrolling list,
-# and a 36px bottom bar.
 id: sidebar
 noun: Sidebar
+description: "The full-height source list (sidebar-w) on bg-sidebar with a separator on its trailing edge: a top strip as tall as the toolbar, the scrolling list, and a 36px bottom bar."
 ruling: "@ruling:chrome-sidebar"
 tokens:
   - sidebar-bg
