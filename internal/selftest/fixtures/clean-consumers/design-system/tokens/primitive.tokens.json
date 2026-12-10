@@ -48,6 +48,22 @@
           "tier": "primitive"
         }
       }
+    },
+    "700": {
+      "$value": {
+        "colorSpace": "oklch",
+        "from": "{blue.500}",
+        "components": [
+          "l - 0.15",
+          "c * 0.9",
+          "h"
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
     }
   },
   "space": {

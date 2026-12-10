@@ -698,3 +698,26 @@ func TestTokenSetXAML(t *testing.T) {
 	assert.Contains(t, msg, "schema-invalid")
 	assert.Equal(t, before, snapshot(t, root))
 }
+
+// A relative colour is set as any $value is, and the outputs rebuilt hold
+// the colour it resolves to in each appearance; show describes it.
+func TestTokenSetRelativeColour(t *testing.T) {
+	root := fixture(t, "minimal")
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "oklch", "from": "{accent}", "components": []any{"l - 0.2", "c", "h"}},
+	}}, &r)
+	assert.Equal(t, []string{semanticFile}, r.Written)
+	p := clean(t, root)
+	v := p.Tokens.Tokens["accent-ink"].Default
+	require.NotNil(t, v.Derive)
+	assert.Equal(t, "accent", v.Alias)
+	css := read(t, root, cssOut)
+	assert.Contains(t, css, "--accent-ink: oklch(43% 0.13 75);", "amber 500 less 0.2")
+	assert.Contains(t, css, "--accent-ink: oklch(58% 0.12 75);", "amber 300, accent's dark value, less 0.2")
+
+	got := fails(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "oklch", "from": "{accent}", "components": []any{"l -", "c", "h"}},
+	}})
+	assert.Contains(t, got, "schema-invalid", "a bad expression is refused, writing nothing")
+}

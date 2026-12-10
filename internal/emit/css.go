@@ -38,7 +38,10 @@ type option struct {
 // alias to one the platform's tokens filter leaves out is written as its
 // resolved value instead, in every mode key that can change it, as the
 // json emitter writes every token; an alias to a token whose emit list
-// leaves out css is an error.
+// leaves out css is an error. A token with a derived colour (a relative
+// colour, "from") is written so too, as the literal it resolves to in
+// every mode key that can change it, so no browser needs relative colour
+// syntax.
 func CSS(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	out, _, err := buildCSS(p, pl)
 	return out, err
@@ -68,7 +71,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			vals = append(vals, v)
 		}
 		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
-			return v != nil && v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias]
+			return v != nil && (v.Derive != nil || v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias])
 		}) {
 			own := map[config.ModeKey]bool{"": true}
 			for _, k := range modeKeys(p.Tokens, t) {
@@ -336,9 +339,15 @@ func isQuotedGeneric(name string) bool {
 	return len(name) > 2 && name[0] == '"' && name[len(name)-1] == '"' && KeywordFamily(name[1:len(name)-1])
 }
 
-// CSSValue is v as a CSS value: var(--target) for an alias, else the
+// CSSValue is v as a CSS value: var(--target) for an alias, CSS relative
+// colour syntax reading var(--source) for a derived colour, else the
 // literal. It is "" when the value cannot be written (CSS reports that).
+// The CSS emitter writes a derived colour resolved, never so; show and
+// the other readers spell a token's own value with it.
 func CSSValue(v *tokens.Value) string {
+	if v.Derive != nil {
+		return v.Derive.CSS("var(--" + v.Alias + ")")
+	}
 	if v.Alias != "" {
 		return "var(--" + v.Alias + ")"
 	}

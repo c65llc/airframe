@@ -103,6 +103,7 @@ func ParseLayers(cfg *config.Config, app map[string][]byte, l Layers) (*Set, []d
 		axes:     cfg.Axes,
 		origin:   map[*Value]string{},
 		restated: map[string]bool{},
+		memo:     &memo{m: map[string]*Value{}},
 	}}
 	var decls []decl
 	for _, layer := range []struct {

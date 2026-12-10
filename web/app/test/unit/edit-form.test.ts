@@ -84,6 +84,12 @@ describe("the colour picker's fields", () => {
     expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
     expect(startColor("{not json", undefined)).toBe("oklch(60% 0.1 250)");
   });
+
+  it("starts a relative colour (from) at what it resolves to, not at its expressions", () => {
+    const derived = '{"colorSpace":"oklch","from":"{accent}","components":["l - 0.08","c","h"]}';
+    expect(startColor(derived, "oklch(52% 0.15 255)")).toBe("oklch(52% 0.15 255)");
+    expect(startColor(derived, undefined)).toBe("oklch(60% 0.1 250)");
+  });
 });
 
 describe("changedSet", () => {

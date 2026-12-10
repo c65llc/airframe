@@ -3,7 +3,9 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="DesignAccent" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignAccentHover" Color="#FF004FC8" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />
@@ -14,7 +16,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="DesignAccent" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignAccentHover" Color="#FF3E89FF" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FF13161A" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />
@@ -25,7 +29,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="DesignAccent" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignAccentHover" Color="#FF004FC8" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
+            <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />
