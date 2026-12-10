@@ -126,7 +126,10 @@ prints it.
   mode is a type conflict; write `0px`.
 - **A quoted generic is a font name.** `"sans-serif"` (quoted) names a
   font called sans-serif, not the generic family, as in the browser; it
-  stays quoted in the token file and the generated CSS.
+  stays quoted in the token file and the generated CSS. The vendor
+  system-font keywords `-apple-system` and `BlinkMacSystemFont` work the
+  same way: unquoted they are the keyword, and the generated CSS writes
+  them unquoted (browsers ignore them quoted).
 - **`html` is rejected.** It matches the root element but with lower
   specificity than `:root`; spell it `:root`.
 - **Only discrete media features**, joined by `and`: `prefers-color-scheme`,
