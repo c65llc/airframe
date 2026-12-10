@@ -144,6 +144,12 @@ export const AGENT_COMMANDS: readonly string[] = [
   "acp_stop",
 ];
 
+/**
+ * The start screen's offer of the command line tool (components/CliPrompt.tsx,
+ * through store.ts's cliSetup), so they are not in COMMANDS either.
+ */
+export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
+
 /** isRefName reports whether v is a branch's or tag's full name, as git_refs lists one: never an option, a tree-ish or a revision expression. */
 export function isRefName(v: unknown): v is string {
   return (
