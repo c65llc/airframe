@@ -11,6 +11,7 @@ import type { Files } from "@c65llc/airframe-core";
 import { getCore } from "./core.ts";
 import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
+import type { CliSetup } from "./components/CliPrompt.tsx";
 import type { Bridge, DesktopHost } from "./host/desktop.ts";
 import { inDesktop } from "./host/desktop-messages.ts";
 import type { RecentCheckout } from "./host/desktop-messages.ts";
@@ -104,6 +105,21 @@ export const openDesktopRecent = (path: string) => openDesktop((m, bridge) => m.
 
 /** openDesktopOn opens the folder bridge's dialog gives: the e2e hook's way into the desktop path, over a stand-in for Rust. */
 export const openDesktopOn = (bridge: Bridge) => openDesktop((m) => m.openDialog(bridge, { scope }), bridge);
+
+/**
+ * cliSetup is the desktop app's offer of the `airframe` command for the
+ * start screen (src-tauri/src/cli.rs: cli_offer, cli_install,
+ * cli-changed); null outside the desktop app.
+ */
+export const cliSetup: CliSetup | null = desktop
+  ? {
+      offered: async () => (await (await desktopHost()).tauriBridge().invoke("cli_offer")) === true,
+      install: async () => {
+        await (await desktopHost()).tauriBridge().invoke("cli_install");
+      },
+      onInstalled: async (handler) => (await desktopHost()).tauriBridge().listen("cli-changed", () => handler()),
+    }
+  : null;
 
 /** desktopRecents is the desktop app's recent checkouts, newest first. */
 export const desktopRecents = async (): Promise<RecentCheckout[]> => {

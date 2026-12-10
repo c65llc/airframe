@@ -93,6 +93,10 @@ Linux), confirm, then open a new terminal window and run:
 airframe version
 ```
 
+Until the command is installed, the start screen also offers it: choose
+**Install Command Line Tools…** there, or **Not now** to hide it until
+the app next opens.
+
 | OS | What it does |
 |----|--------------|
 | macOS | Links `/usr/local/bin/airframe` to the command inside `Airframe.app`. macOS asks for your password if you cannot write to `/usr/local/bin`. Because it is a link, each update of the app updates the command too. |
