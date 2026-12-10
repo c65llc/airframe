@@ -40,9 +40,12 @@ WASM_DIST := web/core/dist
 
 # wasm_exec.js is the JavaScript half of Go's js/wasm ABI, so it is copied
 # from the very toolchain that builds airframe.wasm, never vendored.
+
+# Avoid duplicating native emitter helpers through inlining in the size-bounded
+# WASM artifact. Desktop CLI builds retain the default compiler optimization.
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
-	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
+	GOOS=js GOARCH=wasm go build -trimpath -gcflags=github.com/c65llc/airframe/internal/emit=-l -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
 # These targets run pnpm from inside web/: corepack picks the pnpm version

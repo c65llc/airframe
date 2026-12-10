@@ -88,7 +88,7 @@ func buildKotlin(p *project.Project, pl config.Platform) (map[string][]byte, *ko
 		if hasShared {
 			b = k.file(values)
 		} else {
-			b = k.file(append(slices.Clone(shared), values...))
+			b = append(k.file(append(slices.Clone(shared), values...)), []byte(runtimeContracts(p, true))...)
 		}
 		if prev, ok := out[f]; ok && !bytes.Equal(prev, b) {
 			return nil, nil, fmt.Errorf("%s differs between %s %s and %s; put {%s} in the kotlin out path",
@@ -100,7 +100,7 @@ func buildKotlin(p *project.Project, pl config.Platform) (map[string][]byte, *ko
 		if _, dup := out[sharedOut]; dup {
 			return nil, nil, fmt.Errorf("options.sharedOut %s is also a kotlin out file", sharedOut)
 		}
-		out[sharedOut] = k.file(shared)
+		out[sharedOut] = append(k.file(shared), []byte(runtimeContracts(p, true))...)
 	}
 	return out, k, nil
 }

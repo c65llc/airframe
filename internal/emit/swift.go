@@ -388,6 +388,7 @@ func (sw *swifter) file(o Output) ([]byte, error) {
 		}
 	}
 	b.WriteString("}\n")
+	b.WriteString(runtimeContracts(sw.p, false))
 	return []byte(b.String()), nil
 }
 
