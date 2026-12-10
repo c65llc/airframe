@@ -39,7 +39,7 @@ A token is a typed DTCG record with Airframe's facts under `$extensions["com.c65
 
    A literal colour is an oklch object, `{"colorSpace": "oklch", "components": [0.55, 0.01, 250]}` with an optional `alpha`, and a dimension is `{"value": 8, "unit": "px"}`. `airframe schema tokens` gives the exact grammar.
 
-4. **Give it a value per density.** On a `component` dimension, set `density` with a value for every value of the `density` axis, such as `"density": {"compact": 44, "standard": 48, "relaxed": 56}`; a bare number takes the unit of `$value`, and the base density's entry must equal `$value`. A size that really does not change with density says why with `"chrome": "<reason>"` instead. Otherwise it is a `density-missing` finding.
+4. **Give it a value per density.** On a `component` dimension, set `density` with a value for every value of the `density` axis, such as `"density": {"compact": 44, "standard": 48, "relaxed": 56}`; a bare number takes the unit of `$value`, and the base density's entry must equal `$value`. A size that really does not change with density says why with `"densityReason": "<reason>"` instead (`chrome` is its older name). Otherwise it is a `density-missing` finding.
 
 5. **Give it its mode values.** A value that changes with an axis, such as dark appearance, goes either in the theme file for that mode key (`themes/dark.tokens.json`, whose file-level `mode` is `appearance:dark`, holding `{"ink": {"muted": {"$value": "{gray.300}"}}}`), or on the token as `"modes": {"appearance:dark": "{gray.300}"}`. Use one place per key, not both (the `mode-override-conflict` rule); follow where the project already writes them. A key is `axis:value`, combined with `+` (`app:slides+appearance:dark`); it must name an axis and value `airframe.yaml` declares (`mode-unknown`) and never an axis's base value, which `$value` already is (`mode-base-value`). A mode with `group: accent` must set every role `accentGroups.required` lists (the `accent-group-partial` rule).
 
@@ -53,7 +53,7 @@ A token is a typed DTCG record with Airframe's facts under `$extensions["com.c65
 
 - Never hard-code a literal in a semantic or component token; alias the tier below.
 - Every token has a `tier`, and every component token a `component` that lists it in its `tokens`.
-- A component dimension has a value for every density, or a `chrome` reason.
+- A component dimension has a value for every density, or a `densityReason`.
 - `airframe lint` passes before the change is handed over; do not skip it.
 - Never hand-edit `generated/`; `airframe build` rewrites it.
 - A rename is `airframe rename <old> <new>` (with `--dry-run` first), never an edit to `name` and never an alias left under the old name: renames ship with a codemod, never with compatibility aliases. `airframe_token_set` refuses one.

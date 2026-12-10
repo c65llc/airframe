@@ -314,17 +314,26 @@ var genericFamilies = map[string]bool{
 	"ui-rounded": true, "math": true, "emoji": true, "fangsong": true,
 }
 
+// systemFontKeywords are the vendor system-font names that browsers only
+// recognise unquoted: Safari's -apple-system and Chrome's
+// BlinkMacSystemFont, which predate system-ui. Quoted, they name no font.
+var systemFontKeywords = map[string]bool{"-apple-system": true, "BlinkMacSystemFont": true}
+
 // GenericFamily reports whether name is a CSS generic font family keyword.
 func GenericFamily(name string) bool { return genericFamilies[name] }
 
+// KeywordFamily reports whether name is written unquoted in a CSS
+// font-family list: a generic family or a vendor system-font keyword.
+func KeywordFamily(name string) bool { return genericFamilies[name] || systemFontKeywords[name] }
+
 // QuotedGeneric is the fontFamily name for the font literally named
-// generic, a generic keyword: the keyword in double quotes, which the CSS
+// generic, a keyword family (see KeywordFamily): the keyword in double quotes, which the CSS
 // emitter writes as it is, so it stays distinct from the generic.
 func QuotedGeneric(generic string) string { return `"` + generic + `"` }
 
 // isQuotedGeneric reports whether name is QuotedGeneric of a generic.
 func isQuotedGeneric(name string) bool {
-	return len(name) > 2 && name[0] == '"' && name[len(name)-1] == '"' && genericFamilies[name[1:len(name)-1]]
+	return len(name) > 2 && name[0] == '"' && name[len(name)-1] == '"' && KeywordFamily(name[1:len(name)-1])
 }
 
 // CSSValue is v as a CSS value: var(--target) for an alias, else the
@@ -345,7 +354,7 @@ func CSSValue(v *tokens.Value) string {
 	case []string:
 		names := make([]string, len(l))
 		for i, n := range l {
-			if genericFamilies[n] || isQuotedGeneric(n) {
+			if KeywordFamily(n) || isQuotedGeneric(n) {
 				names[i] = n
 			} else {
 				names[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(n) + `"`

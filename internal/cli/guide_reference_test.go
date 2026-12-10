@@ -70,7 +70,7 @@ func readReferenceGuide(t *testing.T) referenceGuide {
 
 // TestGuideReference: the reference guide's project, written to a git
 // repository as origin/main, prints exactly what the guide quotes for
-// every "$ airframe find|usages|schema …" block (TestGuideReferenceWriters
+// every "$ airframe find|usages|contrast|schema …" block (TestGuideReferenceWriters
 // runs the rename, retire and specimen blocks); its pull request, committed
 // on a branch, prints exactly what it quotes for every "$ airframe diff …"
 // block; and the messages it quotes from stderr are the real ones.
@@ -93,7 +93,7 @@ func TestGuideReference(t *testing.T) {
 		}
 	}
 	require.Len(t, diffs, 2)
-	require.Len(t, others, 6)
+	require.Len(t, others, 7)
 
 	r := gittest.New(t)
 	r.Write(g.before)

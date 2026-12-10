@@ -260,6 +260,13 @@ func (s *Set) cycles() []diag.Diagnostic {
 					if reported[path] {
 						break
 					}
+					// A token that aliases its own name is, for a
+					// duplicated name, one twin aliasing the other:
+					// token-duplicate already reports it.
+					if len(names) == 1 && s.dups[names[0]] {
+						reported[path] = true
+						break
+					}
 					reported[path] = true
 					when := ""
 					if c, _ := union(used...); len(c) > 0 {

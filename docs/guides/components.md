@@ -221,7 +221,9 @@ design-system/components/toast.yaml:3: error component-unruled: component toast:
 
 A ruling the Gantry project has no record of is reported too, naming the
 `gantry.yaml` it looked in. With no Gantry project, all three components
-above would pass this rule: the check is syntax only.
+above would pass this rule: the check is syntax only. Lint then notes it
+on the rule's tally line, `(note: rulings checked for syntax only: no
+gantry.yaml to resolve them against)`, and in the gate's `checks`.
 
 ## 4. Implementations and `n/a`
 

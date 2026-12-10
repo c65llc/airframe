@@ -57,9 +57,12 @@ type Shadow struct {
 // override; Overridden is set once a declared app override replaced at
 // least one of its values.
 type Token struct {
-	Name                                       string
-	Path                                       []string
-	Type, Tier, Component, Description, Chrome string
+	Name                               string
+	Path                               []string
+	Type, Tier, Component, Description string
+	// DensityReason is why a component dimension is the same at every
+	// density (extension key densityReason, or its older name chrome).
+	DensityReason string
 	// Widget is the Starboard widget this token was declared for, or "":
 	// a widget's tokens are the ones its styled regions paint with.
 	Widget                       string
@@ -102,6 +105,7 @@ type Set struct {
 	axes     []config.Axis     // the config's axes, for enumerating contexts
 	origin   map[*Value]string // the file each value was declared in
 	restated map[string]bool   // base tokens an app declaration named
+	dups     map[string]bool   // names declared by more than one token (token-duplicate)
 }
 
 // Restated is the set of base tokens an app file declared again, whether

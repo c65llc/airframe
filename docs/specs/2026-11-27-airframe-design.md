@@ -80,7 +80,7 @@ The three tools share conventions: lint JSON, a documentation page per rule, `fm
 | B. CSS custom properties with structured comments | No migration for web teams | The comment grammar *is* the schema; every team writes CSS-with-annotations; favours web-first over native-first teams |
 | C. YAML with Airframe's own schema | As typed as A | No ecosystem; rejected |
 
-Airframe-specific facts live under `$extensions["com.c65llc.airframe"]`: tier, owning component, density values, retirement, emit targets.
+Airframe-specific facts live under `$extensions["com.c65llc.airframe"]`: tier, owning component, density values (or `densityReason`, why a component dimension is the same at every density; `chrome` is its older name, still read), retirement, emit targets.
 
 **Consumer scanning.** Regex adapters per platform, keyed off the emitted names, which are deterministic: `var(--x)` in CSS, `DesignTokens.x` in Swift and Kotlin, `{StaticResource X}` / `{ThemeResource X}` in XAML. Per-language parsers are not worth the dependency.
 
@@ -223,6 +223,11 @@ shared: false
   match: "*-target*"
   min: 44
   densities: all
+- id: chrome-neutral
+  kind: max-chroma                       # v0.17.0: chrome colours carry no hue (OKLCH chroma at most max)
+  match: "chrome-*"
+  only: ["divider"]
+  max: 0
 ```
 
 **Retired** (`retired.yaml`). A retired token (`retired: true`) is still emitted, so code compiles while it migrates; a read of it, or a direct alias to it, is `retired-used`. Treatments with no token to delete are held by their spellings on every platform, matched one line at a time (`retired-used`):
@@ -240,8 +245,8 @@ shared: false
 
 | Group | Rules | Status |
 |---|---|---|
-| Source | `schema-invalid`, `token-unclassified`, `tier-violation`, `literal-in-semantic`, `density-missing`, `accent-group-partial`, `prefix-multiple-hues`, `alias-cycle`, `alias-unresolved`, `alias-type-mismatch`, `mode-ambiguous`, `mode-override-conflict`, `mode-base-value`, `emitted-stale`, `not-formatted` | v0.1.2 |
-| Invariant | `contrast-below`, `hue-reserved`, `accent-flip`, `dimension-below` | v0.1.2 |
+| Source | `schema-invalid`, `token-unclassified`, `tier-violation`, `literal-in-semantic`, `density-missing`, `accent-group-partial`, `prefix-multiple-hues`, `alias-cycle`, `alias-unresolved`, `alias-type-mismatch`, `mode-ambiguous`, `mode-override-conflict`, `token-duplicate` (v0.17.0), `mode-base-value`, `emitted-stale`, `not-formatted` | v0.1.2 |
+| Invariant | `contrast-below`, `hue-reserved`, `accent-flip`, `dimension-below`, `chroma-above` (v0.17.0) | v0.1.2 |
 | Consumer | `reference-undeclared`, `token-owner-violation`, `primitive-read-by-consumer`, `fallback-literal`, `wrapper-unmapped` | v0.6.0 (see `docs/guides/consumers.md`) |
 | Consumer | `retired-used`, `component-unruled`, `component-incomplete` | v0.7.0 (see `docs/guides/components.md`) |
 
@@ -288,7 +293,7 @@ All surfaces share the Go core through its wasm build. `cmd/airframe-wasm` expos
 - **VS Code** (built, v0.12.0; see `docs/guides/vscode.md`): the `airframe-vscode` extension, a `.vsix` attached to each release with its SHA-256 (not on the Marketplace). The same wasm core runs in a worker thread in the extension host, one session per `airframe.yaml`, reading what `scope` names with unsaved buffers laid over the disk. Hover on any token reference (`var(--x)`, `DesignTokens.x`, a XAML key, a C# `Resources["X"]`, a wrapper read) showing value per appearance and density with a swatch, tier, owner and ruling; colour decorators; **tier-aware completion** that offers only tokens this file may read, so ownership is taught at the keystroke rather than in CI; diagnostics as you type, each linked to its rule page; a quick fix replacing a literal with the token whose value it matches; go to definition. The hover renders project text as untrusted, escaped Markdown, and the extension supports Restricted Mode fully: it never runs a program and saves nothing itself (a quick fix edits the open document; the token panel's Apply edits the token file and its outputs in the editor, open in a tab or not, and creates a missing output empty on disk, all unsaved). A hover answers in under 300 ms once a project of about 600 tokens and 2,000 consumer files has loaded.
 - **CI:** the `c65llc/airframe@v0` Action runs `lint --format gate` and `build --check` (v0.1.2). `diff --format md` is available (v0.8.0): `docs/guides/reference.md` gives the job-summary step (`run: airframe diff "origin/$GITHUB_BASE_REF" --format md >> "$GITHUB_STEP_SUMMARY"` with `if: github.event_name == 'pull_request'`, and `fetch-depth: 0` or a fetch of the base ref), so reviewers see each colour's hex and oklch side by side. The Action's optional `diff-base` input runs that step for you on pull requests, fetching the base itself, and only warns when the diff fails.
 - **AI skills** (built, v0.10.0): `airframe` (before styling anything: find the role token, check this file may read it), `airframe-add-token` (tier, density values, emit targets), `airframe-component` (inventory entry and ruling reference), `airframe-adopt`. `airframe skills install` writes them for Claude Code, Cursor, Copilot, Codex, Gemini and Aider, keeping an edited file and staging the new version under `.airframe/pending/`; `skills hooks` prints the hook configuration (Claude Code's runs the hidden `airframe hook claude-code`) and `skills mcp` the MCP client configuration. See `docs/guides/agents.md`.
-- **MCP (`airframe mcp`)** (built, v0.10.0): reads `airframe_find`, `airframe_show`, `airframe_usages`, `airframe_can_read` (file and token: allowed, and why), `airframe_lint`, `airframe_diff`, `airframe_specimen` (SVG, so a model can see the palette) and `airframe_rules`; writes `airframe_token_set` and `airframe_component_set`, each going through edit, `fmt` and build, with a preview (`full` or `diff`), a `recordVersion` per record that refuses a conflicting `baseVersion`, and a refusal of any edit that would not load or build. `--read-only` offers only the reads. Results fence the project's text as untrusted data, and every call writes an audit line to stderr. See `docs/guides/agents.md`.
+- **MCP (`airframe mcp`)** (built, v0.10.0): reads `airframe_find`, `airframe_show`, `airframe_usages`, `airframe_can_read` (file and token: allowed, and why), `airframe_lint`, `airframe_diff`, `airframe_specimen` (SVG, so a model can see the palette), `airframe_contrast` (the contrast matrix, as `airframe contrast --json`; v0.17.0) and `airframe_rules`; writes `airframe_token_set` and `airframe_component_set`, each going through edit, `fmt` and build, with a preview (`full` or `diff`), a `recordVersion` per record that refuses a conflicting `baseVersion`, and a refusal of any edit that would not load or build. `--read-only` offers only the reads. Results fence the project's text as untrusted data, and every call writes an audit line to stderr. See `docs/guides/agents.md`.
 
 ### 6.7 Roadmap
 
