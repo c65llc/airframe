@@ -971,11 +971,22 @@ body-text: ink on surface (min 4.5:1)
 ```
 
 An invariant with no `forEach` has one row, `(every context)`, as lint
-checks it. `--json` prints the same cells as an array, each with
-`invariant`, `fg`, `bg`, `context` (the mode key of its `forEach` axes,
+checks it. An invariant whose `bg` is a stack of layers, bottom first
+(`bg: [bg-sidebar, fill-selected]`: a translucent selection over the
+sidebar), is headed from the top layer down (`label-primary on
+fill-selected over bg-sidebar`), and each of its rows ends with the
+colour its layers composite to, such as `on #dedede`: each layer over
+the one below in gamma-encoded sRGB, as a browser draws it, with `fg`
+over the result. The bottom layer must be opaque; where it is not, the
+row is `FAIL` and says why instead of a ratio (see
+[`contrast-below`](../rules/contrast-below.md)).
+`--json` prints the same cells as an array, each with
+`invariant`, `fg`, `bg` (the layer `fg` sits on), `context` (the mode key of its `forEach` axes,
 `""` for none), `ratio`, `ratioText` (as a finding writes it), `min` and
-`pass`; it is what the web app's contrast view shows. An invariant lint
-finds `schema-invalid`, and a context where either token does not
+`pass`, and for a stack `stack` (every layer, bottom first) and
+`composite` (`#rrggbb`), and where the bottom layer is translucent a
+`problem` (with `ratio` 0 and `pass` false); it is what the web app's contrast view shows. An invariant lint
+finds `schema-invalid`, and a context where a token does not
 resolve to a colour, has no cells. It exits 1 when any cell fails, as
 `lint` would, and 0 otherwise, also when no contrast pair is declared.
 The MCP server's `airframe_contrast` returns the same array.

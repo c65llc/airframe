@@ -297,7 +297,11 @@ A relative colour is checked as an alias is, under the same rule IDs:
 
 The invariants (`contrast`, `max-chroma`, `hue-reserved` and
 `same-hue-across-appearances`) see the resolved colour in every context,
-as they see an alias's.
+as they see an alias's. A translucent colour, such as `accent-veil`, is
+checked for contrast over what it is drawn on: list that surface under
+it, bottom first (`bg: [surface, accent-veil]`), and `contrast`
+composites the two (see
+[`contrast-below`](../rules/contrast-below.md)).
 
 ## Limits
 

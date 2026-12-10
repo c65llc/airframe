@@ -2,11 +2,13 @@
 // Copyright 2026 C65 LLC
 
 // The contrast matrix (#/contrast): every declared contrast pair (fg on
-// bg) in each of its contexts, appearance by accent value, from the core's
+// bg, or on a stack of layers, named from the top down) in each of its
+// contexts, appearance by accent value, from the core's
 // matrix, which shares lint's own evaluation. Each cell gives the ratio,
 // the minimum, and pass or fail in words and an icon. Filters keep the
 // failing cells only, or one invariant.
 
+import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 
 import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
@@ -115,9 +117,14 @@ export function Contrast() {
                           <code>{r.fg}</code>
                         </a>{" "}
                         on{" "}
-                        <a href={hrefFor({ name: "tokens", token: r.bg })}>
-                          <code>{r.bg}</code>
-                        </a>
+                        {r.on.map((layer, i) => (
+                          <Fragment key={`${i}:${layer}`}>
+                            {i > 0 ? " over " : null}
+                            <a href={hrefFor({ name: "tokens", token: layer })}>
+                              <code>{layer}</code>
+                            </a>
+                          </Fragment>
+                        ))}
                         <span class="inventory__sub">{r.invariant}</span>
                       </th>
                       {columns.map((c) => {
@@ -130,6 +137,16 @@ export function Contrast() {
                             </td>
                           );
                         }
+                        if (cell.problem) {
+                          return (
+                            <td key={c.key} class="contrast__cell contrast__cell--fail">
+                              <span class="contrast__verdict">
+                                <span aria-hidden="true">✗</span> fail
+                              </span>
+                              <span class="contrast__min">{cell.problem}</span>
+                            </td>
+                          );
+                        }
                         return (
                           <td key={c.key} class={cell.pass ? "contrast__cell contrast__cell--pass" : "contrast__cell contrast__cell--fail"}>
                             <span class="contrast__ratio">{cell.ratioText}</span>
@@ -137,6 +154,7 @@ export function Contrast() {
                               <span aria-hidden="true">{cell.pass ? "✓" : "✗"}</span> {cell.pass ? "pass" : "fail"}
                             </span>
                             <span class="contrast__min">min {minText(cell.min)}</span>
+                            {cell.composite ? <span class="contrast__min">on {cell.composite}</span> : null}
                           </td>
                         );
                       })}

@@ -110,7 +110,7 @@ var allRules = []Rule{
 	{ID: "prefix-multiple-hues", Default: diag.Error, Run: rulePrefixMultipleHues,
 		Summary: "Colour tokens sharing a first name segment span more than 8° of hue."},
 	{ID: "contrast-below", Default: diag.Error, Run: ruleContrastBelow,
-		Summary: "A contrast invariant's fg over bg falls below its minimum ratio in some context."},
+		Summary: "A contrast invariant's fg over bg (a stack of layers composited, when bg lists several) falls below its minimum ratio in some context, or bg's bottom layer is translucent there."},
 	{ID: "hue-reserved", Default: diag.Error, Run: ruleHueReserved,
 		Summary: "A colour within a reserved hue's tolerance belongs to a token the invariant does not allow."},
 	{ID: "accent-flip", Default: diag.Error, Run: ruleAccentFlip,

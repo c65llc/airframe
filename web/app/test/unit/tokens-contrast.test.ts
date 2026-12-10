@@ -5,7 +5,8 @@
 // app (design-system/generated/tokens.json, web/app/airframe.yaml), in
 // light and dark: text labels hold 4.5:1 on every chrome surface, a
 // selected row's label too (its translucent fill composited over the
-// sidebar, which Airframe's invariants cannot stack), and the status glyphs
+// sidebar, as app-design's stacked contrast invariants now hold it in the
+// base as well), and the status glyphs
 // 3:1 (WCAG 1.4.11). The chrome has no hue but the status glyphs'
 // (@ruling:chrome-no-accent). It replaces the old tokens.test.ts, which tied
 // the app's colours to the website's (site/style.css): the app's chrome no

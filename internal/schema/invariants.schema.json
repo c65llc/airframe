@@ -22,7 +22,13 @@
       "max": { "type": "number", "description": "max-chroma: the highest OKLCH chroma a selected colour may have (0: no hue)" },
       "only": { "type": "array", "items": { "type": "string" } },
       "fg": { "type": "string" },
-      "bg": { "type": "string" },
+      "bg": {
+        "description": "contrast: the background token, or a stack of layers bottom first, each composited over the one below in sRGB; the bottom layer must be opaque",
+        "oneOf": [
+          { "type": "string" },
+          { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+        ]
+      },
       "match": { "type": "string" },
       "densities": {
         "oneOf": [

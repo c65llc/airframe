@@ -31,10 +31,13 @@ type Invariant struct {
 	Hue, Tolerance, Min float64
 	Max                 float64
 	Only                []string
-	FG, BG, Match       string
-	Line                int
-	Has                 map[string]bool
-	File                string
+	FG, Match           string
+	// BG is a contrast invariant's background: one token, or a stack of
+	// layers bottom first, each composited over the one below it.
+	BG   []string
+	Line int
+	Has  map[string]bool
+	File string
 }
 
 func diagnostic(rule, msg string, line int) diag.Diagnostic {
@@ -93,7 +96,7 @@ func build(n *yaml.Node) Invariant {
 		case "fg":
 			inv.FG = v.Value
 		case "bg":
-			inv.BG = v.Value
+			inv.BG = list(v)
 		case "match":
 			inv.Match = v.Value
 		}

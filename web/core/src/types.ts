@@ -188,7 +188,12 @@ export interface CanReadResult {
 export interface ContrastCell {
   invariant: string;
   fg: string;
+  /** The layer fg sits on: the invariant's only bg token, or the top of its stack. */
   bg: string;
+  /** For a stacked bg, every layer, bottom first, as invariants.yaml lists them. */
+  stack?: string[];
+  /** For a stacked bg, the colour its layers composite to in sRGB, as #rrggbb. */
+  composite?: string;
   /** The mode key of the invariant's forEach axes, such as "appearance:dark"; "" for none. */
   context: string;
   ratio: number;
@@ -196,6 +201,8 @@ export interface ContrastCell {
   ratioText: string;
   min: number;
   pass: boolean;
+  /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
+  problem?: string;
 }
 
 /** tokendiff.Side: a git ref, or (always, from the bridge) a working tree. */
