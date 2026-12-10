@@ -188,9 +188,9 @@ func TestTypeUnsupported(t *testing.T) {
 
 func TestBadColorShape(t *testing.T) {
 	_, ds := parse(t, map[string]string{"a.tokens.json": `{ "c": { "$type": "color",
-  "$value": { "colorSpace": "srgb", "components": [1, 0, 0] } } }`})
+  "$value": { "colorSpace": "display-p3", "components": [1, 0, 0] } } }`})
 	d := only(t, ds, "schema-invalid")
-	assert.Equal(t, `colorSpace must be "oklch"`, d.Message)
+	assert.Equal(t, `colorSpace must be "oklch" or "srgb"`, d.Message)
 	assert.Equal(t, 2, d.Line)
 	assert.Equal(t, "c.$value.colorSpace", d.Path)
 }
@@ -327,7 +327,7 @@ func TestSchemaDescribesTokens(t *testing.T) {
 
 	var badDoc any
 	require.NoError(t, json.Unmarshal([]byte(`{ "c": { "$type": "color",
-  "$value": { "colorSpace": "srgb", "components": [1, 0, 0] },
+  "$value": { "colorSpace": "display-p3", "components": [1, 0, 0] },
   "$extensions": { "com.c65llc.airframe": { "exempt": { "x": "" }, "tierz": "a" } } } }`), &badDoc))
 	assert.NotEmpty(t, schema.Validate("tokens", badDoc))
 }

@@ -345,3 +345,42 @@ func TestPrefixMultipleHuesExemptTokenLeavesTheSpan(t *testing.T) {
 	res = Run(load(t, files(142)), nil, Options{})
 	assert.Empty(t, res.Exemptions, "an exemption that suppressed nothing is not recorded")
 }
+
+func TestColorHexMismatch(t *testing.T) {
+	srgb := func(hex string) string {
+		return `{ "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "` + hex + `" }`
+	}
+	p := load(t, map[string]string{"a.tokens.json": `{
+  "ok": { "$type": "color", "$value": ` + srgb("#3366FF") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "short": { "$type": "color", "$value": ` + srgb("#36f") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "drift": { "$type": "color", "$value": ` + srgb("#3366fe") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "veil": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ff80" }, ` + ext(`"tier": "primitive"`) + ` },
+  "veil-off": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ffcc" }, ` + ext(`"tier": "primitive"`) + ` },
+  "veil-six": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ff" }, ` + ext(`"tier": "primitive"`) + ` },
+  "only-hex": { "$type": "color", "$value": { "colorSpace": "srgb", "hex": "#3366ff80", "alpha": 0.25 }, ` + ext(`"tier": "primitive"`) + ` },
+  "lch": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#4284c5" }, ` + ext(`"tier": "primitive"`) + ` },
+  "lch-off": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#3366ff" },
+    ` + ext(`"tier": "primitive", "modes": { "appearance:dark": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#000" } }`) + ` },
+  "wide": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.7, 0.35, 30], "hex": "#ff5843" }, ` + ext(`"tier": "primitive"`) + ` },
+  "lift": { "$type": "shadow", "$value": [
+    { "color": ` + srgb("#3366ff") + `, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 2, "unit": "px" }, "spread": { "value": 0, "unit": "px" } },
+    { "color": ` + srgb("#000000") + `, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 2, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }
+  ], ` + ext(`"tier": "primitive"`) + ` },
+  "plain": { "$type": "color", "$value": ` + oklch(250) + `, ` + ext(`"tier": "primitive"`) + ` },
+  "excused": { "$type": "color", "$value": ` + srgb("#000000") + `, ` + ext(`"tier": "primitive", "exempt": { "color-hex-mismatch": "the brand book's hex" }`) + ` }
+}`})
+	// ok and short match (case and #rgb aside); veil-six's hex has no
+	// alpha to compare; lch matches oklch(60% 0.12 250) in sRGB, and wide,
+	// out of sRGB, matches it gamut-mapped by CSS Color 4.
+	ds, tally := ruleFindings(t, p, "color-hex-mismatch")
+	assert.Equal(t, []string{
+		`token "drift" has hex "#3366fe", but its components give #3366ff; correct the hex or remove it`,
+		`token "veil-off" has hex "#3366ffcc", but its components give #3366ff80; correct the hex or remove it`,
+		`token "only-hex" has hex "#3366ff80", but its components give #3366ff40; correct the hex or remove it`,
+		`token "lch-off" has hex "#3366ff", but its components give #4284c5; correct the hex or remove it`,
+		`token "lch-off" (mode appearance:dark) has hex "#000", but its components give #4284c5; correct the hex or remove it`,
+		`token "lift" has hex "#000000", but its components give #3366ff; correct the hex or remove it`,
+	}, messages(ds))
+	assert.Equal(t, 4, ds[0].Line, "the finding is at the hex")
+	assert.Equal(t, 12, tally.Items, "every token with a hex to check, the exempt one too: not plain, which has none")
+}

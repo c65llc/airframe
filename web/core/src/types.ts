@@ -503,8 +503,8 @@ export interface GamutResult {
   platforms: GamutRow[];
 }
 
-/** A colour gamut reads: a DTCG colour $value object, or a CSS colour string (hex, rgb(), hsl(), oklch() …). */
-export type ColorInput = string | { colorSpace: string; components: number[]; alpha?: number; hex?: string };
+/** A colour gamut reads: a DTCG colour $value object (oklch, or srgb by components or by hex alone), or a CSS colour string (hex, rgb(), hsl(), oklch() …). */
+export type ColorInput = string | { colorSpace: string; components?: number[]; alpha?: number; hex?: string };
 
 /** One tool the agent chat panel offers a model (internal/mcp AgentTool): the MCP server's own. */
 export interface AgentTool {

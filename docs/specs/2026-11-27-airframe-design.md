@@ -66,7 +66,7 @@ The three tools share conventions: lint JSON, a documentation page per rule, `fm
 
 - **Go core:** a native CLI, plus a wasm build for the UIs.
 - **Deterministic output:** emitted files are byte-stable and carry a "generated, do not edit" header naming the command that regenerates them.
-- **Colour in OKLCH,** converted to sRGB and Display P3 for native emitters. The gamut-mapping method is stated, never implicit (CSS Color 4 mapping by default).
+- **Colour in OKLCH,** converted to sRGB and Display P3 for native emitters. A colour may be written in sRGB (DTCG `colorSpace: "srgb"`, or a `hex` alone) and is converted to OKLCH as it is read (v0.21.0). The gamut-mapping method is stated, never implicit (CSS Color 4 mapping by default).
 - **No runtime dependency** in consuming apps: emitted files are plain source.
 - **License:** AGPL-3.0-only, © 2026 C65 LLC, matching Starboard and Gantry.
 
@@ -183,6 +183,8 @@ Every format `airframe.yaml` accepts is built: v0.5.0 builds the `css`, `json`, 
 
 A colour `$value` may also be a relative colour, derived from another colour token by OKLCH channel arithmetic as CSS relative colour syntax derives one: `{"colorSpace": "oklch", "from": "{accent}", "components": ["l - 0.06", "c", "h"], "alpha": "alpha * 0.5"}`. It resolves per context after its source, is an alias edge for the alias rules, and is emitted everywhere as the colour it resolves to (see `docs/guides/colors.md`).
 
+A literal colour may be written in sRGB, as DTCG writes one: `{"colorSpace": "srgb", "components": [0.2, 0.4, 1]}` (each channel 0 to 1), with an optional `alpha` and `hex`, or by its hex alone, `{"colorSpace": "srgb", "hex": "#3366ff"}`. It is converted to OKLCH when it is read (each channel rounded to 6 decimal places, as `airframe import` rounds) and is OKLCH from then on: every emitter writes it as it writes any colour, and it can be a relative colour's source. A `hex` written beside components, in either space, is checked against them (`color-hex-mismatch`, a warning).
+
 **Component** (`components/tabstrip.yaml`). The inventory is built: `id`, `tokens`, `owners` and `shared` are checked against the token files, and the consumer rules read `owners`; `ruling` is resolved against Gantry when a `gantry.yaml` is present (`component-unruled`), and `implementations` and `hostedBy` are held complete and true (`component-incomplete`). `airframe show <component>` prints it (see `docs/guides/components.md`):
 
 ```yaml
@@ -247,7 +249,7 @@ shared: false
 
 | Group | Rules | Status |
 |---|---|---|
-| Source | `schema-invalid`, `token-unclassified`, `tier-violation`, `literal-in-semantic`, `density-missing`, `accent-group-partial`, `prefix-multiple-hues`, `alias-cycle`, `alias-unresolved`, `alias-type-mismatch`, `mode-ambiguous`, `mode-override-conflict`, `token-duplicate` (v0.17.0), `mode-base-value`, `emitted-stale`, `not-formatted` | v0.1.2 |
+| Source | `schema-invalid`, `token-unclassified`, `tier-violation`, `literal-in-semantic`, `density-missing`, `accent-group-partial`, `prefix-multiple-hues`, `alias-cycle`, `alias-unresolved`, `alias-type-mismatch`, `mode-ambiguous`, `mode-override-conflict`, `token-duplicate` (v0.17.0), `color-hex-mismatch` (v0.21.0), `mode-base-value`, `emitted-stale`, `not-formatted` | v0.1.2 |
 | Invariant | `contrast-below`, `hue-reserved`, `accent-flip`, `dimension-below`, `chroma-above` (v0.17.0) | v0.1.2 |
 | Consumer | `reference-undeclared`, `token-owner-violation`, `primitive-read-by-consumer`, `fallback-literal`, `wrapper-unmapped` | v0.6.0 (see `docs/guides/consumers.md`) |
 | Consumer | `retired-used`, `component-unruled`, `component-incomplete` | v0.7.0 (see `docs/guides/components.md`) |

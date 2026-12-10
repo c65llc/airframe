@@ -14,7 +14,9 @@
 // retired-used is applicable there and silent; and relative colours, a
 // primitive step derived from a primitive and a semantic hover derived per
 // appearance, so the tier rules and every emitter are proven quiet on
-// derived colours). A fixture whose
+// derived colours; and sRGB colours, by components and hex and by hex
+// alone, one a relative colour's source, beside an oklch colour with its
+// hex, so color-hex-mismatch is applicable there and silent). A fixture whose
 // airframe.yaml extends a base keeps that base in its base/ directory,
 // outside its content directory, and reads it from there instead of
 // through git (see fixtureBase); a base-source file beside its

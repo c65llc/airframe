@@ -455,3 +455,34 @@ func ruleExemptionWithoutReason(p *project.Project, _ *Context) ([]diag.Diagnost
 	})
 	return out, k.tally()
 }
+
+// ruleColorHexMismatch checks each colour literal's hex fallback, a token's
+// own or a shadow layer's, against the colour its components give: an
+// srgb colour's components as written, an oklch colour's gamut-mapped into
+// sRGB, each channel rounded to 8 bits, and alpha when the hex has one. A
+// hex that has drifted from its components shows a reader, a diff or a
+// tool that reads hex a colour Airframe never writes.
+func ruleColorHexMismatch(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "color-hex-mismatch"
+	var out []diag.Diagnostic
+	var k counter
+	eachToken(p, func(t *tokens.Token) {
+		counted := false
+		for _, kv := range valuesOf(t) {
+			for _, h := range kv.v.Hexes {
+				if !counted {
+					k.add(t)
+					counted = true
+				}
+				want := h.Mismatch()
+				if want == "" {
+					continue
+				}
+				msg := fmt.Sprintf("token %q%s has hex %q, but its components give %s; correct the hex or remove it",
+					t.Name, inMode(kv.key), h.Hex, want)
+				out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), h.Line, msg))
+			}
+		}
+	})
+	return out, k.tally()
+}

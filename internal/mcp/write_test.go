@@ -721,3 +721,33 @@ func TestTokenSetRelativeColour(t *testing.T) {
 	}})
 	assert.Contains(t, got, "schema-invalid", "a bad expression is refused, writing nothing")
 }
+
+// An sRGB colour is set as any $value is: it is written as given, and
+// the outputs rebuilt hold it as OKLCH. A hex that disagrees with the
+// components is written too, and the lint report warns about it.
+func TestTokenSetSRGBColour(t *testing.T) {
+	root := fixture(t, "minimal")
+	primitiveFile := "design-system/tokens/primitive.tokens.json"
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "hex": "#e7ad57"},
+	}}, &r)
+	assert.Equal(t, []string{primitiveFile}, r.Written)
+	assert.Empty(t, r.Lint.Errors)
+	assert.Empty(t, r.Lint.Warnings)
+	assert.Contains(t, read(t, root, primitiveFile), `"hex": "#e7ad57"`, "the source keeps the colour as written")
+	assert.Contains(t, read(t, root, cssOut), "--amber-300: oklch(", "the output is OKLCH, as for every colour")
+	assert.NotContains(t, read(t, root, cssOut), "--amber-300: oklch(78% 0.12 75);")
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "components": []any{1, 0.6, 0.2}, "hex": "#e7ad57"},
+	}}, &r)
+	require.Len(t, r.Lint.Warnings, 1)
+	assert.Equal(t, "color-hex-mismatch", r.Lint.Warnings[0].Rule)
+	assert.Contains(t, r.Lint.Warnings[0].Message, `has hex "#e7ad57", but its components give #ff9933`)
+
+	got := fails(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "components": []any{255, 153, 51}},
+	}})
+	assert.Contains(t, got, "schema-invalid", "components out of 0 to 1 are refused, writing nothing")
+}

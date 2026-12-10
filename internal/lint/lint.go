@@ -119,6 +119,8 @@ var allRules = []Rule{
 		Summary: "A dimension a min-dimension invariant matches resolves below its minimum px in some context."},
 	{ID: "chroma-above", Default: diag.Error, Run: ruleChromaAbove,
 		Summary: "A colour a max-chroma invariant selects resolves above its maximum OKLCH chroma in some context."},
+	{ID: "color-hex-mismatch", Default: diag.Warn, Run: ruleColorHexMismatch,
+		Summary: "A colour's hex fallback does not say the colour its components give, rounded to 8 bits per channel."},
 	{ID: "emitted-stale", Default: diag.Error, Run: ruleEmittedStale,
 		Summary: "A generated output differs from what airframe build would write, or is missing."},
 	{ID: "not-formatted", Default: diag.Error, Run: ruleNotFormatted,

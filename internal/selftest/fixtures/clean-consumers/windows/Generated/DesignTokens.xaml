@@ -6,6 +6,10 @@
             <SolidColorBrush x:Key="DesignAccentHover" Color="#FF004FC8" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
+            <SolidColorBrush x:Key="DesignBrand300" Color="#FF72A0FF" />
+            <SolidColorBrush x:Key="DesignBrand50" Color="#FFEEF2FF" />
+            <SolidColorBrush x:Key="DesignBrand500" Color="#FF3366FF" />
+            <SolidColorBrush x:Key="DesignBrand900" Color="#FF0F2669" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />
@@ -19,6 +23,10 @@
             <SolidColorBrush x:Key="DesignAccentHover" Color="#FF3E89FF" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
+            <SolidColorBrush x:Key="DesignBrand300" Color="#FF72A0FF" />
+            <SolidColorBrush x:Key="DesignBrand50" Color="#FFEEF2FF" />
+            <SolidColorBrush x:Key="DesignBrand500" Color="#FF3366FF" />
+            <SolidColorBrush x:Key="DesignBrand900" Color="#FF0F2669" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FF13161A" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />
@@ -32,6 +40,10 @@
             <SolidColorBrush x:Key="DesignAccentHover" Color="#FF004FC8" />
             <SolidColorBrush x:Key="DesignBlue500" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignBlue700" Color="#FF003CA6" />
+            <SolidColorBrush x:Key="DesignBrand300" Color="#FF72A0FF" />
+            <SolidColorBrush x:Key="DesignBrand50" Color="#FFEEF2FF" />
+            <SolidColorBrush x:Key="DesignBrand500" Color="#FF3366FF" />
+            <SolidColorBrush x:Key="DesignBrand900" Color="#FF0F2669" />
             <SolidColorBrush x:Key="DesignButtonBg" Color="#FF1C69E3" />
             <SolidColorBrush x:Key="DesignButtonInk" Color="#FFF6F9FB" />
             <SolidColorBrush x:Key="DesignGray50" Color="#FFF6F9FB" />

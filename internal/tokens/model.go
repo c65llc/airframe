@@ -25,10 +25,15 @@ const Namespace = "com.c65llc.airframe"
 // and Derive to the channel arithmetic applied to the source's resolved
 // colour: it is an alias edge for every check of the alias graph, but its
 // value is a new colour, which Resolve computes.
+//
+// Hexes are the hex fallbacks a colour literal (or a shadow's layer
+// colours) wrote beside its components, for color-hex-mismatch; the
+// colour is the components', never the hex's.
 type Value struct {
 	Alias  string
 	Derive *Derive
 	Lit    any
+	Hexes  []HexNote
 	Line   int
 }
 

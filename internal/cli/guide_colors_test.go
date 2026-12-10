@@ -102,4 +102,27 @@ func TestGuideColors(t *testing.T) {
 	msg := `expression "c ** 0.2": unexpected "*" at column 4`
 	assert.Contains(t, stdout, "schema-invalid: "+msg)
 	assert.Contains(t, strings.Join(strings.Fields(g.text), " "), msg)
+
+	// The color-hex-mismatch warning the guide quotes, for the sRGB
+	// colour it gives with components and a hex that has drifted.
+	drift := map[string]string{}
+	for k, v := range g.files {
+		drift[k] = v
+	}
+	const pasted = `{"colorSpace": "srgb", "hex": "#d92d20"}`
+	const edited = `{"colorSpace": "srgb", "components": [0.85, 0.18, 0.13], "hex": "#d92d20"}`
+	require.Contains(t, drift["design-system/tokens/primitive.tokens.json"], pasted)
+	require.Contains(t, strings.Join(strings.Fields(g.text), " "), edited, "the guide gives the drifted colour")
+	drift["design-system/tokens/primitive.tokens.json"] = strings.Replace(drift["design-system/tokens/primitive.tokens.json"], pasted, edited, 1)
+	dir = t.TempDir()
+	writeApp(t, dir, drift)
+	for _, args := range [][]string{{"fmt"}, {"build"}} {
+		code, stdout, stderr := run(append([]string{"--root", dir}, args...)...)
+		require.Equal(t, ExitOK, code, "airframe %s: %s%s", args[0], stdout, stderr)
+	}
+	code, stdout, _ := run("--root", dir, "lint")
+	require.Equal(t, ExitOK, code, "a hex mismatch is a warning: %s", stdout)
+	msg = `token "red-500" has hex "#d92d20", but its components give #d92e21; correct the hex or remove it`
+	assert.Contains(t, stdout, "warn color-hex-mismatch: "+msg)
+	assert.Contains(t, g.text, "warn color-hex-mismatch: "+msg)
 }
