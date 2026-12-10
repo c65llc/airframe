@@ -98,7 +98,16 @@
         "tier": { "type": "string", "minLength": 1 },
         "component": { "type": "string", "minLength": 1 },
         "shared": { "type": "boolean" },
-        "chrome": { "type": "string", "minLength": 1 },
+        "densityReason": {
+          "description": "Why a component dimension is the same at every density (density-missing then accepts it without a density table).",
+          "type": "string",
+          "minLength": 1
+        },
+        "chrome": {
+          "description": "densityReason's older name, still accepted; give one or the other.",
+          "type": "string",
+          "minLength": 1
+        },
         "widget": {
           "description": "The Starboard widget this token was declared for.",
           "type": "string",

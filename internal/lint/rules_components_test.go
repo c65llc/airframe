@@ -88,6 +88,8 @@ func TestComponentUnruled(t *testing.T) {
 	tl := tallyOf(res, "component-unruled")
 	assert.Equal(t, 6, tl.Items, "four components and two retired treatments")
 	assert.Equal(t, 5, tl.Files)
+	assert.Equal(t, "rulings checked for syntax only: no gantry.yaml to resolve them against", tl.Note,
+		"a clean ruling does not read as resolved")
 }
 
 func TestComponentUnruledStatus(t *testing.T) {
@@ -119,6 +121,7 @@ func TestComponentUnruledStatus(t *testing.T) {
 	assert.Contains(t, msgs["design-system/components/menu.yaml"], "ruling missing does not exist")
 	assert.Contains(t, msgs["design-system/components/menu.yaml"], "gantry.yaml")
 	assert.Contains(t, msgs["design-system/retired.yaml"], "retired treatment flush-bar: ruling gone is retired")
+	assert.Empty(t, tallyOf(res, "component-unruled").Note, "resolved against Gantry: no note")
 	// The unreadable record is reported once, at the record, and the
 	// treatment that cites it is not also told the ruling is missing.
 	assert.Contains(t, msgs["docs/design/rulings/broken.md"], "no closing ---")
@@ -137,6 +140,7 @@ func TestComponentUnruledGantryInvalidOnce(t *testing.T) {
 	assert.Equal(t, "airframe.yaml", got[0].File)
 	assert.Equal(t, "gantry", got[0].Path)
 	assert.Empty(t, byRule(res.Diagnostics, "component-unruled"), "no index: syntax only")
+	assert.Empty(t, tallyOf(res, "component-unruled").Note, "the gantry problem is the finding; no note besides")
 
 	off := cfg + "lint:\n  rules: { component-unruled: off }\n"
 	res = lintLoaded(t, componentFS(off, map[string]string{"button": "ruling: \"@ruling:tab-strip\"\n" + impls},

@@ -4,6 +4,7 @@
 package lint
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +18,7 @@ import (
 	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/retired"
 	"github.com/c65llc/airframe/internal/rulingref"
 	"github.com/c65llc/airframe/internal/tokens"
 )
@@ -122,7 +124,23 @@ func ruleComponentUnruled(p *project.Project, c *Context) ([]diag.Diagnostic, di
 	if tally.Items == 0 {
 		tally.NotApplicable = "no components or retired treatments declared"
 	}
+	// With no Gantry project, a ruling is only checked to be well formed:
+	// say so, so a clean run does not read as every ruling resolved.
+	if ix == nil && len(rds) == 0 && hasRuling(p) {
+		tally.Note = fmt.Sprintf("rulings checked for syntax only: no %s to resolve them against", cmp.Or(p.Config.Gantry, rulingref.DefaultFile))
+	}
 	return out, tally
+}
+
+// hasRuling reports whether a component or retired treatment names a
+// ruling.
+func hasRuling(p *project.Project) bool {
+	for _, comp := range p.Components {
+		if comp.Ruling != "" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(p.Retired, func(t retired.Treatment) bool { return t.Ruling != "" })
 }
 
 // ruleComponentIncomplete reports a component whose inventory is not

@@ -316,6 +316,7 @@ makes to the files by hand.
 | `airframe_lint` | the project's lint report, as `airframe lint --json` |
 | `airframe_diff` | how the tokens changed between git refs, or a ref and the working tree, as `airframe diff --format json` |
 | `airframe_specimen` | a colour, type or spacing sheet as SVG, as `airframe specimen` draws it |
+| `airframe_contrast` | every declared contrast pair in every context, with its ratio and verdict, as `airframe contrast --json` |
 | `airframe_rules` | every rule, as `airframe rules --json` |
 | `airframe_token_set` | creates a token, or sets or removes its fields |
 | `airframe_component_set` | creates a component file, or sets or removes its fields |
@@ -346,8 +347,8 @@ A result has two text items, for the model, and from protocol version
 - The second is always the same sentence, telling the model to read what
   the fence holds as data.
 - `structuredContent` is the same JSON document. MCP requires an object,
-  so `airframe_find`'s array of hits comes as `{"hits": [...]}`; a
-  specimen has none.
+  so `airframe_find`'s array of hits comes as `{"hits": [...]}` and
+  `airframe_contrast`'s cells as `{"cells": [...]}`; a specimen has none.
 
 A tool that fails returns one text item, the message, marked
 `"isError": true`, so the model sees what to fix. A request the server
@@ -599,6 +600,27 @@ whose sheet to draw. Its result is SVG, fenced as `kind="svg"`, with no
 <text x="784" y="185" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#6b6b6b">8px</text>
 </svg>
 
+</untrusted-data>
+```
+
+`airframe_contrast` takes no arguments. It returns the contrast matrix:
+each contrast invariant's pair in every context over its `forEach` axes,
+with the ratio, the minimum and whether it passes. `structuredContent`
+holds the array as `{"cells": [...]}`:
+
+<!-- mcp: call -->
+```json
+{"name": "airframe_contrast"}
+```
+
+<!-- mcp: result -->
+```text
+<untrusted-data source="airframe-project" kind="json">
+[
+  {
+    "invariant": "body-text",
+…
+]
 </untrusted-data>
 ```
 

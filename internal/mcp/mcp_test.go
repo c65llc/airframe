@@ -153,7 +153,7 @@ func fails(t *testing.T, root *os.Root, name string, args any) string {
 
 // readToolNames are the read tools in tools/list order.
 var readToolNames = []string{"airframe_find", "airframe_show", "airframe_usages", "airframe_can_read",
-	"airframe_lint", "airframe_diff", "airframe_specimen", "airframe_rules"}
+	"airframe_lint", "airframe_diff", "airframe_specimen", "airframe_contrast", "airframe_rules"}
 
 // --- protocol ---------------------------------------------------------------
 

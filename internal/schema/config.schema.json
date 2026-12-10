@@ -124,10 +124,11 @@
           "tokens": {
             "type": "object",
             "additionalProperties": false,
-            "description": "path.Match globs over token names this platform emits; empty include means all, exclude wins",
+            "description": "Which tokens this platform emits: path.Match globs over token names (empty include means all, exclude wins) and the tiers emitted (empty means all); a token left out is inlined as its value where an emitted token aliases it",
             "properties": {
               "include": { "type": "array", "items": { "type": "string" } },
-              "exclude": { "type": "array", "items": { "type": "string" } }
+              "exclude": { "type": "array", "items": { "type": "string" } },
+              "tiers": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
             }
           },
           "options": {

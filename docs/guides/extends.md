@@ -369,11 +369,28 @@ load is [`extends-invalid`](../rules/extends-invalid.md).
 ## Which tokens a platform gets
 
 A platform may filter what it emits with `tokens: {include, exclude}`,
-globs matched with `path.Match` over token names. The default is every
-token. The filter applies **after** a token's own `emit` list, so a token
-reaches a platform only when it passes both. Aliases still resolve
-through a filtered-out token, and the value is inlined where a format
-needs one.
+globs matched with `path.Match` over token names, and `tiers`, the tiers
+whose tokens it emits. The default is every token. A token is emitted
+when its tier is listed (or `tiers` is left out), it matches `include`
+(or `include` is left out) and it matches no `exclude`. The filter
+applies **after** a token's own `emit` list, so a token reaches a
+platform only when it passes both. Aliases still resolve through a
+filtered-out token, and the value is inlined where a format needs one.
+
+`tiers` keeps a whole layer out without listing its names. An app that
+ships only the roles, and never the base's raw ramps, writes:
+
+```yaml
+platforms:
+  web:
+    emit: css
+    out: web/src/generated/tokens.css
+    tokens: {tiers: [semantic, component]}
+```
+
+Every semantic token that reads a primitive is then written with the
+primitive's value in place of a `var()`. A tier `tiers` names must be one
+the `tiers` block defines.
 
 In the app above, `exclude: ["gray-*"]` keeps the base's primitives out of
 the CSS. The app's CSS carries the base's tokens and its own:

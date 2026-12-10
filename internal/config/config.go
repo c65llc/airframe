@@ -86,11 +86,17 @@ type Override struct {
 // every token.
 type TokenFilter struct {
 	Include, Exclude []string // path.Match globs
+	// Tiers, when set, names the only tiers whose tokens are emitted.
+	Tiers []string
 }
 
-// Allows reports whether the platform emits token name: it matches Include
-// (empty means "*") and does not match Exclude, which wins.
-func (f TokenFilter) Allows(name string) bool {
+// Allows reports whether the platform emits token name of tier tier: its
+// tier is one of Tiers (empty means any), it matches Include (empty means
+// "*") and it does not match Exclude, which wins.
+func (f TokenFilter) Allows(name, tier string) bool {
+	if len(f.Tiers) > 0 && !slices.Contains(f.Tiers, tier) {
+		return false
+	}
 	match := func(globs []string) bool {
 		for _, g := range globs {
 			if ok, _ := path.Match(g, name); ok {
@@ -430,6 +436,14 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			if err != nil {
 				return nil, err
 			}
+			for _, tier := range p.Tokens.Tiers {
+				if _, ok := c.Tiers[tier]; !ok {
+					return nil, &buildError{
+						msg:  fmt.Sprintf("platform %s: tokens.tiers names tier %q, which tiers does not define; defined: %s", p.Name, tier, strings.Join(slices.Sorted(maps.Keys(c.Tiers)), ", ")),
+						path: "platforms." + p.Name + ".tokens.tiers", line: field(field(vs[i], "tokens"), "tiers").Line,
+					}
+				}
+			}
 			c.Platforms = append(c.Platforms, p)
 		}
 	}
@@ -765,6 +779,9 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 			} else {
 				p.Tokens.Exclude = stringList(v)
 			}
+		}
+		if v := field(t, "tiers"); v != nil {
+			p.Tokens.Tiers = stringList(v)
 		}
 	}
 	if w := field(n, "wrappers"); w != nil {
