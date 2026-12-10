@@ -12,7 +12,9 @@ import type { AirframeCore, Files } from "@c65llc/airframe-core";
  * build makes from those files with the changes laid over, where they
  * differ from what the files hold. An output the proposal carried is not
  * written as it was cached, so an edit the user made meanwhile to another
- * source is not lost from it, as EditPage's save rebuilds too.
+ * source is not lost from it, as EditPage's save rebuilds too; and a
+ * proposal that changed no output is rebuilt as well, since such an edit
+ * can make it change one now.
  */
 export function rebuilt(
   core: Pick<AirframeCore, "build">,
@@ -21,7 +23,6 @@ export function rebuilt(
 ): (f: Files) => Promise<Record<string, string | null>> {
   return async (f) => {
     const sources = Object.fromEntries(Object.entries(changes).filter(([p]) => !generated.includes(p)));
-    if (generated.length === 0) return sources;
     const laid: Record<string, string | null> = { ...f, ...sources };
     const next: Files = Object.fromEntries(Object.entries(laid).filter((e): e is [string, string] => e[1] !== null));
     const built = await core.build(next);

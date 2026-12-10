@@ -28,8 +28,9 @@ describe("rebuilt", () => {
     });
   });
 
-  it("writes changes as they are when nothing is generated, and refuses a build that fails", async () => {
-    expect(await rebuilt(core, { "a.json": "A2" }, [])({})).toEqual({ "a.json": "A2" });
+  it("rebuilds for a proposal that changed no output, and refuses a build that fails", async () => {
+    // The proposal left out.css alone when made; the user's b.json edit since makes it change it now.
+    expect(await rebuilt(core, { "a.json": "A1" }, [])({ "a.json": "A0", "b.json": "B2", "out.css": "A1|B1" })).toEqual({ "a.json": "A1", "out.css": "A1|B2" });
     const failing = {
       build: (): Promise<BuildResult> =>
         Promise.resolve({ files: {}, diagnostics: { version: 1, errors: [{ rule: "alias-cycle", severity: "error", file: "a.json", path: "", message: "" }], warnings: [] } } as unknown as BuildResult),
