@@ -103,13 +103,13 @@ test.describe("Tokens", () => {
     await openTokens(page);
     const search = page.getByRole("search", { name: "Find tokens" });
     await search.getByRole("searchbox", { name: "Find" }).fill("surface");
-    await search.getByRole("button", { name: "Find" }).click();
+    await search.getByRole("searchbox", { name: "Find" }).press("Enter");
     await expect(page.getByRole("status").filter({ hasText: "match" })).toHaveText(/\d+ tokens? matche?s? “surface”\./);
     await expect(row(page, "surface")).toBeVisible();
     await expect(row(page, "gray-50")).toHaveCount(0);
     // Clearing the search shows every token again.
     await search.getByRole("searchbox", { name: "Find" }).fill("");
-    await search.getByRole("button", { name: "Find" }).click();
+    await search.getByRole("searchbox", { name: "Find" }).press("Enter");
     await expect(row(page, "gray-50")).toBeVisible();
   });
 

@@ -53,7 +53,7 @@ test("the agent proposes a token change, the user applies it, and undo takes it 
   await expect(panel.getByRole("heading", { name: "Agent settings" })).toBeVisible();
   await expectNoAxeViolations(page);
   await panel.getByLabel("API key").fill("test-key");
-  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("button", { name: "Save", exact: true }).click();
 
   await panel.getByLabel("Message the agent").fill("Describe the surface token");
   await panel.getByRole("button", { name: "Send" }).click();

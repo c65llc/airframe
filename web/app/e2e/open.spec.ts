@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// Ported from Starboard's: the Open screen, opening the example, the header
-// and the lint findings.
+// Ported from Starboard's: the start screen, opening the example, the
+// toolbar and the lint findings.
 
 import { cspViolations, DEMO_LINT, EXAMPLE_LINT, expectNoAxeViolations, openExample } from "./helpers.ts";
 import { expect, test } from "./test.ts";
@@ -10,8 +10,8 @@ import { expect, test } from "./test.ts";
 test.describe("Open a project", () => {
   test("shows the open screen, and axe finds nothing", async ({ page }) => {
     await page.goto("./");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open an Airframe project");
-    await expect(page.getByRole("button", { name: "Explore the example" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Airframe");
+    await expect(page.getByRole("button", { name: "Open Example Project" })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 
@@ -24,17 +24,17 @@ test.describe("Open a project", () => {
 
   test("a drag over the page's children keeps the drop highlight until it leaves the page", async ({ page }) => {
     await page.goto("./");
-    const main = page.locator("main.open");
+    const main = page.locator("main.start");
     const heading = page.getByRole("heading", { level: 1 });
     await main.dispatchEvent("dragenter");
     await main.dispatchEvent("dragover");
-    await expect(main).toHaveClass(/open--dragging/);
+    await expect(main).toHaveClass(/start--dragging/);
     // Moving onto a child: the child's dragenter comes before main's dragleave.
     await heading.dispatchEvent("dragenter");
     await main.dispatchEvent("dragleave");
-    await expect(main).toHaveClass(/open--dragging/);
+    await expect(main).toHaveClass(/start--dragging/);
     await heading.dispatchEvent("dragleave"); // and off the page
-    await expect(main).not.toHaveClass(/open--dragging/);
+    await expect(main).not.toHaveClass(/start--dragging/);
   });
 
   test("offers editing in place only where showDirectoryPicker exists: Chromium edits, Firefox and WebKit view", async ({
@@ -42,16 +42,16 @@ test.describe("Open a project", () => {
     browserName,
   }) => {
     await page.goto("./");
-    const inPlace = page.getByRole("button", { name: "Open folder…" });
-    const viewOnly = page.getByRole("button", { name: "Open folder (view only)" });
+    const inPlace = page.getByRole("button", { name: "Open Folder…" });
+    const viewOnly = page.getByRole("button", { name: "Open Folder (View Only)…" });
     if (browserName === "chromium") {
       await expect(inPlace).toBeVisible();
       await expect(viewOnly).toHaveCount(0);
-      await expect(page.getByText("Airframe reads and writes the files in place.")).toBeVisible();
+      await expect(page.getByText("Airframe reads and writes the files in place; nothing leaves this device.")).toBeVisible();
     } else {
       await expect(viewOnly).toBeVisible();
       await expect(inPlace).toHaveCount(0);
-      await expect(page.getByText("This browser opens projects to browse")).toBeVisible();
+      await expect(page.getByText("This browser opens projects view only")).toBeVisible();
     }
   });
 
@@ -61,23 +61,25 @@ test.describe("Open a project", () => {
       delete (window as unknown as Record<string, unknown>)["showDirectoryPicker"];
     });
     await page.goto("./");
-    await expect(page.getByRole("button", { name: "Open folder (view only)" })).toBeVisible();
-    await expect(page.getByText("This browser opens projects to browse")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Folder (View Only)…" })).toBeVisible();
+    await expect(page.getByText("This browser opens projects view only")).toBeVisible();
   });
 
-  test("Explore the example opens testdata/demo, under the CSP, with the lint summary in the header", async ({ page }) => {
+  test("Open Example Project opens testdata/demo, under the CSP, with the lint summary in the toolbar", async ({ page }) => {
     const csp = cspViolations(page);
     await page.goto("./");
-    await page.getByRole("button", { name: "Explore the example" }).click();
+    await page.getByRole("button", { name: "Open Example Project" }).click();
     await expect(page).toHaveURL(/#\/tokens$/);
     const banner = page.getByRole("banner");
     await expect(banner).toContainText("demo");
-    await expect(banner).toContainText(/(v\d+\.\d+\.\d+|dev) · works offline/);
-    await expect(banner.getByRole("status")).toHaveText("Saved");
+    // No version in the window (@ruling:chrome-version-in-about), and the save state under the name.
+    await expect(banner).not.toContainText(/v\d+\.\d+\.\d+|works offline/);
+    await expect(banner.getByRole("button", { name: /^demo/ })).toContainText("Saved");
     // The demo lints clean but for the one contrast pair it fails on purpose.
     const summary = page.getByRole("link", { name: DEMO_LINT });
     await expect(summary).toBeVisible({ timeout: 30_000 });
-    await expect(summary).toHaveText("2 errors · 0 warnings");
+    await expect(summary).toHaveText("2");
+    await expect(summary).toHaveAttribute("title", "2 errors · 0 warnings");
     await expectNoAxeViolations(page);
     expect(csp).toEqual([]);
   });
@@ -101,7 +103,7 @@ test.describe("Open a project", () => {
     expect(csp).toEqual([]);
   });
 
-  test("each route has its view, and Home goes back", async ({ page }) => {
+  test("each route has its view, and Close Project goes back", async ({ page }) => {
     await openExample(page);
     for (const [hash, heading] of [
       ["#/tokens", "Tokens"],
@@ -122,8 +124,9 @@ test.describe("Open a project", () => {
       }, hash);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
     }
-    await page.getByRole("link", { name: "Airframe home" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open an Airframe project");
+    await page.getByRole("button", { name: /^demo/ }).click();
+    await page.getByRole("menuitem", { name: "Close Project" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Airframe");
   });
 
   test("works by keyboard: Explore is reachable with Tab and opens with Enter", async ({ page, browserName }) => {
@@ -131,7 +134,7 @@ test.describe("Open a project", () => {
     // highlight each item"; Option-Tab is its key for every control.
     const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
     await page.goto("./");
-    const explore = page.getByRole("button", { name: "Explore the example" });
+    const explore = page.getByRole("button", { name: "Open Example Project" });
     for (let i = 0; i < 10 && !(await explore.evaluate((el) => el === document.activeElement)); i++) {
       await page.keyboard.press(tab);
     }

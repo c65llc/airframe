@@ -257,3 +257,13 @@ export async function openRecentCheckout(bridge: Bridge, path: string, options: 
 export function recentCheckouts(bridge: Bridge): Promise<RecentCheckout[]> {
   return call(bridge, "recents", {});
 }
+
+/** The event File → Close Project (⇧⌘W) sends (menu.rs): back to the start screen. */
+export const MENU_CLOSE = "menu-close";
+
+/** onMenuClose runs close for each menu-close (shell.ts closeProject); it resolves to the stop. */
+export function onMenuClose(bridge: Bridge, close: () => unknown): Promise<() => void> {
+  return bridge.listen(MENU_CLOSE, () => {
+    close();
+  });
+}

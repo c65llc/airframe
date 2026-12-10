@@ -45,7 +45,7 @@ test.describe("A large project", () => {
     await page.goto("./");
     // The core's module is loaded and compiled first, as on any visit
     // after the first: what is timed is the project, not the download.
-    await page.getByRole("button", { name: "Explore the example" }).click();
+    await page.getByRole("button", { name: "Open Example Project" }).click();
     await expect(page.getByRole("link", { name: /^Lint: / })).toBeVisible({ timeout: 60_000 });
     await page.evaluate(() => {
       location.hash = "#/";

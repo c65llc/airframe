@@ -145,7 +145,7 @@ export default defineConfig({
   // __E2E_HOOK__ is false in the desktop build, so the e2e hook and its
   // stand-in for Rust are left out of it whole.
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __E2E_HOOK__: JSON.stringify(!desktop) },
-  // testdata/consumers (the example) and site/assets (the fonts) are bundled from outside web/app.
+  // testdata/consumers (the example) is bundled from outside web/app.
   server: { fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] } },
   preview: { headers: { "Content-Security-Policy": CSP } },
   worker: { format: "es" },
@@ -172,8 +172,8 @@ export default defineConfig({
         start_url: base,
         scope: base,
         display: "standalone",
-        background_color: "#101E30",
-        theme_color: "#101E30",
+        background_color: "#ffffff",
+        theme_color: "#ffffff",
         icons: [
           { src: "favicon.svg", sizes: "any", type: "image/svg+xml" },
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -182,8 +182,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The app, the WebAssembly core, the example and the fonts.
-        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,wasm,woff2}"],
+        // The app, the WebAssembly core and the example; the chrome uses the
+        // system's own fonts (@ruling:chrome-system-fonts), so none ship.
+        globPatterns: ["**/*.{js,css,html,svg,png,webmanifest,wasm}"],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         // The page is precached as the URL the server answers, ./ (that is

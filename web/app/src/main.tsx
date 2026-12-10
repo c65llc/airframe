@@ -3,13 +3,14 @@
 
 import { render } from "preact";
 
-import "./tokens.css";
+import "./generated/chrome.css";
 import "./app.css";
 import { App } from "./App.tsx";
 import { startPwa } from "./pwa.ts";
 import { startRouter } from "./router.ts";
+import { closeProject } from "./shell.ts";
 import { checkFailedNotice } from "./state.ts";
-import { app } from "./store.ts";
+import { app, desktop } from "./store.ts";
 
 startRouter();
 startPwa();
@@ -31,6 +32,19 @@ addEventListener("focus", () => {
 // hook lets the e2e tests open fixtures and read the memory host.
 // The desktop app's build leaves it out (__E2E_HOOK__).
 if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
+
+// In the desktop app: File → Close Project (⇧⌘W, menu.rs) goes back to the
+// start screen, as the project menu's Close Project does; and on macOS the
+// window's traffic lights sit over the page (main.rs, the overlay title
+// bar), so the chrome leaves room for them (the titlebar mode, data-chrome).
+if (desktop) {
+  if (/Mac/.test(navigator.platform)) document.documentElement.dataset["chrome"] = "mac-overlay";
+  void import("./host/desktop.ts")
+    .then((m) => m.onMenuClose(m.tauriBridge(), () => closeProject()))
+    .catch((err: unknown) => {
+      console.warn("Airframe could not follow the app's File menu; close the project from the project menu instead.", err);
+    });
+}
 
 const root = document.getElementById("app");
 if (root) render(<App />, root);
