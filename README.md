@@ -64,7 +64,7 @@ Pin the full 40-character SHA, not a tag or a short SHA. A tag can be moved, and
 ## Quick start
 
 ```sh
-airframe init      # write a starter project (airframe.yaml + design-system/) and build it
+airframe init      # write a starter project (airframe.yaml + design-system/) and build it; --profile base for a project apps extend
 airframe lint      # check it; exit 1 on findings
 airframe build     # regenerate the CSS and JSON outputs
 airframe fmt       # rewrite the sources in canonical form

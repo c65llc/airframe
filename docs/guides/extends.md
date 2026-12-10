@@ -32,7 +32,10 @@ and a network, which are marked.
 
 ## The base
 
-A base is an ordinary Airframe project: an `airframe.yaml` at the root of a
+A base is an ordinary Airframe project (`airframe init --profile base`
+writes a starter one: the modes, primitive and semantic tokens, a dark
+theme, an `invariants.yaml`, a css platform with no consumers and a README
+on how apps extend it): an `airframe.yaml` at the root of a
 git repository (or in a folder of one: see
 [Base in a subfolder](#base-in-a-subfolder)), token files under its `content` directory (default
 `design-system/`) and, if it has them, an `invariants.yaml` and a

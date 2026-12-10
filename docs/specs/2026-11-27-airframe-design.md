@@ -274,7 +274,7 @@ shared: false
 ### 6.5 CLI
 
 ```
-airframe init [--profile P]                       # v0.1.2
+airframe init [--profile P]                       # v0.1.2; P is minimal (the default) or base, a project apps extend
 airframe fmt [--check]                            # v0.1.2
 airframe lint [--json|--format text|json|github|gate] [--strict]   # v0.1.2
 airframe build [--check] [--platform <p>]...      # v0.1.2; --check = drift gate

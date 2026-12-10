@@ -636,3 +636,53 @@ func TestExtendsUpdatePath(t *testing.T) {
 	assert.Contains(t, f.mask(out), "extends.path ui → .")
 	assert.Equal(t, strings.Replace(before, f.a, f.b, 1), f.config(t))
 }
+
+// TestInitBaseProfile: init --profile base writes a base that lints clean
+// with no consumers, and an app that extends it (overriding the one
+// overridable token) loads, builds and lints clean over it.
+func TestInitBaseProfile(t *testing.T) {
+	r := gittest.New(t)
+	code, out, stderr := run("--root", r.Dir, "init", "--profile", "base")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "README.md\n")
+	assert.Contains(t, out, "design-system/invariants.yaml\n")
+	assert.Contains(t, out, "wrote dist/tokens.css")
+	cfg, err := os.ReadFile(filepath.Join(r.Dir, "airframe.yaml"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(cfg), "consumers:", "a base's readers are its apps")
+	readme, err := os.ReadFile(filepath.Join(r.Dir, "README.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(readme), "extends:\n  name: my-base")
+	code, out, stderr = run("--root", r.Dir, "lint", "--strict")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.Contains(t, out, "reference-undeclared  n/a (no platform declares consumers)")
+	pin := r.Commit("the base")
+
+	t.Setenv("AIRFRAME_CACHE", t.TempDir())
+	t.Setenv("AIRFRAME_OFFLINE", "")
+	t.Setenv("AIRFRAME_EXTENDS_DIR", "")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	old := project.DefaultBase
+	project.DefaultBase = extends.Source{}
+	t.Cleanup(func() { project.DefaultBase = old })
+	url := "file://" + filepath.ToSlash(r.Dir)
+	if !strings.HasPrefix(filepath.ToSlash(r.Dir), "/") {
+		url = "file:///" + filepath.ToSlash(r.Dir)
+	}
+	app := t.TempDir()
+	files := map[string]string{
+		"airframe.yaml": "version: 1\nextends:\n  name: my-base\n  repo: " + url + "\n  commit: " + pin +
+			"\n  overrides:\n    - token: accent\n      reason: The app's brand accent.\nplatforms:\n  web:\n    emit: [css]\n    out: {css: web/src/tokens.css}\n    consumers: [\"web/src/**/*.tsx\"]\n",
+		"design-system/app.tokens.json": "{\n  \"accent\": {\n    \"$value\": \"{amber.300}\"\n  }\n}\n",
+		"web/src/App.tsx":               "export const App = () => <main style={{ color: \"var(--ink)\", background: \"var(--surface)\" }} />;\n",
+	}
+	for name, data := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(app, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(app, name), []byte(data), 0o600))
+	}
+	code, out, stderr = run("--root", app, "build")
+	require.Equal(t, ExitOK, code, out+stderr)
+	code, out, stderr = run("--root", app, "lint")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.NotContains(t, out, "error ")
+}
