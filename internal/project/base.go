@@ -178,6 +178,7 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 	if bcfg.Extends != nil {
 		return nil, append(ds, invalidBase(e, "it extends %q itself, and a base may not extend another project", bcfg.Extends.Name)), nil
 	}
+	inheritAxes(bcfg, cfg)
 	if bad := slices.Concat(modeMismatches(e, bcfg, cfg), tierMismatches(e, bcfg, cfg)); len(bad) > 0 {
 		return nil, append(ds, bad...), nil
 	}
@@ -265,9 +266,23 @@ func sameDir(a, b string) bool {
 	return ra == rb
 }
 
+// inheritAxes appends to app each loaded axis of base that app does not
+// declare, as the base declares it, web spellings included. An axis that
+// takes its values from a file is left for modeMismatches: the file is
+// the base's.
+func inheritAxes(base, app *config.Config) {
+	for _, b := range base.Axes {
+		if !b.Deferred() && !slices.ContainsFunc(app.Axes, func(a config.Axis) bool { return a.Name == b.Name }) {
+			app.Axes = append(app.Axes, b)
+		}
+	}
+}
+
 // modeMismatches is extends-mode-mismatch for each axis of the base the
-// app does not declare alike: the same name, the same values in the same
-// order and the same base value. The app may add axes of its own.
+// app declares otherwise: the same values in the same order and the same
+// base value. The app may add axes of its own, and spell an axis for the
+// web its own way. An axis it does not declare is the base's (inheritAxes),
+// unless the base's takes its values from a file.
 func modeMismatches(e *config.Extends, base, app *config.Config) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	bad := func(format string, a ...any) {
@@ -277,7 +292,7 @@ func modeMismatches(e *config.Extends, base, app *config.Config) []diag.Diagnost
 	for _, b := range base.Axes {
 		i := slices.IndexFunc(app.Axes, func(a config.Axis) bool { return a.Name == b.Name })
 		if i < 0 {
-			bad("the base has mode axis %q, which this project does not declare", b.Name)
+			bad("the base has mode axis %q, which takes its values from %s, a file of the base's; declare the axis in this project", b.Name, b.Source)
 			continue
 		}
 		a := app.Axes[i]

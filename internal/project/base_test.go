@@ -178,7 +178,6 @@ func TestModeMismatch(t *testing.T) {
 	for name, modes := range map[string]string{
 		"values": "modes:\n  appearance: {values: [light, dim], binding: runtime, web: {light: \":root\", dim: [\":root[data-theme='dim']\"]}}\n",
 		"base":   "modes:\n  appearance: {values: [light, dark], base: dark, binding: runtime, web: {light: \":root[data-theme='light']\", dark: [\":root\"]}}\n",
-		"absent": "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			app := appOf("")
@@ -191,6 +190,27 @@ func TestModeMismatch(t *testing.T) {
 			assert.Contains(t, d.Message, "appearance")
 		})
 	}
+	t.Run("absent axis is the base's", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		require.Len(t, p.Config.Axes, 1)
+		assert.Equal(t, p.Base.Config.Axes[0], p.Config.Axes[0], "the base's axis, web spellings included")
+	})
+	t.Run("web spelled the app's way", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		assert.Equal(t, "data-theme", p.Config.Axes[0].Web.Attr)
+	})
+	t.Run("deferred base axis must be declared", func(t *testing.T) {
+		base := reefUI()
+		base["airframe.yaml"] = "version: 1\n" + appearance + "  accent: {values: from accents.yaml, binding: runtime}\n"
+		_, ds := loadWith(t, appOf(""), base)
+		assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `"accent", which takes its values from accents.yaml`)
+	})
 	t.Run("extra axis", func(t *testing.T) {
 		app := appOf("")
 		app["airframe.yaml"] = "version: 1\n" + appearance +
@@ -529,7 +549,7 @@ func TestBaseSubfolderLocal(t *testing.T) {
 // path, so a repo with two projects says which one disagrees.
 func TestBaseSubfolderMismatchNamesPath(t *testing.T) {
 	app := appOf("")
-	app["airframe.yaml"] = "version: 1\n" + extendsCfg + subfolderCfg
+	app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dim], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg + subfolderCfg
 	p, ds := loadWith(t, app, inSubfolder("app-design", reefUI()))
 	assert.Nil(t, p)
 	assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `base "reef-ui" (path app-design): `)

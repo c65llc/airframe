@@ -39,8 +39,10 @@ git repository (or in a folder of one: see
 built by its own CI as any project is. Two things matter to the apps that
 extend it:
 
-- Its `modes` (and `tiers`, if it declares any): the app has to declare
-  the same ones. See [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md).
+- Its `modes`: an app inherits them, and may restate one only to spell
+  it for the web its own way. Its `tiers`, if it declares any: the app
+  has to declare the same ones. See
+  [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md).
 - Which tokens it lets an app change. A token is **locked** unless its
   first declaration marks it `overridable: true` in the Airframe extension
   block.
@@ -130,9 +132,18 @@ platforms:
 - **`overrides`** lists the base tokens the app changes, each with a
   reason. See [Overriding a base token](#overriding-a-base-token).
 
-The app declares the axes the base declares (same name, same values in the
-same order, same `base`), and may add axes of its own. Its selectors,
-attributes, bindings and platforms are its own: the base's are ignored.
+**The base's mode axes are the app's.** An axis the app's `modes:` leaves
+out is the base's, as the base declares it: values, `base`, binding and
+web spellings. The app may restate an axis to spell it for the web its
+own way (other selectors, an attribute, `also` conditions), but its
+values (in the same order) and `base` must be the base's; anything else
+is [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md). It may
+add axes of its own. An axis the base reads from a file (`values: from
+<file>`) is not inherited, since the file is the base's: the app declares
+it. A `fanOut` in the app's `platforms` must name an axis the app itself
+declares, because platforms are read before the base is. The app above
+restates `appearance` as the base has it, which is allowed; it could
+leave `modes:` out. Platforms are the app's own: the base's are ignored.
 
 ## Reading and adding tokens
 
@@ -689,7 +700,7 @@ everything about the app's own files.
 | [`extends-unavailable`](../rules/extends-unavailable.md) | error | git is missing, the fetch failed, the commit is absent, or fetching is off and it is not cached |
 | [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
 | [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use |
-| [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis of the base is missing from the app or differs |
+| [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis the app restates has other values or another base, or a base axis read from a file is missing |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |
 | [`extends-unsupported`](../rules/extends-unsupported.md) | error | `extends` in a host with no git |
 | [`token-base-collision`](../rules/token-base-collision.md) | error | the app restates a locked base token |
