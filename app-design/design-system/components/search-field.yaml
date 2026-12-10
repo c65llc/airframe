@@ -1,7 +1,6 @@
-# A filled, borderless field with a magnifier glyph; placeholder in
-# label-tertiary.
 id: search-field
 noun: Search field
+description: A filled, borderless field with a magnifier glyph; placeholder in label-tertiary.
 ruling: "@ruling:chrome-search-field"
 tokens:
   - search-field-h

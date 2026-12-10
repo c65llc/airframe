@@ -130,6 +130,29 @@ func TestComponentUnruledStatus(t *testing.T) {
 	}
 }
 
+// Each ruling of a list is checked, and a finding names the one at fault
+// by its index.
+func TestComponentUnruledList(t *testing.T) {
+	res := lintLoaded(t, componentFS(consumerConfig, map[string]string{
+		"button": "ruling:\n  - \"@ruling:tab-strip\"\n  - \"@ruling:sheet\"\n  - \"@ruling:missing\"\n" + impls,
+		"chip":   "ruling: [\"@ruling:tab-strip\"]\n" + impls,
+	}, gantryFiles))
+	var got []diag.Diagnostic
+	for _, d := range byRule(res.Diagnostics, "component-unruled") {
+		if strings.HasPrefix(d.File, "design-system/components/") {
+			got = append(got, d)
+		}
+	}
+	require.Len(t, got, 2, messages(got))
+	assert.Equal(t, "design-system/components/button.yaml", got[0].File)
+	assert.Equal(t, "ruling.1", got[0].Path)
+	assert.Equal(t, 6, got[0].Line)
+	assert.Contains(t, got[0].Message, "component button: ruling sheet is proposed")
+	assert.Equal(t, "ruling.2", got[1].Path)
+	assert.Equal(t, 7, got[1].Line)
+	assert.Contains(t, got[1].Message, "ruling missing does not exist")
+}
+
 // The gantry.yaml problems are reported once, whatever reads the index.
 func TestComponentUnruledGantryInvalidOnce(t *testing.T) {
 	cfg := consumerConfig + "gantry: tools/gantry.yaml\n"

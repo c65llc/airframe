@@ -46,6 +46,7 @@ import {
   LITERAL,
   REF,
   RULING,
+  VARIANT,
   SCOPE,
   SHOWN_TOKEN,
   SHOWN_VALUE,
@@ -269,6 +270,8 @@ describe("airframe.wasm", () => {
     expect(button).toEqual(json(consumersDir, "show", "--json", "--component", "button"));
     expect(keysMatch(button, COMPONENT)).toEqual(none);
     expect(keysMatch(button.ruling, RULING)).toEqual(none);
+    for (const r of button.rulings) expect(keysMatch(r, RULING)).toEqual(none);
+    for (const v of button.variants) expect(keysMatch(v, VARIANT)).toEqual(none);
     for (const t of button.tokens) expect(keysMatch(t, COMPONENT_TOKEN)).toEqual(none);
     for (const f of Object.values(button.consumers).flat()) expect(keysMatch(f, CONSUMER_FILE)).toEqual(none);
   });

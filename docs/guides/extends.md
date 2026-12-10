@@ -322,7 +322,7 @@ the pin.
 
 The base's `components/` are read too, as the app's **defaults**: every
 component the base declares is a component of the app, with the base's
-tokens, noun, ruling, `hostedBy` and `shared`. An app does not declare a
+tokens, noun, description, rulings, variants, `hostedBy` and `shared`. An app does not declare a
 component again just to read its tokens.
 
 - **A shared base component needs nothing in the app.** Its tokens are
@@ -341,7 +341,7 @@ id. It is merged over the base's:
 | --- | --- |
 | `tokens` | The base's, then any the app lists that the base does not. List the app's own component tokens of that component here. |
 | `owners`, `implementations` | The app's only. |
-| `noun`, `ruling`, `hostedBy` | The app's when it sets them, otherwise the base's. |
+| `noun`, `description`, `ruling`, `variants`, `hostedBy` | The app's when it sets them, otherwise the base's. An app's `ruling` or `variants` replaces the base's whole list; a variant the app sets may read the app's own tokens of the component. |
 | `shared` | The app's when it sets it, otherwise the base's: `shared: false` takes a shared base component back to its owners. |
 
 `owners` is required in an app file only when the merged component is

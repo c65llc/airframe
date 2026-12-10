@@ -139,7 +139,10 @@ describe("componentFields", () => {
   const button: Component = {
     id: "button",
     noun: "Button",
+    description: "",
     ruling: { ref: "@ruling:button", status: "ruled" },
+    rulings: [{ ref: "@ruling:button", status: "ruled" }],
+    variants: [],
     shared: false,
     hostedBy: "",
     hosts: [],
@@ -156,7 +159,8 @@ describe("componentFields", () => {
     const f = componentFields(button, ["web", "apple"]);
     expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
       ["noun", "text", "Button"],
-      ["ruling", "text", "@ruling:button"],
+      ["description", "text", ""],
+      ["ruling", "lines", "@ruling:button"],
       ["tokens", "list", "button-bg, button-ink"],
       ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
       ["hostedBy", "text", ""],
@@ -171,6 +175,36 @@ describe("componentFields", () => {
     expect(changedSet(f, { owners: "web/src/button/**\n\n web/src/ui/** ", "implementations.apple": "n/a: no button" }).set).toEqual({
       owners: ["web/src/button/**", "web/src/ui/**"],
       "implementations.apple": "n/a: no button",
+    });
+  });
+});
+
+describe("componentFields' ruling", () => {
+  const two: Component = {
+    id: "toolbar",
+    noun: "",
+    description: "",
+    ruling: { ref: "@ruling:toolbar", status: "ruled" },
+    rulings: [
+      { ref: "@ruling:toolbar", status: "ruled" },
+      { ref: "@ruling:chrome", status: "ruled" },
+    ],
+    variants: [],
+    shared: true,
+    hostedBy: "",
+    hosts: [],
+    tokens: [],
+    owners: [],
+    implementations: {},
+    consumers: {},
+  };
+
+  it("starts from every ruling, one per line, and sends one as a string and several as a list", () => {
+    const f = componentFields(two, []);
+    expect(f.find((x) => x.key === "ruling")?.initial).toBe("@ruling:toolbar\n@ruling:chrome");
+    expect(changedSet(f, { ruling: "@ruling:toolbar" }).set).toEqual({ ruling: "@ruling:toolbar" });
+    expect(changedSet(f, { ruling: "@ruling:toolbar\n@ruling:chrome\n@ruling:new" }).set).toEqual({
+      ruling: ["@ruling:toolbar", "@ruling:chrome", "@ruling:new"],
     });
   });
 });

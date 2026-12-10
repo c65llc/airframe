@@ -109,7 +109,10 @@ describe("contrast matrix", () => {
 const component = (over: Partial<Component>): Component => ({
   id: "button",
   noun: "Button",
+  description: "",
   ruling: { ref: "", status: "none" },
+  rulings: [],
+  variants: [],
   shared: false,
   hostedBy: "",
   hosts: [],

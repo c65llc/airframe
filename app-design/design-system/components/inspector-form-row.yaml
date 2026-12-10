@@ -1,7 +1,6 @@
-# A two-column grid in the right pane (pane-w): a 76px right-aligned
-# label in text-small and label-secondary, then the control.
 id: inspector-form-row
 noun: Inspector form row
+description: "A two-column grid in the right pane (pane-w): a 76px right-aligned label in text-small and label-secondary, then the control."
 ruling: "@ruling:chrome-inspector-form"
 tokens:
   - inspector-form-row-label-w
