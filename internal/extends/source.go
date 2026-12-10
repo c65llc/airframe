@@ -4,6 +4,7 @@
 package extends
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -57,6 +58,9 @@ func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo,
 		return os.DirFS(abs), info, []diag.Diagnostic{Local(e, abs)}
 	}
 
+	if e.Repo == ThisRepo {
+		return thisRepo(e, appDir, info)
+	}
 	loc, err := RepoLocation(e.Repo, appDir)
 	if err != nil {
 		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
@@ -80,12 +84,70 @@ func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo,
 	return fsys, info, nil
 }
 
-// RepoLocation is where git finds repo for the app rooted at appDir. A
+// ThisRepo is the repo that names the git repository the app is in.
+const ThisRepo = "."
+
+// thisRepo serves the base of repo "." from the app's own repository:
+// the pinned commit's tree, read from the local object store with no
+// fetch and no cache. When the clone lacks the commit (a shallow CI
+// checkout, or a pin a squash merge left behind), it serves the working
+// tree instead, with an extends-local warning saying why, as
+// AIRFRAME_EXTENDS_DIR would.
+func thisRepo(e *config.Extends, appDir string, info project.BaseInfo) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+	if appDir == "" {
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", errors.New("repo . is the repository the project is in, and the project root is unknown here"))}
+	}
+	r, root, err := openThis(appDir)
+	if err != nil {
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+	}
+	if e.Path == strings.TrimSuffix(r.Prefix, "/") {
+		return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-invalid", Severity: diag.Error,
+			Message: fmt.Sprintf("%s: repo . with path %q is this project; a project cannot extend itself", e.Label(), e.Path)})}
+	}
+	r.Prefix = "" // the base's tree is the repository's, from its root
+	if _, err := r.Resolve(e.Commit); err != nil {
+		info.Local = root
+		return os.DirFS(root), info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-local", Severity: diag.Warn,
+			Message: fmt.Sprintf("%s is read from the working tree at %s: this clone of the repository (repo .) does not have the pinned commit %s; fetch it (a full clone, or git fetch origin %s) to read the pin", e.Label(), root, e.Commit, e.Commit)})}
+	}
+	fsys, err := r.FS(e.Commit)
+	if err != nil {
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+	}
+	return fsys, info, nil
+}
+
+// openThis opens the git work tree holding appDir, and names its root.
+func openThis(appDir string) (*gitfs.Repo, string, error) {
+	abs, err := filepath.Abs(appDir)
+	if err != nil {
+		return nil, "", err
+	}
+	r, err := gitfs.Open(abs)
+	if err != nil {
+		return nil, "", fmt.Errorf("repo . names the git repository the project is in: %w", err)
+	}
+	root := abs
+	if pre := strings.TrimSuffix(r.Prefix, "/"); pre != "" {
+		for range strings.Split(pre, "/") {
+			root = filepath.Dir(root)
+		}
+	}
+	return r, root, nil
+}
+
+// RepoLocation is where git finds repo for the app rooted at appDir. "."
+// (ThisRepo) is the root of the git work tree appDir is in. A
 // URL (scheme://… or scp-style [user@]host:path) or an absolute path is
 // itself. A relative path is the app root's, not the working
 // directory's, so it is joined to appDir (made absolute); with appDir
 // unknown ("") a relative path is an error.
 func RepoLocation(repo, appDir string) (string, error) {
+	if repo == ThisRepo && appDir != "" {
+		_, root, err := openThis(appDir)
+		return root, err
+	}
 	if strings.Contains(repo, "://") || filepath.IsAbs(repo) || scpLike(repo) {
 		return repo, nil
 	}

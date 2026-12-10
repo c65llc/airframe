@@ -24,6 +24,7 @@ and a network, which are marked.
 - [Finding base tokens](#finding-base-tokens)
 - [Moving the pin](#moving-the-pin)
 - [Base in a subfolder](#base-in-a-subfolder)
+- [A base in the same repository](#a-base-in-the-same-repository)
 - [Developing the base and an app together](#developing-the-base-and-an-app-together)
 - [Fetching, the cache and CI](#fetching-the-cache-and-ci)
 - [What lint reports](#what-lint-reports)
@@ -124,7 +125,8 @@ platforms:
   messages, in the generated files' headers and in the base's virtual
   paths (`extends/<name>/…`).
 - **`repo`** is anything git can fetch over `https`, `ssh` or `file`: a URL
-  or a local path.
+  or a local path. `repo: .` is the repository the app is in; see
+  [A base in the same repository](#a-base-in-the-same-repository).
 - **`commit`** is the pin.
 - **`path`** (optional) is the folder of the repository that holds the
   base's `airframe.yaml`, when it is not the root. See
@@ -641,6 +643,41 @@ naming the path, the repository and the commit. With a misspelt path:
 airframe.yaml:2: error extends-invalid: base "reef-ui" (path app-desing): no directory app-desing in https://github.com/example/reef-ui.git at commit 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6 (extends)
 ```
 
+## A base in the same repository
+
+When the base and the app live in one repository (the base in a folder
+beside the app, named with `path`), write `repo: .`:
+
+```yaml
+extends:
+  name: app-design
+  repo: .
+  commit: 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6
+  path: app-design
+```
+
+`.` is the git repository holding the app's `airframe.yaml`, whichever
+folder of it the app is in; it is not a path relative to the app. The
+base is read from that repository's own objects at the pinned commit:
+nothing is fetched, the cache is not used, and the pin is still the
+commit, so the app moves to a new base deliberately, with
+`airframe extends update`, as with any other repo. The base's folder may
+not be the app's own (`extends-invalid`).
+
+**A clone without the commit** (a shallow CI checkout, or a pin on a
+branch that a squash merge left behind) cannot read the pin. Airframe
+then reads the repository's **working tree** instead and says so with an
+[`extends-local`](../rules/extends-local.md) warning naming the commit,
+just as `AIRFRAME_EXTENDS_DIR` does: `lint --strict` fails, and `build`
+writes `local` as the commit in the lock. In CI, check out enough
+history to hold the pin (`fetch-depth: 0` with `actions/checkout`, or
+`git fetch origin <commit>` before the first Airframe command), and pin
+commits that are on the default branch: after a squash merge, move the
+pin to the merged commit with `airframe extends update`.
+
+`extends status`, `extends diff` and `extends update` take `.` as the
+repository's root on disk, and `--to` defaults to its `HEAD`.
+
 ## Developing the base and an app together
 
 To change the base and see the app over the change before the base is
@@ -745,7 +782,7 @@ everything about the app's own files.
 | --- | --- | --- |
 | [`extends-unavailable`](../rules/extends-unavailable.md) | error | git is missing, the fetch failed, the commit is absent, or fetching is off and it is not cached |
 | [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
-| [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use |
+| [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use, or `repo: .` and the clone lacks the pinned commit |
 | [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis the app restates has other values or another base, or a base axis read from a file is missing |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |
 | [`extends-unsupported`](../rules/extends-unsupported.md) | error | `extends` in a host with no git |
