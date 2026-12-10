@@ -280,16 +280,18 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 
 // ext is a token's Airframe extension fields as read.
 type ext struct {
-	tier, component, chrome string
-	widget                  string
-	shared, retired         bool
-	overridable             bool
-	emit                    []string
-	exempt                  map[string]string
-	names                   map[string]string
-	xaml                    *ojson.Node // a valid xaml value; merge checks the token's type
-	modes                   *ojson.Node
-	density                 *ojson.Node
+	tier, component  string
+	densityReason    string
+	densityReasonKey string // the key it was given under: densityReason or chrome
+	widget           string
+	shared, retired  bool
+	overridable      bool
+	emit             []string
+	exempt           map[string]string
+	names            map[string]string
+	xaml             *ojson.Node // a valid xaml value; merge checks the token's type
+	modes            *ojson.Node
+	density          *ojson.Node
 }
 
 // readExt reads a token's $extensions[Namespace], reporting bad fields and
@@ -328,8 +330,13 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 			e.tier = str(k, v)
 		case "component":
 			e.component = str(k, v)
-		case "chrome":
-			e.chrome = str(k, v)
+		case "densityReason", "chrome":
+			// chrome is densityReason's first name, still read.
+			if e.densityReasonKey != "" {
+				p.invalid(file, at+"."+k, v.Line, "%s and %s are the same field (chrome is densityReason's older name); keep densityReason", e.densityReasonKey, k)
+				continue
+			}
+			e.densityReason, e.densityReasonKey = str(k, v), k
 		case "widget":
 			switch w := str(k, v); {
 			case w == "" && v.Kind == ojson.String, w != "" && !WidgetRE.MatchString(w):
@@ -534,7 +541,7 @@ func (p *parser) merge(d decl) {
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
-			Chrome: e.chrome, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
+			DensityReason: e.densityReason, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
 			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml,
 			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
@@ -636,7 +643,7 @@ func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) 
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
+var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.

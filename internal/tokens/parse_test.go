@@ -242,11 +242,24 @@ func TestExtensionFields(t *testing.T) {
 	tok := s.Tokens["x"]
 	assert.True(t, tok.Shared)
 	assert.True(t, tok.Retired)
-	assert.Equal(t, "toolbar", tok.Chrome)
+	assert.Equal(t, "toolbar", tok.DensityReason, "chrome is densityReason's older name")
 	assert.Equal(t, "the x", tok.Description)
 	assert.Equal(t, map[string]string{"touch-floor": "decorative", "other": ""}, tok.Exempt,
 		"an empty reason is kept for lint to report as exemption-without-reason")
 	assert.Equal(t, "a.tokens.json", s.FileOf(tok.Default))
+}
+
+// densityReason is the documented name; chrome, its older name, is still
+// read, and giving both is refused.
+func TestDensityReason(t *testing.T) {
+	s, ds := parse(t, map[string]string{"a.tokens.json": `{
+  "new": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "densityReason": "title bar" } } },
+  "both": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "densityReason": "a", "chrome": "b" } } }
+}`})
+	assert.Equal(t, "title bar", s.Tokens["new"].DensityReason)
+	assert.Equal(t, "a", s.Tokens["both"].DensityReason)
+	d := only(t, ds, "schema-invalid")
+	assert.Equal(t, "densityReason and chrome are the same field (chrome is densityReason's older name); keep densityReason", d.Message)
 }
 
 func TestWidgetField(t *testing.T) {

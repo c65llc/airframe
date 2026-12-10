@@ -104,7 +104,7 @@ var allRules = []Rule{
 	{ID: "literal-in-semantic", Default: diag.Error, Run: ruleLiteralInSemantic,
 		Summary: "A semantic token, or one of its mode values, is a literal instead of an alias to a primitive."},
 	{ID: "density-missing", Default: diag.Error, Run: ruleDensityMissing,
-		Summary: "A component dimension lacks a value for every density and has no chrome reason."},
+		Summary: "A component dimension lacks a value for every density and has no densityReason."},
 	{ID: "accent-group-partial", Default: diag.Error, Run: ruleAccentGroupPartial,
 		Summary: "An accent mode value sets some of the roles accentGroups.required lists but not all."},
 	{ID: "prefix-multiple-hues", Default: diag.Error, Run: rulePrefixMultipleHues,

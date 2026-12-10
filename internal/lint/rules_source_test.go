@@ -161,14 +161,15 @@ func TestDensityMissing(t *testing.T) {
 		want []string
 	}{
 		{"partial", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32 }`),
-			[]string{`component dimension "tab-h" has no density value for relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for relaxed; give every density a value or set densityReason: "<reason>"`}},
 		{"base_is_value_ok", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32, "relaxed": 40 }`), nil},
 		{"none", ext(`"tier": "component", "component": "tabstrip"`),
-			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`}},
 		{"all_three_ok", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32, "standard": 36, "relaxed": 40 }`), nil},
+		{"density_reason_ok", ext(`"tier": "component", "component": "tabstrip", "densityReason": "window title bar is fixed by the OS"`), nil},
 		{"chrome_reason_ok", ext(`"tier": "component", "component": "tabstrip", "chrome": "window title bar is fixed by the OS"`), nil},
 		{"blank_chrome", ext(`"tier": "component", "component": "tabstrip", "chrome": "  "`),
-			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -202,8 +203,8 @@ func TestDensityMissingAliasCovered(t *testing.T) {
 }`})
 	ds, tally := ruleFindings(t, p, "density-missing")
 	assert.Equal(t, []string{
-		`component dimension "list-half-h" has no density value for relaxed; give every density a value or set chrome: "<reason>"`,
-		`component dimension "list-flat-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`,
+		`component dimension "list-half-h" has no density value for relaxed; give every density a value or set densityReason: "<reason>"`,
+		`component dimension "list-flat-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`,
 	}, messages(ds))
 	assert.Equal(t, 4, tally.Items)
 }

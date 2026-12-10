@@ -80,7 +80,7 @@ The three tools share conventions: lint JSON, a documentation page per rule, `fm
 | B. CSS custom properties with structured comments | No migration for web teams | The comment grammar *is* the schema; every team writes CSS-with-annotations; favours web-first over native-first teams |
 | C. YAML with Airframe's own schema | As typed as A | No ecosystem; rejected |
 
-Airframe-specific facts live under `$extensions["com.c65llc.airframe"]`: tier, owning component, density values, retirement, emit targets.
+Airframe-specific facts live under `$extensions["com.c65llc.airframe"]`: tier, owning component, density values (or `densityReason`, why a component dimension is the same at every density; `chrome` is its older name, still read), retirement, emit targets.
 
 **Consumer scanning.** Regex adapters per platform, keyed off the emitted names, which are deterministic: `var(--x)` in CSS, `DesignTokens.x` in Swift and Kotlin, `{StaticResource X}` / `{ThemeResource X}` in XAML. Per-language parsers are not worth the dependency.
 
