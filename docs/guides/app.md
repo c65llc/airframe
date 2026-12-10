@@ -216,3 +216,17 @@ the pin itself, as the `make` targets do: there, `pnpm build` and
 
 `make web-test` runs the web workspace's lint, build and tests, and
 `make web-e2e` its end-to-end tests in Chromium, WebKit and Firefox.
+
+## Runtime contracts and mode axes
+
+Open a component's Edit form to change its runtime properties, named state presets
+and event payload references. These three fields accept JSON objects and validate
+against the component contract before Save. Token properties continue to use the
+typed token editor and its variation/inheritance controls.
+
+Open Modes to select an existing axis or prepare a new named axis. Edit values
+(a JSON array or a `from` source string), base, binding, group and web selectors.
+Preview validates the whole project, including every token mode and native emitter.
+A runtime axis needs its base value. Remove this axis is refused when existing
+records still reference it. Save uses the same conflict guard and regenerated-output
+transaction as component/token edits; unrelated configuration fields are preserved.

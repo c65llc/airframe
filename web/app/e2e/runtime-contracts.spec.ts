@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+import { test, expect } from "./test.ts";
+import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+
+const component = "design-system/components/outline-row.yaml";
+const fixture = {
+  "airframe.yaml": `# Preserve this header
+version: 1
+content: design-system
+modes:
+  density: {values: [compact, standard], base: standard, binding: runtime}
+platforms:
+  macos: {emit: [swift], out: {swift: generated/Tokens.swift}}
+  android: {emit: [kotlin], out: {kotlin: generated/Tokens.kt}, options: {package: example}}
+`,
+  "design-system/tokens/a.tokens.json": JSON.stringify({ gap: { $type: "dimension", $value: { value: 8, unit: "px" }, $extensions: { "com.c65llc.airframe": { tier: "primitive", modes: { "density:compact": { value: 4, unit: "px" } } } } } }),
+  [component]: `id: outline-row
+noun: Outline row
+ruling: "@ruling:outline-row"
+shared: true
+contract:
+  properties:
+    text: {type: string, default: ""}
+    enabled: {type: boolean, default: true}
+  states:
+    disabled: {enabled: false}
+  events:
+    commit: [text]
+`,
+};
+
+test("runtime properties and state presets validate, generate both targets, save and reopen", async ({ page }) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  const properties = form.locator('[id="field-contract.properties"]');
+  await properties.fill('{"text":{"type":"string","default":"Café 🐟"},"enabled":{"type":"boolean","default":true}}');
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  const saved = await hostFiles(page);
+  expect(saved["generated/Tokens.swift"]).toContain("public struct OutlineRow");
+  expect(saved["generated/Tokens.kt"]).toContain("public data class OutlineRow");
+  await openFiles(page, saved, "reopened contract");
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await expect(properties).toHaveValue(/Café 🐟/);
+  const states = form.locator('[id="field-contract.states"]');
+  await states.fill('{"disabled":{"enabled":"wrong"}}');
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  expect((await hostFiles(page))[component]).toBe(saved[component]);
+  await states.fill('{"disabled":{"enabled":false},"active":{"enabled":true}}');
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  expect((await hostFiles(page))[component]).toContain('active:');
+  await expectNoAxeViolations(page);
+});
+
+test("mode axes add edit and remove without losing config; referenced removals refuse saving", async ({ page }) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.getByRole("link", { name: "Modes", exact: true }).click();
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await form.locator('[id="field-values"]').fill('["compact","standard","relaxed"]');
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  const saved = await hostFiles(page);
+  expect(saved['airframe.yaml']).toContain('# Preserve this header');
+  expect(saved['airframe.yaml']).toContain('platforms:');
+  await form.getByLabel("Remove this axis", { exact: false }).check();
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  expect((await hostFiles(page))['airframe.yaml']).toBe(saved['airframe.yaml']);
+  await page.getByLabel("New axis name", { exact: true }).fill('contrast');
+  await page.getByRole("button", { name: "Prepare new axis", exact: true }).click();
+  const fresh = page.getByRole("form", { name: "Edit axis contrast", exact: true });
+  await fresh.locator('[id="field-values"]').fill('["standard","increased"]');
+  await fresh.locator('[id="field-binding"]').fill('runtime');
+  await fresh.locator('[id="field-base"]').fill('standard');
+  await fresh.getByRole("button", { name: "Preview", exact: true }).click();
+  await fresh.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  const created = await hostFiles(page);
+  await openFiles(page, created, 'reopened modes');
+  await page.evaluate(() => { location.hash = '#/modes'; });
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption('contrast');
+  await expect(fresh.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
+  await fresh.getByLabel("Remove this axis", { exact: false }).check();
+  await fresh.getByRole("button", { name: "Preview", exact: true }).click();
+  await fresh.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  expect((await hostFiles(page))['airframe.yaml']).not.toContain('contrast:');
+  await expectNoAxeViolations(page);
+});

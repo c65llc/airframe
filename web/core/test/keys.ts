@@ -85,6 +85,7 @@ export const SHOWN_TOKEN: Fields<ShownToken & { recordVersion: string }> = {
 export const SHOWN_VALUE: Fields<ShownValue> = { key: true, value: true, chain: true, resolved: false, problem: false };
 
 export const COMPONENT: Fields<Component> = {
+  contract: false,
   id: true,
   noun: true,
   ruling: true,
@@ -166,6 +167,7 @@ export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true,
 export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
+  definition: false,
   explicitBase: false,
   name: true,
   values: true,

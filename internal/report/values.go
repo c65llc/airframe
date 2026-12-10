@@ -6,6 +6,7 @@ package report
 import (
 	"cmp"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"maps"
 	"slices"
 	"strings"
@@ -37,6 +38,8 @@ type ValuesReport struct {
 // value $value is, when declared), its binding, its group, and whether a
 // platform fans its outputs out over it.
 type ValuesAxis struct {
+	Definition map[string]any `json:"definition,omitempty"`
+
 	ExplicitBase bool     `json:"explicitBase,omitempty"`
 	Name         string   `json:"name"`
 	Values       []string `json:"values"`
@@ -115,6 +118,12 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 			return ValuesReport{}, err
 		}
 	}
+	var authored struct {
+		Modes map[string]map[string]any `yaml:"modes"`
+	}
+	if err := yaml.Unmarshal(p.Sources[config.File], &authored); err != nil {
+		return ValuesReport{}, err
+	}
 	out := ValuesReport{Axes: []ValuesAxis{}, Sheets: specimen.Sets(p), Tokens: []ValuesToken{}}
 	fanOut := map[string]bool{}
 	for _, pl := range p.Config.Platforms {
@@ -124,7 +133,7 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 	}
 	for _, a := range p.Config.Axes {
 		out.Axes = append(out.Axes, ValuesAxis{
-			Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
+			Definition: authored.Modes[a.Name], Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
 			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name], ExplicitBase: a.AllowsBaseConstraint(),
 		})
 	}

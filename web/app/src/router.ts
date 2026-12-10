@@ -21,6 +21,7 @@ export type Route =
   | { name: "tokens"; token?: string }
   | { name: "tokenEdit"; token: string }
   | { name: "contrast" }
+  | { name: "modes" }
   | { name: "components"; component?: string }
   | { name: "componentEdit"; component: string }
   | { name: "usages"; token: string }
@@ -45,7 +46,7 @@ export function routeAvailable(name: RouteName): boolean {
 }
 
 /** The routes whose page is one word, with nothing after it. */
-const plain = ["contrast", "diff", "lint", "specimen"] as const;
+const plain = ["contrast", "diff", "lint", "specimen", "modes"] as const;
 
 /** parseRoute reads a location hash such as "#/components/button". */
 export function parseRoute(hash: string): Route {

@@ -725,7 +725,7 @@ var componentID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // componentKeyOrder is the order a component's keys take when added, as
 // the spec writes a component file.
-var componentKeyOrder = []string{"id", "noun", "ruling", "tokens", "owners", "hostedBy", "implementations", "shared"}
+var componentKeyOrder = []string{"id", "noun", "ruling", "tokens", "owners", "hostedBy", "implementations", "shared", "contract"}
 
 func componentRank(key string) int {
 	k, _, _ := strings.Cut(key, ".")
@@ -740,12 +740,18 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 	}
 	k, sub, dotted := strings.Cut(key, ".")
 	switch {
-	case dotted && (k != "implementations" || sub == ""):
+	case dotted && ((k != "implementations" && k != "contract") || sub == ""):
 		return nil, failf("unknown key %q; set takes noun, ruling, tokens, owners, implementations.<platform>, hostedBy and shared", key)
 	case componentRank(key) < 0:
 		return nil, failf("unknown key %q; set takes noun, ruling, tokens, owners, implementations.<platform>, hostedBy and shared", key)
 	case isNull(raw):
 		return nil, nil
+	case k == "contract":
+		var v map[string]any
+		if json.Unmarshal(raw, &v) != nil || v == nil {
+			return nil, failf("%s must be an object, or null to remove it", key)
+		}
+		return v, nil
 	case k == "tokens" || k == "owners":
 		return stringsValue(key, raw)
 	case k == "shared":
@@ -895,15 +901,16 @@ func prepareComponentSet(fsys fs.FS, dir string, a ComponentSetArgs, baseVersion
 	m := doc.Content[0]
 	for _, k := range keys {
 		target, key := m, k
-		if sub, ok := strings.CutPrefix(k, "implementations."); ok {
+		parent, sub, nested := strings.Cut(k, ".")
+		if nested {
 			target, key = nil, sub
-			if i := pair(m, "implementations"); i >= 0 && m.Content[i+1].Kind == yaml.MappingNode {
+			if i := pair(m, parent); i >= 0 && m.Content[i+1].Kind == yaml.MappingNode {
 				target = m.Content[i+1]
 			} else if values[k] != nil {
-				if err := setYAML(m, "implementations", map[string]string{}); err != nil {
+				if err := setYAML(m, parent, map[string]string{}); err != nil {
 					return prepared{}, err
 				}
-				target = m.Content[pair(m, "implementations")+1]
+				target = m.Content[pair(m, parent)+1]
 				target.Style = 0
 			}
 			if target == nil {
