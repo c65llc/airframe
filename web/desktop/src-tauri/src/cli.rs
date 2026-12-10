@@ -108,10 +108,12 @@ impl Refuse {
     pub fn message(&self) -> String {
         match self {
             Refuse::NotInApplications => format!(
-                "{APP} is running from the disk image or a temporary copy, so a \
-                 `{CLI}` command installed now would stop working.\n\n\
-                 Drag {APP} to the Applications folder, open it from there, and \
-                 choose {AGAIN} again."
+                "{APP} is running from its disk image or from a temporary copy \
+                 macOS made of it, so a `{CLI}` command installed now would stop \
+                 working.\n\n\
+                 Quit {APP}. In Finder, drag it into the Applications folder (if \
+                 it is already there, drag it out to the Desktop and back in), \
+                 open it from there, and choose {AGAIN} again."
             ),
             Refuse::NoFolder => format!(
                 "{APP} could not find your home folder to install the `{CLI}` \
@@ -218,6 +220,50 @@ pub fn on_path(dir: &Path, path: Option<&OsStr>, os: &str) -> bool {
     std::env::split_paths(path).any(|p| norm(&p) == want)
 }
 
+/// MACOS_PATHS and MACOS_PATHS_D are where macOS keeps the folders every
+/// login shell puts on PATH (path_helper reads them). An app opened from
+/// Finder or the Dock is not started by a shell, so its own PATH is only
+/// /usr/bin:/bin:/usr/sbin:/sbin and says nothing about a terminal's.
+const MACOS_PATHS: &str = "/etc/paths";
+const MACOS_PATHS_D: &str = "/etc/paths.d";
+
+/// system_paths is the folders listed in the paths file and in each file
+/// of the paths.d folder, one per line, as path_helper reads them.
+pub fn system_paths(paths: &Path, paths_d: &Path) -> Vec<PathBuf> {
+    let mut files = vec![paths.to_path_buf()];
+    if let Ok(entries) = std::fs::read_dir(paths_d) {
+        let mut more: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        more.sort();
+        files.extend(more);
+    }
+    files
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .flat_map(|text| {
+            text.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(PathBuf::from)
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// terminal_path is the PATH a new terminal window gets, as near as the app
+/// can tell: its own PATH, plus on macOS the folders every login shell adds.
+fn terminal_path(os: &str) -> Option<std::ffi::OsString> {
+    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default();
+    if os == "macos" {
+        dirs.extend(system_paths(
+            Path::new(MACOS_PATHS),
+            Path::new(MACOS_PATHS_D),
+        ));
+    }
+    std::env::join_paths(dirs).ok()
+}
+
 /// confirm is the question asked before installing plan on os, over what
 /// is there now.
 pub fn confirm(plan: &Plan, os: &str, existing: Existing) -> String {
@@ -249,21 +295,29 @@ pub fn confirm(plan: &Plan, os: &str, existing: Existing) -> String {
     format!("Install the `{CLI}` command so you can run it from any terminal?\n\n{what}{over}")
 }
 
-/// installed is what is said once plan is done. on_path is whether its
-/// folder is on the PATH the app was started with.
-pub fn installed(plan: &Plan, os: &str, on_path: bool) -> String {
+/// installed is what is said once plan is done, or when it was already
+/// done (already). on_path is whether its folder is on the PATH a new
+/// terminal gets (terminal_path).
+pub fn installed(plan: &Plan, os: &str, on_path: bool, already: bool) -> String {
+    let is = if already { "is already" } else { "is" };
     let next = format!("Open a new terminal window and run `{CLI} version` to check it.");
     if on_path || os == "windows" {
         // Windows: the folder was just added to the user's PATH.
         return format!(
-            "The `{CLI}` command is installed at {}.\n\n{next}",
+            "The `{CLI}` command {is} installed at {}.\n\n{next}",
             plan.target.display()
         );
     }
+    // zsh, macOS's shell, reads ~/.zprofile at login, not ~/.profile.
+    let profile = if os == "macos" {
+        "~/.zprofile"
+    } else {
+        "~/.profile"
+    };
     format!(
-        "The `{CLI}` command is installed at {}, but {} is not on your PATH \
+        "The `{CLI}` command {is} installed at {}, but {} is not on your PATH \
          yet.\n\nAdd it in your shell's profile (for example, \
-         export PATH=\"{}:$PATH\" in ~/.profile), then open a new terminal \
+         export PATH=\"{}:$PATH\" in {profile}), then open a new terminal \
          window and run `{CLI} version`.",
         plan.target.display(),
         plan.dir().display(),
@@ -634,6 +688,12 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
         return tell(app, MessageDialogKind::Warning, not_bundled(&plan.source));
     }
     let existing = existing(&plan, record_file().as_deref());
+    let os = std::env::consts::OS;
+    if existing == Existing::Same && os != "windows" {
+        // Nothing to do, but say so rather than ask to install it again.
+        let on = on_path(plan.dir(), terminal_path(os).as_deref(), os);
+        return tell(app, MessageDialogKind::Info, installed(&plan, os, on, true));
+    }
     let app = app.clone();
     app.dialog()
         .message(confirm(&plan, std::env::consts::OS, existing))
@@ -649,12 +709,12 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) {
             }
             std::thread::spawn(move || match do_install(&plan) {
                 Ok(true) => {
-                    let path = std::env::var_os("PATH");
-                    let on = on_path(plan.dir(), path.as_deref(), std::env::consts::OS);
+                    let os = std::env::consts::OS;
+                    let on = on_path(plan.dir(), terminal_path(os).as_deref(), os);
                     tell(
                         &app,
                         MessageDialogKind::Info,
-                        installed(&plan, std::env::consts::OS, on),
+                        installed(&plan, os, on, false),
                     );
                 }
                 Ok(false) => {}
@@ -737,7 +797,7 @@ mod tests {
         }
         assert!(Refuse::NotInApplications
             .message()
-            .contains("Drag Airframe to the Applications folder"));
+            .contains("In Finder, drag it into the Applications folder"));
     }
 
     #[test]
@@ -829,10 +889,10 @@ mod tests {
             source: "/m/airframe".into(),
             target: "/home/u/.local/bin/airframe".into(),
         };
-        let ok = installed(&linux, "linux", true);
+        let ok = installed(&linux, "linux", true, false);
         assert!(ok.contains("run `airframe version`"), "{ok}");
         assert!(!ok.contains("not on your PATH"), "{ok}");
-        let off = installed(&linux, "linux", false);
+        let off = installed(&linux, "linux", false, false);
         assert!(
             off.contains("/home/u/.local/bin is not on your PATH"),
             "{off}"
@@ -841,8 +901,19 @@ mod tests {
             off.contains("export PATH=\"/home/u/.local/bin:$PATH\""),
             "{off}"
         );
+        assert!(off.contains("in ~/.profile"), "{off}");
         // Windows: the folder was just put on the user's PATH.
-        assert!(!installed(&linux, "windows", false).contains("not on your PATH"));
+        assert!(!installed(&linux, "windows", false, false).contains("not on your PATH"));
+        // macOS: zsh reads ~/.zprofile, and a second install says so.
+        let mac = Plan {
+            method: Method::Link,
+            source: "/a/x".into(),
+            target: "/opt/bin/x".into(),
+        };
+        let again = installed(&mac, "macos", false, true);
+        assert!(again.contains("is already installed"), "{again}");
+        assert!(again.contains("in ~/.zprofile"), "{again}");
+        assert!(!again.contains("~/.profile"), "{again}");
         let f = failed("Permission denied");
         assert!(
             f.starts_with("Could not install the `airframe` command: Permission denied"),
@@ -972,5 +1043,31 @@ mod tests {
         assert_eq!(exe_name("windows"), "airframe.exe");
         assert_eq!(exe_name("macos"), "airframe");
         assert_eq!(exe_name("linux"), "airframe");
+    }
+
+    #[test]
+    fn system_paths_reads_etc_paths_then_paths_d_as_path_helper_does() {
+        let dir = temp("system-paths");
+        let paths = dir.join("paths");
+        let paths_d = dir.join("paths.d");
+        std::fs::create_dir_all(&paths_d).unwrap();
+        std::fs::write(&paths, "/usr/local/bin\n/usr/bin\n\n# note\n/bin\n").unwrap();
+        std::fs::write(paths_d.join("20-b"), "/opt/b\n").unwrap();
+        std::fs::write(paths_d.join("10-a"), "/opt/a\n").unwrap();
+        let got = system_paths(&paths, &paths_d);
+        let want: Vec<PathBuf> = ["/usr/local/bin", "/usr/bin", "/bin", "/opt/a", "/opt/b"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        assert_eq!(got, want);
+        // An app opened from Finder has only the minimal PATH, yet a new
+        // terminal has /usr/local/bin: the check must count /etc/paths.
+        let gui = std::env::join_paths(["/usr/bin", "/bin", "/usr/sbin", "/sbin"]).unwrap();
+        assert!(!on_path(Path::new("/usr/local/bin"), Some(&gui), "macos"));
+        let mut all: Vec<PathBuf> = std::env::split_paths(&gui).collect();
+        all.extend(got);
+        let term = std::env::join_paths(all).unwrap();
+        assert!(on_path(Path::new("/usr/local/bin"), Some(&term), "macos"));
+        assert!(system_paths(&dir.join("none"), &dir.join("none.d")).is_empty());
     }
 }
