@@ -19,7 +19,7 @@
 //   3. the PWA is at /app/ (index.html, its service worker and the core),
 //      without Vite's build metadata (web/app/dist/.vite) or a source map;
 //   4. the release the site shows (the landing page's label and install
-//      command, the app's header and the start page's pinned Action
+//      command, the app's About box and the start page's pinned Action
 //      version) is the one scripts/version.mjs gives;
 //   5. _headers is rendered (no placeholder left), /app/* allows what the
 //      PWA needs ('wasm-unsafe-eval', worker-src 'self'), *.wasm is served
@@ -178,12 +178,13 @@ function checkVersion(dist) {
   const install = /<code[^>]*data-install[^>]*>([\s\S]*?)<\/code>/.exec(home);
   const goRef = released ? version : 'latest';
   if (!install || !decodeText(install[1]).endsWith(`/cmd/airframe@${goRef}`)) fail(`the landing page's install command does not end in @${goRef}`);
-  // The app's header shows the same version (web/app/vite.config.ts).
+  // The app's About box shows the same version (web/app/vite.config.ts,
+  // web/app/src/components/AppShell.tsx's AboutDialog).
   const assets = join(dist, 'app', 'assets');
-  const bundle = isDir(assets) ? walkFiles(assets).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).find((js) => js.includes('works offline')) : undefined;
-  if (!bundle) fail("the app's header (\"works offline\") is in no /app/assets/*.js");
+  const bundle = isDir(assets) ? walkFiles(assets).filter((f) => f.endsWith('.js')).map((f) => readFileSync(f, 'utf8')).find((js) => js.includes('about__version')) : undefined;
+  if (!bundle) fail("the app's About box (\"about__version\") is in no /app/assets/*.js");
   // Any quote: the minifier writes string literals as template literals.
-  else if (!new RegExp(`["'\`]${version.replace(/\./g, '\\.')}["'\`]`).test(bundle)) fail(`the app's header was not built for ${version}`);
+  else if (!new RegExp(`["'\`]${version.replace(/\./g, '\\.')}["'\`]`).test(bundle)) fail(`the app's About box was not built for ${version}`);
   if (released) {
     const text = decodeText(readFileSync(join(dist, 'start', 'index.html'), 'utf8'));
     const pins = [...text.matchAll(/version: (v\d+\.\d+\.\d+)/g)].map((m) => m[1]);

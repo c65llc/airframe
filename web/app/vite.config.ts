@@ -20,7 +20,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 const base = "/app/";
 
-// The version the header shows: AIRFRAME_VERSION, which a release build
+// The version About shows: AIRFRAME_VERSION, which a release build
 // sets to the release tag; else the newest stable release tag reachable
 // from HEAD; else "dev". Never package.json's version, which no release
 // bumps.

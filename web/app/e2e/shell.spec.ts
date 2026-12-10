@@ -33,6 +33,20 @@ const colourOf = (el: Locator, prop: string) =>
     return [...ctx.getImageData(0, 0, 1, 1).data].join(",");
   }, prop);
 
+/**
+ * OPEN_FOLDER is the start screen's primary button: Open Folder… where the
+ * File System Access API opens a folder in place (Chromium), Open Folder
+ * (View Only)… elsewhere (Firefox, WebKit).
+ */
+const OPEN_FOLDER = /^Open Folder(?: \(View Only\))?…$/;
+
+/**
+ * nextFrame waits for the page to render twice: a browser reports a
+ * resize's media query changes when it next renders (WebKit only then), so
+ * a viewport set and set back before that is never seen as a change.
+ */
+const nextFrame = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
 /** projectMenu opens the toolbar's project menu, the open project's name. */
 async function projectMenu(page: Page): Promise<Locator> {
   await page.getByRole("banner").getByRole("button", { name: /^demo/ }).click();
@@ -43,7 +57,7 @@ test("the chrome has no colour accent: the primary button, the selection and the
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("./");
-    const primary = page.getByRole("button", { name: "Open Folder…" });
+    const primary = page.getByRole("button", { name: OPEN_FOLDER });
     expect(isGrey(await colourOf(primary, "background-color"))).toBe(true);
     await primary.focus();
     await page.keyboard.press("Shift+Tab");
@@ -200,7 +214,7 @@ test("the start screen's toolbar row is the window's ground, not a band, in dark
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("./");
-    await expect(page.getByRole("button", { name: "Open Folder…" })).toBeVisible();
+    await expect(page.getByRole("button", { name: OPEN_FOLDER })).toBeVisible();
     expect(await style(page.locator(".window--start .window-toolbar"), "background-color")).toBe("rgba(0, 0, 0, 0)");
   }
 });
@@ -230,6 +244,7 @@ test("on a narrow window the sidebar starts hidden, so the project menu is not u
   await page.getByRole("button", { name: "Show sidebar" }).click();
   await expect(sidebar).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 700 });
+  await nextFrame(page);
   await expect(sidebar).toBeVisible();
   await page.setViewportSize({ width: 800, height: 700 });
   await expect(sidebar).toBeHidden();

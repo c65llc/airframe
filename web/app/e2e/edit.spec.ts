@@ -212,7 +212,7 @@ test.describe("Edit", () => {
     const copy = copyConsumers();
     try {
       await page.goto("./");
-      await page.locator('main.open input[type="file"]').setInputFiles(copy.dir);
+      await page.locator('main.start input[type="file"]').setInputFiles(copy.dir);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tokens", { timeout: 30_000 });
       await editDescription(page, "accent", "Kept for download.");
       await page.getByRole("button", { name: "Save", exact: true }).click();
