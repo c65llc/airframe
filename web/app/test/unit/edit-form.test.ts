@@ -77,11 +77,14 @@ describe("the colour picker's fields", () => {
     expect(space.some((x) => x.color)).toBe(false);
   });
 
-  it("starts from the field's OKLCH literal, else the resolved value, else a default; it converts nothing itself", () => {
+  it("starts from the field's OKLCH or sRGB literal, else the resolved value, else a default; it converts nothing itself", () => {
     const literal = '{"colorSpace":"oklch","components":[0.7,0.35,30]}';
     expect(startColor(literal, "oklch(10% 0 0)")).toEqual({ colorSpace: "oklch", components: [0.7, 0.35, 30] });
     expect(startColor('"{gray.50}"', "oklch(98% 0.004 250)")).toBe("oklch(98% 0.004 250)");
-    expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
+    // An sRGB literal goes to the core as written: gamut converts it.
+    expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toEqual({ colorSpace: "srgb", components: [1, 0, 0] });
+    expect(startColor('{"colorSpace": "srgb", "hex": "#3366ff"}', "oklch(10% 0 0)")).toEqual({ colorSpace: "srgb", hex: "#3366ff" });
+    expect(startColor('{"colorSpace": "display-p3", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
     expect(startColor("{not json", undefined)).toBe("oklch(60% 0.1 250)");
   });
 

@@ -72,7 +72,7 @@
       },
       "allOf": [
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "color" } } },
-          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }] } } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }, { "$ref": "#/$defs/relativeColor" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "dimension" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "enum": ["number"] } } },
@@ -154,6 +154,7 @@
       "anyOf": [
         { "$ref": "#/$defs/alias" },
         { "$ref": "#/$defs/color" },
+        { "$ref": "#/$defs/srgbColor" },
         { "$ref": "#/$defs/relativeColor" },
         { "$ref": "#/$defs/dimension" },
         { "type": "number" },
@@ -182,8 +183,31 @@
           "maxItems": 3
         },
         "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
-        "hex": { "type": "string" }
+        "hex": { "$ref": "#/$defs/hex" }
       }
+    },
+    "srgbColor": {
+      "description": "A colour in sRGB, as DTCG writes one: components [R, G, B], each 0 to 1, or a hex alone. Airframe converts it to OKLCH as it reads it. A hex beside components is checked against them (color-hex-mismatch).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colorSpace"],
+      "anyOf": [{ "required": ["components"] }, { "required": ["hex"] }],
+      "properties": {
+        "colorSpace": { "const": "srgb" },
+        "components": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0, "maximum": 1 },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hex": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "hex": {
+      "description": "A CSS hex colour: #rgb, #rgba, #rrggbb or #rrggbbaa.",
+      "type": "string",
+      "pattern": "^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
     },
     "relativeColor": {
       "description": "A colour derived from another colour token by OKLCH channel arithmetic, as CSS relative colour syntax derives one: each channel is a number or an expression over the source's l, c, h and alpha (numbers, + - * /, parentheses, min, max, clamp, calc). An omitted alpha keeps the source's.",
@@ -248,7 +272,7 @@
       "additionalProperties": false,
       "required": ["color", "offsetX", "offsetY", "blur", "spread"],
       "properties": {
-        "color": { "$ref": "#/$defs/color" },
+        "color": { "anyOf": [{ "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }] },
         "offsetX": { "$ref": "#/$defs/dimension" },
         "offsetY": { "$ref": "#/$defs/dimension" },
         "blur": { "$ref": "#/$defs/dimension" },

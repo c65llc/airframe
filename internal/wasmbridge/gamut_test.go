@@ -197,12 +197,29 @@ func TestGamutReadsCSSColours(t *testing.T) {
 	assert.JSONEq(t, outOfGamut, string(doc.Value))
 }
 
+// A DTCG sRGB colour, by components or by hex, is read as the token
+// parser reads one: the same colour as the CSS hex.
+func TestGamutReadsDTCGSRGB(t *testing.T) {
+	for _, in := range []string{`{"colorSpace":"srgb","components":[1,0,0]}`, `{"colorSpace":"srgb","hex":"#ff0000"}`} {
+		var doc gamutDoc
+		mustCall(t, "gamut", map[string]any{"files": consumers(t), "color": json.RawMessage(in)}, &doc)
+		assert.Equal(t, "oklch(62.8% 0.2577 29.2339)", doc.OKLCH, in)
+		assert.JSONEq(t, `{"colorSpace":"oklch","components":[0.628,0.2577,29.2339]}`, string(doc.Value), in)
+		assert.Equal(t, "#FFFF0000", row(t, doc, "xaml").Written, in)
+	}
+	var doc gamutDoc
+	mustCall(t, "gamut", map[string]any{"files": consumers(t), "color": json.RawMessage(`{"colorSpace":"srgb","hex":"#ff000080"}`)}, &doc)
+	assert.Equal(t, "oklch(62.8% 0.2577 29.2339 / 0.502)", doc.OKLCH, "an 8-digit hex carries alpha")
+}
+
 func TestGamutRefusesWhatIsNotAColour(t *testing.T) {
 	for _, bad := range []any{
 		"{blue.500}",
 		"16px",
 		"not a colour",
-		json.RawMessage(`{"colorSpace":"srgb","components":[1,0,0]}`),
+		json.RawMessage(`{"colorSpace":"display-p3","components":[1,0,0]}`),
+		json.RawMessage(`{"colorSpace":"srgb","components":[255,0,0]}`),
+		json.RawMessage(`{"colorSpace":"srgb","hex":"red"}`),
 		json.RawMessage(`{"colorSpace":"oklch","components":[2,0,0]}`),
 		// A relative colour is no colour until a project resolves it:
 		// the picker starts from what the token resolves to instead.

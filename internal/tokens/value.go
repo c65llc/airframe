@@ -66,12 +66,13 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	}
 	var lit any
 	var err *shapeErr
+	var hexes []HexNote
 	switch typ {
 	case "color":
 		if _, rel := n.Fields["from"]; rel && n.Kind == ojson.Object {
 			return parseRelative(n, path)
 		}
-		lit, err = parseColor(n, path)
+		lit, err = parseColor(n, path, &hexes)
 	case "dimension":
 		if n.Kind == ojson.Number && unit != "" {
 			lit = Dim{n.Num, unit}
@@ -98,12 +99,12 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	case "cubicBezier":
 		lit, err = parseBezier(n, path)
 	case "shadow":
-		lit, err = parseShadow(n, path)
+		lit, err = parseShadow(n, path, &hexes)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &Value{Lit: lit, Line: n.Line}, nil
+	return &Value{Lit: lit, Hexes: hexes, Line: n.Line}, nil
 }
 
 func number(n *ojson.Node) (float64, bool) {
@@ -123,28 +124,35 @@ func keys(n *ojson.Node, path string, allowed ...string) *shapeErr {
 	return nil
 }
 
-// ParseColor reads data, one DTCG colour $value literal (an oklch colour
-// object), as the parser reads a colour token's value: the same keys,
-// ranges and messages. An alias is not a literal, so it is refused, and
-// nor is a relative colour (one with from).
+// ParseColor reads data, one DTCG colour $value literal (an oklch or srgb
+// colour object), as the parser reads a colour token's value: the same
+// keys, ranges and messages. An alias is not a literal, so it is refused,
+// and nor is a relative colour (one with from).
 func ParseColor(data []byte) (color.OKLCH, error) {
 	n, err := ojson.Parse(data)
 	if err != nil {
 		return color.OKLCH{}, err
 	}
-	c, e := parseColor(n, "$value")
+	c, e := parseColor(n, "$value", nil)
 	if e != nil {
 		return color.OKLCH{}, fmt.Errorf("%s: %s", e.path, e.msg)
 	}
 	return c, nil
 }
 
-func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
+// parseColor reads n, a colour literal: {colorSpace: "oklch", components:
+// [L, C, H]} or {colorSpace: "srgb", components: [R, G, B]} (DTCG, each
+// 0 to 1), with an optional alpha and hex. An srgb colour may give hex
+// alone. Whatever the space, the result is OKLCH, Airframe's one colour
+// space: an srgb colour is converted here (see fromSRGB). A hex written
+// beside components is appended to hexes, when it is not nil, for
+// color-hex-mismatch to check.
+func parseColor(n *ojson.Node, path string, hexes *[]HexNote) (color.OKLCH, *shapeErr) {
 	if n.Kind != ojson.Object {
 		if n.Kind == ojson.String {
-			return color.OKLCH{}, bad(n, path, `a color must be an alias "{group.token}" or an oklch color object`)
+			return color.OKLCH{}, bad(n, path, `a color must be an alias "{group.token}" or an oklch or srgb color object`)
 		}
-		return color.OKLCH{}, bad(n, path, "a color must be an oklch color object")
+		return color.OKLCH{}, bad(n, path, "a color must be an oklch or srgb color object")
 	}
 	if f, rel := n.Fields["from"]; rel {
 		return color.OKLCH{}, bad(f, path+".from", "a relative colour (from) is only allowed as a colour token's own value; give a literal oklch colour here")
@@ -152,10 +160,33 @@ func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
 	if e := keys(n, path, "colorSpace", "components", "alpha", "hex"); e != nil {
 		return color.OKLCH{}, e
 	}
-	if cs, ok := n.Fields["colorSpace"]; !ok {
-		return color.OKLCH{}, bad(n, path, `colorSpace must be "oklch"`)
-	} else if cs.Kind != ojson.String || cs.Str != "oklch" {
-		return color.OKLCH{}, bad(cs, path+".colorSpace", `colorSpace must be "oklch"`)
+	const spaces = `colorSpace must be "oklch" or "srgb"`
+	cs, ok := n.Fields["colorSpace"]
+	if !ok {
+		return color.OKLCH{}, bad(n, path, spaces)
+	} else if cs.Kind != ojson.String || (cs.Str != "oklch" && cs.Str != "srgb") {
+		return color.OKLCH{}, bad(cs, path+".colorSpace", spaces)
+	}
+	var hex *hexColor
+	hn, hasHex := n.Fields["hex"]
+	if hasHex {
+		h, ok := parseHex(hn)
+		if !ok {
+			return color.OKLCH{}, bad(hn, path+".hex", `hex must be a CSS hex colour, "#rrggbb" or "#rrggbbaa" (or "#rgb", "#rgba")`)
+		}
+		hex = &h
+	}
+	alpha := 1.0
+	a, hasAlpha := n.Fields["alpha"]
+	if hasAlpha {
+		v, ok := number(a)
+		if !ok || v < 0 || v > 1 {
+			return color.OKLCH{}, bad(a, path+".alpha", "alpha must be a number between 0 and 1")
+		}
+		alpha = v
+	}
+	if cs.Str == "srgb" {
+		return parseSRGB(n, path, hex, hn, alpha, hasAlpha, hexes)
 	}
 	comps, ok := n.Fields["components"]
 	if !ok || comps.Kind != ojson.Array || len(comps.Items) != 3 {
@@ -171,7 +202,7 @@ func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
 			return color.OKLCH{}, bad(it, path+".components", "components must be [L, C, H] numbers")
 		}
 	}
-	c := color.OKLCH{L: lch[0], C: lch[1], H: lch[2], Alpha: 1}
+	c := color.OKLCH{L: lch[0], C: lch[1], H: lch[2], Alpha: alpha}
 	switch {
 	case c.L < 0 || c.L > 1:
 		return c, bad(comps.Items[0], path+".components", "lightness must be between 0 and 1")
@@ -180,15 +211,8 @@ func parseColor(n *ojson.Node, path string) (color.OKLCH, *shapeErr) {
 	case c.H < 0 || c.H > 360:
 		return c, bad(comps.Items[2], path+".components", "hue must be between 0 and 360")
 	}
-	if a, has := n.Fields["alpha"]; has {
-		v, ok := number(a)
-		if !ok || v < 0 || v > 1 {
-			return c, bad(a, path+".alpha", "alpha must be a number between 0 and 1")
-		}
-		c.Alpha = v
-	}
-	if h, has := n.Fields["hex"]; has && h.Kind != ojson.String {
-		return c, bad(h, path+".hex", "hex must be a string")
+	if hex != nil && hexes != nil {
+		*hexes = append(*hexes, HexNote{Hex: hn.Str, Line: hn.Line, Path: path + ".hex", hex: *hex, color: c})
 	}
 	return c, nil
 }
@@ -280,7 +304,7 @@ func parseBezier(n *ojson.Node, path string) ([4]float64, *shapeErr) {
 	return out, nil
 }
 
-func parseShadow(n *ojson.Node, path string) ([]Shadow, *shapeErr) {
+func parseShadow(n *ojson.Node, path string, hexes *[]HexNote) ([]Shadow, *shapeErr) {
 	layers := []*ojson.Node{n}
 	if n.Kind == ojson.Array {
 		if len(n.Items) == 0 {
@@ -308,7 +332,7 @@ func parseShadow(n *ojson.Node, path string) ([]Shadow, *shapeErr) {
 			var err *shapeErr
 			switch k {
 			case "color":
-				s.Color, err = parseColor(f, path+"."+k)
+				s.Color, err = parseColor(f, path+"."+k, hexes)
 			default:
 				var d Duration
 				d, err = parseUnit(f, path+"."+k, "dimension", "px", "rem")

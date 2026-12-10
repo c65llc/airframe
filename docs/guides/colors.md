@@ -1,4 +1,73 @@
-# Relative colours: building a palette
+# Colours: hex input and relative colours
+
+Airframe holds every colour in OKLCH and writes each platform's own
+colour format from it. A colour can be written in OKLCH, or in sRGB as
+DTCG writes it, by its channels or by a hex pasted from a design tool;
+and it can be derived from another colour token by arithmetic on its
+OKLCH channels.
+
+## sRGB and hex input
+
+A colour token's `$value` (or a mode value, or a shadow layer's `color`)
+may be an sRGB colour, as the DTCG format writes one:
+
+```jsonc
+{"colorSpace": "srgb", "components": [0.85, 0.18, 0.13]}            // R, G, B, each 0 to 1
+{"colorSpace": "srgb", "hex": "#d92d20"}                            // by hex alone
+{"colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.2}       // alpha, 0 to 1
+{"colorSpace": "srgb", "hex": "#00000033"}                          // or the hex's own
+```
+
+- **`components`** are red, green and blue, gamma-encoded as CSS and
+  every design tool write them, each from 0 to 1 (not 0 to 255: divide
+  by 255).
+- **`hex`** is `#rrggbb` or `#rrggbbaa` (or the short `#rgb` and
+  `#rgba`), in either case. With no `components`, the hex is the colour,
+  and an eight-digit hex gives its alpha unless `alpha` is set.
+- A bare string is never a colour: a string `$value` is an alias, as in
+  DTCG. Paste `#d92d20` as `{"colorSpace": "srgb", "hex": "#d92d20"}`.
+
+An sRGB colour is converted to OKLCH as it is read, each channel rounded
+to six decimal places as `airframe import` rounds them, and is OKLCH from
+then on: the CSS output writes `oklch()` for it as for every colour, the
+native outputs convert it back to the sRGB or Display P3 they write (the
+same 8-bit sRGB value it was written as), the invariants check it, and it
+can be a relative colour's source. The token file keeps it as written,
+and `airframe fmt` leaves it in sRGB. `airframe show` prints the colour
+Airframe holds, for the `red.500` of the project below:
+
+```text
+$ airframe show red-500
+red-500
+tier: primitive
+component: -
+type: color
+description: -
+values:
+  default: oklch(57.5832% 0.2088 29.482)
+```
+
+### The hex beside the components
+
+A colour in either space may carry a `hex` beside its `components`, for
+tools that read no colour space. Airframe never reads that hex: the
+colour is the components'. So the hex can drift (someone edits the
+components, or rounds them, and not the hex), and lint warns when it
+has, under [`color-hex-mismatch`](../rules/color-hex-mismatch.md). The
+hex is compared with the components rounded to 8 bits a channel: an sRGB
+colour's as written, an OKLCH colour's in sRGB, gamut-mapped by CSS
+Color 4 as every sRGB output maps it. Alpha is compared only when the hex
+has one. For `{"colorSpace": "srgb", "components": [0.85, 0.18, 0.13],
+"hex": "#d92d20"}`:
+
+```text
+warn color-hex-mismatch: token "red-500" has hex "#d92d20", but its components give #d92e21; correct the hex or remove it
+```
+
+Correct the hex, remove it, or, when the hex is the colour you mean,
+drop the components and keep the hex alone.
+
+## Relative colours
 
 A palette is mostly arithmetic. A ramp is one hue at a row of
 lightnesses; a hover state is the accent a little darker; a selected row
@@ -13,7 +82,7 @@ the way CSS relative colour syntax does
 like an alias, in every mode, and writes the result to every platform as
 a plain colour, so nothing that reads the outputs needs to know.
 
-## The syntax
+### The syntax
 
 A relative colour is a colour token's `$value` (or a mode value) with
 `from`:
@@ -35,8 +104,9 @@ A relative colour is a colour token's `$value` (or a mode value) with
   `alpha`: numbers, `+ - * /`, unary minus, parentheses, and `min(a, b,
   …)`, `max(a, b, …)`, `clamp(lo, x, hi)` and `calc(x)`. `"c"` keeps the
   source's chroma; `0.98` sets the lightness whatever the source's is.
-- `colorSpace` is `"oklch"`, as for every Airframe colour, and `hex` is
-  not allowed: the colour depends on its source.
+- `colorSpace` is `"oklch"`, and `hex` is not allowed: the colour
+  depends on its source. The source may be written in any space (an sRGB
+  source is OKLCH once read), but the channels are always OKLCH's.
 
 The result is clamped as CSS clamps it: lightness and alpha to 0 to 1,
 chroma to 0 or more, and the hue wraps into 0 to 360 (`h + 180` is the
@@ -51,6 +121,10 @@ warmer grey is then one edit, to `neutral.500`. A primitive may derive
 from another primitive, unlike an alias (see
 [`tier-violation`](../rules/tier-violation.md)): the result is a new
 colour, not a second name for one.
+
+The red is a brand colour pasted from a design tool as a hex: `red.500`
+is written in sRGB, and `red.600`, its darker step, derives from it in
+OKLCH like any other source.
 
 The examples here are one small web project:
 
@@ -83,6 +157,11 @@ would spread them out.
     "$type": "color",
     "500": {"$value": {"colorSpace": "oklch", "components": [0.55, 0.15, 255]}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
     "300": {"$value": {"colorSpace": "oklch", "from": "{blue.500}", "components": ["l + 0.17", "c * 0.8", "h"]}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
+  },
+  "red": {
+    "$type": "color",
+    "500": {"$value": {"colorSpace": "srgb", "hex": "#d92d20"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+    "600": {"$value": {"colorSpace": "oklch", "from": "{red.500}", "components": ["l - 0.06", "c", "h"]}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
   }
 }
 ```
@@ -166,6 +245,8 @@ as `var()`, so it cascades; a derived colour is a literal in each block:
   --neutral-500: oklch(55% 0.012 250);
   --neutral-700: oklch(38% 0.012 250);
   --neutral-900: oklch(20% 0.012 250);
+  --red-500: oklch(57.5832% 0.2088 29.482);
+  --red-600: oklch(51.5832% 0.2088 29.482);
   --surface: var(--neutral-50);
 }
 
@@ -190,6 +271,12 @@ by `density`, an accent group or an app gives a derived colour per value
 of that axis.
 
 ## What lint checks
+
+An sRGB colour's shape (components from 0 to 1, a well-formed hex) is
+[`schema-invalid`](../rules/schema-invalid.md) when it is wrong, and a
+hex beside components that no longer matches them is
+[`color-hex-mismatch`](../rules/color-hex-mismatch.md), a warning (see
+[above](#the-hex-beside-the-components)).
 
 A relative colour is checked as an alias is, under the same rule IDs:
 
@@ -216,6 +303,10 @@ as they see an alias's.
 
 - Only OKLCH: the channels are OKLCH's, whatever the source was written
   as, and there is no `from` for other colour spaces.
+- sRGB and OKLCH are the only colour spaces a token may be written in;
+  `display-p3` and the other DTCG spaces are `schema-invalid`. An sRGB
+  colour is written to every output as OKLCH, not as the hex it was
+  given, and `airframe fmt` does not convert one to the other.
 - `airframe import css` does not read CSS relative colour syntax; an
   imported `oklch(from …)` is reported as `import-unsupported-value`.
 - The web app's and the desktop app's token editor show a relative

@@ -27,14 +27,17 @@ interface Lcha {
 /** The colour the picker starts from when the field holds none it can read. */
 const FALLBACK = "oklch(60% 0.1 250)";
 
+/** The DTCG colour spaces a token's literal may be written in; gamut reads each as the token parser does. */
+const SPACES = new Set<unknown>(["oklch", "srgb"]);
+
 /**
- * startColor is what the field's text gives the picker to start from: a DTCG colour literal, else the token's resolved value, else FALLBACK.
+ * startColor is what the field's text gives the picker to start from: a DTCG colour literal (OKLCH or sRGB, which the core converts), else the token's resolved value, else FALLBACK.
  * A relative colour (one with from) is no literal: the picker starts from what it resolves to.
  */
 export function startColor(text: string, resolved: string | undefined): ColorInput {
   try {
     const v = JSON.parse(text) as unknown;
-    if (typeof v === "object" && v !== null && !Array.isArray(v) && (v as Record<string, unknown>)["colorSpace"] === "oklch" && !("from" in v)) {
+    if (typeof v === "object" && v !== null && !Array.isArray(v) && SPACES.has((v as Record<string, unknown>)["colorSpace"]) && !("from" in v)) {
       return v as ColorInput;
     }
   } catch {

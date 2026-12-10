@@ -124,10 +124,13 @@ func parseRelative(n *ojson.Node, path string) (*Value, *shapeErr) {
 	if e := keys(n, path, "colorSpace", "from", "components", "alpha"); e != nil {
 		return nil, e
 	}
+	// from is OKLCH-only: its channels are OKLCH's whatever space the
+	// source was written in (an srgb source is OKLCH once read).
+	const space = `colorSpace must be "oklch": a relative colour's channels are OKLCH's l, c and h, whatever its source was written in`
 	if cs, ok := n.Fields["colorSpace"]; !ok {
-		return nil, bad(n, path, `colorSpace must be "oklch"`)
+		return nil, bad(n, path, space)
 	} else if cs.Kind != ojson.String || cs.Str != "oklch" {
-		return nil, bad(cs, path+".colorSpace", `colorSpace must be "oklch"`)
+		return nil, bad(cs, path+".colorSpace", space)
 	}
 	from := n.Fields["from"]
 	var m []string
