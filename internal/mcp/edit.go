@@ -249,6 +249,11 @@ func (s *server) commit(p *project.Project, changed map[string][]byte, preview b
 	if !preview {
 		all := maps.Clone(pl.Sources)
 		maps.Copy(all, pl.Outputs)
+		for p := range pl.Outputs {
+			if s.generated != nil {
+				s.generated[p] = true
+			}
+		}
 		written, err := s.write(all)
 		done.written = written
 		if err != nil {

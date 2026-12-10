@@ -68,6 +68,10 @@ type AgentResult struct {
 	Content []content          `json:"content"`
 	IsError bool               `json:"isError"`
 	Changes map[string]*string `json:"changes"`
+	// Generated names the changed files that are build outputs an edit
+	// regenerated, not sources: the app overwrites those unchecked, as its
+	// own edits do, since it may not hold them (one over 1 MiB is left out).
+	Generated []string `json:"generated,omitempty"`
 }
 
 // AgentCall runs the tool name on args against files, a project held in
@@ -83,7 +87,8 @@ func AgentCall(files map[string]string, name string, args json.RawMessage) (Agen
 		mem = project.MemFS{}
 	}
 	before := maps.Clone(mem)
-	s := &server{fsys: mem, log: io.Discard, version: versions[0], session: "agent", client: "airframe-app", now: time.Now, maxLine: maxLine}
+	generated := map[string]bool{}
+	s := &server{fsys: mem, log: io.Discard, version: versions[0], session: "agent", client: "airframe-app", now: time.Now, maxLine: maxLine, generated: generated}
 	s.write = func(out map[string][]byte) ([]string, error) {
 		for p, data := range out {
 			mem[p] = string(data)
@@ -105,5 +110,12 @@ func AgentCall(files map[string]string, name string, args json.RawMessage) (Agen
 			changes[p] = nil
 		}
 	}
-	return AgentResult{Content: out.Content, IsError: out.IsError, Changes: changes}, nil
+	var outputs []string
+	for p := range changes {
+		if generated[p] {
+			outputs = append(outputs, p)
+		}
+	}
+	slices.Sort(outputs)
+	return AgentResult{Content: out.Content, IsError: out.IsError, Changes: changes, Generated: outputs}, nil
 }

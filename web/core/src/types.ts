@@ -541,4 +541,6 @@ export interface AgentResult {
   content: AgentContent[];
   isError: boolean;
   changes: Record<string, string | null>;
+  /** The changed files that are build outputs an edit rebuilt, not sources. */
+  generated?: string[];
 }

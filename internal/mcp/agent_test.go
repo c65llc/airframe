@@ -83,6 +83,23 @@ func TestAgentCallReturnsWritesAsChangesWithoutTouchingTheFiles(t *testing.T) {
 	assert.Equal(t, was, files, "the caller's files are left as they were")
 }
 
+func TestAgentCallNamesTheOutputsItRegenerated(t *testing.T) {
+	files := memFiles(t, "demo")
+	// An output the page left out (one over 1 MiB) is rebuilt as a new file.
+	delete(files, "web/src/generated/tokens.css")
+	r := agentCall(t, files, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"$description": "The brand's accent."}})
+	require.False(t, r.IsError, "%v", r.Content)
+	assert.Contains(t, r.Generated, "web/src/generated/tokens.css")
+	for _, p := range r.Generated {
+		assert.Contains(t, r.Changes, p)
+	}
+	for p := range r.Changes {
+		if strings.HasSuffix(p, ".tokens.json") {
+			assert.NotContains(t, r.Generated, p, "a source is not an output")
+		}
+	}
+}
+
 func TestAgentCallPreviewWritesNothing(t *testing.T) {
 	files := memFiles(t, "minimal")
 	r := agentCall(t, files, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"$description": "x"}, "preview": true})

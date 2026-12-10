@@ -126,6 +126,8 @@ type server struct {
 	// write writes an edit's files and names those it wrote: through the
 	// root on disk, or into the agent panel's copy in memory (AgentCall).
 	write func(files map[string][]byte) ([]string, error)
+	// generated, where set (AgentCall), collects the build outputs edits wrote.
+	generated map[string]bool
 }
 
 // Serve reads requests from in and writes responses to out until in ends,
