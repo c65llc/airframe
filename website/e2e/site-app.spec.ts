@@ -40,7 +40,7 @@ test("/app/ loads the PWA under the site's headers, its worker scoped to /app/",
   const csp = response?.headers()["content-security-policy"] ?? "";
   expect(csp).toContain("worker-src 'self'");
   expect(csp).toContain("'wasm-unsafe-eval'");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open an Airframe project");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Airframe");
 
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
   expect(new URL(scope).pathname).toBe("/app/");
@@ -181,7 +181,7 @@ test("/app/ asks Cloudflare not to add the beacon, and its policy blocks it if a
   const violations = await watchCsp(page);
   await injectBeacon(page);
   await page.goto("/app/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open an Airframe project");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Airframe");
   await expect.poll(async () => (await violations()).some((v) => v.includes("cloudflareinsights"))).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __beaconReported?: boolean }).__beaconReported)).toBeUndefined();
 });

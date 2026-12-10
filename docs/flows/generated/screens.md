@@ -4,40 +4,6 @@
 
 ## site
 
-### Airframe web app (`site.app`)
-
-- Purpose: Open a project or try the example to explore and edit its design tokens.
-- Presentation: route
-- Status: shipped
-- Platforms: web
-
-![site.app on web-narrow](wireframes/site.app.web-narrow.svg)
-![site.app on web-wide](wireframes/site.app.web-wide.svg)
-
-Files:
-
-- web: [web/app/src/App.tsx](../../../web/app/src/App.tsx)
-- web: [web/app/src/views/Open.tsx](../../../web/app/src/views/Open.tsx)
-
-Screenshots: none.
-
-Comp:
-
-- web-narrow: ![site.app comp on web-narrow](../comps/site.app.web-narrow.png)
-- web-wide: ![site.app comp on web-wide](../comps/site.app.web-wide.png)
-
-Fidelity: not judged
-
-Navigates to: none.
-
-Reached from:
-
-- `site.home`
-
-Used in flows:
-
-- [Get started with Airframe](../flows/get-started.md)
-
 ### Airframe homepage (`site.home`)
 
 - Purpose: Explain design tokens and direct visitors to the docs and web app.
@@ -63,7 +29,7 @@ Fidelity: not judged
 
 Navigates to:
 
-- `site.app`
+- `app.open`
 - `site.start`
 
 Reached from: none.
@@ -104,3 +70,135 @@ Reached from:
 Used in flows:
 
 - [Get started with Airframe](../flows/get-started.md)
+
+## app
+
+### About Airframe (`app.about`)
+
+- Purpose: Say which version this is, its license and where its docs and source live; the main window never shows them.
+- Presentation: dialog
+- Status: shipped
+- Platforms: web
+
+![app.about on web-narrow](wireframes/app.about.web-narrow.svg)
+![app.about on web-wide](wireframes/app.about.web-wide.svg)
+
+Files:
+
+- web: [web/app/src/App.tsx](../../../web/app/src/App.tsx)
+
+Screenshots: none.
+
+Navigates to:
+
+- `app.project-window`
+
+Reached from:
+
+- `app.project-window`
+- `app.tokens`
+
+Used in flows:
+
+- [Find the version, then close the project](../flows/about-and-close.md)
+
+### Start screen (`app.open`)
+
+- Purpose: Open a local project or the bundled example; the only screen that shows the app's icon, name and tagline.
+- Presentation: root
+- Status: shipped
+- Platforms: web
+
+![app.open on web-narrow](wireframes/app.open.web-narrow.svg)
+![app.open on web-wide](wireframes/app.open.web-wide.svg)
+
+Files:
+
+- web: [web/app/src/views/Open.tsx](../../../web/app/src/views/Open.tsx)
+
+Screenshots: none.
+
+Comp:
+
+- web-narrow: ![app.open comp on web-narrow](../comps/app.open.web-narrow.png)
+- web-wide: ![app.open comp on web-wide](../comps/app.open.web-wide.png)
+
+Fidelity: not judged
+
+Navigates to:
+
+- `app.tokens`
+
+Reached from:
+
+- `app.project-window`
+- `app.tokens`
+- `site.home`
+
+Used in flows:
+
+- [Find the version, then close the project](../flows/about-and-close.md)
+- [Open the example and inspect a token](../flows/browse-tokens.md)
+- [Get started with Airframe](../flows/get-started.md)
+
+### Project window (`app.project-window`)
+
+- Purpose: The window every open project's views share; a sidebar, one toolbar with no app name or brand, and a right pane for the inspector and the agent.
+- Presentation: window
+- Status: shipped
+- Platforms: web
+
+![app.project-window on web-narrow](wireframes/app.project-window.web-narrow.svg)
+![app.project-window on web-wide](wireframes/app.project-window.web-wide.svg)
+
+Files:
+
+- web: [web/app/src/App.tsx](../../../web/app/src/App.tsx)
+
+Screenshots: none.
+
+Navigates to:
+
+- `app.about`
+- `app.open`
+- `app.tokens`
+
+Reached from:
+
+- `app.about`
+
+Used in flows:
+
+- [Find the version, then close the project](../flows/about-and-close.md)
+
+### Tokens (`app.tokens`)
+
+- Purpose: Browse every token by tier and group, with its value in each context, and inspect one in the right pane.
+- Presentation: route
+- Status: shipped
+- Platforms: web
+
+![app.tokens on web-narrow](wireframes/app.tokens.web-narrow.svg)
+![app.tokens on web-wide](wireframes/app.tokens.web-wide.svg)
+
+Files:
+
+- web: [web/app/src/views/Tokens.tsx](../../../web/app/src/views/Tokens.tsx)
+
+Screenshots: none.
+
+Navigates to:
+
+- `app.about`
+- `app.open`
+- `app.tokens`
+
+Reached from:
+
+- `app.open`
+- `app.project-window`
+- `app.tokens`
+
+Used in flows:
+
+- [Open the example and inspect a token](../flows/browse-tokens.md)
