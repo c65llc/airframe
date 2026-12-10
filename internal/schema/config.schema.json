@@ -21,6 +21,7 @@
         "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "repo": { "type": "string", "minLength": 1 },
         "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "the full 40-hex commit the base is pinned to" },
+        "path": { "type": "string", "description": "the directory of the base's airframe.yaml inside the repo, a clean relative slash path such as app-design; absent or empty for the repo's root" },
         "overrides": {
           "type": "array",
           "items": {
@@ -109,10 +110,11 @@
           "tokens": {
             "type": "object",
             "additionalProperties": false,
-            "description": "path.Match globs over token names this platform emits; empty include means all, exclude wins",
+            "description": "Which tokens this platform emits: path.Match globs over token names (empty include means all, exclude wins) and the tiers emitted (empty means all); a token left out is inlined as its value where an emitted token aliases it",
             "properties": {
               "include": { "type": "array", "items": { "type": "string" } },
-              "exclude": { "type": "array", "items": { "type": "string" } }
+              "exclude": { "type": "array", "items": { "type": "string" } },
+              "tiers": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
             }
           },
           "options": {

@@ -1,0 +1,13 @@
+# A filled, borderless field with a magnifier glyph; placeholder in
+# label-tertiary.
+id: search-field
+noun: Search field
+ruling: "@ruling:chrome-search-field"
+tokens:
+  - search-field-h
+  - search-field-bg
+  - search-field-glyph
+  - search-field-placeholder
+# The apps that extend this base declare their own copy of this component,
+# with their owners and implementations: a base's components are not loaded.
+shared: true

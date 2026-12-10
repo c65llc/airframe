@@ -30,6 +30,7 @@ const (
 	kindHueReserved = "hue-reserved"
 	kindSameHue     = "same-hue-across-appearances"
 	kindMinDim      = "min-dimension"
+	kindMaxChroma   = "max-chroma"
 )
 
 // accentGroup is the forEach shorthand for every loaded `group: accent` axis.
@@ -180,7 +181,7 @@ func badInvariant(p *project.Project, inv invariants.Invariant, format string, a
 }
 
 // emptySelector is a schema-invalid finding at inv's entry for a selector
-// (min-dimension match, hue-reserved only) that picks no token: a typo'd
+// (min-dimension match, hue-reserved only, max-chroma match and only) that picks no token: a typo'd
 // absolute, never a not-applicable one.
 func emptySelector(p *project.Project, inv invariants.Invariant, msg string) diag.Diagnostic {
 	return diag.Diagnostic{
@@ -595,13 +596,64 @@ func ruleAccentFlip(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tal
 }
 
 // ruleDimensionBelow checks each min-dimension invariant in every context:
-// every dimension token whose name matches the glob must resolve to at
-// least min px (rem counted at 16px).
+// a dimension its match glob selects must resolve to at least min px (a
+// rem is pxPerRem).
 func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
-	const id = "dimension-below"
-	invs := ofKind(p, kindMinDim)
+	return eachBound(p, c, "dimension-below", kindMinDim, "dimension", "match ", func(inv invariants.Invariant) ([]string, string) {
+		if inv.Match == "" || inv.Min <= 0 {
+			return nil, "needs match and a min above 0"
+		}
+		return []string{inv.Match}, ""
+	}, func(inv invariants.Invariant, v *tokens.Value) string {
+		dim, ok := v.Lit.(tokens.Dim)
+		size, shown := dim.V, num(dim.V)+"px"
+		if dim.Unit == "rem" {
+			size = dim.V * pxPerRem
+			shown = num(math.Round(size*100)/100) + "px (" + num(dim.V) + "rem)"
+		}
+		if !ok || size >= inv.Min {
+			return ""
+		}
+		return "is " + shown + "%s (min " + num(inv.Min) + "px)"
+	})
+}
+
+// ruleChromaAbove checks each max-chroma invariant in every context: a
+// colour token its match glob or any of its only globs selects must
+// resolve to an OKLCH chroma of at most max, so "chrome colours have no
+// hue" is stated as max: 0.
+func ruleChromaAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	return eachBound(p, c, "chroma-above", kindMaxChroma, "color", "", func(inv invariants.Invariant) ([]string, string) {
+		globs := slices.Clone(inv.Only)
+		if inv.Match != "" {
+			globs = append([]string{inv.Match}, globs...)
+		}
+		if len(globs) == 0 || !inv.Has["max"] || inv.Max < 0 {
+			return nil, "needs match or only, and a max of 0 or more"
+		}
+		return globs, ""
+	}, func(inv invariants.Invariant, v *tokens.Value) string {
+		// The epsilon absorbs float noise, so chroma 0.02 meets max: 0.02.
+		if lit, ok := asColor(v); ok && lit.C > inv.Max+1e-9 {
+			return "has chroma " + num(math.Round(lit.C*10000)/10000) + "%s (max " + num(inv.Max) + ")"
+		}
+		return ""
+	})
+}
+
+// eachBound runs the invariants of kind that bound one token at a time:
+// selectors returns an invariant's name globs, or why it cannot be
+// checked; test returns a finding's text for a value of a selected token
+// of type typ that breaks the bound (%s marks where the context goes), or
+// "". label names the selector in messages ("match ", or "" for several).
+// Each selected token is checked in every context; a value breaking the
+// bound in many contexts is reported once.
+func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
+	selectors func(invariants.Invariant) ([]string, string),
+	test func(invariants.Invariant, *tokens.Value) string) ([]diag.Diagnostic, diag.Tally) {
+	invs := ofKind(p, kind)
 	if len(invs) == 0 {
-		return nil, notApplicable(kindMinDim)
+		return nil, notApplicable(kind)
 	}
 	var out []diag.Diagnostic
 	var k checks
@@ -612,46 +664,39 @@ func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 		keys[i] = fullKey(ctx)
 	}
 	for _, inv := range invs {
-		if inv.Match == "" || inv.Min <= 0 {
-			out = append(out, badInvariant(p, inv, " (%s) needs match and a min above 0", inv.Kind))
+		globs, why := selectors(inv)
+		if why != "" {
+			out = append(out, badInvariant(p, inv, " (%s) %s", inv.Kind, why))
 			continue
 		}
-		if g := badGlobs(inv.Match); g != "" {
-			out = append(out, badInvariant(p, inv, ": match: bad pattern %q", g))
+		if g := badGlobs(globs...); g != "" {
+			out = append(out, badInvariant(p, inv, ": %sbad pattern %q", strings.Replace(label, " ", ": ", 1), g))
 			continue
 		}
 		selected := false
 		eachToken(p, func(t *tokens.Token) {
-			if t.Type != "dimension" || !matchesAny(t.Name, []string{inv.Match}) {
+			if t.Type != typ || !matchesAny(t.Name, globs) {
 				return
 			}
 			selected = true
 			seen := map[*tokens.Value]bool{}
 			for i, ctx := range contexts {
 				v := c.resolve(p, t.Name, ctx, keys[i])
-				if v == nil {
-					continue
-				}
-				dim, ok := v.Lit.(tokens.Dim)
-				if !ok {
+				if v == nil || v.Alias != "" {
 					continue
 				}
 				k.add(inv.File, t.File)
-				size, shown := dim.V, num(dim.V)+"px"
-				if dim.Unit == "rem" {
-					size = dim.V * pxPerRem
-					shown = num(math.Round(size*100)/100) + "px (" + num(dim.V) + "rem)"
-				}
-				if size >= inv.Min || seen[v] {
+				msg := test(inv, v)
+				if msg == "" || seen[v] {
 					continue
 				}
 				seen[v] = true
-				out = append(out, finding(p, id, inv, t, fmt.Sprintf("%s: %s is %s%s (min %spx)",
-					inv.ID, t.Name, shown, at(shownKey(ctx, axes, c.varies(p, t.Name))), num(inv.Min))))
+				out = append(out, finding(p, id, inv, t, inv.ID+": "+t.Name+" "+
+					fmt.Sprintf(msg, at(shownKey(ctx, axes, c.varies(p, t.Name))))))
 			}
 		})
 		if !selected {
-			out = append(out, emptySelector(p, inv, fmt.Sprintf("%s: match %s selects no tokens", inv.ID, inv.Match)))
+			out = append(out, emptySelector(p, inv, fmt.Sprintf("%s: %s%s selects no tokens", inv.ID, label, strings.Join(globs, ", "))))
 		}
 	}
 	return out, k.tally()

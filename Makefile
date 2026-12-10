@@ -18,17 +18,14 @@ build: ## Build the CLI to bin/airframe (bin/airframe.exe on Windows)
 	go build -o bin/airframe$(shell go env GOEXE) ./cmd/airframe
 
 # The app's chrome (web/app/airframe.yaml) extends the app-design base
-# (app-design/, c65llc/airframe#104) by path, which needs extends.path
-# (c65llc/airframe#103): checked with the CLI pinned to that change's commit
-# until it merges, then with bin/airframe.
-AIRFRAME_APP := go run github.com/c65llc/airframe/cmd/airframe@04e4828cf7ab79bd536008825dd7e374b05b4d5e
+# (app-design/) by path, checked with this checkout's CLI.
+app-chrome-check: build ## Check the app's chrome tokens: lint, and web/app/src/generated/chrome.css current
+	bin/airframe --root web/app lint --strict
+	bin/airframe --root web/app build --check
 
-app-chrome-check: ## Check the app's chrome tokens: lint, and web/app/src/generated/chrome.css current
-	$(AIRFRAME_APP) --root web/app lint --strict
-	$(AIRFRAME_APP) --root web/app build --check
-
-design-check: build app-chrome-check ## Check the website tokens, design rulings, screen flows and the app's chrome tokens
+design-check: build app-chrome-check ## Check the website tokens, the shared app chrome (app-design/ and the app's), design rulings and screen flows
 	bin/airframe lint
+	bin/airframe --root app-design lint
 	gantry lint --strict
 	starboard lint --strict
 

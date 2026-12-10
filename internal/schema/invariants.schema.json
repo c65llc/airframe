@@ -8,7 +8,7 @@
     "required": ["id", "kind"],
     "properties": {
       "id": { "type": "string", "minLength": 1 },
-      "kind": { "enum": ["same-hue-across-appearances", "hue-reserved", "contrast", "min-dimension"] },
+      "kind": { "enum": ["same-hue-across-appearances", "hue-reserved", "contrast", "min-dimension", "max-chroma"] },
       "tokens": { "type": "array", "items": { "type": "string" } },
       "forEach": {
         "oneOf": [
@@ -19,6 +19,7 @@
       "hue": { "type": "number" },
       "tolerance": { "type": "number", "minimum": 0 },
       "min": { "type": "number" },
+      "max": { "type": "number", "description": "max-chroma: the highest OKLCH chroma a selected colour may have (0: no hue)" },
       "only": { "type": "array", "items": { "type": "string" } },
       "fg": { "type": "string" },
       "bg": { "type": "string" },

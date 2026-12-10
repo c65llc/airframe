@@ -987,6 +987,45 @@ func TestExtendsUnknownKey(t *testing.T) {
 	assert.Contains(t, ds[0].Path, "extends")
 }
 
+// TestExtendsPath: extends.path names the base's directory in its repo,
+// a clean relative slash path; absent or empty is the repo's root.
+func TestExtendsPath(t *testing.T) {
+	for _, v := range []string{"app-design", "packages/app-design", "a.b/c"} {
+		c := mustLoad(t, extendsPre+"  path: "+v+"\n")
+		assert.Equal(t, v, c.Extends.Path, v)
+		assert.Equal(t, `base "reef-ui" (path `+v+`)`, c.Extends.Label())
+	}
+	c := mustLoad(t, extendsPre)
+	assert.Equal(t, "", c.Extends.Path)
+	assert.Equal(t, `base "reef-ui"`, c.Extends.Label())
+	assert.Equal(t, "", mustLoad(t, extendsPre+"  path: \"\"\n").Extends.Path, "empty is the root")
+
+	for v, want := range map[string]string{
+		".":            "names the repo's root; leave path out",
+		"./":           "names the repo's root; leave path out",
+		"/app-design":  "must be a clean slash path inside the base's repo",
+		"../sibling":   "must be a clean slash path",
+		"..":           "must be a clean slash path",
+		"a/../b":       "must be a clean slash path",
+		"./app-design": "must be a clean slash path",
+		"app-design/":  "must be a clean slash path",
+		"a//b":         "must be a clean slash path",
+		`'a\b'`:        "must be a clean slash path",
+		"C:/x":         "must be a clean slash path",
+	} {
+		_, ds := Load([]byte(extendsPre + "  path: " + v + "\n"))
+		require.Len(t, ds, 1, v)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, v)
+		assert.Equal(t, "extends.path", ds[0].Path, v)
+		assert.Equal(t, 6, ds[0].Line, v)
+		assert.Contains(t, ds[0].Message, want, v)
+	}
+	_, ds := Load([]byte(extendsPre + "  path: [a]\n"))
+	require.NotEmpty(t, ds)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends.path", ds[0].Path)
+}
+
 func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
 	c := mustLoad(t, extendsPre+"  overrides:\n    - token: page-inset\n      reason: \"\"\n")
 	assert.Equal(t, "", c.Extends.Overrides[0].Reason)
@@ -995,13 +1034,30 @@ func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
 func TestPlatformTokenFilter(t *testing.T) {
 	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      exclude: [status-awaiting-you-*]\n")
 	f := c.Platforms[0].Tokens
-	assert.False(t, f.Allows("status-awaiting-you-ink"))
-	assert.True(t, f.Allows("accent"))
+	assert.False(t, f.Allows("status-awaiting-you-ink", "semantic"))
+	assert.True(t, f.Allows("accent", "semantic"))
 	inc := TokenFilter{Include: []string{"accent*"}, Exclude: []string{"accent-soft"}}
-	assert.True(t, inc.Allows("accent-ink"))
-	assert.False(t, inc.Allows("accent-soft"), "exclude wins")
-	assert.False(t, inc.Allows("space-4"))
-	assert.True(t, TokenFilter{}.Allows("anything"))
+	assert.True(t, inc.Allows("accent-ink", "semantic"))
+	assert.False(t, inc.Allows("accent-soft", "semantic"), "exclude wins")
+	assert.False(t, inc.Allows("space-4", "semantic"))
+	assert.True(t, TokenFilter{}.Allows("anything", ""))
+}
+
+func TestPlatformTokenFilterTiers(t *testing.T) {
+	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, component]\n      exclude: [accent-soft]\n")
+	f := c.Platforms[0].Tokens
+	assert.Equal(t, []string{"semantic", "component"}, f.Tiers)
+	assert.True(t, f.Allows("accent", "semantic"))
+	assert.True(t, f.Allows("button-bg", "component"))
+	assert.False(t, f.Allows("gray-500", "primitive"), "a tier not listed")
+	assert.False(t, f.Allows("odd", ""), "an unclassified token has no listed tier")
+	assert.False(t, f.Allows("accent-soft", "semantic"), "exclude still wins")
+
+	_, ds := Load([]byte("version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, brand]\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Contains(t, ds[0].Message, `tokens.tiers names tier "brand", which tiers does not define; defined: component, primitive, semantic`)
+	assert.Equal(t, 7, ds[0].Line)
 }
 
 func TestPlatformTokenFilterBadGlob(t *testing.T) {

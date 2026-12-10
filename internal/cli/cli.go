@@ -124,7 +124,7 @@ var Commands = []Command{
 	},
 	{
 		Name:    "fmt",
-		Summary: "Rewrite the config, token, invariants and component files in canonical form, listing each one.",
+		Summary: "Rewrite the config, token, invariants and component files in canonical form, listing each one; hint at build when the outputs are then out of date.",
 		Flags:   []Flag{{Name: "check", Summary: "list the files fmt would change, change nothing, and exit 1 if any"}},
 	},
 	{
@@ -189,6 +189,7 @@ var Commands = []Command{
 	widgetCommand,
 	extendsCommand,
 	specimenCommand,
+	contrastCommand,
 	{
 		Name:    "extract",
 		Args:    "<board>",
@@ -221,21 +222,22 @@ var Commands = []Command{
 
 // handlers run each command by name.
 var handlers = map[string]func(*invocation) int{
-	"init":    runInit,
-	"fmt":     runFmt,
-	"lint":    runLint,
-	"build":   runBuild,
-	"import":  runImport,
-	"show":    runShow,
-	"usages":  runUsages,
-	"find":    runFind,
-	"extract": runExtract,
-	"diff":    runDiff,
-	"retire":  runRetire,
-	"explain": runExplain,
-	"rules":   runRules,
-	"schema":  runSchema,
-	"version": runVersion,
+	"init":     runInit,
+	"fmt":      runFmt,
+	"lint":     runLint,
+	"build":    runBuild,
+	"import":   runImport,
+	"show":     runShow,
+	"usages":   runUsages,
+	"contrast": runContrast,
+	"find":     runFind,
+	"extract":  runExtract,
+	"diff":     runDiff,
+	"retire":   runRetire,
+	"explain":  runExplain,
+	"rules":    runRules,
+	"schema":   runSchema,
+	"version":  runVersion,
 }
 
 // selftestRun is the self-test lint --format gate runs; tests replace it.
@@ -704,6 +706,7 @@ func runFmt(inv *invocation) int {
 	defer func() { _ = root.Close() }()
 	check := *inv.bools["check"]
 	code := ExitOK
+	wrote := false
 	for _, name := range format.Paths(p) {
 		src := p.Sources[name]
 		got, err := format.File(name, src)
@@ -719,10 +722,40 @@ func runFmt(inv *invocation) int {
 			code = ExitFindings
 		} else if err := writeFile(root, name, got); err != nil {
 			return inv.fail(err)
+		} else {
+			wrote = true
 		}
 		_, _ = fmt.Fprintln(inv.stdout, name)
 	}
+	if wrote {
+		inv.hintBuild(dir)
+	}
 	return code
+}
+
+// hintBuild tells the user, on stderr, to run airframe build when the
+// project in dir loads cleanly and an output build would write differs
+// from the file on disk: fmt leaves the outputs alone, and lint would
+// report them as emitted-stale. It is only a hint: it changes no exit
+// status, and says nothing when the project does not load or build.
+func (inv *invocation) hintBuild(dir string) {
+	p, ds, err := loadDir(dir, inv.offline)
+	if err != nil || p == nil || hasErrors(ds) {
+		return
+	}
+	gen, bds := emit.Build(p, nil)
+	if hasErrors(bds) {
+		return
+	}
+	n := 0
+	for name, want := range gen {
+		if disk, err := fs.ReadFile(p.FS, name); err != nil || !bytes.Equal(lf(disk), want) {
+			n++
+		}
+	}
+	if n > 0 {
+		_, _ = fmt.Fprintf(inv.stderr, "hint: %d generated %s out of date; run airframe build\n", n, plural(n, "output is", "outputs are"))
+	}
 }
 
 func runLint(inv *invocation) int {

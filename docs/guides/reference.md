@@ -15,7 +15,8 @@ token files by hand. Three of them read:
   git refs, or between a ref and the working tree, as text, Markdown for a
   pull request's job summary, or JSON.
 
-None of these writes a file. Three write:
+None of these writes a file, and nor does `airframe contrast`, which
+prints the contrast matrix lint checks (section 8). Three write:
 
 - **`airframe rename <old> <new>`:** a codemod. It renames a token in its
   token files, `airframe.yaml`, the components, the invariants and every
@@ -514,7 +515,7 @@ $ airframe diff origin/main --format md
 `--format json` prints `from` and `to` (each a `ref` and the `commit`
 it resolved to, or `{"workingTree": true}`), then `added`, `removed`,
 `renamed` and `changed`, every list sorted by name; see
-[the JSON schemas](#8-the-json-schemas).
+[the JSON schemas](#9-the-json-schemas).
 
 ### `--exit-code`
 
@@ -954,7 +955,32 @@ type sample column its largest sample (set at most 72px). The name column
 is capped at 480px: a longer name is cut with `…`, and its tooltip (the
 SVG `<title>`) carries the whole name with the description.
 
-## 8. The JSON schemas
+## 8. `airframe contrast`
+
+`contrast` prints the contrast matrix that `contrast-below` checks: each
+`contrast` invariant's `fg` on `bg` in every context over its `forEach`
+axes, with the ratio, the invariant's minimum, and `pass` or `FAIL`:
+
+```text
+$ airframe contrast
+body-text: ink on surface (min 4.5:1)
+  appearance:light  17.09:1  pass
+  appearance:dark   17.09:1  pass
+
+2 cells, 0 failing
+```
+
+An invariant with no `forEach` has one row, `(every context)`, as lint
+checks it. `--json` prints the same cells as an array, each with
+`invariant`, `fg`, `bg`, `context` (the mode key of its `forEach` axes,
+`""` for none), `ratio`, `ratioText` (as a finding writes it), `min` and
+`pass`; it is what the web app's contrast view shows. An invariant lint
+finds `schema-invalid`, and a context where either token does not
+resolve to a colour, has no cells. It exits 1 when any cell fails, as
+`lint` would, and 0 otherwise, also when no contrast pair is declared.
+The MCP server's `airframe_contrast` returns the same array.
+
+## 9. The JSON schemas
 
 Each command's JSON output has a JSON Schema (draft 2020-12), printed
 by `airframe schema`:
@@ -969,7 +995,8 @@ by `airframe schema`:
 json` (see [the extends guide](extends.md#moving-the-pin)), and
 `airframe schema lock` describes `airframe.lock.json`, which `build`
 writes at the root of a project that extends a base: `generated`,
-`version` (1), `extends` (`name`, `repo`, and `commit`, or `local` for a
-base read from `AIRFRAME_EXTENDS_DIR`) and `tokens`, every base token
+`version` (1), `extends` (`name`, `repo`, `commit`, or `local` for a
+base read from `AIRFRAME_EXTENDS_DIR`, and `path` only when the base is
+in a subfolder of its repo) and `tokens`, every base token
 sorted by name (each `name`, `type`, `tier`, and `overridable` or
 `retired` only when true). It holds no values.

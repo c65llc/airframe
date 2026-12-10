@@ -431,3 +431,99 @@ func TestBaseTokenProblemsErrorsOnly(t *testing.T) {
 	assert.Equal(t, "extends-invalid", bad[0].Rule)
 	assert.Contains(t, bad[0].Message, at+":2: bad (json-syntax)")
 }
+
+// inSubfolder is base's files under dir/ in a repo whose root holds a
+// project of its own (the repo's website tokens, say), which must not be
+// read.
+func inSubfolder(dir string, base MemFS) MemFS {
+	repo := MemFS{
+		"airframe.yaml": "version: 1\ncontent: tokens\n",
+		"tokens/site.tokens.json": `{"site-ink": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.2, 0, 0]},
+  "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}`,
+	}
+	for name, body := range base {
+		repo[dir+"/"+name] = body
+	}
+	return repo
+}
+
+const subfolderCfg = "  path: app-design\n"
+
+// TestBaseInSubfolder: with extends.path the base is the project in that
+// directory of the repo, and its content directory, invariants and
+// retired treatments resolve there. Its files keep their paths relative
+// to the subfolder under extends/<name>/, and the repo's root project is
+// not read.
+func TestBaseInSubfolder(t *testing.T) {
+	p, ds := loadWith(t, appOf(subfolderCfg), inSubfolder("app-design", reefUI()))
+	require.Empty(t, ds)
+	require.NotNil(t, p)
+	assert.Equal(t, "app-design", p.Base.Path)
+	assert.Equal(t, tokens.LayerBase, p.Tokens.Tokens["ink"].Layer)
+	assert.NotContains(t, p.Tokens.Tokens, "site-ink", "the repo's root project is not the base")
+	assert.Contains(t, p.Sources, "extends/reef-ui/airframe.yaml")
+	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/tokens/semantic.tokens.json")
+	require.Len(t, p.Invariants, 2)
+	assert.Equal(t, "extends/reef-ui/design-system/invariants.yaml", p.Invariants[0].File)
+	require.Len(t, p.Retired, 1)
+
+	// Nested deeper, too.
+	p, ds = loadWith(t, appOf("  path: packages/app-design\n"), inSubfolder("packages/app-design", reefUI()))
+	require.Empty(t, ds)
+	require.NotNil(t, p)
+	assert.Contains(t, p.Tokens.Tokens, "ink")
+}
+
+// TestBaseSubfolderMissing: a path the repo does not have, or one with no
+// airframe.yaml, is extends-invalid naming the path, the repo and the
+// commit.
+func TestBaseSubfolderMissing(t *testing.T) {
+	p, ds := loadWith(t, appOf("  path: app-desing\n"), inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	d := only(t, ds, "extends-invalid")
+	assert.Equal(t, `base "reef-ui" (path app-desing): no directory app-desing in https://github.com/dalbrecht/reef-ui.git at commit 254d15f0123456789abcdef0123456789abcdef0`, d.Message)
+	assert.Equal(t, "extends", d.Path)
+
+	// A file is not a directory.
+	p, ds = loadWith(t, appOf("  path: airframe.yaml\n"), inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no directory airframe.yaml in")
+
+	base := reefUI()
+	delete(base, "airframe.yaml")
+	p, ds = loadWith(t, appOf(subfolderCfg), inSubfolder("app-design", base))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no airframe.yaml in app-design/ of https://github.com/dalbrecht/reef-ui.git at commit")
+}
+
+// TestBaseSubfolderLocal: from a working tree, a base in a subfolder is
+// that directory of the tree, and a path that leads back to the app is
+// refused as the app extending itself.
+func TestBaseSubfolderLocal(t *testing.T) {
+	repo := t.TempDir()
+	app := filepath.Join(repo, "app-design")
+	for name, body := range appOf(subfolderCfg) {
+		require.NoError(t, os.MkdirAll(filepath.Join(app, filepath.Dir(name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(app, name), []byte(body), 0o644))
+	}
+	p, ds, err := LoadWith(os.DirFS(app), memSource{fsys: os.DirFS(repo), local: repo}, app)
+	require.NoError(t, err)
+	assert.Nil(t, p)
+	d := only(t, ds, "extends-invalid")
+	assert.Contains(t, d.Message, "points at this project")
+	assert.Contains(t, d.Message, app)
+
+	_, ds, err = LoadWith(appOf("  path: nope\n"), memSource{fsys: MemFS{"airframe.yaml": "version: 1\n"}, local: "/src/repo"}, "")
+	require.NoError(t, err)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no directory nope in the working tree at /src/repo (AIRFRAME_EXTENDS_DIR)")
+}
+
+// TestBaseSubfolderMismatchNamesPath: a finding about the base names its
+// path, so a repo with two projects says which one disagrees.
+func TestBaseSubfolderMismatchNamesPath(t *testing.T) {
+	app := appOf("")
+	app["airframe.yaml"] = "version: 1\n" + extendsCfg + subfolderCfg
+	p, ds := loadWith(t, app, inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `base "reef-ui" (path app-design): `)
+}

@@ -48,10 +48,22 @@ type Config struct {
 }
 
 // Extends is the extends block: a base project pinned to one commit.
+// Path is the directory of the base's airframe.yaml inside the repo, a
+// clean slash path such as "app-design", or "" for the repo's root.
 type Extends struct {
 	Name, Repo, Commit string
+	Path               string
 	Overrides          []Override // in file order
 	Line               int        // line of the extends key
+}
+
+// Label names the base in a message: base "reef-ui", with its path in
+// the repo when it has one (base "app-chrome" (path app-design)).
+func (e *Extends) Label() string {
+	if e.Path == "" {
+		return fmt.Sprintf("base %q", e.Name)
+	}
+	return fmt.Sprintf("base %q (path %s)", e.Name, e.Path)
 }
 
 // Override records a deliberate redefinition of one base token. Reason may
@@ -65,11 +77,17 @@ type Override struct {
 // every token.
 type TokenFilter struct {
 	Include, Exclude []string // path.Match globs
+	// Tiers, when set, names the only tiers whose tokens are emitted.
+	Tiers []string
 }
 
-// Allows reports whether the platform emits token name: it matches Include
-// (empty means "*") and does not match Exclude, which wins.
-func (f TokenFilter) Allows(name string) bool {
+// Allows reports whether the platform emits token name of tier tier: its
+// tier is one of Tiers (empty means any), it matches Include (empty means
+// "*") and it does not match Exclude, which wins.
+func (f TokenFilter) Allows(name, tier string) bool {
+	if len(f.Tiers) > 0 && !slices.Contains(f.Tiers, tier) {
+		return false
+	}
 	match := func(globs []string) bool {
 		for _, g := range globs {
 			if ok, _ := path.Match(g, name); ok {
@@ -369,6 +387,12 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			Name: field(en, "name").Value, Repo: field(en, "repo").Value,
 			Commit: field(en, "commit").Value,
 		}
+		if n := field(en, "path"); n != nil && n.Value != "" {
+			if err := checkBasePath(n.Value, n.Line); err != nil {
+				return nil, err
+			}
+			x.Path = n.Value
+		}
 		ks, _ := mapping(root)
 		for _, k := range ks {
 			if k.Value == "extends" {
@@ -396,6 +420,14 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			p, err := buildPlatform(k, vs[i], c.Axes)
 			if err != nil {
 				return nil, err
+			}
+			for _, tier := range p.Tokens.Tiers {
+				if _, ok := c.Tiers[tier]; !ok {
+					return nil, &buildError{
+						msg:  fmt.Sprintf("platform %s: tokens.tiers names tier %q, which tiers does not define; defined: %s", p.Name, tier, strings.Join(slices.Sorted(maps.Keys(c.Tiers)), ", ")),
+						path: "platforms." + p.Name + ".tokens.tiers", line: field(field(vs[i], "tokens"), "tiers").Line,
+					}
+				}
 			}
 			c.Platforms = append(c.Platforms, p)
 		}
@@ -547,6 +579,22 @@ func buildAxis(key, n *yaml.Node) (Axis, *buildError) {
 		}
 	}
 	return a, nil
+}
+
+// checkBasePath rejects an extends.path that is not a clean, relative
+// slash path inside the base's repo: absolute, with a "." or ".." segment,
+// an empty segment or a trailing slash, a backslash, or a drive letter.
+// "." is refused too: the repo's root is written by leaving path out.
+func checkBasePath(v string, line int) *buildError {
+	clean := path.Clean(v)
+	switch {
+	case clean == ".":
+		return &buildError{msg: fmt.Sprintf("extends.path %q names the repo's root; leave path out for a base at the root", v), path: "extends.path", line: line}
+	case strings.Contains(v, `\`) || driveLetter.MatchString(v) || path.IsAbs(v) ||
+		clean != v || clean == ".." || strings.HasPrefix(clean, "../"):
+		return &buildError{msg: fmt.Sprintf("extends.path %q must be a clean slash path inside the base's repo, relative to its root, such as app-design", v), path: "extends.path", line: line}
+	}
+	return nil
 }
 
 func isBareRoot(s string) bool { return strings.TrimSpace(s) == ":root" }
@@ -716,6 +764,9 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 			} else {
 				p.Tokens.Exclude = stringList(v)
 			}
+		}
+		if v := field(t, "tiers"); v != nil {
+			p.Tokens.Tiers = stringList(v)
 		}
 	}
 	if w := field(n, "wrappers"); w != nil {

@@ -95,6 +95,12 @@ var readTools = []tool{
 		run: specimenTool,
 	},
 	{
+		name: "airframe_contrast", title: "Check the contrast pairs",
+		description: "The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context \"\" when it has none), in file order; empty when none is declared. A cell that does not pass is a contrast-below finding in airframe_lint.",
+		input:       object(nil, map[string]any{}),
+		run:         contrastTool,
+	},
+	{
 		name: "airframe_rules", title: "List lint rules",
 		description: "Every rule ID as airframe rules --json lists it: {\"version\":1,\"rules\":[…]}, each with its kind (check, load or build), default severity, summary and documentation page.",
 		input:       object(nil, map[string]any{}),
@@ -486,6 +492,28 @@ func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
 		return toolResult{}, forMCP(err)
 	}
 	return fencedSVG(svg), nil
+}
+
+func contrastTool(s *server, raw json.RawMessage) (toolResult, error) {
+	if err := decodeArgs(raw, &struct{}{}); err != nil {
+		return toolResult{}, err
+	}
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	p, _, err := loadIn(s.fsys, dir)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	cells := lint.Matrix(p)
+	// The fenced text is contrast --json's array; structuredContent, which
+	// MCP makes an object, holds it as cells.
+	r := fencedJSON(encodeJSON(cells))
+	r.Structured = encodeJSON(struct {
+		Cells []lint.ContrastCell `json:"cells"`
+	}{cells})
+	return r, nil
 }
 
 func rulesTool(_ *server, raw json.RawMessage) (toolResult, error) {
