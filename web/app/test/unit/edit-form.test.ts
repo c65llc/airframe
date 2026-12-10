@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { changedSet, componentFields, diffLines, showsKey, tokenFields } from "../../src/edit/form.ts";
+import { modeKey, changedSet, componentFields, diffLines, showsKey, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -41,8 +41,12 @@ describe("tokenFields", () => {
       ["$description", "text", ""],
       ["tier", "text", "semantic"],
       ["component", "text", ""],
+      ["widget", "text", ""],
       ["emit", "list", ""],
       ["retired", "bool", "false"],
+      ["names.swift", "text", ""],
+      ["names.kotlin", "text", ""],
+      ["names.xaml", "text", ""],
       ["modes.density:compact", "json", '"{gray.100}"'],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
     ]);
@@ -187,5 +191,34 @@ describe("showsKey", () => {
     expect(showsKey({ key: "$value", label: "Value" })).toBe(true);
     expect(showsKey({ key: "modes.density:compact", label: "compact" })).toBe(true);
     expect(showsKey({ key: "implementations.web", label: "web" })).toBe(true);
+  });
+});
+
+describe("outliner property and environment authoring (#106)", () => {
+  it("offers all configured single-axis contexts even before an override exists", () => {
+    const fields = tokenFields({ ...surface, set: { $value: "{gray.50}" } }, axes);
+    expect(fields.find((field) => field.key === "modes.appearance:dark")).toMatchObject({ initial: "", removable: true });
+  });
+  it("preserves and edits widget ownership and every native name override", () => {
+    const fields = tokenFields({ ...surface, set: { ...surface.set, widget: "outline-row", "names.kotlin": "outlineGap" } }, axes);
+    expect(fields.find((field) => field.key === "widget")).toMatchObject({ initial: "outline-row" });
+    expect(fields.find((field) => field.key === "names.kotlin")).toMatchObject({ initial: "outlineGap" });
+    expect(changedSet(fields, { "names.kotlin": "" }).set).toEqual({ "names.kotlin": null });
+  });
+  it("offers an explicitly added combined context without rewriting another override", () => {
+    const fields = tokenFields(surface, axes, ["appearance:dark+density:compact"]);
+    expect(changedSet(fields, { "modes.appearance:dark+density:compact": '"{gray.900}"' }).set)
+      .toEqual({ "modes.appearance:dark+density:compact": "{gray.900}" });
+  });
+});
+
+
+describe("modeKey", () => {
+  it("canonicalizes legal non-base choices and rejects invalid choices", () => {
+    expect(modeKey(axes, { density: "compact", appearance: "dark" })).toBe("appearance:dark+density:compact");
+    expect(modeKey(axes, { appearance: "light" })).toBeNull();
+    expect(modeKey(axes, { appearance: "wrong" })).toBeNull();
+    expect(modeKey(axes, { unknown: "dark" })).toBeNull();
+    expect(modeKey([{ name: "platform", values: ["macos", "android"], binding: "build" }], { platform: "android" })).toBe("platform:android");
   });
 });

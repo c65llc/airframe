@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+import { useState } from "preact/hooks";
+import type { ValuesAxis } from "@c65llc/airframe-core";
+import { getCore } from "../core.ts";
+import { app } from "../store.ts";
+import { useCoreCall } from "../use-core.ts";
+import { modeKey } from "./form.ts";
+
+/** Choose a supported environment combination without hand-authoring mode syntax. */
+export function ModeVariation({ axes, token, add }: { axes: ValuesAxis[]; token: string; add(key: string): void }) {
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const key = modeKey(axes, choices);
+  const context = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== ""));
+  const files = app.files.value;
+  const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [context] }), [files, token, key]);
+  const effective = value?.tokens.find((candidate) => candidate.name === token)?.values[0];
+  if (axes.length === 0) return null;
+  return (
+    <fieldset class="edit__group">
+      <legend>Platform and environment variation</legend>
+      {axes.map((axis) => (
+        <label class="field" key={axis.name}>
+          <span>Variation {axis.name}</span>
+          <select value={choices[axis.name] ?? ""} onChange={(event) => { const value = event.currentTarget.value; setChoices((old) => ({ ...old, [axis.name]: value })); }}>
+            <option value="">Shared base ({axis.base ?? axis.values[0]})</option>
+            {axis.values.filter((value) => value !== (axis.base ?? axis.values[0])).map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </label>
+      ))}
+      <p class="view__note">Saved effective value: {error ?? effective?.error ?? effective?.value ?? "Reading…"}. Preview an edit to inspect its new outputs.</p>
+      <button type="button" class="button button--small" disabled={key === null} onClick={() => {
+        if (key === null) return;
+        add(key);
+        requestAnimationFrame(() => document.getElementById(`field-modes.${key}`)?.focus());
+      }}>Edit this variation</button>
+    </fieldset>
+  );
+}

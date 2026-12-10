@@ -79,6 +79,14 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
           {field.hint}
         </small>
       ) : null}
+      {field.group !== "fields" ? (
+        <>
+          <small class="field__hint">{value.trim() ? "Own override in this context" : "Inherited from matching broader contexts"}</small>
+          <button type="button" class="button button--small" disabled={!value.trim()} onClick={() => set("")}>
+            Use inherited value for {field.label}
+          </button>
+        </>
+      ) : null}
       {field.color ? (
         <>
           <button type="button" class="button button--small edit__pick" aria-expanded={picking} onClick={() => setPicking(!picking)}>
