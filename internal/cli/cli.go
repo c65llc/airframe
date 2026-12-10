@@ -189,6 +189,7 @@ var Commands = []Command{
 	widgetCommand,
 	extendsCommand,
 	specimenCommand,
+	contrastCommand,
 	{
 		Name:    "extract",
 		Args:    "<board>",
@@ -221,21 +222,22 @@ var Commands = []Command{
 
 // handlers run each command by name.
 var handlers = map[string]func(*invocation) int{
-	"init":    runInit,
-	"fmt":     runFmt,
-	"lint":    runLint,
-	"build":   runBuild,
-	"import":  runImport,
-	"show":    runShow,
-	"usages":  runUsages,
-	"find":    runFind,
-	"extract": runExtract,
-	"diff":    runDiff,
-	"retire":  runRetire,
-	"explain": runExplain,
-	"rules":   runRules,
-	"schema":  runSchema,
-	"version": runVersion,
+	"init":     runInit,
+	"fmt":      runFmt,
+	"lint":     runLint,
+	"build":    runBuild,
+	"import":   runImport,
+	"show":     runShow,
+	"usages":   runUsages,
+	"contrast": runContrast,
+	"find":     runFind,
+	"extract":  runExtract,
+	"diff":     runDiff,
+	"retire":   runRetire,
+	"explain":  runExplain,
+	"rules":    runRules,
+	"schema":   runSchema,
+	"version":  runVersion,
 }
 
 // selftestRun is the self-test lint --format gate runs; tests replace it.
