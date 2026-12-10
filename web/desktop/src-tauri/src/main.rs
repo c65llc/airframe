@@ -771,7 +771,14 @@ fn main() {
             };
             for config in app.config().app.windows.clone() {
                 let dev = dev.clone();
-                tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+                // macOS: the page draws the title bar (the toolbar), with the
+                // traffic lights over it; the page leaves room (data-chrome).
+                #[cfg(target_os = "macos")]
+                let builder = builder
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true);
+                builder
                     .on_navigation(move |url| {
                         let ok = navigation_allowed(url, dev.as_ref());
                         if !ok {

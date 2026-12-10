@@ -9,29 +9,60 @@
 .tokens {
   max-width: none;
   min-width: 0;
+  padding: 0;
+  gap: 0;
 }
 
-.tokens__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
+/* Below the subbar, the view's own padding. */
+.tokens > :not(.subbar) {
+  margin-left: var(--space-5);
+  margin-right: var(--space-5);
 }
 
+.tokens > .subbar + * {
+  margin-top: var(--space-4);
+}
+
+.subbar__tag {
+  font-size: var(--text-small);
+  color: var(--label-secondary);
+}
+
+/* The build, fan-out and accent axes, compact in the subbar. */
 .tokens__switcher {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  padding: 0;
+  border: 0;
 }
 
 .tokens__switcher legend {
-  padding: 0 var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-muted);
+  float: left;
+  margin-right: var(--space-1);
+  padding: 0;
+  font-size: var(--text-small);
+  color: var(--label-secondary);
+}
+
+.field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field--inline select {
+  height: var(--control-h-sm);
+  font-size: var(--text-small);
+}
+
+/* The sidebar's navigator: Find, the tiers and groups, Readable by file. */
+.tokens-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-2) var(--space-3);
 }
 
 .tokens__form {
@@ -41,14 +72,57 @@
   gap: var(--space-2);
 }
 
-.tokens__form .button {
-  min-height: 36px;
+.tokens-nav__find {
+  margin-bottom: var(--space-1);
+}
+
+.tokens-nav__find .field {
+  flex: 1;
+}
+
+.search-field {
+  position: relative;
+}
+
+.search-field .icon {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--search-field-glyph);
+}
+
+.field.search-field input {
+  width: 100%;
+  height: var(--search-field-h);
+  padding-left: 26px;
+  border: 0;
+  background: var(--search-field-bg);
+  box-shadow: none;
+}
+
+.field.search-field input::placeholder {
+  color: var(--search-field-placeholder);
+}
+
+.tokens-nav__readable {
+  margin-top: var(--space-1);
+}
+
+.tokens-nav__readable .field {
+  flex: 1;
+  min-width: 0;
+}
+
+
+.tokens-nav__readable input {
+  width: 100%;
 }
 
 .tokens__hint {
   flex-basis: 100%;
-  font-size: var(--text-xs);
-  color: var(--color-muted);
+  font-size: var(--text-caption);
+  color: var(--label-secondary);
 }
 
 .tokens__status {
@@ -64,7 +138,7 @@
 }
 
 .tokens__error {
-  color: var(--color-error);
+  color: var(--status-error);
 }
 
 .tokens__body {
@@ -88,7 +162,8 @@
 
 .tokens__tier {
   margin: 0 0 var(--space-2);
-  font-size: var(--text-lg);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
 }
 
 .tokens__scroll {
@@ -108,16 +183,17 @@
 
 .tokens__table th,
 .tokens__table td {
-  padding: var(--space-2) var(--space-3);
+  padding: 5px var(--space-3);
   border-bottom: 1px solid var(--color-divider);
   text-align: left;
   vertical-align: top;
 }
 
 .tokens__table thead th {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  color: var(--color-secondary);
+  height: 26px;
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  color: var(--label-secondary);
   white-space: nowrap;
 }
 
@@ -126,11 +202,10 @@
 }
 
 .tokens__group {
-  padding-top: var(--space-4);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--color-secondary);
-  background: var(--color-surface-sunken);
+  font-size: var(--text-small);
+  font-weight: var(--weight-semibold);
+  color: var(--label-secondary);
+  background: var(--fill-quiet);
 }
 
 .tokens__name {
@@ -140,10 +215,11 @@
 
 .tokens__name .link-button {
   text-align: left;
+  text-decoration: none;
 }
 
 .tokens__row--selected {
-  background: var(--color-surface-sunken);
+  background: var(--fill-selected);
 }
 
 .tokens__description {
@@ -178,7 +254,7 @@
 }
 
 .tokens__why--no strong {
-  color: var(--color-error);
+  color: var(--status-error);
 }
 
 .value {
@@ -211,7 +287,7 @@
 
 .value--error {
   font-family: var(--font-sans);
-  color: var(--color-error);
+  color: var(--status-error);
 }
 
 .swatch {
@@ -289,6 +365,17 @@
   font-size: var(--text-xs);
 }
 
+/* In the window's right pane the inspector is the pane's own: no card. */
+.pane .token-inspector {
+  position: static;
+  flex: none;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .token-inspector__table th,
 .token-inspector__table td {
   padding: var(--space-1) var(--space-2);
@@ -314,4 +401,15 @@
     width: 100%;
     max-height: none;
   }
+}
+
+/* In the right pane the facts are an inspector form: right-aligned labels
+   in their own column (@ruling:chrome-inspector-form). */
+.pane .token-inspector__facts {
+  grid-template-columns: var(--inspector-form-row-label-w) 1fr;
+}
+
+.pane .token-inspector__facts dt {
+  text-align: right;
+  color: var(--inspector-form-row-label);
 }

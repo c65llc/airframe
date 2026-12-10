@@ -4,7 +4,7 @@
 
 // In the desktop app's window an external link would navigate the app
 // itself away (its navigation guard refuses it, and there is no opener),
-// so there the footer's Docs and Source and each finding's rule page are
+// so there About's Documentation and Source code and each finding's rule page are
 // plain text with their URL; in a browser they stay links.
 
 import { h, render } from "preact";
@@ -13,7 +13,7 @@ import type { Diagnostic } from "@c65llc/airframe-core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Finding } from "../../src/components/Finding.tsx";
-import { Footer } from "../../src/components/Footer.tsx";
+import { AboutDialog } from "../../src/components/AppShell.tsx";
 
 const finding: Diagnostic = { rule: "contrast-below", severity: "error", file: "a.json", path: "", message: "m" };
 
@@ -31,7 +31,7 @@ afterEach(() => {
 describe("external links", () => {
   it("are links in a browser", () => {
     const el = host();
-    act(() => render(h("div", null, h(Footer, null), h("ul", null, h(Finding, { d: finding }))), el));
+    act(() => render(h("div", null, h(AboutDialog, null), h("ul", null, h(Finding, { d: finding }))), el));
     expect(external(el)).toEqual([
       "https://airframe.uijig.com/guides/app/",
       "https://github.com/c65llc/airframe",
@@ -42,7 +42,7 @@ describe("external links", () => {
   it("are plain text with their URL in the desktop app, which renders no external anchor", () => {
     (globalThis as Record<string, unknown>)["__TAURI_INTERNALS__"] = {};
     const el = host();
-    act(() => render(h("div", null, h(Footer, null), h("ul", null, h(Finding, { d: finding }))), el));
+    act(() => render(h("div", null, h(AboutDialog, null), h("ul", null, h(Finding, { d: finding }))), el));
     expect(external(el)).toEqual([]);
     expect(el.textContent).toContain("https://airframe.uijig.com/guides/app/");
     expect(el.textContent).toContain("https://github.com/c65llc/airframe");

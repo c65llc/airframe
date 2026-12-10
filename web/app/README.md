@@ -4,18 +4,18 @@ Airframe's local-first web app (a PWA), served from `/app/`, ported from
 Starboard's. It opens a project folder and shows the design system with the
 CLI's own results, through `@c65llc/airframe-core` (the Go core compiled to
 WebAssembly, in a worker). Nothing leaves the device: no server, no
-telemetry, fonts self-hosted from `site/assets`.
+telemetry, the system's own fonts.
 
 - **Chromium** (`showDirectoryPicker`): the folder opens read-write and is
   remembered in Recent (handles in IndexedDB). After a reload the browser
   asks again; **Reconnect folder** must be clicked.
 - **Safari and Firefox**: the folder opens view-only, from the picker or a
-  drop. Edits collect as **Not saved to disk** in the header; **Download
+  drop. Edits collect as **Not saved to disk** in the toolbar; **Download
   changes** gives one changed file alone, or a zip of project-relative
   paths. Airframe never deletes a file.
-- **Offline**: the service worker precaches the app, the core, the fonts
-  and the example after the first load.
-- **Explore the example** opens `testdata/consumers`, bundled at build
+- **Offline**: the service worker precaches the app, the core and the
+  example after the first load.
+- **Open Example Project** opens `testdata/consumers`, bundled at build
   time, in memory.
 
 The app chooses by feature detection, never by user agent.
@@ -37,6 +37,21 @@ The app chooses by feature detection, never by user agent.
 - `src/router.ts`: hash routes (`#/tokens`, `#/tokens/<name>/edit`,
   `#/contrast`, `#/components`, `#/usages/<token>`, `#/diff`, `#/lint`,
   `#/specimen`).
+- `src/generated/chrome.css`: the chrome's design tokens (light and dark,
+  standard and touch density, the macOS overlay title bar), emitted by
+  Airframe from `airframe.yaml` in this directory, which extends the shared
+  `app-design` base (neutral greys, system fonts, no accent hue) and adds
+  the start screen's brand sizes and the old token names as aliases
+  (`design-system/tokens/`). `src/app.css` uses only them. Never edit the
+  generated file: change the tokens and run `airframe --root web/app build`
+  (`make app-chrome-check` checks it is current).
+- `src/components/AppShell.tsx`: the window, ported from Starboard's: the
+  sidebar (the view's navigator), the toolbar (project menu, view switcher,
+  problems, pane toggles) and the right pane (Inspector and Agent). Views
+  put their navigator and inspector there through `InSidebar` and
+  `InInspector` (`src/components/Slots.tsx`); in the VS Code panel, with no
+  shell, they draw them in place. There is no footer; the version is in
+  About.
 - `src/views/Tokens.tsx`: the tier browser. Every value in it comes from
   the core's `values` call; `src/tokens/browse.ts` only lays the answers
   out. `src/views/Specimen.tsx` shows the core's SVG, sanitised by

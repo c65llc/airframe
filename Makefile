@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-cli desktop-app desktop-test desktop-bundle site
+.PHONY: help build app-chrome-check design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-cli desktop-app desktop-test desktop-bundle site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -17,7 +17,13 @@ help: ## Show this help message
 build: ## Build the CLI to bin/airframe (bin/airframe.exe on Windows)
 	go build -o bin/airframe$(shell go env GOEXE) ./cmd/airframe
 
-design-check: build ## Check the website tokens, the shared app chrome (app-design/), design rulings and screen flows
+# The app's chrome (web/app/airframe.yaml) extends the app-design base
+# (app-design/) by path, checked with this checkout's CLI.
+app-chrome-check: build ## Check the app's chrome tokens: lint, and web/app/src/generated/chrome.css current
+	bin/airframe --root web/app lint --strict
+	bin/airframe --root web/app build --check
+
+design-check: build app-chrome-check ## Check the website tokens, the shared app chrome (app-design/ and the app's), design rulings and screen flows
 	bin/airframe lint
 	bin/airframe --root app-design lint
 	gantry lint --strict
