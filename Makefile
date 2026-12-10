@@ -36,12 +36,25 @@ design-check: build app-chrome-check ## Check the website tokens, the shared app
 # the bridge links. The third keeps out the JSON Schema library and
 # golang.org/x/text, which together cost about 1.4 MB raw: internal/schema
 # has its own evaluator, and only its differential test imports them.
-wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, and check it links no git and no JSON Schema library
-	GOOS=js GOARCH=wasm go vet ./cmd/airframe-wasm/...
-	@! GOOS=js GOARCH=wasm go list -deps ./cmd/airframe-wasm | grep -E '^(os/exec|.*/internal/gitfs)$$' \
+#
+# airframe.wasm is built with GOEXPERIMENT=nojsonv2: encoding/json is then
+# Go's classic implementation, not the one over encoding/json/v2, which
+# cost about 0.96 MB raw and 160 kB with brotli (#31). The fourth check
+# keeps json/v2 out, and the packages the bridge links are tested again
+# with that encoding/json, so the core the hosts run is the one tested.
+# Their JSON is the same either way; the one wording that differed, a
+# token file's syntax error, is internal/ojson's own (checkSyntax).
+WASM_ENV := GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2
+
+wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, check it links no git, no JSON Schema library and no json/v2, and test what it links with its encoding/json
+	$(WASM_ENV) go vet ./cmd/airframe-wasm/...
+	@! $(WASM_ENV) go list -deps ./cmd/airframe-wasm | grep -E '^(os/exec|.*/internal/gitfs)$$' \
 		|| { echo "airframe.wasm links the packages above; keep git behind internal/refdiff and internal/mcp/mcpgit" >&2; exit 1; }
-	@! GOOS=js GOARCH=wasm go list -deps ./cmd/airframe-wasm | grep -E '^(github\.com/santhosh-tekuri/|golang\.org/x/text/)' \
+	@! $(WASM_ENV) go list -deps ./cmd/airframe-wasm | grep -E '^(github\.com/santhosh-tekuri/|golang\.org/x/text/)' \
 		|| { echo "airframe.wasm links the packages above; internal/schema validates with its own evaluator, and they are for its tests only" >&2; exit 1; }
+	@! $(WASM_ENV) go list -deps ./cmd/airframe-wasm | grep -E '^encoding/json/(v2|jsontext)$$' \
+		|| { echo "airframe.wasm links json/v2; build it with GOEXPERIMENT=nojsonv2 (WASM_ENV)" >&2; exit 1; }
+	GOEXPERIMENT=nojsonv2 go test $$($(WASM_ENV) go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./cmd/airframe-wasm | grep '^github.com/c65llc/airframe/internal/')
 
 WASM_DIST := web/core/dist
 
@@ -49,7 +62,7 @@ WASM_DIST := web/core/dist
 # from the very toolchain that builds airframe.wasm, never vendored.
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
-	GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
+	$(WASM_ENV) go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
 # These targets run pnpm from inside web/: corepack picks the pnpm version

@@ -517,6 +517,11 @@ describe("size budget", () => {
   // when the agent panel's MCP tool catalog and the contrast, tier and chroma
   // checks took it to 2.006 MB: it is now 2.1 MB, as Gantry's is for the same
   // catalog, and shrinking the catalog (mcp's schema literals) is tracked.
+  // By 2026-12-10 it was 10.74 MB raw and 2.027 MB with brotli; building
+  // with GOEXPERIMENT=nojsonv2 (the Makefile's WASM_ENV), so encoding/json is
+  // Go's classic implementation and not the one over json/v2, took it to
+  // 9.80 MB and 1.869 MB (#31). What is left is mostly the Go runtime, the
+  // emitters, YAML, generic slices code, config, lint, tokens and mcp.
   it("airframe.wasm is at most 12 MB raw and 2.1 MB with brotli", () => {
     const bytes = readFileSync(wasm);
     expect(bytes.length).toBeLessThanOrEqual(12_000_000);
