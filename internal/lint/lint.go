@@ -117,6 +117,8 @@ var allRules = []Rule{
 		Summary: "A token's hue moves more than 1° between appearances, which same-hue-across-appearances forbids."},
 	{ID: "dimension-below", Default: diag.Error, Run: ruleDimensionBelow,
 		Summary: "A dimension a min-dimension invariant matches resolves below its minimum px in some context."},
+	{ID: "chroma-above", Default: diag.Error, Run: ruleChromaAbove,
+		Summary: "A colour a max-chroma invariant selects resolves above its maximum OKLCH chroma in some context."},
 	{ID: "emitted-stale", Default: diag.Error, Run: ruleEmittedStale,
 		Summary: "A generated output differs from what airframe build would write, or is missing."},
 	{ID: "not-formatted", Default: diag.Error, Run: ruleNotFormatted,
@@ -147,7 +149,7 @@ var allRules = []Rule{
 // invariant's findings are always errors: lint.rules cannot lower or turn
 // them off, since the base set them for every app that extends it.
 var invariantRule = map[string]bool{
-	"contrast-below": true, "hue-reserved": true, "accent-flip": true, "dimension-below": true,
+	"contrast-below": true, "hue-reserved": true, "accent-flip": true, "dimension-below": true, "chroma-above": true,
 }
 
 // loadIDs are the rule IDs reported while loading, parsing, resolving or

@@ -49,7 +49,7 @@ var laterRules = map[string]string{
 	// The comp rule.
 	"comp-pattern-unmodelled": "v0.17.0",
 	// The dogfood fixes.
-	"token-duplicate": "v0.17.0",
+	"token-duplicate": "v0.17.0", "chroma-above": "v0.17.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

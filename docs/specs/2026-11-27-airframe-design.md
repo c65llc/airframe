@@ -223,6 +223,11 @@ shared: false
   match: "*-target*"
   min: 44
   densities: all
+- id: chrome-neutral
+  kind: max-chroma                       # v0.17.0: chrome colours carry no hue (OKLCH chroma at most max)
+  match: "chrome-*"
+  only: ["divider"]
+  max: 0
 ```
 
 **Retired** (`retired.yaml`). A retired token (`retired: true`) is still emitted, so code compiles while it migrates; a read of it, or a direct alias to it, is `retired-used`. Treatments with no token to delete are held by their spellings on every platform, matched one line at a time (`retired-used`):
@@ -241,7 +246,7 @@ shared: false
 | Group | Rules | Status |
 |---|---|---|
 | Source | `schema-invalid`, `token-unclassified`, `tier-violation`, `literal-in-semantic`, `density-missing`, `accent-group-partial`, `prefix-multiple-hues`, `alias-cycle`, `alias-unresolved`, `alias-type-mismatch`, `mode-ambiguous`, `mode-override-conflict`, `token-duplicate` (v0.17.0), `mode-base-value`, `emitted-stale`, `not-formatted` | v0.1.2 |
-| Invariant | `contrast-below`, `hue-reserved`, `accent-flip`, `dimension-below` | v0.1.2 |
+| Invariant | `contrast-below`, `hue-reserved`, `accent-flip`, `dimension-below`, `chroma-above` (v0.17.0) | v0.1.2 |
 | Consumer | `reference-undeclared`, `token-owner-violation`, `primitive-read-by-consumer`, `fallback-literal`, `wrapper-unmapped` | v0.6.0 (see `docs/guides/consumers.md`) |
 | Consumer | `retired-used`, `component-unruled`, `component-incomplete` | v0.7.0 (see `docs/guides/components.md`) |
 

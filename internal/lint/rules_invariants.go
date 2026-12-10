@@ -30,6 +30,7 @@ const (
 	kindHueReserved = "hue-reserved"
 	kindSameHue     = "same-hue-across-appearances"
 	kindMinDim      = "min-dimension"
+	kindMaxChroma   = "max-chroma"
 )
 
 // accentGroup is the forEach shorthand for every loaded `group: accent` axis.
@@ -180,7 +181,7 @@ func badInvariant(p *project.Project, inv invariants.Invariant, format string, a
 }
 
 // emptySelector is a schema-invalid finding at inv's entry for a selector
-// (min-dimension match, hue-reserved only) that picks no token: a typo'd
+// (min-dimension match, hue-reserved only, max-chroma match and only) that picks no token: a typo'd
 // absolute, never a not-applicable one.
 func emptySelector(p *project.Project, inv invariants.Invariant, msg string) diag.Diagnostic {
 	return diag.Diagnostic{
@@ -656,3 +657,67 @@ func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 	}
 	return out, k.tally()
 }
+
+// ruleChromaAbove checks each max-chroma invariant in every context: a
+// colour token its match glob or any of its only globs selects must
+// resolve to an OKLCH chroma of at most max, so "chrome colours have no
+// hue" is stated as max: 0.
+func ruleChromaAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "chroma-above"
+	invs := ofKind(p, kindMaxChroma)
+	if len(invs) == 0 {
+		return nil, notApplicable(kindMaxChroma)
+	}
+	var out []diag.Diagnostic
+	var k checks
+	axes := loadedAxes(p.Config)
+	contexts := p.Config.Contexts(axes)
+	keys := make([]string, len(contexts))
+	for i, ctx := range contexts {
+		keys[i] = fullKey(ctx)
+	}
+	for _, inv := range invs {
+		globs := slices.Clone(inv.Only)
+		if inv.Match != "" {
+			globs = append([]string{inv.Match}, globs...)
+		}
+		if len(globs) == 0 || !inv.Has["max"] || inv.Max < 0 {
+			out = append(out, badInvariant(p, inv, " (%s) needs match or only, and a max of 0 or more", inv.Kind))
+			continue
+		}
+		if g := badGlobs(globs...); g != "" {
+			out = append(out, badInvariant(p, inv, ": bad pattern %q", g))
+			continue
+		}
+		selected := false
+		eachToken(p, func(t *tokens.Token) {
+			if t.Type != "color" || !matchesAny(t.Name, globs) {
+				return
+			}
+			selected = true
+			seen := map[*tokens.Value]bool{}
+			for i, ctx := range contexts {
+				v := c.resolve(p, t.Name, ctx, keys[i])
+				lit, ok := asColor(v)
+				if !ok {
+					continue
+				}
+				k.add(inv.File, t.File)
+				if lit.C <= inv.Max+chromaEpsilon || seen[v] {
+					continue
+				}
+				seen[v] = true
+				out = append(out, finding(p, id, inv, t, fmt.Sprintf("%s: %s has chroma %s%s (max %s)",
+					inv.ID, t.Name, num(math.Round(lit.C*10000)/10000), at(shownKey(ctx, axes, c.varies(p, t.Name))), num(inv.Max))))
+			}
+		})
+		if !selected {
+			out = append(out, emptySelector(p, inv, fmt.Sprintf("%s: %s selects no colour tokens", inv.ID, strings.Join(globs, ", "))))
+		}
+	}
+	return out, k.tally()
+}
+
+// chromaEpsilon absorbs float noise in a chroma read from a file, so a
+// colour written with chroma 0.02 meets max: 0.02.
+const chromaEpsilon = 1e-9

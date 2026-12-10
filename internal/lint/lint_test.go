@@ -32,11 +32,12 @@ var flagAll = map[string]string{
 - { id: h, kind: hue-reserved, hue: 150, tolerance: 2, only: ["moss-*"] }
 - { id: a, kind: same-hue-across-appearances, tokens: [glow] }
 - { id: d, kind: min-dimension, match: "tab-*", min: 44 }
+- { id: m, kind: max-chroma, match: "surface", max: 0 }
 `,
 }
 
 // invariantRules count checks, read invariants.yaml as well as tokens.
-var invariantRules = []string{"accent-flip", "contrast-below", "dimension-below", "hue-reserved"}
+var invariantRules = []string{"accent-flip", "chroma-above", "contrast-below", "dimension-below", "hue-reserved"}
 
 func ruleIDs() []string {
 	var out []string
@@ -66,7 +67,7 @@ func TestRulesStableOrder(t *testing.T) {
 	ids := ruleIDs()
 	assert.True(t, slices.IsSorted(ids), ids)
 	assert.Equal(t, []string{
-		"accent-flip", "accent-group-partial", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
+		"accent-flip", "accent-group-partial", "chroma-above", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
 		"density-missing", "dimension-below", "emitted-stale", "exemption-without-reason", "fallback-literal",
 		"hue-reserved", "literal-in-semantic", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
 		"reference-undeclared", "retired-used", "tier-violation", "token-owner-violation", "token-unclassified",

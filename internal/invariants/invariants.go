@@ -29,6 +29,7 @@ type Invariant struct {
 	Tokens              []string
 	ForEach             []string
 	Hue, Tolerance, Min float64
+	Max                 float64
 	Only                []string
 	FG, BG, Match       string
 	Line                int
@@ -87,6 +88,8 @@ func build(n *yaml.Node) Invariant {
 			inv.Tolerance = num(v)
 		case "min":
 			inv.Min = num(v)
+		case "max":
+			inv.Max = num(v)
 		case "fg":
 			inv.FG = v.Value
 		case "bg":
