@@ -17,8 +17,9 @@ help: ## Show this help message
 build: ## Build the CLI to bin/airframe (bin/airframe.exe on Windows)
 	go build -o bin/airframe$(shell go env GOEXE) ./cmd/airframe
 
-design-check: build ## Check the website tokens, design rulings and screen flows
+design-check: build ## Check the website tokens, the shared app chrome (app-design/), design rulings and screen flows
 	bin/airframe lint
+	bin/airframe --root app-design lint
 	gantry lint --strict
 	starboard lint --strict
 
