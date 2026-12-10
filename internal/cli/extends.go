@@ -141,8 +141,9 @@ func (inv *invocation) extendsFetch(e *config.Extends) int {
 	return ExitOK
 }
 
-// extendsStatus prints the base's name, repo, pin, cache and whether the
-// cache holds the pin, and any local override.
+// extendsStatus prints the base's name, repo, pin, path in the repo (when
+// it has one), cache and whether the cache holds the pin, and any local
+// override.
 func (inv *invocation) extendsStatus(e *config.Extends) int {
 	cache, err := extends.CacheDir(e.Repo)
 	if err != nil {
@@ -155,9 +156,16 @@ func (inv *invocation) extendsStatus(e *config.Extends) int {
 	local := "none"
 	if dir := os.Getenv("AIRFRAME_EXTENDS_DIR"); dir != "" {
 		local = dir + " (AIRFRAME_EXTENDS_DIR: its working tree is read in place of the pin)"
+		if e.Path != "" {
+			local = dir + " (AIRFRAME_EXTENDS_DIR: the base repo's working tree, read at " + e.Path + "/ in place of the pin)"
+		}
 	}
-	_, _ = fmt.Fprintf(inv.stdout, "name: %s\nrepo: %s\ncommit: %s\ncache: %s\ncached: %s\nlocal: %s\n",
-		e.Name, e.Repo, e.Commit, cache, cached, local)
+	path := ""
+	if e.Path != "" {
+		path = "path: " + e.Path + "\n"
+	}
+	_, _ = fmt.Fprintf(inv.stdout, "name: %s\nrepo: %s\ncommit: %s\n%scache: %s\ncached: %s\nlocal: %s\n",
+		e.Name, e.Repo, e.Commit, path, cache, cached, local)
 	return ExitOK
 }
 
@@ -256,7 +264,7 @@ func (inv *invocation) extendsMove(sub string, rest []string) int {
 		_ = tokendiff.WriteMarkdown(inv.stdout, imp.Diff, side(fromRef, from), side(toRef, to))
 		_ = tokendiff.WriteImpactMarkdown(inv.stdout, imp.Diff, imp.App())
 	case "json":
-		_ = tokendiff.WriteImpactJSON(inv.stdout, e.Name, e.Repo,
+		_ = tokendiff.WriteImpactJSON(inv.stdout, e.Name, e.Repo, e.Path,
 			tokendiff.Pin{Ref: fromRef, Commit: from}, tokendiff.Pin{Ref: toRef, Commit: to}, imp.Diff, imp.App())
 	default:
 		_ = tokendiff.WriteText(inv.stdout, imp.Diff, side(fromRef, from), side(toRef, to))

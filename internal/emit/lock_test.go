@@ -109,6 +109,27 @@ func TestLockLocal(t *testing.T) {
 	assert.Equal(t, "local", doc.Extends.Commit)
 }
 
+// TestLockPath: a base in a subfolder of its repo locks its path after the
+// commit, and the lock still validates; a base at the root has no path key.
+func TestLockPath(t *testing.T) {
+	base := project.MemFS{}
+	for name, body := range lockBaseFS() {
+		base["app-design/"+name] = body
+	}
+	app := project.MemFS{
+		"airframe.yaml": "version: 1\nextends:\n  name: reef-ui\n  repo: https://github.com/dalbrecht/reef-ui.git\n  commit: " + lockPin + "\n  path: app-design\n",
+	}
+	p, ds, err := project.LoadWith(app, lockSource{base, ""}, "")
+	require.NoError(t, err)
+	require.NotNil(t, p, "%v", ds)
+	got := string(Lock(p))
+	assert.Contains(t, got, "    \"commit\": \""+lockPin+"\",\n    \"path\": \"app-design\"\n  },\n")
+	var doc any
+	require.NoError(t, json.Unmarshal([]byte(got), &doc))
+	assert.Empty(t, schema.Validate("lock", doc))
+	assert.NotContains(t, string(Lock(lockApp(t, lockPin, "", ""))), `"path"`)
+}
+
 // TestNoLockWithoutExtends: a project without extends has no lock, and
 // Build writes none.
 func TestNoLockWithoutExtends(t *testing.T) {

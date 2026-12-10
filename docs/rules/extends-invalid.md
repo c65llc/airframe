@@ -5,7 +5,7 @@ since: v0.16.0
 
 # extends-invalid
 
-The base named under `extends` cannot be used: its config or token files do not load, it extends a project of its own, or it is this project.
+The base named under `extends` cannot be used: its config or token files do not load, `extends.path` names a folder the base's repository does not have or one without an `airframe.yaml`, it extends a project of its own, or it is this project.
 
 ## Why
 
@@ -13,7 +13,7 @@ An app that `extends` a base reads the base's tokens, invariants and retired tre
 
 ## Fix
 
-If the base's files are broken at the pinned commit, fix them in the base, let its CI pass, and pin the commit that does. If the base extends another project, extend that project directly, or ask the base to stop extending. If `AIRFRAME_EXTENDS_DIR` is set, point it at the base's working tree, not the app's.
+If `extends.path` names no folder, or one with no `airframe.yaml`, at the pinned commit, correct the path (it is relative to the repository's root) or pin a commit that has the folder. If the base's files are broken at the pinned commit, fix them in the base, let its CI pass, and pin the commit that does. If the base extends another project, extend that project directly, or ask the base to stop extending. If `AIRFRAME_EXTENDS_DIR` is set, point it at the base repository's working tree, not the app's; with `extends.path` set, the base is read from that folder of it.
 
 ## Example
 
