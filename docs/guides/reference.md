@@ -27,7 +27,7 @@ None of these writes a file. Three write:
   SVG sheets.
 
 To declare a Starboard widget's token picks as tokens of their own, see
-[Widgets from Starboard](widgets.md).
+[Widgets](widgets.md).
 
 Each of the writers works out every change before it writes anything,
 and `rename` and `retire` take `--dry-run` to print the changes and stop.

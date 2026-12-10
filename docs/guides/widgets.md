@@ -1,4 +1,4 @@
-# Widgets from Starboard
+# Widgets
 
 A Starboard widget is a reusable piece of a screen: a region tree in
 Starboard's `screens.yaml` whose regions pick design tokens for their
