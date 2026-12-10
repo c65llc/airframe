@@ -11,6 +11,8 @@ A consumer file reads a component token but matches none of the component's owne
 
 A component token sizes one component's box. When another screen borrows `--button-bg` it quietly couples itself to the button, and the next change to the button breaks it. Owners are declared, never inferred: `components/<id>.yaml` lists the globs of the files that implement the component, and only those may read its tokens. A component marked `shared: true` may be read anywhere. A component with no `components/<id>.yaml` declares no owners, so every read of its tokens is a violation.
 
+In an app that [extends a base](../guides/extends.md#base-components), the base's components are the app's too, without their owners, which name the base repository's files: a shared base component may be read anywhere, and one that is not shared is read only by the owners an app file of the same id gives it.
+
 Reads through a declared wrapper count exactly like direct reads.
 
 ## Fix

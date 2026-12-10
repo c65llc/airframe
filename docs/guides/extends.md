@@ -18,6 +18,7 @@ and a network, which are marked.
 - [Reading and adding tokens](#reading-and-adding-tokens)
 - [Overriding a base token](#overriding-a-base-token)
 - [The base's invariants hold](#the-bases-invariants-hold)
+- [Base components](#base-components)
 - [Which tokens a platform gets](#which-tokens-a-platform-gets)
 - [What build writes: the lock file](#what-build-writes-the-lock-file)
 - [Finding base tokens](#finding-base-tokens)
@@ -257,6 +258,54 @@ Lint does not report the base's own findings at all: the base's CI lints
 the base, and the app cannot fix them. A base file that does not load is
 [`extends-invalid`](../rules/extends-invalid.md), with the message to move
 the pin.
+
+## Base components
+
+The base's `components/` are read too, as the app's **defaults**: every
+component the base declares is a component of the app, with the base's
+tokens, noun, ruling, `hostedBy` and `shared`. An app does not declare a
+component again just to read its tokens.
+
+- **A shared base component needs nothing in the app.** Its tokens are
+  readable by any consumer, as `shared: true` says.
+- **A base component that is not shared** is read only by files the app
+  names: the base's `owners` and `implementations` name files in the
+  base's repository, so they are dropped. Until the app gives it owners,
+  every read of its tokens is
+  [`token-owner-violation`](../rules/token-owner-violation.md), saying
+  where to declare them.
+**An app file over a base component** is a
+`<content>/components/<id>.yaml` of the app with the base component's
+id. It is merged over the base's:
+
+| Field | In the merged component |
+| --- | --- |
+| `tokens` | The base's, then any the app lists that the base does not. List the app's own component tokens of that component here. |
+| `owners`, `implementations` | The app's only. |
+| `noun`, `ruling`, `hostedBy` | The app's when it sets them, otherwise the base's. |
+| `shared` | The app's when it sets it, otherwise the base's: `shared: false` takes a shared base component back to its owners. |
+
+`owners` is required in an app file only when the merged component is
+not shared. A file that adds owners to the base's `sidebar` and one
+  token of the app's own:
+
+```yaml
+# design-system/components/sidebar.yaml
+id: sidebar
+tokens: [sidebar-edge]
+owners: [web/src/sidebar/**]
+implementations:
+  web: web/src/sidebar/Sidebar.tsx
+```
+
+The base's own CI lints its components, so findings about what the app
+takes from the base unchanged are not the app's: a component the app
+does not lay a file over is not held to `implementations`, and a ruling
+it inherits is resolved, and reported, as the base's (dropped, as every
+rule finding in a base file is). An app component token that names a
+base component the app has no file for is `schema-invalid` at the token:
+list it in the component's app file. A base component file that does not
+load is [`extends-invalid`](../rules/extends-invalid.md).
 
 ## Which tokens a platform gets
 
@@ -666,9 +715,8 @@ base's changes as token changes.
 
 - **One base**, and a base cannot itself extend another. Both are
   [`extends-invalid`](../rules/extends-invalid.md).
-- **The base's components and platforms are not loaded.** Its `components/`
-  directory is ignored, and an app's components cite rulings in the app's
-  own repository.
+- **The base's platforms are not loaded.** Its components are, as
+  [defaults](#base-components); its owners and implementations are not.
 - **Not in the WebAssembly hosts.** The VS Code extension, the web app and
   the desktop app run the core without git, so a project with `extends`
   reports [`extends-unsupported`](../rules/extends-unsupported.md) in them

@@ -16,6 +16,7 @@ import (
 
 	"github.com/bmatcuk/doublestar/v4"
 
+	"github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/invariants"
@@ -67,6 +68,7 @@ type baseLayer struct {
 	tokens     map[string][]byte
 	invariants []invariants.Invariant
 	retired    []retired.Treatment
+	components map[string]*component.Component
 }
 
 // onExtends places d (its rule, severity and message set) on airframe.yaml
@@ -219,6 +221,23 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 		ts, rds := retired.Parse(prefix+retPath, retData)
 		bad = append(bad, rds...)
 		l.retired = ts
+	}
+	// The base's components are the app's defaults (see loadComponents).
+	l.components = map[string]*component.Component{}
+	cfiles, err := doublestar.Glob(fsys, path.Join(bcfg.Content, component.Dir)+"/*.yaml")
+	if err != nil {
+		return nil, nil, fmt.Errorf("find base component files: %w", err)
+	}
+	for _, f := range cfiles {
+		b, _, err := read(f)
+		if err != nil {
+			return nil, nil, err
+		}
+		c, cds := component.Parse(prefix+f, b)
+		bad = append(bad, cds...)
+		if c != nil {
+			l.components[c.ID] = component.FromBase(c)
+		}
 	}
 	if len(bad) > 0 {
 		return nil, append(ds, relay(e, bad)...), nil

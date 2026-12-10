@@ -41,7 +41,8 @@ type Project struct {
 	// under their virtual paths (extends/<name>/…).
 	TokenFiles []string
 	// ComponentFiles are the sorted repo-relative paths of every
-	// <content>/components/*.yaml, whether or not it loaded.
+	// <content>/components/*.yaml, whether or not it loaded: the app's
+	// own, never a base's.
 	ComponentFiles []string
 	// Base is the base project airframe.yaml extends, nil without extends.
 	Base *BaseInfo
@@ -213,7 +214,11 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	}
 	p.Invariants = invs
 
-	cds, err := p.loadComponents()
+	var baseComps map[string]*component.Component
+	if base != nil {
+		baseComps = base.components
+	}
+	cds, err := p.loadComponents(baseComps)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -238,9 +243,14 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 }
 
 // loadComponents reads every <content>/components/*.yaml into p.Components
-// and runs the consistency checks, which need p.Tokens.
-func (p *Project) loadComponents() ([]diag.Diagnostic, error) {
-	p.Components = map[string]*component.Component{}
+// and runs the consistency checks, which need p.Tokens. A base's
+// components (base, by id) come first; an app file of the same id is laid
+// over the base's (component.Over).
+func (p *Project) loadComponents(base map[string]*component.Component) ([]diag.Diagnostic, error) {
+	p.Components = maps.Clone(base)
+	if p.Components == nil {
+		p.Components = map[string]*component.Component{}
+	}
 	dir := path.Join(p.Config.Content, component.Dir)
 	files, err := doublestar.Glob(p.FS, dir+"/*.yaml")
 	if err != nil {
@@ -272,7 +282,9 @@ func (p *Project) loadComponents() ([]diag.Diagnostic, error) {
 			return nil, fmt.Errorf("read %s: %w", f, err)
 		}
 		p.Sources[f] = b
-		c, ds := component.Parse(f, b)
+		id := strings.TrimSuffix(path.Base(f), ".yaml")
+		c, ds := component.Over(base[id], f, b)
+		delete(p.Components, id) // an app file that does not load replaces the base's too
 		all = append(all, ds...)
 		if c != nil {
 			p.Components[c.ID] = c

@@ -40,7 +40,7 @@ const (
 
 // reefUI is a base modelled on reef-ui: two primitives, two semantic
 // tokens (surface overridable, ink locked), one contrast invariant, a
-// retired treatment and a component the app must not inherit.
+// retired treatment and a shared component the app inherits.
 func reefUI() MemFS {
 	return MemFS{
 		"airframe.yaml": "version: 1\n" + appearance,
@@ -58,7 +58,7 @@ func reefUI() MemFS {
 }`,
 		"design-system/invariants.yaml":        baseInv,
 		"design-system/retired.yaml":           "- id: flush-left-bar\n  spellings:\n    css: [\"inset 3px 0 0\"]\n  marker: audited-bar\n",
-		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\ntokens: [ink]\n",
+		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\nshared: true\nowners: [src/**]\nimplementations: {web: src/Button.tsx}\n",
 	}
 }
 
@@ -135,8 +135,15 @@ func TestLoadMergesBase(t *testing.T) {
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/invariants.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/retired.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/airframe.yaml")
-	assert.NotContains(t, p.Components, "button")
-	assert.NotContains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	require.Contains(t, p.Components, "button")
+	b := p.Components["button"]
+	assert.True(t, b.Base)
+	assert.True(t, b.Shared)
+	assert.Equal(t, "extends/reef-ui/design-system/components/button.yaml", b.File)
+	assert.Empty(t, b.Owners, "a base's owners name its own files")
+	assert.Empty(t, b.Implementations)
+	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	assert.Empty(t, p.ComponentFiles)
 	require.Len(t, p.Invariants, 2)
 	assert.Equal(t, "ink-on-surface", p.Invariants[0].ID)
 	assert.Equal(t, "extends/reef-ui/design-system/invariants.yaml", p.Invariants[0].File)

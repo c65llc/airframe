@@ -96,8 +96,11 @@ func ruleComponentUnruled(p *project.Project, c *Context) ([]diag.Diagnostic, di
 			msg = fmt.Sprintf("component %s: %s", comp.ID, why)
 		}
 		if msg != "" {
+			// A ruling an app file inherits from a base component is the
+			// base's: filed there, it is the base's to fix.
+			file, line := comp.RulingAt()
 			out = append(out, diag.Diagnostic{
-				Rule: id, Severity: diag.Error, File: comp.File, Path: "ruling", Line: comp.LineOf("ruling"),
+				Rule: id, Severity: diag.Error, File: file, Path: "ruling", Line: line,
 				Message: msg, Docs: diag.DocsURL(id),
 			})
 		}
