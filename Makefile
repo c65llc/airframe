@@ -5,7 +5,7 @@ SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-cli desktop-app desktop-test desktop-bundle site
+.PHONY: help build app-chrome-check design-check wasm-vet wasm web-node web-install web-test web-e2e vscode-test vscode-package desktop-cli desktop-app desktop-test desktop-bundle site
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -17,7 +17,17 @@ help: ## Show this help message
 build: ## Build the CLI to bin/airframe (bin/airframe.exe on Windows)
 	go build -o bin/airframe$(shell go env GOEXE) ./cmd/airframe
 
-design-check: build ## Check the website tokens, design rulings and screen flows
+# The app's chrome (web/app/airframe.yaml) extends the app-design base
+# (app-design/, c65llc/airframe#104) by path, which needs extends.path
+# (c65llc/airframe#103): checked with the CLI pinned to that change's commit
+# until it merges, then with bin/airframe.
+AIRFRAME_APP := go run github.com/c65llc/airframe/cmd/airframe@04e4828cf7ab79bd536008825dd7e374b05b4d5e
+
+app-chrome-check: ## Check the app's chrome tokens: lint, and web/app/src/generated/chrome.css current
+	$(AIRFRAME_APP) --root web/app lint --strict
+	$(AIRFRAME_APP) --root web/app build --check
+
+design-check: build app-chrome-check ## Check the website tokens, design rulings, screen flows and the app's chrome tokens
 	bin/airframe lint
 	gantry lint --strict
 	starboard lint --strict
