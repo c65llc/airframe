@@ -89,6 +89,13 @@ Files:
 
 Screenshots: none.
 
+Comp:
+
+- web-narrow: ![app.about comp on web-narrow](../comps/app.about.web-narrow.png)
+- web-wide: ![app.about comp on web-wide](../comps/app.about.web-wide.png)
+
+Fidelity: not judged
+
 Navigates to:
 
 - `app.project-window`
@@ -157,6 +164,13 @@ Files:
 
 Screenshots: none.
 
+Comp:
+
+- web-narrow: ![app.project-window comp on web-narrow](../comps/app.project-window.web-narrow.png)
+- web-wide: ![app.project-window comp on web-wide](../comps/app.project-window.web-wide.png)
+
+Fidelity: not judged
+
 Navigates to:
 
 - `app.about`
@@ -186,6 +200,13 @@ Files:
 - web: [web/app/src/views/Tokens.tsx](../../../web/app/src/views/Tokens.tsx)
 
 Screenshots: none.
+
+Comp:
+
+- web-narrow: ![app.tokens comp on web-narrow](../comps/app.tokens.web-narrow.png)
+- web-wide: ![app.tokens comp on web-wide](../comps/app.tokens.web-wide.png)
+
+Fidelity: not judged
 
 Navigates to:
 

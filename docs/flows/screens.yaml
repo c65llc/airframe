@@ -37,6 +37,9 @@ screens:
     presentation: dialog
     files:
       web: [web/app/src/App.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.about.web-narrow.png
+      web-wide: docs/flows/comps/app.about.web-wide.png
     layout:
       - {region: icon, kind: media, label: App icon}
       - {region: name, kind: header, label: Airframe}
@@ -93,6 +96,9 @@ screens:
     presentation: window
     files:
       web: [web/app/src/App.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.project-window.web-narrow.png
+      web-wide: docs/flows/comps/app.project-window.web-wide.png
     layout:
       - region: window
         kind: row
@@ -111,6 +117,9 @@ screens:
     presentation: route
     files:
       web: [web/app/src/views/Tokens.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.tokens.web-narrow.png
+      web-wide: docs/flows/comps/app.tokens.web-wide.png
     layout:
       - {region: toolbar, widget: window-toolbar}
       - region: groups
