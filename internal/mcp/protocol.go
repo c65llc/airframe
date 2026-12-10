@@ -123,6 +123,11 @@ type server struct {
 	client  string           // the client's name and version, from initialize
 	now     func() time.Time // the clock the audit durations are read from
 	maxLine int
+	// write writes an edit's files and names those it wrote: through the
+	// root on disk, or into the agent panel's copy in memory (AgentCall).
+	write func(files map[string][]byte) ([]string, error)
+	// generated, where set (AgentCall), collects the build outputs edits wrote.
+	generated map[string]bool
 }
 
 // Serve reads requests from in and writes responses to out until in ends,
@@ -136,10 +141,12 @@ func Serve(in io.Reader, out, log io.Writer, root *os.Root, opts Options) error 
 func newServer(root *os.Root, opts Options, log io.Writer) *server {
 	var id [4]byte
 	_, _ = rand.Read(id[:]) // crypto/rand.Read never fails
-	return &server{
+	s := &server{
 		root: root, fsys: root.FS(), dir: root.Name(), opts: opts, log: log, version: versions[0],
 		session: hex.EncodeToString(id[:]), client: "unknown", now: time.Now, maxLine: maxLine,
 	}
+	s.write = s.writeRoot
+	return s
 }
 
 func (s *server) serve(in io.Reader, out io.Writer) error {

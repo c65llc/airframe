@@ -125,6 +125,25 @@ export const COMMANDS: readonly Command[] = [
   "git_read",
 ];
 
+/**
+ * The Agent panel's commands. Its own modules send and check them
+ * (agent/keys.ts, agent/local.ts), so they are not in COMMANDS.
+ */
+export const AGENT_COMMANDS: readonly string[] = [
+  "agent_request",
+  "agent_audit",
+  "agent_key_status",
+  "agent_key_set",
+  "agent_key_delete",
+  "acp_agents",
+  "acp_set_custom",
+  "acp_start",
+  "acp_prompt",
+  "acp_permission",
+  "acp_cancel",
+  "acp_stop",
+];
+
 /** isRefName reports whether v is a branch's or tag's full name, as git_refs lists one: never an option, a tree-ish or a revision expression. */
 export function isRefName(v: unknown): v is string {
   return (

@@ -223,9 +223,19 @@ function checkHeaders(dist) {
   // allows nothing third-party and asks Cloudflare not to add the beacon.
   if (site && !/script-src [^;]*https:\/\/static\.cloudflareinsights\.com/.test(site)) fail("/* CSP does not allow Cloudflare's beacon (https://static.cloudflareinsights.com) in script-src");
   if (site && !/connect-src [^;]*https:\/\/cloudflareinsights\.com/.test(site)) fail("/* CSP does not allow Cloudflare's reports (https://cloudflareinsights.com) in connect-src");
+  // The app allows no third-party origin but, in connect-src only, the AI
+  // providers its Agent panel calls with the user's own key; it detaches
+  // the site's policy, which would block them.
+  const agentOrigins = new Set(['https://api.anthropic.com', 'https://api.openai.com', 'https://openrouter.ai', 'http://localhost:*', 'http://127.0.0.1:*']);
+  if (!(rules.get('/app/*') ?? []).includes('! Content-Security-Policy')) fail("/app/* does not detach the site's CSP (! Content-Security-Policy), which blocks the Agent panel's providers");
+  const appConnect = app ? (/connect-src [^;]*/.exec(app)?.[0] ?? '') : '';
+  for (const origin of agentOrigins) if (app && !appConnect.includes(origin)) fail(`/app/* CSP lacks ${origin} in connect-src, which the Agent panel calls`);
   for (const l of [site, app].filter(Boolean)) {
-    for (const origin of l.match(/https?:\/\/[^\s;]+/g) ?? []) {
-      if (l === app || !/^https:\/\/(static\.)?cloudflareinsights\.com$/.test(origin)) fail(`CSP allows ${origin}: ${l === app ? 'the app allows no third-party origin' : 'the site allows only Cloudflare Web Analytics'}`);
+    const extra = l.match(/https?:\/\/[^\s;]+/g) ?? [];
+    for (const origin of extra) {
+      if (l === app ? !(agentOrigins.has(origin) && appConnect.includes(origin)) : !/^https:\/\/(static\.)?cloudflareinsights\.com$/.test(origin)) {
+        fail(`CSP allows ${origin}: ${l === app ? "the app allows only the Agent panel's providers, in connect-src" : 'the site allows only Cloudflare Web Analytics'}`);
+      }
     }
   }
   if (!(rules.get('/app/*') ?? []).some((l) => /^Cache-Control:.*\bno-transform\b/.test(l))) fail('/app/* lacks Cache-Control: no-transform, which keeps Cloudflare from adding its beacon to the app');

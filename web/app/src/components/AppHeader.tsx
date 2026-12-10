@@ -9,6 +9,7 @@
 import type { LintReport } from "@c65llc/airframe-core";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { agentAvailable, agentOpen } from "../agent/store.ts";
 import { ReadonlyHost } from "../host/readonly.ts";
 import { hrefFor, route } from "../router.ts";
 import type { Route, RouteName } from "../router.ts";
@@ -224,6 +225,16 @@ export function ProjectHeader() {
       </div>
       <div class="app-header__end">
         <SaveState />
+        {agentAvailable(host?.kind) ? (
+          <button
+            type="button"
+            class="button button--small agent-toggle"
+            aria-expanded={agentOpen.value}
+            onClick={() => (agentOpen.value = !agentOpen.value)}
+          >
+            Agent
+          </button>
+        ) : null}
         <a
           class={`pill pill--${summary.tone}`}
           href={hrefFor({ name: "lint" })}

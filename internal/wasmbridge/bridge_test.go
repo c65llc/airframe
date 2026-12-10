@@ -5,6 +5,7 @@ package wasmbridge
 
 import (
 	"encoding/json"
+	"github.com/c65llc/airframe/internal/mcp"
 	"io/fs"
 	"maps"
 	"os"
@@ -69,11 +70,34 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
 	assert.Len(t, funcs, len(Names))
+}
+
+func TestAgentFunctionsMatchTheMCPPackage(t *testing.T) {
+	f := consumers(t)
+	value := mustCall(t, "agentTools", map[string]any{}, nil)
+	want, err := json.Marshal(mcp.AgentTools())
+	require.NoError(t, err)
+	assert.JSONEq(t, string(want), string(value))
+
+	args := json.RawMessage(`{"query":"accent"}`)
+	res, err := mcp.AgentCall(f, "airframe_find", args)
+	require.NoError(t, err)
+	want, err = json.Marshal(res)
+	require.NoError(t, err)
+	value = mustCall(t, "agentCall", map[string]any{"files": f, "name": "airframe_find", "args": args}, nil)
+	assert.JSONEq(t, sansAudit(t, string(want)), sansAudit(t, string(value)))
+
+	ok, _, msg := call(t, "agentCall", map[string]any{"files": f, "name": "airframe_diff"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "unknown tool")
+	ok, _, msg = call(t, "agentCall", map[string]any{"files": map[string]string{"../x": ""}, "name": "airframe_find"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "not a path from the project root")
 }
 
 func TestLint(t *testing.T) {
@@ -611,4 +635,17 @@ func TestUnencodableValueIsAnErrorEnvelope(t *testing.T) {
 	ok, _, msg := call(t, "matrix", map[string]any{})
 	assert.False(t, ok)
 	assert.Contains(t, msg, "matrix: encoding the result")
+}
+
+// sansAudit is an agentCall result as JSON without its audit line, which
+// names a random session and a duration, so two calls never match on it.
+func sansAudit(t *testing.T, raw string) string {
+	t.Helper()
+	var v map[string]any
+	require.NoError(t, json.Unmarshal([]byte(raw), &v))
+	assert.Contains(t, v["audit"], "class=read", "each call is audit-logged")
+	delete(v, "audit")
+	b, err := json.Marshal(v)
+	require.NoError(t, err)
+	return string(b)
 }

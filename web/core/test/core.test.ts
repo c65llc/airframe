@@ -377,6 +377,21 @@ describe("airframe.wasm", () => {
     expect(swift.find((c) => c.token === "ink" && c.via === "direct")?.spelling).toBe("DesignTokens.ink");
   });
 
+  it("agentTools lists the MCP tools less airframe_diff, and agentCall proposes without writing", async () => {
+    const catalog = await core.agentTools();
+    const names = catalog.tools.map((t) => t.name);
+    expect(names).toContain("airframe_token_set");
+    expect(names).not.toContain("airframe_diff");
+    expect(catalog.instructions).toContain("proposals");
+    const read = await core.agentCall(files, "airframe_show", { name: "surface" });
+    expect(read.isError).toBe(false);
+    expect(read.changes).toEqual({});
+    const set = await core.agentCall(files, "airframe_token_set", { name: "surface", set: { $description: "The page." } });
+    expect(set.isError).toBe(false);
+    expect(Object.values(set.changes).some((t) => t?.includes("The page."))).toBe(true);
+    await expect(core.agentCall(files, "airframe_diff", {})).rejects.toThrow(/unknown tool/);
+  });
+
   it("triggers gives where every adapter's references open, and every stem complete gives ends with one", async () => {
     const got = await core.triggers();
     expect(keysMatch(got, TRIGGERS)).toEqual(none);

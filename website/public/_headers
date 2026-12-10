@@ -20,13 +20,15 @@
 # 'wasm-unsafe-eval' on /* is required by Pagefind (the docs' search), which
 # compiles a WebAssembly module; it does not permit JavaScript eval().
 #
-# /app/* is the PWA (web/app). Pages Cloudflare matches with both rules get
-# both Content-Security-Policy values, joined into one header: two policies,
-# and the browser enforces each. The /app/* line is the site's policy plus
-# what the PWA needs, 'wasm-unsafe-eval' for its WebAssembly core and
-# worker-src 'self' for the core's worker, so it is the
-# same whether Cloudflare sends one policy or both. The PWA's own index.html
-# also carries its build's CSP (web/app/vite.config.ts) as a meta tag.
+# /app/* is the PWA (web/app). It detaches the /* policy (`! Content-Security-Policy`,
+# which removes only what earlier rules added) and sends its own: the
+# site's policy plus what the PWA needs, 'wasm-unsafe-eval' for its
+# WebAssembly core, worker-src 'self' for its workers, and in connect-src
+# the AI providers the Agent panel may call (Anthropic, OpenAI, OpenRouter,
+# and a model server on this machine). Two policies would both be
+# enforced, and /*'s would block those calls. The PWA's own index.html also
+# carries its build's CSP (web/app/vite.config.ts) as a meta tag, with the
+# same connect-src.
 #
 # Cloudflare Web Analytics: Cloudflare adds its beacon to the site's pages
 # at the edge (it is not in the build), so /* allows that one script,
@@ -36,7 +38,8 @@
 # (the token or component in view), and the app promises nothing leaves
 # the device. So /app/* sends Cache-Control: no-transform, which tells Cloudflare not to
 # add the beacon, and the /app/* policy, which the browser enforces as well
-# as /*'s, still allows no third-party script or connection.
+# as /*'s, still allows no third-party script, and no connection but to the
+# provider the user sets up in the Agent panel, with their own key.
 #
 # Nowhere else is the policy relaxed.
 /*
@@ -49,7 +52,8 @@
 
 /app/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' __CSP_SCRIPT_HASHES__; style-src 'self' __CSP_STYLE_HASHES__; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' __CSP_SCRIPT_HASHES__; style-src 'self' __CSP_STYLE_HASHES__; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.anthropic.com https://api.openai.com https://openrouter.ai http://localhost:* http://127.0.0.1:*; worker-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'
 
 /*.wasm
   Content-Type: application/wasm

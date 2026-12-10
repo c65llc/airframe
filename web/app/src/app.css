@@ -584,7 +584,8 @@ a.pill--ok:hover {
   }
 
   .app-header__project {
-    flex: 0 1 auto;
+    /* No basis of its own, so the name narrows, never the row wraps. */
+    flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
