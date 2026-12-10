@@ -119,7 +119,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
 }
 
 
-/** modeKey builds a legal, canonical context; omitted/base choices inherit. */
+/** modeKey builds a legal, canonical context; omitted choices inherit; explicit base choices remain constraints. */
 export function modeKey(axes: ValuesAxis[], choices: Record<string, string>): string | null {
   if (Object.keys(choices).some((name) => !axes.some((axis) => axis.name === name))) return null;
   const parts: string[] = [];
@@ -127,7 +127,8 @@ export function modeKey(axes: ValuesAxis[], choices: Record<string, string>): st
     const choice = choices[axis.name];
     if (!choice) continue;
     if (!axis.values.includes(choice)) return null;
-    if (choice !== (axis.base ?? axis.values[0])) parts.push(`${axis.name}:${choice}`);
+    if (choice === (axis.base ?? axis.values[0]) && !axis.explicitBase) return null;
+    parts.push(`${axis.name}:${choice}`);
   }
   return parts.length ? parts.sort().join("+") : null;
 }

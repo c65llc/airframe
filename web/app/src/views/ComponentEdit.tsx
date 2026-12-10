@@ -5,6 +5,9 @@
 // <content>/components/<id>.yaml, through the core's componentSet. The
 // form starts from the component as components reports it.
 
+import { useState } from "preact/hooks";
+import { TokenProperties } from "../edit/TokenProperties.tsx";
+
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import { componentFields } from "../edit/form.ts";
@@ -17,7 +20,10 @@ export function ComponentEdit({ route }: { route: Route }) {
   const files = app.files.value;
   const id = route.name === "componentEdit" ? route.component : "";
   const { value, error } = useCoreCall(() => getCore().components(files), [files]);
+  const [property, setProperty] = useState("");
+  const properties = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
   const c = value?.components.find((x) => x.id === id);
+  const token = properties.value?.tokens.find((candidate) => candidate.name === property && c?.tokens.some((owned) => owned.name === candidate.name));
   const source = Object.keys(files).find((p) => p.endsWith(`/components/${id}.yaml`)) ?? null;
   return (
     <main id="main" class="view edit" aria-labelledby="edit-title">
@@ -38,6 +44,18 @@ export function ComponentEdit({ route }: { route: Route }) {
           There is no component {id} in this project.
         </p>
       ) : (
+        <>
+        <section aria-label="Component token properties">
+          <h2>Component properties</h2>
+          <p class="view__note">Edit the typed tokens this component owns, including shared values and platform/environment variations. Behavior and input properties stay in its native implementation.</p>
+          {properties.error ? <p role="alert">{properties.error}</p> : null}
+          <label class="field"><span>Property token</span><select value={property} onChange={(event) => setProperty(event.currentTarget.value)}>
+            <option value="">Choose a property</option>
+            {c.tokens.map((owned) => <option key={owned.name} value={owned.name}>{owned.name}</option>)}
+          </select></label>
+          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} /> : null}
+        </section>
+        <h2>Component inventory</h2>
         <EditPage
           key={c.id}
           what={`component ${c.id}`}
@@ -45,6 +63,7 @@ export function ComponentEdit({ route }: { route: Route }) {
           source={source}
           run={(f, set) => getCore().componentSet(f, { id: c.id, set })}
         />
+        </>
       )}
     </main>
   );

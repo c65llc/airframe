@@ -37,12 +37,13 @@ type ValuesReport struct {
 // value $value is, when declared), its binding, its group, and whether a
 // platform fans its outputs out over it.
 type ValuesAxis struct {
-	Name    string   `json:"name"`
-	Values  []string `json:"values"`
-	Base    string   `json:"base,omitempty"`
-	Binding string   `json:"binding"`
-	Group   string   `json:"group,omitempty"`
-	FanOut  bool     `json:"fanOut,omitempty"`
+	ExplicitBase bool     `json:"explicitBase,omitempty"`
+	Name         string   `json:"name"`
+	Values       []string `json:"values"`
+	Base         string   `json:"base,omitempty"`
+	Binding      string   `json:"binding"`
+	Group        string   `json:"group,omitempty"`
+	FanOut       bool     `json:"fanOut,omitempty"`
 }
 
 // ValuesToken is one token: Values holds its value in each requested
@@ -124,7 +125,7 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 	for _, a := range p.Config.Axes {
 		out.Axes = append(out.Axes, ValuesAxis{
 			Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
-			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name],
+			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name], ExplicitBase: a.AllowsBaseConstraint(),
 		})
 	}
 	if p.Tokens == nil {

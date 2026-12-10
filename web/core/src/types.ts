@@ -317,6 +317,8 @@ export type Context = Record<string, string>;
 
 /** One configured axis, as values reports it. */
 export interface ValuesAxis {
+  /** Native-only axes can constrain a base value independently of shared inheritance. */
+  explicitBase?: boolean;
   name: string;
   values: string[];
   /** The value $value is; the config defaults it to the first value. */
