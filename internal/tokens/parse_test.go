@@ -152,6 +152,24 @@ func TestModeOverrideConflict(t *testing.T) {
 	assert.Contains(t, d.Message, "appearance:dark")
 }
 
+// Two tokens whose paths join to one name (toolbar.h and toolbar-h) are
+// one finding naming both, not a cascade: the second is dropped before it
+// can conflict on $value, set descriptive fields on an "override", or
+// alias its twin into a self-cycle.
+func TestTokenDuplicate(t *testing.T) {
+	s, ds := parse(t, map[string]string{
+		"component.tokens.json": `{ "toolbar": { "h": { "$type": "dimension", "$value": "{toolbar-h}",
+  "$extensions": { "com.c65llc.airframe": { "tier": "component", "component": "toolbar" } } } } }`,
+		"semantic.tokens.json": `{ "toolbar-h": { "$type": "dimension", "$value": { "value": 40, "unit": "px" },
+  "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } } }`,
+	})
+	ds = append(ds, s.Check()...)
+	d := only(t, ds, "token-duplicate")
+	assert.Equal(t, `two tokens named "toolbar-h" (component.tokens.json:1, semantic.tokens.json:1); a token's name is its path joined with "-", so rename one`, d.Message)
+	assert.Equal(t, "semantic.tokens.json", d.File)
+	assert.Equal(t, "component", s.Tokens["toolbar-h"].Tier, "the first declaration is kept")
+}
+
 func TestModeUnknown(t *testing.T) {
 	_, ds := parse(t, map[string]string{"a.tokens.json": `{ "x": { "$type": "number", "$value": 1,
   "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:sepia": 2 } } } } }`})
@@ -312,7 +330,7 @@ func TestModeFileEdges(t *testing.T) {
   "y": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
   "only": { "$type": "number", "$value": 5 } }`,
 	})
-	assert.ElementsMatch(t, []string{"mode-override-conflict", "mode-unknown", "schema-invalid", "schema-invalid"}, rules(ds))
+	assert.ElementsMatch(t, []string{"token-duplicate", "mode-unknown", "schema-invalid", "schema-invalid"}, rules(ds))
 	assert.Empty(t, s.Tokens["x"].Modes, "a file with an unknown mode contributes nothing")
 	assert.Empty(t, s.Tokens["y"].Modes, "a type clash is not merged")
 	var noBase []diag.Diagnostic

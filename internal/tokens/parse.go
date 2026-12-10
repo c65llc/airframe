@@ -58,6 +58,7 @@ type parser struct {
 	base     map[string]bool // tokens with a declaration in a file with no mode
 	declared map[string]bool // the app's declared overrides of base tokens
 	layer    map[string]bool // the files of the extended base
+	plain    map[string]decl // the first declaration of each name in a file with no mode, by layer+"\x00"+name
 	out      []diag.Diagnostic
 }
 
@@ -97,7 +98,7 @@ type Layers struct {
 // that passes both replaces the base's value at each mode key it gives and
 // leaves the rest.
 func ParseLayers(cfg *config.Config, app map[string][]byte, l Layers) (*Set, []diag.Diagnostic) {
-	p := &parser{cfg: cfg, base: map[string]bool{}, declared: l.Declared, layer: map[string]bool{}, set: &Set{
+	p := &parser{cfg: cfg, base: map[string]bool{}, declared: l.Declared, layer: map[string]bool{}, plain: map[string]decl{}, set: &Set{
 		Tokens:   map[string]*Token{},
 		axes:     cfg.Axes,
 		origin:   map[*Value]string{},
@@ -457,6 +458,23 @@ func (p *parser) merge(d decl) {
 				d.name, tok.File, tok.Line)
 			return
 		}
+	}
+	// A second declaration in a file with no mode is a second token with
+	// the same joined name (toolbar.h and toolbar-h, say), never an
+	// override: report it once, here, rather than as the conflicts,
+	// stray fields and self-aliases merging it would produce.
+	if first, ok := p.plain[d.layer+"\x00"+d.name]; ok && d.fileMode == "" {
+		if p.set.dups == nil {
+			p.set.dups = map[string]bool{}
+		}
+		p.set.dups[d.name] = true
+		p.report("token-duplicate", d.file, at, d.node.Line,
+			"two tokens named %q (%s:%d, %s:%d); a token's name is its path joined with \"-\", so rename one",
+			d.name, first.file, first.node.Line, d.file, d.node.Line)
+		return
+	}
+	if d.fileMode == "" {
+		p.plain[d.layer+"\x00"+d.name] = d
 	}
 	typ := d.typ
 	if tok != nil {

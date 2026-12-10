@@ -102,6 +102,7 @@ type Set struct {
 	axes     []config.Axis     // the config's axes, for enumerating contexts
 	origin   map[*Value]string // the file each value was declared in
 	restated map[string]bool   // base tokens an app declaration named
+	dups     map[string]bool   // names declared by more than one token (token-duplicate)
 }
 
 // Restated is the set of base tokens an app file declared again, whether

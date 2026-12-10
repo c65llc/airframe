@@ -158,7 +158,7 @@ var loadIDs = []string{
 	"extends-invalid", "extends-mode-mismatch", "extends-tier-mismatch", "extends-unavailable", "extends-unsupported",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
 	"no-tokens", "override-not-allowed", "override-undeclared", "override-unknown", "override-without-reason",
-	"schema-invalid", "token-base-collision", "token-name-invalid",
+	"schema-invalid", "token-base-collision", "token-duplicate", "token-name-invalid",
 	"type-unsupported", "yaml-syntax",
 }
 
