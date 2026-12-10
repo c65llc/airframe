@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
@@ -193,4 +194,24 @@ func TestEveryRuleInExactlyOneGateList(t *testing.T) {
 		assert.Len(t, seen, len(lint.Rules()), name)
 	}
 	assert.Greater(t, linted, 20, "most flag fixtures load")
+}
+
+// A check's tally note goes with it, as Airframe's own field; a check with
+// none has no note key.
+func TestWriteCheckNote(t *testing.T) {
+	r := lint.Result{Tallies: []diag.Tally{
+		{Rule: "component-unruled", Items: 2, Note: "rulings checked for syntax only: no gantry.yaml to resolve them against"},
+		{Rule: "tier-violation", Items: 3},
+	}}
+	var b bytes.Buffer
+	require.NoError(t, Write(&b, r, selftest.Result{OK: true}, 1))
+	assert.Contains(t, b.String(), `{
+      "id": "component-unruled",
+      "scanned": 2,
+      "note": "rulings checked for syntax only: no gantry.yaml to resolve them against"
+    },
+    {
+      "id": "tier-violation",
+      "scanned": 3
+    }`)
 }
