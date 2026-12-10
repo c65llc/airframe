@@ -31,8 +31,13 @@ export function TokenInspector({ token, close }: Props) {
   const files = app.files.value;
   const showUsages = app.host.value?.showUsages?.bind(app.host.value);
 
+  // Focus moves within the page, never into it: the effect runs after the
+  // inspector paints, and by then the person may be elsewhere. In the VS
+  // Code panel, focus taken into the webview makes it the active editor,
+  // so a page that loaded (or followed the editor back to this token)
+  // while they typed would take the editor from under them.
   useEffect(() => {
-    heading.current?.focus();
+    if (document.hasFocus()) heading.current?.focus();
   }, [token.name]);
 
   useEffect(() => {
