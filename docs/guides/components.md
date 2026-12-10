@@ -432,6 +432,12 @@ is optional, a list of entries:
   - Double quotes need `\\` for each `\`: `swift: ["\\.frame\\(width: 3\\)"]`, as above.
 - **`marker`** (optional) is the treatment's own escape word (§9).
 
+Spellings are searched only in consumer files. A project that declares no
+consumers, such as a base that apps [extend](extends.md), searches none:
+its `retired-used` tally notes `retired.yaml spellings n/a (no platform
+declares consumers)`, and each app that extends it searches its own
+consumers for the base's treatments.
+
 `airframe schema retired` prints the file's JSON Schema, and `airframe
 fmt` formats it. A spelling in a component's code is a finding, naming
 the treatment and its ruling:

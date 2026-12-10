@@ -502,6 +502,21 @@ func TestRetiredUsedNotApplicable(t *testing.T) {
 	assert.Equal(t, "no retired tokens or treatments", tallyOf(res, "retired-used").NotApplicable)
 }
 
+// TestRetiredSpellingsInABase: a project with no consumers (a base) has
+// nothing to search its treatments' spellings in, and the tally says so
+// rather than reading as a clean search; with consumers it has no note.
+func TestRetiredSpellingsInABase(t *testing.T) {
+	treatments := "- id: flush-bar\n  spellings: {css: [\"inset 3px\"]}\n- id: glow\n  spellings: {css: [\"glow\"]}\n"
+	base := strings.Replace(consumerConfig, "    consumers: [\"web/src/**/*.{css,ts}\"]\n", "", 1)
+	res := lintLoaded(t, consumerFS(base, map[string]string{"design-system/retired.yaml": treatments}))
+	tl := tallyOf(res, "retired-used")
+	assert.Empty(t, tl.NotApplicable, "its tokens are still checked for retired aliases")
+	assert.Equal(t, "retired.yaml spellings n/a (no platform declares consumers): the 2 treatments' spellings are not searched here; a project that extends this one searches its own consumers for them", tl.Note)
+
+	res = lintLoaded(t, consumerFS(consumerConfig, map[string]string{"design-system/retired.yaml": treatments, "web/src/a.css": ".a { color: var(--accent); }\n"}))
+	assert.Empty(t, tallyOf(res, "retired-used").Note)
+}
+
 // An implementation that is a symlink, or sits under one, is not
 // followed, as the consumer scan and rulingref do not follow one.
 func TestComponentIncompleteSymlink(t *testing.T) {

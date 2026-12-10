@@ -256,6 +256,11 @@ would bypass the two-sided agreement.
 
 The base's `invariants.yaml` (and `retired.yaml`) are read too. The app's
 invariants are added after them, and a duplicate `id` is `schema-invalid`.
+The base's retired treatments are searched in the **app's** consumer
+files, by the app's lint. The base's own lint cannot search them: a base
+declares no consumers, so its `retired-used` tally notes `retired.yaml
+spellings n/a (no platform declares consumers)`, and a clean base run
+says nothing about whether a retired spelling is back in an app.
 The invariants are evaluated on the **final** values, so an override that
 breaks one fails. Say `surface` were overridden (listed, and declared in
 `design-system/app.tokens.json`) to `{gray.900}`, the colour of `ink`:

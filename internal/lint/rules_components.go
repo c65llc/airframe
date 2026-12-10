@@ -294,7 +294,9 @@ func hostCycles(cs map[string]*component.Component) [][]string {
 // spellings, as airframe-exempt retired-used does. It also reports, at its
 // key in retired.yaml, a spellings entry for an adapter that reads none of
 // the consumer files, which is never searched: dead config, as a consumers
-// glob that matches no file is. It examines every resolved reference,
+// glob that matches no file is. With no consumer files to search, as in a
+// base, its tally notes that the spellings were not searched. It examines
+// every resolved reference,
 // every token, every (file, treatment) spelling search and every
 // spellings key.
 func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
@@ -321,8 +323,19 @@ func ruleRetiredUsed(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 		}
 		tally.Files += len(files)
 	}
-	s, _ := c.consumerScan(p)
+	s, na := c.consumerScan(p)
 	if s == nil {
+		// The treatments' spellings are searched in consumer code, and
+		// there is none to search: say so, so a clean run does not read as
+		// a clean search. A base has no consumers; the apps that extend it
+		// search theirs.
+		if n := len(p.Retired); n > 0 {
+			noun := "treatments'"
+			if n == 1 {
+				noun = "treatment's"
+			}
+			tally.Note = fmt.Sprintf("retired.yaml spellings n/a (%s): the %d %s spellings are not searched here; a project that extends this one searches its own consumers for them", na, n, noun)
+		}
 		return out, tally
 	}
 	tally.Files += consumerFiles(s)
