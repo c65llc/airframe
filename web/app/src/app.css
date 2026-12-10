@@ -1101,19 +1101,8 @@ code {
 
 /* --- Airframe's own ----------------------------------------------------- */
 
-/* The form controls follow the theme, as the editor's data-theme says in
-   the VS Code panel (chrome.css cannot emit color-scheme). */
-:root {
-  color-scheme: light dark;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
+/* color-scheme comes with each appearance from src/generated/chrome.css
+   (the declarations option in airframe.yaml). */
 
 /* Form fields, as Starboard's screens.css has them. */
 .field {

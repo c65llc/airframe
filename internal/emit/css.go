@@ -41,7 +41,9 @@ type option struct {
 // leaves out css is an error. A token with a derived colour (a relative
 // colour, "from") is written so too, as the literal it resolves to in
 // every mode key that can change it, so no browser needs relative colour
-// syntax.
+// syntax. The platform's declarations option adds plain declarations
+// (color-scheme: dark) to the top of a mode key's blocks, in file order,
+// writing the key's blocks even when no token has a value there.
 func CSS(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	out, _, err := buildCSS(p, pl)
 	return out, err
@@ -86,10 +88,16 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			keys[k] = true
 		}
 	}
+	for k := range pl.CSSDeclarations {
+		keys[k] = true
+	}
 	var b strings.Builder
 	b.WriteString("/* " + header(p) + " */\n")
 	for _, key := range slices.SortedFunc(maps.Keys(keys), compareKeys) {
 		var decls []string
+		for _, d := range pl.CSSDeclarations[key] {
+			decls = append(decls, d.Property+": "+d.Value+";")
+		}
 		for _, t := range toks {
 			if own, ok := inlined[t.Name]; ok {
 				if !own[key] {

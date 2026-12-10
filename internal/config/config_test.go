@@ -653,26 +653,60 @@ func TestXAMLOptions(t *testing.T) {
 	assert.Equal(t, "platforms.web.options.highContrast", d.Path)
 }
 
+// TestCSSDeclarations: the css declarations option maps base or a mode
+// key, in any pair order, to plain declarations kept in file order; a key
+// that is not a mode key, names a base value or repeats a block, a custom
+// or malformed property, and a value with ; { or } are refused.
+func TestCSSDeclarations(t *testing.T) {
+	const head = "version: 1\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}\n" +
+		"  density: {values: [standard, touch], base: standard, binding: runtime, web: {attr: data-density}}\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n"
+	c, ds := Load([]byte(head + "    options:\n      declarations:\n        base: {color-scheme: light, accent-color: auto}\n" +
+		"        appearance:dark: {color-scheme: dark}\n        density:touch+appearance:dark: {-webkit-tap-highlight-color: transparent}\n"))
+	require.Empty(t, ds)
+	assert.Equal(t, map[ModeKey][]Declaration{
+		"":                              {{"color-scheme", "light"}, {"accent-color", "auto"}},
+		"appearance:dark":               {{"color-scheme", "dark"}},
+		"appearance:dark+density:touch": {{"-webkit-tap-highlight-color", "transparent"}},
+	}, c.Platforms[0].CSSDeclarations)
+
+	for _, tc := range []struct{ label, decl, path, msg string }{
+		{"a list", "      declarations: [a]\n", "platforms.web.options.declarations", "must map base or a mode key"},
+		{"unknown axis", "      declarations: {contrast:high: {color-scheme: dark}}\n", "platforms.web.options.declarations.contrast:high", `unknown axis "contrast"`},
+		{"unknown value", "      declarations: {appearance:dim: {color-scheme: dark}}\n", "platforms.web.options.declarations.appearance:dim", `unknown value "dim"`},
+		{"base value", "      declarations: {appearance:light: {color-scheme: light}}\n", "platforms.web.options.declarations.appearance:light", "write it under base"},
+		{"same block twice", "      declarations: {appearance:dark+density:touch: {a: b}, density:touch+appearance:dark: {a: b}}\n", "platforms.web.options.declarations.density:touch+appearance:dark", "same block"},
+		{"no declarations", "      declarations: {base: {}}\n", "platforms.web.options.declarations.base", "must map CSS properties"},
+		{"custom property", "      declarations: {base: {--x: 1}}\n", "platforms.web.options.declarations.base.--x", "custom properties are tokens"},
+		{"a semicolon", "      declarations: {base: {color-scheme: 'dark; color: red'}}\n", "platforms.web.options.declarations.base.color-scheme", "no ; { or }"},
+		{"a mapping value", "      declarations: {base: {color-scheme: {a: b}}}\n", "platforms.web.options.declarations.base.color-scheme", "one CSS value"},
+	} {
+		d := loadErr(t, head+"    options:\n"+tc.decl)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Contains(t, d.Message, tc.msg, tc.label)
+	}
+}
+
 // TestOptionsByEmittedFormat: options are checked by the formats a
-// platform emits, not by its name. css, json and swift read none, so an
-// option on a platform emitting only those would be silently ignored; it
-// is refused instead, naming the platform and the option.
+// platform emits, not by its name. json and swift read none, and css only
+// declarations, so any other option on a platform emitting only those
+// would be silently ignored; it is refused instead, naming the platform
+// and the option.
 func TestOptionsByEmittedFormat(t *testing.T) {
 	for _, tc := range []struct{ label, platform, path, msg string }{
 		{
 			"css and json", "  web:\n    emit: [css, json]\n    out: { css: x.css, json: x.json }\n    options: { material3Scheme: { primary: accent } }\n",
 			"platforms.web.options.material3Scheme",
-			"platform web: option material3Scheme is not read by any format it emits (css, json); only colorsets, kotlin, xaml take options",
+			"platform web: unknown option material3Scheme; known: declarations",
 		},
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
 			"platforms.apple.options.gamut",
-			"platform apple: option gamut is not read by any format it emits (swift); only colorsets, kotlin, xaml take options",
+			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml take options",
 		},
 		{
 			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
 			"platforms.bare.options.gamut",
-			"platform bare: option gamut is not read by any format it emits (none); only colorsets, kotlin, xaml take options",
+			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml take options",
 		},
 		{
 			// colorsets options are checked whatever the platform is called.

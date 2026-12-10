@@ -132,7 +132,7 @@
             }
           },
           "options": {
-            "description": "Checked by the formats the platform emits: colorsets, kotlin and xaml read options; css, json and swift read none",
+            "description": "Checked by the formats the platform emits: css (declarations), colorsets, kotlin and xaml read options; json and swift read none",
             "type": "object"
           },
           "wrappers": {

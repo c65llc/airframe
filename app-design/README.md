@@ -26,7 +26,19 @@ base's components are read as the app's defaults; an app adds a
 a component it builds (see Base components in docs/guides/extends.md). Most apps exclude the primitives
 from their output (`tokens: {exclude: [gray-*, black-*, white-*, red-*,
 orange-*, amber-*, dim-*, elevation-*, font-system-*, weight-[0-9]*,
-ratio-*]}`), which inlines their values.
+ratio-*]}`), which inlines their values. Platforms are not inherited, so
+an app that wants each appearance's `color-scheme` in its CSS declares it on
+its own css platform, as this project does:
+
+```yaml
+options:
+  declarations:
+    base: {color-scheme: light}
+    "appearance:dark": {color-scheme: dark}
+```
+
+That replaces any hand-written `color-scheme` rules for `:root`,
+`[data-theme]` and `prefers-color-scheme`.
 
 Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 

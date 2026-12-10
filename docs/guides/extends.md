@@ -828,6 +828,9 @@ base's changes as token changes.
   [`extends-invalid`](../rules/extends-invalid.md).
 - **The base's platforms are not loaded.** Its components are, as
   [defaults](#base-components); its owners and implementations are not.
+  So a css platform's `options.declarations` (plain declarations such as
+  `color-scheme: dark` per mode key) is not inherited either: an app
+  that wants them declares them on its own css platform.
 - **Not in the WebAssembly hosts.** The VS Code extension, the web app and
   the desktop app run the core without git, so a project with `extends`
   reports [`extends-unsupported`](../rules/extends-unsupported.md) in them

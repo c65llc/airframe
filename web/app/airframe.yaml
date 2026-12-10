@@ -21,3 +21,9 @@ platforms:
     out: {css: src/generated/chrome.css, json: design-system/generated/tokens.json}
     tokens:
       exclude: [gray-*, black-*, white-*, red-*, orange-*, amber-*, dim-*, elevation-*, font-system-*, "weight-[0-9]*", ratio-*, app-dim-*]
+    # The form controls and scroll bars follow the appearance, the
+    # prefers-color-scheme fallback and the data-theme the VS Code panel sets.
+    options:
+      declarations:
+        base: {color-scheme: light}
+        "appearance:dark": {color-scheme: dark}
