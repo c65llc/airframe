@@ -77,6 +77,7 @@ implementations:
 | `owners` | unless `shared` | Repo-relative globs: the files allowed to read its tokens. Declared, never inferred. |
 | `shared` | no | `true` lets any consumer read its tokens. Default `false`. |
 | `hostedBy` | no | The container component that hosts this one (§5), or `null`. |
+| `contract` | no | Typed runtime properties, named partial state presets, and event payload property names (below). |
 | `implementations` | for each platform with consumers | Platform name to the file that builds it there, or `"n/a: <reason>"` (§4). |
 
 Any other key is `schema-invalid`, and `airframe fmt` rewrites the file
@@ -99,6 +100,31 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 ```
+
+### Runtime contracts
+
+A component can also declare toolkit-independent values and event names:
+
+```text
+contract:
+  properties:
+    text: {type: string, default: ""}
+    enabled: {type: boolean, default: true}
+    depth: {type: integer, default: 0, minimum: 0}
+    mode: {type: enum, default: edit, values: [edit, read-only]}
+  states:
+    disabled: {enabled: false}
+  events:
+    commit: [text]
+    select: []
+```
+
+Property names use lower camel case; `state` and `self` are reserved for native
+resolution. Component, state, event and enum-value IDs use lowercase kebab case
+without empty segments. Integers share the exact JSON range ±9007199254740991.
+Defaults and state assignments must match their declared type and minimum; events
+may reference only declared properties. Invalid contracts are refused before saving.
+Contracts are optional and existing component files keep their behavior.
 
 ## 3. Rulings and Gantry
 

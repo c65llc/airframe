@@ -34,6 +34,8 @@ const Tier = "component"
 // and type-checked, and given rules later. HostedBy is "" when null or
 // unset. Line is the line of the record's top-level mapping.
 type Component struct {
+	Contract *Contract
+
 	ID, File        string
 	Line            int
 	Tokens, Owners  []string
@@ -113,6 +115,14 @@ func Parse(file string, data []byte) (*Component, []diag.Diagnostic) {
 			c.lines[k] = v.Line
 			if v.ShortTag() != "!!null" {
 				c.HostedBy, err = stringAt(k, v)
+			}
+		case "contract":
+			c.Contract = &Contract{}
+			if failure := v.Decode(c.Contract); failure != nil {
+				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
+			}
+			if failure := c.Contract.Validate(); failure != nil {
+				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
 			}
 		case "shared":
 			c.Shared = v.Value == "true" // the schema checked it is a boolean

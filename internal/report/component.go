@@ -45,6 +45,8 @@ type ConsumerFile struct {
 // Component is a component as show reports it. Every list is sorted and
 // non-nil, so the JSON keys and shapes are stable.
 type Component struct {
+	Contract *component.Contract `json:"contract,omitempty"`
+
 	ID              string                    `json:"id"`
 	Noun            string                    `json:"noun"`
 	Ruling          Ruling                    `json:"ruling"`
@@ -96,7 +98,7 @@ func Components(p *project.Project) ([]Component, error) {
 // describeComponent is DescribeComponent with the consumer scan scan.
 func describeComponent(p *project.Project, c *component.Component, scan func() (consumer.Result, error)) (Component, error) {
 	s := Component{
-		ID: c.ID, Noun: c.Noun, Shared: c.Shared, HostedBy: c.HostedBy,
+		Contract: c.Contract, ID: c.ID, Noun: c.Noun, Shared: c.Shared, HostedBy: c.HostedBy,
 		Ruling:          Ruling{Ref: c.Ruling},
 		Hosts:           []string{},
 		Tokens:          []ComponentToken{},
