@@ -224,6 +224,9 @@ test("Skip to content focuses the view's content and leaves the route alone", as
   await page.goto("./#/tokens/surface");
   const h1 = page.getByRole("heading", { level: 1 });
   await expect(h1).toHaveText("Tokens");
+  // Opening a token focuses its inspector's heading: let that happen before
+  // skipping, or it can take the focus back from the content (WebKit).
+  await expect(page.getByRole("complementary", { name: "surface" }).getByRole("heading", { name: "surface" })).toBeFocused();
   const skip = page.getByRole("link", { name: "Skip to content" });
   await skip.focus();
   await expect(skip).toBeVisible();
