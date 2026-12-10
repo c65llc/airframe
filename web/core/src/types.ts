@@ -543,4 +543,6 @@ export interface AgentResult {
   changes: Record<string, string | null>;
   /** The changed files that are build outputs an edit rebuilt, not sources. */
   generated?: string[];
+  /** The call's audit line, as the MCP server logs one. */
+  audit?: string;
 }

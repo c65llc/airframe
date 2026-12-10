@@ -4,11 +4,12 @@
 package mcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/c65llc/airframe/internal/project"
@@ -72,6 +73,9 @@ type AgentResult struct {
 	// regenerated, not sources: the app overwrites those unchecked, as its
 	// own edits do, since it may not hold them (one over 1 MiB is left out).
 	Generated []string `json:"generated,omitempty"`
+	// Audit is the call's audit line, as the MCP server logs one for each
+	// tool call; the app logs it (the desktop app to its stderr).
+	Audit string `json:"audit"`
 }
 
 // AgentCall runs the tool name on args against files, a project held in
@@ -87,18 +91,21 @@ func AgentCall(files map[string]string, name string, args json.RawMessage) (Agen
 		mem = project.MemFS{}
 	}
 	before := maps.Clone(mem)
+	var log bytes.Buffer
 	generated := map[string]bool{}
-	s := &server{fsys: mem, log: io.Discard, version: versions[0], session: "agent", client: "airframe-app", now: time.Now, maxLine: maxLine, generated: generated}
+	s := &server{fsys: mem, log: &log, version: versions[0], session: "agent", client: "airframe-app", now: time.Now, maxLine: maxLine, generated: generated}
 	s.write = func(out map[string][]byte) ([]string, error) {
 		for p, data := range out {
 			mem[p] = string(data)
 		}
 		return slices.Sorted(maps.Keys(out)), nil
 	}
+	start := s.now()
 	out, err := tools[i].run(s, args)
 	if err != nil {
-		out = toolResult{Content: []content{{Type: "text", Text: public(err, nil)}}, IsError: true}
+		out = toolResult{Content: []content{{Type: "text", Text: public(err, nil)}}, IsError: true, audit: out.audit}
 	}
+	s.auditLine(tools[i], out, err, s.now().Sub(start))
 	changes := map[string]*string{}
 	for p, text := range mem {
 		if old, ok := before[p]; !ok || old != text {
@@ -117,5 +124,5 @@ func AgentCall(files map[string]string, name string, args json.RawMessage) (Agen
 		}
 	}
 	slices.Sort(outputs)
-	return AgentResult{Content: out.Content, IsError: out.IsError, Changes: changes, Generated: outputs}, nil
+	return AgentResult{Content: out.Content, IsError: out.IsError, Changes: changes, Generated: outputs, Audit: strings.TrimSpace(log.String())}, nil
 }

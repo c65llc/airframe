@@ -81,6 +81,9 @@ func TestAgentCallReturnsWritesAsChangesWithoutTouchingTheFiles(t *testing.T) {
 	}
 	assert.Contains(t, source, "The brand's accent.")
 	assert.Equal(t, was, files, "the caller's files are left as they were")
+	// The call is audit-logged as the MCP server logs one.
+	assert.Contains(t, r.Audit, "tool=airframe_token_set class=write")
+	assert.Contains(t, r.Audit, "outcome=ok")
 }
 
 func TestAgentCallNamesTheOutputsItRegenerated(t *testing.T) {

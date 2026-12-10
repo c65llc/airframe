@@ -131,6 +131,7 @@ export const COMMANDS: readonly Command[] = [
  */
 export const AGENT_COMMANDS: readonly string[] = [
   "agent_request",
+  "agent_audit",
   "agent_key_status",
   "agent_key_set",
   "agent_key_delete",

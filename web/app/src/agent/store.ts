@@ -87,6 +87,7 @@ export const agentOpen = signal(false);
 export const agent = createSession({
   core: getCore(),
   files: () => app.files.value,
+  audit: (line) => agentKeys.value.audit(line),
   // A record edit's check: written only if the host and the app still hold expected.
   // Sources are checked; outputs are rebuilt from the files as they are then.
   apply: (changes, expected, _ops, generated) => app.applyRecordEdit(expected, rebuilt(getCore(), changes, generated)),
