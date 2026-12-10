@@ -348,7 +348,7 @@ func TestDesktopGuideMatchesTheApp(t *testing.T) {
 	for cmd := range ran {
 		assert.Contains(t, guide, "`"+cmd+"`", "the guide lists git %s, which the app runs", cmd)
 	}
-	assert.Contains(t, guide, "**The bundles are unsigned.**")
+	assert.Contains(t, guide, "**The macOS app is signed and notarised.**")
 }
 
 // The release leaves the tree clean for GoReleaser, which refuses a dirty
