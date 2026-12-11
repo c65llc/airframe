@@ -88,6 +88,8 @@ func TestComponentUnruled(t *testing.T) {
 	tl := tallyOf(res, "component-unruled")
 	assert.Equal(t, 6, tl.Items, "four components and two retired treatments")
 	assert.Equal(t, 5, tl.Files)
+	assert.Equal(t, "rulings checked for syntax only: no gantry.yaml to resolve them against", tl.Note,
+		"a clean ruling does not read as resolved")
 }
 
 func TestComponentUnruledStatus(t *testing.T) {
@@ -119,12 +121,36 @@ func TestComponentUnruledStatus(t *testing.T) {
 	assert.Contains(t, msgs["design-system/components/menu.yaml"], "ruling missing does not exist")
 	assert.Contains(t, msgs["design-system/components/menu.yaml"], "gantry.yaml")
 	assert.Contains(t, msgs["design-system/retired.yaml"], "retired treatment flush-bar: ruling gone is retired")
+	assert.Empty(t, tallyOf(res, "component-unruled").Note, "resolved against Gantry: no note")
 	// The unreadable record is reported once, at the record, and the
 	// treatment that cites it is not also told the ruling is missing.
 	assert.Contains(t, msgs["docs/design/rulings/broken.md"], "no closing ---")
 	for _, d := range got {
 		assert.NotContains(t, d.Message, "ruling broken does not exist")
 	}
+}
+
+// Each ruling of a list is checked, and a finding names the one at fault
+// by its index.
+func TestComponentUnruledList(t *testing.T) {
+	res := lintLoaded(t, componentFS(consumerConfig, map[string]string{
+		"button": "ruling:\n  - \"@ruling:tab-strip\"\n  - \"@ruling:sheet\"\n  - \"@ruling:missing\"\n" + impls,
+		"chip":   "ruling: [\"@ruling:tab-strip\"]\n" + impls,
+	}, gantryFiles))
+	var got []diag.Diagnostic
+	for _, d := range byRule(res.Diagnostics, "component-unruled") {
+		if strings.HasPrefix(d.File, "design-system/components/") {
+			got = append(got, d)
+		}
+	}
+	require.Len(t, got, 2, messages(got))
+	assert.Equal(t, "design-system/components/button.yaml", got[0].File)
+	assert.Equal(t, "ruling.1", got[0].Path)
+	assert.Equal(t, 6, got[0].Line)
+	assert.Contains(t, got[0].Message, "component button: ruling sheet is proposed")
+	assert.Equal(t, "ruling.2", got[1].Path)
+	assert.Equal(t, 7, got[1].Line)
+	assert.Contains(t, got[1].Message, "ruling missing does not exist")
 }
 
 // The gantry.yaml problems are reported once, whatever reads the index.
@@ -137,6 +163,7 @@ func TestComponentUnruledGantryInvalidOnce(t *testing.T) {
 	assert.Equal(t, "airframe.yaml", got[0].File)
 	assert.Equal(t, "gantry", got[0].Path)
 	assert.Empty(t, byRule(res.Diagnostics, "component-unruled"), "no index: syntax only")
+	assert.Empty(t, tallyOf(res, "component-unruled").Note, "the gantry problem is the finding; no note besides")
 
 	off := cfg + "lint:\n  rules: { component-unruled: off }\n"
 	res = lintLoaded(t, componentFS(off, map[string]string{"button": "ruling: \"@ruling:tab-strip\"\n" + impls},
@@ -473,6 +500,21 @@ func TestRetiredSpellingUnreadAdapter(t *testing.T) {
 func TestRetiredUsedNotApplicable(t *testing.T) {
 	res := lintLoaded(t, consumerFS(consumerConfig, map[string]string{"web/src/a.css": ".a { color: var(--accent); }\n"}))
 	assert.Equal(t, "no retired tokens or treatments", tallyOf(res, "retired-used").NotApplicable)
+}
+
+// TestRetiredSpellingsInABase: a project with no consumers (a base) has
+// nothing to search its treatments' spellings in, and the tally says so
+// rather than reading as a clean search; with consumers it has no note.
+func TestRetiredSpellingsInABase(t *testing.T) {
+	treatments := "- id: flush-bar\n  spellings: {css: [\"inset 3px\"]}\n- id: glow\n  spellings: {css: [\"glow\"]}\n"
+	base := strings.Replace(consumerConfig, "    consumers: [\"web/src/**/*.{css,ts}\"]\n", "", 1)
+	res := lintLoaded(t, consumerFS(base, map[string]string{"design-system/retired.yaml": treatments}))
+	tl := tallyOf(res, "retired-used")
+	assert.Empty(t, tl.NotApplicable, "its tokens are still checked for retired aliases")
+	assert.Equal(t, "retired.yaml spellings n/a (no platform declares consumers): the 2 treatments' spellings are not searched here; a project that extends this one searches its own consumers for them", tl.Note)
+
+	res = lintLoaded(t, consumerFS(consumerConfig, map[string]string{"design-system/retired.yaml": treatments, "web/src/a.css": ".a { color: var(--accent); }\n"}))
+	assert.Empty(t, tallyOf(res, "retired-used").Note)
 }
 
 // An implementation that is a symlink, or sits under one, is not

@@ -5,10 +5,23 @@
 ```mermaid
 flowchart LR
   subgraph area1["site"]
-    site_app["site.app"]
     site_home["site.home"]
     site_start["site.start"]
   end
-  site_home --> site_app
+  subgraph area2["app"]
+    app_about["app.about"]
+    app_open["app.open"]
+    app_project__window["app.project-window"]
+    app_tokens["app.tokens"]
+  end
+  app_about --> app_project__window
+  app_open --> app_tokens
+  app_project__window --> app_about
+  app_project__window --> app_open
+  app_project__window --> app_tokens
+  app_tokens --> app_about
+  app_tokens --> app_open
+  app_tokens --> app_tokens
+  site_home --> app_open
   site_home --> site_start
 ```

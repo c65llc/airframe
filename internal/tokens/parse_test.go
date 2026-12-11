@@ -152,6 +152,24 @@ func TestModeOverrideConflict(t *testing.T) {
 	assert.Contains(t, d.Message, "appearance:dark")
 }
 
+// Two tokens whose paths join to one name (toolbar.h and toolbar-h) are
+// one finding naming both, not a cascade: the second is dropped before it
+// can conflict on $value, set descriptive fields on an "override", or
+// alias its twin into a self-cycle.
+func TestTokenDuplicate(t *testing.T) {
+	s, ds := parse(t, map[string]string{
+		"component.tokens.json": `{ "toolbar": { "h": { "$type": "dimension", "$value": "{toolbar-h}",
+  "$extensions": { "com.c65llc.airframe": { "tier": "component", "component": "toolbar" } } } } }`,
+		"semantic.tokens.json": `{ "toolbar-h": { "$type": "dimension", "$value": { "value": 40, "unit": "px" },
+  "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } } }`,
+	})
+	ds = append(ds, s.Check()...)
+	d := only(t, ds, "token-duplicate")
+	assert.Equal(t, `two tokens named "toolbar-h" (component.tokens.json:1, semantic.tokens.json:1); a token's name is its path joined with "-", so rename one`, d.Message)
+	assert.Equal(t, "semantic.tokens.json", d.File)
+	assert.Equal(t, "component", s.Tokens["toolbar-h"].Tier, "the first declaration is kept")
+}
+
 func TestModeUnknown(t *testing.T) {
 	_, ds := parse(t, map[string]string{"a.tokens.json": `{ "x": { "$type": "number", "$value": 1,
   "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:sepia": 2 } } } } }`})
@@ -170,9 +188,9 @@ func TestTypeUnsupported(t *testing.T) {
 
 func TestBadColorShape(t *testing.T) {
 	_, ds := parse(t, map[string]string{"a.tokens.json": `{ "c": { "$type": "color",
-  "$value": { "colorSpace": "srgb", "components": [1, 0, 0] } } }`})
+  "$value": { "colorSpace": "display-p3", "components": [1, 0, 0] } } }`})
 	d := only(t, ds, "schema-invalid")
-	assert.Equal(t, `colorSpace must be "oklch"`, d.Message)
+	assert.Equal(t, `colorSpace must be "oklch" or "srgb"`, d.Message)
 	assert.Equal(t, 2, d.Line)
 	assert.Equal(t, "c.$value.colorSpace", d.Path)
 }
@@ -224,11 +242,24 @@ func TestExtensionFields(t *testing.T) {
 	tok := s.Tokens["x"]
 	assert.True(t, tok.Shared)
 	assert.True(t, tok.Retired)
-	assert.Equal(t, "toolbar", tok.Chrome)
+	assert.Equal(t, "toolbar", tok.DensityReason, "chrome is densityReason's older name")
 	assert.Equal(t, "the x", tok.Description)
 	assert.Equal(t, map[string]string{"touch-floor": "decorative", "other": ""}, tok.Exempt,
 		"an empty reason is kept for lint to report as exemption-without-reason")
 	assert.Equal(t, "a.tokens.json", s.FileOf(tok.Default))
+}
+
+// densityReason is the documented name; chrome, its older name, is still
+// read, and giving both is refused.
+func TestDensityReason(t *testing.T) {
+	s, ds := parse(t, map[string]string{"a.tokens.json": `{
+  "new": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "densityReason": "title bar" } } },
+  "both": { "$type": "number", "$value": 1, "$extensions": { "com.c65llc.airframe": { "densityReason": "a", "chrome": "b" } } }
+}`})
+	assert.Equal(t, "title bar", s.Tokens["new"].DensityReason)
+	assert.Equal(t, "a", s.Tokens["both"].DensityReason)
+	d := only(t, ds, "schema-invalid")
+	assert.Equal(t, "densityReason and chrome are the same field (chrome is densityReason's older name); keep densityReason", d.Message)
 }
 
 func TestWidgetField(t *testing.T) {
@@ -296,7 +327,7 @@ func TestSchemaDescribesTokens(t *testing.T) {
 
 	var badDoc any
 	require.NoError(t, json.Unmarshal([]byte(`{ "c": { "$type": "color",
-  "$value": { "colorSpace": "srgb", "components": [1, 0, 0] },
+  "$value": { "colorSpace": "display-p3", "components": [1, 0, 0] },
   "$extensions": { "com.c65llc.airframe": { "exempt": { "x": "" }, "tierz": "a" } } } }`), &badDoc))
 	assert.NotEmpty(t, schema.Validate("tokens", badDoc))
 }
@@ -312,7 +343,7 @@ func TestModeFileEdges(t *testing.T) {
   "y": { "$type": "dimension", "$value": { "value": 1, "unit": "px" } },
   "only": { "$type": "number", "$value": 5 } }`,
 	})
-	assert.ElementsMatch(t, []string{"mode-override-conflict", "mode-unknown", "schema-invalid", "schema-invalid"}, rules(ds))
+	assert.ElementsMatch(t, []string{"token-duplicate", "mode-unknown", "schema-invalid", "schema-invalid"}, rules(ds))
 	assert.Empty(t, s.Tokens["x"].Modes, "a file with an unknown mode contributes nothing")
 	assert.Empty(t, s.Tokens["y"].Modes, "a type clash is not merged")
 	var noBase []diag.Diagnostic
@@ -617,4 +648,17 @@ modes:
 		require.NoError(t, err)
 		assert.Equal(t, tc.want, value.Lit)
 	}
+}
+
+// A file's root may mark it as a Starboard widget's: the widget is in
+// Widgets even when the file declares no token.
+func TestFileWidgetMarker(t *testing.T) {
+	s := mustParse(t, map[string]string{
+		"a.tokens.json":         `{"x": {"$type": "number", "$value": 1}}`,
+		"widgets/b.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "plain"}}}`,
+		"widgets/a.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "card"}}, "card-x": {"$type": "number", "$value": 2}}`,
+	})
+	assert.Equal(t, []string{"card", "plain"}, s.Widgets)
+	_, ds := parse(t, map[string]string{"a.tokens.json": `{"$extensions": {"com.c65llc.airframe": {"widget": "Card"}}, "x": {"$type": "number", "$value": 1}}`})
+	assert.Contains(t, only(t, ds, "schema-invalid").Message, "widget must be a widget ID")
 }

@@ -1,1 +1,2 @@
 - {id: ink-on-surface, kind: contrast, fg: ink, bg: surface, min: 4.5, forEach: [appearance]}
+- {id: label-on-selection, kind: contrast, fg: label, bg: [paper, selection], min: 4.5, forEach: [appearance]}

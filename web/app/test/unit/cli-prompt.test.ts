@@ -47,8 +47,10 @@ const card = () => document.querySelector(".cli-prompt");
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
 
-afterEach(() => {
-  render(null, document.body);
+// Unmount inside act so that effects still queued for the next paint run
+// (and clean up) now, not on a timer after jsdom's globals are gone.
+afterEach(async () => {
+  await act(() => render(null, document.body));
   resetCliPrompt();
 });
 
@@ -63,6 +65,22 @@ describe("the start screen's offer of the command line tools", () => {
     fake.finish();
     await settle();
     expect(card()).toBeNull();
+  });
+
+  it("is a group box: a titled section with its text and two small buttons, neither of them primary", async () => {
+    const fake = fakeSetup(false);
+    await act(() => render(h(CliPrompt, { setup: fake.setup }), document.body));
+    await settle();
+    const box = card();
+    expect(box?.tagName).toBe("SECTION");
+    expect(box?.classList.contains("group")).toBe(true);
+    expect(box?.querySelector("h2")?.textContent).toBe("Set up the command line tools");
+    const actions = [...(box?.querySelectorAll("button") ?? [])];
+    expect(actions.map((b) => b.textContent?.trim())).toEqual(["Install Command Line Tools…", "Not now"]);
+    for (const b of actions) {
+      expect(b.classList.contains("button--small")).toBe(true);
+      expect(b.classList.contains("button--primary")).toBe(false);
+    }
   });
 
   it("shows nothing once the CLI is installed", async () => {

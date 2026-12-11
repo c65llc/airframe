@@ -15,7 +15,8 @@
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "repo": { "type": "string", "minLength": 1 },
-        "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|local)$", "description": "the pinned commit; local when the base was read from AIRFRAME_EXTENDS_DIR" }
+        "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|local)$", "description": "the pinned commit; local when the base was read from AIRFRAME_EXTENDS_DIR" },
+        "path": { "type": "string", "minLength": 1, "description": "the directory of the base's airframe.yaml inside the repo; present only when the base is not at the repo's root" }
       }
     },
     "tokens": {

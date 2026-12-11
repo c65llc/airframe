@@ -52,17 +52,24 @@ export interface ContrastRow {
   id: string;
   invariant: string;
   fg: string;
-  bg: string;
+  /** The background's layers from the top down (the layer fg sits on first): one, unless bg is a stack. */
+  on: string[];
   cells: Map<string, ContrastCell>;
+}
+
+/** onLayers is a cell's background from the top layer down, as lint's finding names it. */
+export function onLayers(c: ContrastCell): string[] {
+  return c.stack ? [...c.stack].reverse() : [c.bg];
 }
 
 /** contrastRows is one row per invariant's pair, holding its cells by context. */
 export function contrastRows(cells: ContrastCell[]): ContrastRow[] {
   const rows = new Map<string, ContrastRow>();
   for (const c of cells) {
-    const id = `${c.invariant}\u0000${c.fg}\u0000${c.bg}`;
+    const on = onLayers(c);
+    const id = [c.invariant, c.fg, ...on].join("\u0000");
     let row = rows.get(id);
-    if (!row) rows.set(id, (row = { id, invariant: c.invariant, fg: c.fg, bg: c.bg, cells: new Map() }));
+    if (!row) rows.set(id, (row = { id, invariant: c.invariant, fg: c.fg, on, cells: new Map() }));
     row.cells.set(c.context, c);
   }
   return [...rows.values()];

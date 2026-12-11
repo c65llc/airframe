@@ -76,3 +76,45 @@ func TestSyntaxErrors(t *testing.T) {
 		t.Fatalf("want line 3, got %v", err)
 	}
 }
+
+// TestSyntaxMessages: a syntax error is worded and placed by checkSyntax,
+// not by the decoder, so the CLI (json/v2's decoder) and airframe.wasm
+// (the classic one) report it alike.
+func TestSyntaxMessages(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                       "line 1: unexpected end of JSON input",
+		" \n ":                   "line 2: unexpected end of JSON input",
+		"{":                      "line 1: unexpected end of JSON input",
+		`{"a": }`:                `line 1: invalid character '}' looking for beginning of value`,
+		"{\n  \"a\": 1,\n}":      `line 3: invalid character '}' looking for beginning of object key string`,
+		"[1,]":                   `line 1: invalid character ']' looking for beginning of value`,
+		"[1 2]":                  `line 1: invalid character '2' after array element`,
+		"{} {}":                  `line 1: invalid character '{' after top-level value`,
+		"{\n\n\"a\" 1}":          `line 3: invalid character '1' after object key`,
+		`{"a": 1 "b": 2}`:        `line 1: invalid character '"' after object key:value pair`,
+		`{'a': 1}`:               `line 1: invalid character '\'' looking for beginning of object key string`,
+		"\xff":                   `line 1: invalid character '\xff' looking for beginning of value`,
+		`{"a": tru}`:             `line 1: invalid character '}' in literal true (expecting 'e')`,
+		`{"a": nul`:              "line 1: unexpected end of JSON input",
+		`{"a": "x` + "\t" + `"}`: `line 1: invalid character '\t' in string literal`,
+		`{"a": "\x"}`:            `line 1: invalid character 'x' in string escape code`,
+		`{"a": "\u12g4"}`:        `line 1: invalid character 'g' in \u hexadecimal character escape`,
+		`{"a": 01}`:              `line 1: invalid character '1' after object key:value pair`,
+		`{"a": -}`:               `line 1: invalid character '}' in numeric literal`,
+		`{"a": 1.}`:              `line 1: invalid character '}' in numeric literal`,
+		`{"a": 1e+}`:             `line 1: invalid character '}' in numeric literal`,
+		`{"a": .5}`:              `line 1: invalid character '.' looking for beginning of value`,
+		`{"a": "unterminated`:    "line 1: unexpected end of JSON input",
+	} {
+		_, err := Parse([]byte(in))
+		var se *SyntaxError
+		if !errors.As(err, &se) || err.Error() != want {
+			t.Errorf("%q: got %v, want %s", in, err, want)
+		}
+	}
+	for _, in := range []string{`{}`, ` [ ] `, `{"a": [1, -0.5e+3, 2E7, true, false, null, "\"\\\/\b\f\n\r\té"]}`, "\"\xff\""} {
+		if err := checkSyntax([]byte(in)); err != nil {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+}

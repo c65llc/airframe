@@ -1,0 +1,12 @@
+# A base project: the shared tokens that apps extend. It declares no
+# consumers (the code that reads the tokens is the apps'), and its
+# platform only proves it builds; each app emits its own outputs.
+version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ["@media (prefers-color-scheme: dark) :root:not([data-theme='light'])", ":root[data-theme='dark']"]}}
+  density: {values: [compact, standard, relaxed], base: standard, binding: runtime, web: {attr: data-density, also: {relaxed: "@media (pointer: coarse)"}}}
+platforms:
+  web:
+    emit: [css]
+    out: {css: dist/tokens.css}

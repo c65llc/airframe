@@ -68,8 +68,12 @@ func (p *parser) errf(format string, a ...any) error {
 }
 
 // Parse decodes a single JSON document, preserving key order and line numbers.
-// Duplicate object keys are an error.
+// Duplicate object keys are an error. A syntax error is checkSyntax's, so
+// its message does not depend on which encoding/json decodes.
 func Parse(data []byte) (*Node, error) {
+	if se := checkSyntax(data); se != nil {
+		return nil, se
+	}
 	p := &parser{data: data, dec: json.NewDecoder(bytes.NewReader(data))}
 	tok, err := p.dec.Token()
 	if err != nil {

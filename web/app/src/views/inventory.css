@@ -110,7 +110,7 @@
 }
 
 .coverage--missing strong {
-  color: var(--color-error);
+  color: var(--status-error);
 }
 
 .coverage--na {
@@ -139,7 +139,7 @@
 }
 
 .contrast__cell--fail .contrast__verdict {
-  color: var(--color-error);
+  color: var(--status-error);
   font-weight: var(--weight-semibold);
 }
 
@@ -153,6 +153,6 @@
 }
 
 .usages__reader--not {
-  color: var(--color-error);
+  color: var(--status-error);
   font-weight: var(--weight-semibold);
 }

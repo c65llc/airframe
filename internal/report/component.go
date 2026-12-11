@@ -30,6 +30,14 @@ type Ruling struct {
 	SupersededBy string `json:"supersededBy,omitempty"`
 }
 
+// Variant is one of a component's variants as show reports it; Tokens is
+// never nil.
+type Variant struct {
+	ID          string   `json:"id"`
+	Description string   `json:"description"`
+	Tokens      []string `json:"tokens"`
+}
+
 // ComponentToken is one token a component owns.
 type ComponentToken struct {
 	Name string `json:"name"`
@@ -45,11 +53,15 @@ type ConsumerFile struct {
 // Component is a component as show reports it. Every list is sorted and
 // non-nil, so the JSON keys and shapes are stable.
 type Component struct {
-	Contract *component.Contract `json:"contract,omitempty"`
-
-	ID              string                    `json:"id"`
-	Noun            string                    `json:"noun"`
+	Contract    *component.Contract `json:"contract,omitempty"`
+	ID          string              `json:"id"`
+	Noun        string              `json:"noun"`
+	Description string              `json:"description"`
+	// Ruling is the first of Rulings (with an empty ref when there are
+	// none), kept for readers of the one-ruling form.
 	Ruling          Ruling                    `json:"ruling"`
+	Rulings         []Ruling                  `json:"rulings"`
+	Variants        []Variant                 `json:"variants"`
 	Shared          bool                      `json:"shared"`
 	HostedBy        string                    `json:"hostedBy"`
 	Hosts           []string                  `json:"hosts"`
@@ -98,8 +110,10 @@ func Components(p *project.Project) ([]Component, error) {
 // describeComponent is DescribeComponent with the consumer scan scan.
 func describeComponent(p *project.Project, c *component.Component, scan func() (consumer.Result, error)) (Component, error) {
 	s := Component{
-		Contract: c.Contract, ID: c.ID, Noun: c.Noun, Shared: c.Shared, HostedBy: c.HostedBy,
-		Ruling:          Ruling{Ref: c.Ruling},
+		Contract: c.Contract,
+		ID:       c.ID, Noun: c.Noun, Description: c.Description, Shared: c.Shared, HostedBy: c.HostedBy,
+		Rulings:         []Ruling{},
+		Variants:        []Variant{},
 		Hosts:           []string{},
 		Tokens:          []ComponentToken{},
 		Owners:          slices.Sorted(slices.Values(c.Owners)),
@@ -110,6 +124,9 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 		s.Owners = []string{}
 	}
 	maps.Copy(s.Implementations, c.Implementations)
+	for _, v := range c.Variants {
+		s.Variants = append(s.Variants, Variant{ID: v.ID, Description: v.Description, Tokens: append([]string{}, v.Tokens...)})
+	}
 	for _, id := range slices.Sorted(maps.Keys(p.Components)) {
 		if p.Components[id].HostedBy == c.ID {
 			s.Hosts = append(s.Hosts, id)
@@ -124,7 +141,7 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 		s.Tokens = append(s.Tokens, st)
 		owned[n] = true
 	}
-	s.resolveRuling(p)
+	s.resolveRuling(p, c.Rulings)
 	if p.Tokens == nil || len(owned) == 0 {
 		return s, nil
 	}
@@ -150,35 +167,50 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 	return s, nil
 }
 
-// resolveRuling sets the ruling's status from the Gantry project, when
-// there is one.
-func (s *Component) resolveRuling(p *project.Project) {
-	m := rulingref.RefRE.FindStringSubmatch(s.Ruling.Ref)
-	if m == nil {
-		s.Ruling.Status = StatusMalformed
-		return
-	}
-	id := m[1]
-	var ix *rulingref.Index
-	var ds []diag.Diagnostic
-	if p.FS != nil {
-		ix, ds = rulingref.Resolve(p.FS, p.Config)
-	}
-	if ix == nil {
-		s.Ruling.Status = StatusUnchecked
-		s.Unchecked = "no gantry.yaml"
-		if len(ds) > 0 {
-			s.Unchecked = "gantry.yaml did not load"
+// resolveRuling sets each ruling's status from the Gantry project, when
+// there is one, and Ruling to the first.
+func (s *Component) resolveRuling(p *project.Project, refs []string) {
+	var (
+		ix       *rulingref.Index
+		ds       []diag.Diagnostic
+		resolved bool
+	)
+	for _, ref := range refs {
+		r := Ruling{Ref: ref}
+		m := rulingref.RefRE.FindStringSubmatch(ref)
+		if m == nil {
+			r.Status = StatusMalformed
+			s.Rulings = append(s.Rulings, r)
+			continue
 		}
-		return
+		if !resolved && p.FS != nil {
+			ix, ds = rulingref.Resolve(p.FS, p.Config)
+		}
+		resolved = true
+		if ix == nil {
+			r.Status = StatusUnchecked
+			s.Unchecked = "no gantry.yaml"
+			if len(ds) > 0 {
+				s.Unchecked = "gantry.yaml did not load"
+			}
+			s.Rulings = append(s.Rulings, r)
+			continue
+		}
+		id := m[1]
+		status, by, found := ix.Lookup(id)
+		switch {
+		case found:
+			r.Status, r.SupersededBy = status, by
+		case ix.Unreadable(id):
+			r.Status = StatusUnreadable
+		default:
+			r.Status = StatusMissing
+		}
+		s.Rulings = append(s.Rulings, r)
 	}
-	status, by, found := ix.Lookup(id)
-	switch {
-	case found:
-		s.Ruling.Status, s.Ruling.SupersededBy = status, by
-	case ix.Unreadable(id):
-		s.Ruling.Status = StatusUnreadable
-	default:
-		s.Ruling.Status = StatusMissing
+	if len(s.Rulings) > 0 {
+		s.Ruling = s.Rulings[0]
+	} else {
+		s.Ruling = Ruling{Status: StatusMalformed}
 	}
 }

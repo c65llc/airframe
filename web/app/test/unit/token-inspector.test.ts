@@ -41,6 +41,7 @@ const token = {
 const mount = () => document.body.appendChild(document.createElement("div"));
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
   availableRoutes.value = null;
   app.host.value = null;
@@ -76,5 +77,25 @@ describe("TokenInspector without a usages or components page", () => {
     act(() => render(h(TokenInspector, { token, close: () => undefined }), el));
     expect(el.querySelector('a[href^="#/usages"]')).not.toBeNull();
     expect(el.querySelector('a[href^="#/components"]')).not.toBeNull();
+  });
+});
+
+// The inspector focuses its heading as it opens, but only within a page
+// that has focus: in the VS Code panel, focus taken into the webview makes
+// it the active editor, and the page opens (or follows the editor back to
+// the token) while the person may be typing in the editor.
+describe("TokenInspector's focus", () => {
+  it("moves to the heading in a page that has focus", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const el = mount();
+    act(() => render(h(TokenInspector, { token, close: () => undefined }), el));
+    expect(document.activeElement).toBe(el.querySelector("h2"));
+  });
+
+  it("is not taken into a page that has none", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const el = mount();
+    act(() => render(h(TokenInspector, { token, close: () => undefined }), el));
+    expect(document.activeElement).toBe(document.body);
   });
 });

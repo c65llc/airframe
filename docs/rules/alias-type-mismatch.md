@@ -5,7 +5,7 @@ since: v0.1.0
 
 # alias-type-mismatch
 
-A token aliases a token of a different `$type`.
+A token aliases a token of a different `$type`, or a relative colour derives (`"from"`) from a token that is not a colour.
 
 ## Why
 

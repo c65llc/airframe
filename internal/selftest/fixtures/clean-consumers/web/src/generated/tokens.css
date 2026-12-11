@@ -2,7 +2,13 @@
 
 :root {
   --accent: var(--blue-500);
+  --accent-hover: oklch(47% 0.2 260);
   --blue-500: oklch(55% 0.2 260);
+  --blue-700: oklch(40% 0.18 260);
+  --brand-300: oklch(72.2594% 0.187 265.2836);
+  --brand-50: oklch(96.1905% 0.0179 272.3144);
+  --brand-500: oklch(57.2594% 0.2338 265.2836);
+  --brand-900: oklch(30% 0.12 265);
   --button-bg: var(--accent);
   --button-ink: var(--surface);
   --gap: var(--space-2);
@@ -18,6 +24,7 @@
 }
 
 :root[data-theme='dark'] {
+  --accent-hover: oklch(65% 0.2 260);
   --ink: var(--gray-50);
   --surface: var(--gray-900);
 }
