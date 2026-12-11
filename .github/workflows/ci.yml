@@ -29,11 +29,13 @@ permissions:
 
 jobs:
   test:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,8 +137,10 @@ jobs:
   # by scripts/check-vsix.sh. Its unit tests run in the web job, with the
   # rest of the workspace's.
   vscode:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: vscode (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -190,8 +194,10 @@ jobs:
   # then the app built. The Rust toolchain is pinned; the crates are
   # pinned in Cargo.lock (--locked).
   desktop:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -246,10 +252,12 @@ jobs:
   # a placeholder version. Each is kept for a week so a reviewer can open
   # the unsigned build.
   desktop-bundle:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (needs.changes.outputs.desktop == 'true')
     name: desktop-bundle (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

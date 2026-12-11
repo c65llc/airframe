@@ -67,10 +67,12 @@ jobs:
           fi
 
   action:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (needs.release.outputs.available == 'true')
     name: action (${{ matrix.os }})
     needs: release
-    if: needs.release.outputs.available == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
