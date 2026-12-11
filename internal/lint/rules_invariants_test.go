@@ -5,6 +5,7 @@ package lint
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,6 +167,41 @@ func TestDimensionBelow(t *testing.T) {
 	assert.Equal(t, 2, ds[0].Line)
 	// 3 matching tokens x 12 contexts.
 	assert.Equal(t, diag.Tally{Files: 2, Items: 36, Noun: "checks"}, tally)
+}
+
+// densities lists the density values a min-dimension holds in: a compact
+// desktop control may be smaller than a touch target, and only the listed
+// densities' contexts are checked.
+func TestDimensionBelowOnlyInTheListedDensities(t *testing.T) {
+	tokens := `{
+  "row-target": { "$type": "dimension", "$value": { "value": 48, "unit": "px" },
+    ` + ext(`"density": { "compact": 28, "standard": 48, "relaxed": 52 }`) + ` },
+  "chip-target": { "$type": "dimension", "$value": { "value": 2.5, "unit": "rem" } }
+}`
+	invs := `- id: touch-floor
+  kind: min-dimension
+  match: "*-target*"
+  min: 44
+  densities: [standard, relaxed]
+`
+	ds, tally := ruleFindings(t, loadInv(t, tokens, invs), "dimension-below")
+	assert.Equal(t, []string{
+		"touch-floor: chip-target is 40px (2.5rem) (min 44px)",
+	}, messages(ds), "row-target's 28px is at compact, which the invariant does not cover")
+	// 2 matching tokens x 8 contexts (2 appearances x 2 listed densities x 2 apps).
+	assert.Equal(t, diag.Tally{Files: 2, Items: 16, Noun: "checks"}, tally)
+
+	one := strings.Replace(invs, "[standard, relaxed]", "compact", 1)
+	ds, _ = ruleFindings(t, loadInv(t, tokens, one), "dimension-below")
+	assert.Equal(t, []string{
+		"touch-floor: row-target is 28px at density:compact (min 44px)",
+		"touch-floor: chip-target is 40px (2.5rem) (min 44px)",
+	}, messages(ds), "a single density may be written as a scalar")
+
+	typo := strings.Replace(invs, "[standard, relaxed]", "[touch]", 1)
+	ds, _ = ruleFindings(t, loadInv(t, tokens, typo), "dimension-below")
+	require.Len(t, ds, 1)
+	assert.Contains(t, ds[0].Message, `lists density "touch", which is not a value of the density mode axis`)
 }
 
 func TestChromaAbove(t *testing.T) {

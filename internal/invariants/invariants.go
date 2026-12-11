@@ -32,6 +32,9 @@ type Invariant struct {
 	Max                 float64
 	Only                []string
 	FG, Match           string
+	// Densities is a min-dimension's densities: the values of the density
+	// axis it holds in. Empty, or "all", is every one.
+	Densities []string
 	// BG is a contrast invariant's background: one token, or a stack of
 	// layers bottom first, each composited over the one below it.
 	BG   []string
@@ -99,6 +102,10 @@ func build(n *yaml.Node) Invariant {
 			inv.BG = list(v)
 		case "match":
 			inv.Match = v.Value
+		case "densities":
+			if d := list(v); !(len(d) == 1 && d[0] == "all") {
+				inv.Densities = d
+			}
 		}
 	}
 	return inv
