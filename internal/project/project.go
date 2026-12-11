@@ -134,7 +134,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	var all []diag.Diagnostic
 	var base *baseLayer
 	if cfg.Extends != nil {
-		b, bds, err := loadBase(cfg, src, appDir, p.Sources)
+		b, bds, err := loadBase(cfg, src, fsys, appDir, p.Sources)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -150,6 +150,9 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	if err != nil {
 		return nil, nil, fmt.Errorf("find token files: %w", err)
 	}
+	// A vendored base is the base's, not the app's, even where content:
+	// takes in the whole project (content: .).
+	files = slices.DeleteFunc(files, InVendor)
 	if len(files) == 0 && (base == nil || len(base.tokens) == 0) {
 		return nil, append(all, diagnostic("no-tokens", config.File,
 			fmt.Sprintf("no *.tokens.json under %s/ (content:)", cfg.Content))), nil

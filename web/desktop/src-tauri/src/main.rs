@@ -89,6 +89,15 @@ impl Refusal {
         )
     }
 
+    pub fn vendored(rel: &str) -> Self {
+        Self::new(
+            "VendoredBaseError",
+            format!(
+                "{rel} is in the vendored copy of the base (.airframe/base/), which `airframe extends vendor` writes; Airframe does not edit it. Change the base in its own repository instead."
+            ),
+        )
+    }
+
     pub fn io(rel: &str, err: &std::io::Error) -> Self {
         Self::new("IoError", format!("{rel}: {err}"))
     }

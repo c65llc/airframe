@@ -28,14 +28,17 @@ import (
 // so the host asks again until nothing new comes.
 type Scope struct {
 	// Walk are the directories to list every file of: the content root,
-	// each consumer glob's fixed prefix ("." when a glob has none), each
-	// colorset catalog and the rulings directory.
+	// the vendored copy of the base airframe.yaml extends, each consumer
+	// glob's fixed prefix ("." when a glob has none), each colorset
+	// catalog and the rulings directory.
 	Walk []string `json:"walk"`
-	// Named are single files to look for: gantry.yaml, each build output and
-	// each component implementation.
+	// Named are single files to look for: gantry.yaml, airframe.lock.json
+	// when airframe.yaml extends a base, each build output and each
+	// component implementation.
 	Named []string `json:"named"`
 	// Read are the listed files the core reads in full: the content root's,
-	// the consumer files, gantry.yaml, the ruling records and the outputs.
+	// the vendored base's and the lock, the consumer files, gantry.yaml,
+	// the ruling records and the outputs.
 	Read []string `json:"read"`
 	// Present are listed files the core only checks exist: component
 	// implementations not otherwise read. A host gives them as "".
@@ -66,6 +69,16 @@ func scope(f Files) (Scope, error) {
 	}
 	content := path.Clean(cfg.Content)
 	walk.add(content)
+	// A base is read from the app's vendored copy, which the lock checks.
+	vendored := ""
+	if cfg.Extends != nil {
+		vendored = project.VendorPath(cfg.Extends.Name)
+		walk.add(vendored)
+		named.add(project.LockFile)
+		if _, ok := f[project.LockFile]; ok {
+			read.add(project.LockFile)
+		}
+	}
 	var globs []string
 	for _, pl := range cfg.Platforms {
 		for _, g := range pl.Consumers {
@@ -101,6 +114,8 @@ func scope(f Files) (Scope, error) {
 	for name := range f {
 		switch {
 		case content == "." || strings.HasPrefix(name, content+"/"):
+			read.add(name)
+		case vendored != "" && strings.HasPrefix(name, vendored+"/"):
 			read.add(name)
 		case rulings != "" && path.Dir(name) == rulings && strings.HasSuffix(name, ".md"):
 			read.add(name)

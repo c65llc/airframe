@@ -39,7 +39,10 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 )
 
-//go:embed fixtures
+// all: keeps the dot folders, as an app's vendored base is one
+// (.airframe/base/<name>/).
+//
+//go:embed all:fixtures
 var fixtures embed.FS
 
 const (

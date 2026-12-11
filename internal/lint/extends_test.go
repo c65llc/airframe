@@ -223,6 +223,7 @@ func TestAllIDsIncludeExtends(t *testing.T) {
 	want := map[string]diag.Severity{
 		"extends-unavailable": diag.Error, "extends-invalid": diag.Error, "extends-local": diag.Warn,
 		"extends-mode-mismatch": diag.Error, "extends-tier-mismatch": diag.Error, "extends-unsupported": diag.Error,
+		"extends-vendor-stale": diag.Error,
 		"token-base-collision": diag.Error, "override-undeclared": diag.Error, "override-not-allowed": diag.Error,
 		"override-unknown": diag.Error, "override-unused": diag.Warn, "override-without-reason": diag.Error,
 	}

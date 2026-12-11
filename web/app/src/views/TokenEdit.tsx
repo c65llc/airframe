@@ -4,8 +4,11 @@
 // Edit one token (#/tokens/<name>/edit): its value, type, description,
 // tier, component, emit, retired, a dimension's xaml, density values and
 // mode values, through the core's tokenSet. The form starts from the token as values reports it.
+// A base token is read-only: the page says so and offers no form.
 
 import { TokenProperties } from "../edit/TokenProperties.tsx";
+
+
 
 import { getCore } from "../core.ts";
 import { hrefFor } from "../router.ts";
@@ -36,6 +39,11 @@ export function TokenEdit({ route }: { route: Route }) {
       ) : !token ? (
         <p class="alert" role="alert">
           There is no token {name} in this project.
+        </p>
+      ) : token.layer ? (
+        <p class="alert" role="alert">
+          {token.name} belongs to the base {token.layer}, which this project extends, so it is read-only here. Change it in the
+          base&rsquo;s repository, then move the pin with <code>airframe extends update</code>.
         </p>
       ) : (
         <TokenProperties key={token.name} token={token} axes={value.axes} />

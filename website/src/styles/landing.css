@@ -182,6 +182,16 @@ h3 { font-size: clamp(1.25rem, 2.3vw, 1.9rem); line-height: 1.15; letter-spacing
 /* Mint on mist is too faint to see: the light section's ring is the darker ember. */
 .features :focus-visible { outline-color: var(--ink-link); }
 
+.app-section { padding-block: clamp(3rem, 5.5vw, 5.6rem) 0; }
+.app-intro { display: grid; align-items: center; grid-template-columns: .82fr 1.18fr; gap: clamp(1.6rem, 5vw, 4.25rem); }
+.app-intro p { color: var(--soft); margin-top: 1rem; line-height: 1.55; }
+.app-shot { margin: 0; min-width: 0; }
+.app-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--dark-rule); border-radius: .5rem; }
+.app-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 3.8vw, 3.3rem); margin-top: clamp(1.75rem, 4vw, 3.5rem); }
+.app-grid article { border-top: 1px solid var(--dark-rule); padding-top: 1rem; }
+.app-grid p { color: var(--soft); margin-top: .85rem; line-height: 1.55; }
+.app-grid a { color: var(--mint); text-underline-offset: .2em; }
+
 .workflow {
   display: grid;
   align-items: center;
@@ -229,7 +239,7 @@ h3 { font-size: clamp(1.25rem, 2.3vw, 1.9rem); line-height: 1.15; letter-spacing
 .site-footer .c65-credit:hover { color: var(--mist); }
 
 @media (max-width: 48rem) {
-  .hero-grid, .workflow { grid-template-columns: 1fr; }
+  .hero-grid, .workflow, .app-intro, .app-grid { grid-template-columns: 1fr; }
   .hero-grid { gap: 2.5rem; }
   .blueprint { width: min(100%, 33rem); margin-inline: auto; }
   .tier { font-size: clamp(.82rem, 2.6vw, 1rem); }

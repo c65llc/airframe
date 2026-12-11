@@ -16,21 +16,26 @@ import (
 // BaseInfo describes the base project an app extends, as its BaseSource
 // found it. Local is the directory read in place of the pinned commit,
 // "" when the pin was read: the base repo's working tree, which Path is
-// under. Path is extends.path, the base's directory in its repo ("" for
-// the root). Config is the base's own airframe.yaml, nil until the loader
-// has read it.
+// under. Vendored is the app's folder the base was read from instead
+// (VendorPath, by the Vendored source), "" otherwise. Path is
+// extends.path, the base's directory in its repo ("" for the root).
+// Digest is BaseDigest of every file the loader read from the base, and
+// Config the base's own airframe.yaml; both are unset until the loader
+// has read the base.
 type BaseInfo struct {
 	Name, Repo, Commit, Local string
-	Path                      string
+	Path, Vendored, Digest    string
 	Config                    *config.Config
 }
 
 // BaseSource turns an app's extends block into the base repo's files:
 // the whole tree from the repo's root, whatever e.Path says. The loader
 // descends into e.Path itself, so every source serves a base in a
-// subfolder alike. appDir is the app's absolute root when known, ""
-// otherwise. A source that cannot supply the base returns a nil FS and
-// at least one error diagnostic on airframe.yaml's extends line.
+// subfolder alike, except a source that reads the app's vendored copy,
+// which is the base's directory already (BaseInfo.Vendored). appDir is the
+// app's absolute root when known, "" otherwise. A source that cannot
+// supply the base returns a nil FS and at least one error diagnostic on
+// airframe.yaml's extends line.
 type BaseSource interface {
 	Base(e *config.Extends, appDir string) (fs.FS, BaseInfo, []diag.Diagnostic)
 }
@@ -46,7 +51,8 @@ func (Unsupported) Base(e *config.Extends, _ string) (fs.FS, BaseInfo, []diag.Di
 }
 
 // DefaultBase is the BaseSource Load uses. It refuses every base; the
-// airframe CLI replaces it with the git-backed source.
+// airframe CLI replaces it with the git-backed source, and airframe.wasm
+// with Vendored.
 var DefaultBase BaseSource = Unsupported{}
 
 // baseLayer is what loadBase read from a base: its token files by virtual

@@ -1,0 +1,17 @@
+# 28px row with a 6px radius; hover fill-hover, the current row
+# fill-selected (grey, never a hue). One- and two-line forms; optional glyph
+# and count badge.
+id: source-list-row
+noun: Source-list row
+ruling: "@ruling:chrome-source-list"
+tokens:
+  - source-list-row-h
+  - source-list-row-h-two-line
+  - source-list-row-radius
+  - source-list-row-bg-hover
+  - source-list-row-bg-selected
+  - source-list-row-glyph
+  - source-list-row-badge
+# The apps that extend this base declare their own copy of this component,
+# with their owners and implementations: a base's components are not loaded.
+shared: true

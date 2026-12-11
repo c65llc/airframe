@@ -10,7 +10,8 @@
 // The argument is a JSON object holding the named arguments. Every
 // function but diff takes the project as {"files": {path: content}}, paths
 // from the project root, and loads it with project.LoadWith over a MemFS, as
-// the CLI loads a directory, through baseSource, which refuses a base. Unknown fields are refused, so a misspelt
+// the CLI loads a directory, through baseSource, which reads a base from
+// the app's vendored copy (.airframe/base/<name>/, in files like the rest). Unknown fields are refused, so a misspelt
 // argument fails loudly instead of being ignored. The result is
 // {"ok":true,"value":…} or {"ok":false,"error":"…"}. Call never panics.
 //
@@ -50,9 +51,11 @@ import (
 )
 
 // baseSource is the bridge's project.BaseSource. The WASM core has no git,
-// so a project that extends a base reports extends-unsupported and does
-// not load; it is never project.DefaultBase, which a host could replace.
-var baseSource project.BaseSource = project.Unsupported{}
+// so a base is read from the app's vendored copy, which airframe extends
+// vendor writes and the loader checks against airframe.lock.json; a
+// project with no copy reports extends-unsupported and does not load. It
+// is never project.DefaultBase, which a host could replace.
+var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
 var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall"}

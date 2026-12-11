@@ -5,18 +5,18 @@ since: v0.16.0
 
 # extends-unsupported
 
-The project's `airframe.yaml` has an `extends` block, and this build of Airframe cannot fetch a base.
+The project's `airframe.yaml` has an `extends` block, this build of Airframe cannot fetch a base, and the app has no vendored copy of it.
 
 ## Why
 
-A base is fetched with git and read from a git cache. The WebAssembly core, which runs Airframe in the browser and in the editor extension, links no git, so it cannot read the base an app builds on. Linting or building the app without its base would report every alias to a base token as unresolved and every base invariant as unchecked, so loading stops instead.
+A base is fetched with git and read from a git cache. The WebAssembly core, which runs Airframe in the web app, the desktop app and the VS Code extension, links no git, so it reads the base from the app's vendored copy in `.airframe/base/<name>/` instead, checked against `airframe.lock.json` ([`extends-vendor-stale`](extends-vendor-stale.md)). With no copy there, it cannot read the base an app builds on. Linting or building the app without its base would report every alias to a base token as unresolved and every base invariant as unchecked, so loading stops instead.
 
 ## Fix
 
-Run the `airframe` command-line tool, which fetches the base, over this project.
+Run `airframe extends vendor` with the `airframe` command-line tool, which fetches the base and writes the copy and the lock, and commit `.airframe/base/<name>/` and `airframe.lock.json`. Or run the CLI itself over the project.
 
 ## Example
 
 ```text
-airframe.yaml:2: extends-unsupported: extends needs git, which this build of Airframe does not have; run the airframe CLI
+airframe.yaml:2: extends-unsupported: base "reef-ui" has no vendored copy in .airframe/base/reef-ui/, and this build of Airframe has no git to fetch it; run airframe extends vendor with the airframe CLI and commit .airframe/base/reef-ui/ and airframe.lock.json
 ```

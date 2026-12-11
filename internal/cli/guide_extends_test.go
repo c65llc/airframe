@@ -227,6 +227,20 @@ func TestGuideExtends(t *testing.T) {
 
 	// The pin the guide writes is the one its console blocks print.
 	assert.Contains(t, g.text, "extends.commit "+g.pin+" →")
+
+	// Vendoring the guide's base prints what the guide quotes (a console
+	// block, as it needs git), and the copy loads with no git.
+	useBase(t, g.base)
+	dir4 := t.TempDir()
+	writeApp(t, dir4, g.app)
+	code, stdout, stderr = run("--root", dir4, "extends", "vendor")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, g.text, "```console\n$ airframe extends vendor\n"+stdout+"```\n", "the guide quotes extends vendor's output")
+	assert.Contains(t, stdout, lockDigest(t, dir4))
+	vp, vds, err := project.LoadWith(os.DirFS(dir4), project.Vendored{}, "")
+	require.NoError(t, err)
+	require.NotNil(t, vp, "%v", vds)
+	assert.Empty(t, vds)
 }
 
 // slicesContainsLine reports whether any output holds line as one of its lines.

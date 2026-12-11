@@ -9,7 +9,9 @@
 // the tiers and their groups with counts, which narrow the tables to one
 // group, and "Readable by file", which asks the core which tokens a
 // consumer file may read, and why. A row opens the inspector, in the
-// window's right pane (InInspector).
+// window's right pane (InInspector). A base token (one airframe.yaml's
+// extends brings in, read from the vendored copy) is marked with the
+// base's name, and is read-only.
 //
 // Every value is the core's: the values bridge call resolves each token in
 // each column's context. This view only lays the answers out.
@@ -154,6 +156,12 @@ function Row({
           <code>{token.name}</code>
         </button>
         {token.retired ? <span class="tokens__retired">retired</span> : null}
+        {token.layer ? (
+          <span class="tokens__layer" title={`Declared in the base ${token.layer}: read-only here`}>
+            {token.layer}
+            <span class="visually-hidden"> (base, read-only)</span>
+          </span>
+        ) : null}
         {token.description ? <span class="tokens__description">{token.description}</span> : null}
       </th>
       {columns.map((c, i) =>

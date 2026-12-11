@@ -51,8 +51,9 @@ type ValuesAxis struct {
 
 // ValuesToken is one token: Values holds its value in each requested
 // context, in order, as diff reports a value. Varies lists the axes a
-// mode key it can reach names, in config order. Readable is set when a
-// file was given.
+// mode key it can reach names, in config order. Layer is the name of the
+// base the token is declared in, read-only to the app (as show's layer),
+// or "" for the app's own. Readable is set when a file was given.
 type ValuesToken struct {
 	Name        string            `json:"name"`
 	Path        []string          `json:"path"`
@@ -61,6 +62,7 @@ type ValuesToken struct {
 	Type        string            `json:"type"`
 	Description string            `json:"description"`
 	Retired     bool              `json:"retired"`
+	Layer       string            `json:"layer,omitempty"`
 	File        string            `json:"file"`
 	Line        int               `json:"line"`
 	Set         map[string]any    `json:"set"`
@@ -145,7 +147,7 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		t := p.Tokens.Tokens[name]
 		vt := ValuesToken{
 			Name: t.Name, Path: append([]string{}, t.Path...), Tier: t.Tier, Component: t.Component,
-			Type: t.Type, Description: t.Description, Retired: t.Retired,
+			Type: t.Type, Description: t.Description, Retired: t.Retired, Layer: p.LayerName(t),
 			File: t.File, Line: t.Line, Set: tokenSetFields(p.Tokens, t),
 			Varies: varies(p, t.Name), Values: make([]tokendiff.Value, len(contexts)),
 			Names: names[t.Name],

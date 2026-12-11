@@ -108,6 +108,20 @@ func TestScanGolden(t *testing.T) {
 	assert.Equal(t, map[string]int{"android": 2, "apple": 2, "web": 3, "windows": 3}, res.Files)
 }
 
+// TestVendoredBaseNotScanned: a consumers glob that takes in the whole
+// project does not take in the vendored copy of a base.
+func TestVendoredBaseNotScanned(t *testing.T) {
+	m := fixture(t, false, map[string]string{
+		"web/src/a.css":                     ".a { color: var(--accent); }\n",
+		".airframe/base/reef-ui/dist/b.css": ".b { color: var(--nope); }\n",
+	})
+	m["airframe.yaml"] = strings.Replace(m["airframe.yaml"], `"web/src/**/*.css"`, `"**/*.css"`, 1)
+	res := scan(t, m)
+	assert.NotEmpty(t, refsIn(res, "web/src/a.css"))
+	assert.Empty(t, refsIn(res, ".airframe/base/reef-ui/dist/b.css"))
+	assert.Empty(t, problemsIn(res, ".airframe/base/reef-ui/dist/b.css"))
+}
+
 func TestCSSLocalProperty(t *testing.T) {
 	res := scan(t, fixture(t, false, map[string]string{
 		"web/src/a.css": ".a { --sidebar-w: 240px; width: var(--sidebar-w); color: var(--accnet); }\n",

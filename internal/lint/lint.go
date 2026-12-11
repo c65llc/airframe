@@ -160,6 +160,7 @@ var invariantRule = map[string]bool{
 var loadIDs = []string{
 	"alias-cycle", "alias-type-mismatch", "alias-unresolved", "config-missing", "emit-failed",
 	"extends-invalid", "extends-mode-mismatch", "extends-tier-mismatch", "extends-unavailable", "extends-unsupported",
+	"extends-vendor-stale",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
 	"no-tokens", "override-not-allowed", "override-undeclared", "override-unknown", "override-without-reason",
 	"schema-invalid", "token-base-collision", "token-duplicate", "token-name-invalid",

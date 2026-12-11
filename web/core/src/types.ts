@@ -88,6 +88,8 @@ export interface ShownToken {
   component: string;
   type: string;
   description: string;
+  /** The base it is declared in, by name, when airframe.yaml extends one. Absent for the app's own. */
+  layer?: string;
   values: ShownValue[];
 }
 
@@ -373,7 +375,9 @@ export interface ValuesToken {
   type: string;
   description: string;
   retired: boolean;
-  /** The file of its base declaration. */
+  /** The base it is declared in, by name, when airframe.yaml extends one: read-only to the app. Absent for the app's own. */
+  layer?: string;
+  /** The file of its base declaration (a base's under extends/<name>/). */
   file: string;
   /** The 1-based line of its base declaration in file. */
   line: number;

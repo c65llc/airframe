@@ -11,7 +11,7 @@
 import type { AirframeCore, Files } from "@c65llc/airframe-core";
 
 import type { Channel } from "../embed/channel.ts";
-import { DeletionRefusedError } from "./host.ts";
+import { DeletionRefusedError, inVendorDir, VendoredBaseError } from "./host.ts";
 import type { Host, Stamp } from "./host.ts";
 import { CORE_FNS } from "./vscode-messages.ts";
 import type { CoreFn } from "./vscode-messages.ts";
@@ -40,8 +40,10 @@ export class VscodeHost implements Host {
 
   async write(changes: Record<string, string | null>): Promise<void> {
     const text: Record<string, string> = {};
-    // Nothing is sent unless every change is text: Airframe never deletes.
+    // Nothing is sent unless every change is text (Airframe never deletes)
+    // outside the vendored base copy (which only the CLI writes).
     for (const [path, value] of Object.entries(changes)) {
+      if (inVendorDir(path)) throw new VendoredBaseError(path);
       if (value === null) throw new DeletionRefusedError(path);
       text[path] = value;
     }
