@@ -46,7 +46,16 @@ func (s *Set) ValueFor(name string, ctx config.Context) (*Value, config.ModeKey)
 // derivation is a new literal Value, the same pointer each time the same
 // values produce it, so callers that dedupe by pointer still can.
 func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
-	ctx = s.withBaseContext(ctx)
+	return s.resolve(name, s.withBaseContext(ctx))
+}
+
+// ResolveDeclared follows aliases using only the supplied constraints. Emitters
+// use it to preserve the shared fallback beside explicit base-valued overrides.
+func (s *Set) ResolveDeclared(name string, ctx config.Context) (*Value, error) {
+	return s.resolve(name, ctx)
+}
+
+func (s *Set) resolve(name string, ctx config.Context) (*Value, error) {
 	var chain []string
 	var path []*Value // the values followed, for a derivation's memo key
 	derived := false

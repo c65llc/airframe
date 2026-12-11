@@ -23,7 +23,7 @@ import (
 // widgets, present only when there are any, lists the Starboard widgets a
 // token file's root marks as its own (tokens.Set.Widgets).
 // Every axis is listed with its values ([] for a deferred axis, whose values
-// a later stage loads) and its base, the value "value" is, when it has one.
+// a later stage loads) and its base. A token's "value" is its unconstrained shared fallback.
 // component and widget are present only when the token has one. derived,
 // present only when the token's own $value is a derived colour, records
 // the derivation (DerivedDTCG, from naming the source token); value and
@@ -56,7 +56,7 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 		if t.Widget != "" {
 			entry.set("widget", t.Widget)
 		}
-		v, err := resolved(p.Tokens, t.Name, "")
+		v, err := resolvedJSON(p.Tokens, t.Name, "")
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 		}
 		byKey := &object{}
 		for _, k := range modeKeys(p.Tokens, t) {
-			v, err := resolved(p.Tokens, t.Name, k)
+			v, err := resolvedJSON(p.Tokens, t.Name, k)
 			if err != nil {
 				return nil, err
 			}
@@ -94,6 +94,22 @@ func JSON(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 		return nil, err
 	}
 	return map[string][]byte{outPath(p, pl, "json"): buf.Bytes()}, nil
+}
+
+// resolvedJSON preserves the unconstrained fallback in the portable contract.
+func resolvedJSON(s *tokens.Set, name string, key config.ModeKey) (any, error) {
+	ctx := config.Context{}
+	for _, pair := range pairsOf(key) {
+		ctx[pair[0]] = pair[1]
+	}
+	value, err := s.ResolveDeclared(name, ctx)
+	if err != nil {
+		if key != "" {
+			return nil, fmt.Errorf("%v (mode %s)", err, key)
+		}
+		return nil, err
+	}
+	return DTCGValue(value.Lit), nil
 }
 
 // resolved is the named token's literal in the context key sets, in DTCG form.
