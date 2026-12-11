@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+// @vitest-environment jsdom
+
+// Airframe's ShellHost (src/shell-adapter.ts): what the shared shell shows
+// of Airframe.
+
+import { h, render } from "preact";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { hrefFor } from "../../src/router.ts";
+import { shellHost, subtitleFor } from "../../src/shell-adapter.ts";
+import { subtitle } from "../../src/shell.ts";
+
+afterEach(() => {
+  subtitle.value = "";
+  render(null, document.body);
+  delete (globalThis as Record<string, unknown>)["__TAURI_INTERNALS__"];
+});
+
+describe("Airframe's shell host", () => {
+  it("names Airframe and its links, with no Open Folder… shortcut", () => {
+    expect(shellHost.name).toBe("Airframe");
+    expect(shellHost.projectFile).toBe("airframe.yaml");
+    expect(shellHost.docs).toBe("https://airframe.uijig.com/guides/app/");
+    expect(shellHost.source).toBe("https://github.com/c65llc/airframe");
+    expect(shellHost.openFolderKbd).toBeUndefined();
+  });
+
+  it("switches between its five views, and Problems is the Lint view", () => {
+    expect(shellHost.views.map((v) => [v.label, hrefFor(v.to)])).toEqual([
+      ["Tokens", "#/tokens"],
+      ["Contrast", "#/contrast"],
+      ["Components", "#/components"],
+      ["Diff", "#/diff"],
+      ["Specimen", "#/specimen"],
+    ]);
+    expect(shellHost.problems).toEqual({ to: { name: "lint" }, isView: true });
+  });
+
+  it("says whether the edits are saved, then the selection", () => {
+    expect(shellHost.subtitle).toBe(subtitleFor);
+    expect(subtitleFor({ name: "contrast" }, false)).toBe("Saved");
+    expect(subtitleFor({ name: "contrast" }, true)).toBe("View only");
+    subtitle.value = "button";
+    expect(subtitleFor({ name: "components" }, false)).toBe("Saved · button");
+    expect(subtitleFor({ name: "tokens", token: "color.bg" }, true)).toBe("View only · color.bg");
+  });
+
+  it("adds no project menu commands, and a recent row says only how it lints", () => {
+    expect(shellHost.menuFirst()).toEqual([]);
+    expect(shellHost.menuAfterRecent()).toEqual([]);
+    expect(shellHost.recentCounts({ errors: 1, warnings: 0 } as Parameters<typeof shellHost.recentCounts>[0])).toBeNull();
+  });
+
+  it("draws an external link with ExternalLink: a link in a browser, text in the desktop app", () => {
+    render(h(shellHost.ExternalLink, { href: "https://example.test", external: true, children: "Docs" }), document.body);
+    expect(document.body.querySelector("a")?.getAttribute("href")).toBe("https://example.test");
+    (globalThis as Record<string, unknown>)["__TAURI_INTERNALS__"] = {};
+    render(h(shellHost.ExternalLink, { href: "https://example.test", external: true, children: "Docs" }), document.body);
+    expect(document.body.querySelector("a")).toBeNull();
+    expect(document.body.textContent).toBe("Docs: https://example.test");
+  });
+
+  it("is the browser's outside the desktop app", () => {
+    expect(shellHost.desktop()).toBeNull();
+    expect(shellHost.cliSetup()).toBeNull();
+    expect(shellHost.notice()).toBeNull();
+    expect(shellHost.pendingChanges()).toBe(0);
+  });
+});
