@@ -24,6 +24,10 @@
   --button-bg: var(--bg-control);
   --button-bg-hover: var(--bg-control-hover);
   --button-border: var(--border-control);
+  --button-face-border: var(--border-control);
+  --button-face-radius: var(--radius-md);
+  --button-face-surface: var(--bg-control);
+  --button-face-text: var(--label-primary);
   --button-h: var(--control-h);
   --button-h-small: var(--control-h-sm);
   --button-label: var(--label-primary);
@@ -88,9 +92,15 @@
   --gray-68: oklch(38.67% 0 0);
   --group-box-bg: var(--bg-window);
   --group-box-border: var(--separator);
+  --group-box-frame-border: var(--separator);
+  --group-box-frame-radius: var(--radius-lg);
+  --group-box-frame-surface: var(--bg-window);
   --group-box-padding-x: 14px;
   --group-box-padding-y: var(--space-3);
   --group-box-radius: var(--radius-lg);
+  --inspector-form-form-border: var(--separator);
+  --inspector-form-form-surface: var(--bg-window);
+  --inspector-form-form-text: var(--label-secondary);
   --inspector-form-row-gap: var(--space-2);
   --inspector-form-row-label: var(--label-secondary);
   --inspector-form-row-label-w: 76px;
@@ -110,6 +120,8 @@
   --red-400: oklch(70.94% 0.1831 27.67);
   --red-600: oklch(55.82% 0.2046 29.78);
   --red-700: oklch(52.5% 0.2 29.78);
+  --right-pane-column-border: var(--separator);
+  --right-pane-column-surface: var(--bg-window);
   --row-h: var(--dim-28);
   --search-field-bg: var(--fill-quiet);
   --search-field-glyph: var(--label-secondary);
@@ -123,6 +135,9 @@
   --segmented-control-track-bg: var(--fill-quiet);
   --segmented-control-track-padding: 2px;
   --segmented-control-track-radius: 7px;
+  --segmented-track-radius: var(--radius-md);
+  --segmented-track-surface: var(--fill-quiet);
+  --segmented-track-text: var(--label-primary);
   --select-bg: var(--bg-control);
   --select-border: var(--border-control);
   --select-chevron: var(--label-secondary);
@@ -134,6 +149,9 @@
   --shadow-raised: var(--elevation-raised);
   --sidebar-bg: var(--bg-sidebar);
   --sidebar-bottom-h: 36px;
+  --sidebar-column-border: var(--separator);
+  --sidebar-column-surface: var(--bg-sidebar);
+  --sidebar-column-text: var(--label-primary);
   --sidebar-heading: var(--label-secondary);
   --sidebar-w: var(--dim-236);
   --source-list-row-badge: var(--label-secondary);
@@ -143,6 +161,9 @@
   --source-list-row-h: var(--row-h);
   --source-list-row-h-two-line: 44px;
   --source-list-row-radius: var(--radius-md);
+  --source-list-rows-item-surface: var(--fill-selected);
+  --source-list-rows-radius: var(--radius-md);
+  --source-list-rows-text: var(--label-primary);
   --space-1: var(--dim-4);
   --space-2: var(--dim-8);
   --space-3: var(--dim-12);
@@ -179,6 +200,11 @@
   --white-a520: oklch(100% 0 0 / 0.52);
   --white-a580: oklch(100% 0 0 / 0.58);
   --white-a880: oklch(100% 0 0 / 0.88);
+  --window-toolbar-bar-border: var(--separator);
+  --window-toolbar-bar-surface: var(--bg-toolbar);
+  --window-toolbar-bar-text: var(--label-secondary);
+  --window-toolbar-views-radius: var(--radius-md);
+  --window-toolbar-views-surface: var(--fill-quiet);
 }
 
 @media (prefers-color-scheme: dark) {

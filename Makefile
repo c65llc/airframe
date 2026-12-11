@@ -23,11 +23,15 @@ app-chrome-check: build ## Check the app's chrome tokens: lint, and web/app/src/
 	bin/airframe --root web/app lint --strict
 	bin/airframe --root web/app build --check
 
-design-check: build app-chrome-check ## Check the website tokens, the shared app chrome (app-design/ and the app's), design rulings and screen flows
+# app-design/ is also the suite's Gantry base (its chrome rulings) and
+# Starboard base (its shell widgets), each linted as its own project.
+design-check: build app-chrome-check ## Check the website tokens, the shared app chrome (app-design/ and the app's), design rulings and screen flows, and app-design's shared rulings and widgets
 	bin/airframe lint
 	bin/airframe --root app-design lint
 	gantry lint --strict
+	gantry --dir app-design lint --strict
 	starboard lint --strict
+	starboard --dir app-design lint --strict
 
 # The js/wasm entry point builds only for GOOS=js, so the plain `go vet`
 # never sees it. The second check keeps git out of airframe.wasm: the
@@ -60,6 +64,7 @@ WASM_DIST := web/core/dist
 
 # wasm_exec.js is the JavaScript half of Go's js/wasm ABI, so it is copied
 # from the very toolchain that builds airframe.wasm, never vendored.
+
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
 	$(WASM_ENV) go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm

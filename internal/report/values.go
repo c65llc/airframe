@@ -6,6 +6,7 @@ package report
 import (
 	"cmp"
 	"fmt"
+	"go.yaml.in/yaml/v3"
 	"maps"
 	"slices"
 	"strings"
@@ -37,6 +38,13 @@ type ValuesReport struct {
 // value $value is, when declared), its binding, its group, and whether a
 // platform fans its outputs out over it.
 type ValuesAxis struct {
+	// File-backed base axes cannot inherit without a local declaration.
+	RequiresLocalDefinition bool `json:"requiresLocalDefinition,omitempty"`
+	// InheritedFrom names the base that defines this axis, even when overridden.
+	InheritedFrom string         `json:"inheritedFrom,omitempty"`
+	IsOverride    bool           `json:"isOverride,omitempty"`
+	Definition    map[string]any `json:"definition,omitempty"`
+
 	ExplicitBase bool     `json:"explicitBase,omitempty"`
 	Name         string   `json:"name"`
 	Values       []string `json:"values"`
@@ -117,6 +125,12 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 			return ValuesReport{}, err
 		}
 	}
+	var authored struct {
+		Modes map[string]map[string]any `yaml:"modes"`
+	}
+	if err := yaml.Unmarshal(p.Sources[config.File], &authored); err != nil {
+		return ValuesReport{}, err
+	}
 	out := ValuesReport{Axes: []ValuesAxis{}, Sheets: specimen.Sets(p), Tokens: []ValuesToken{}}
 	fanOut := map[string]bool{}
 	for _, pl := range p.Config.Platforms {
@@ -125,8 +139,25 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		}
 	}
 	for _, a := range p.Config.Axes {
+		definition := authored.Modes[a.Name]
+		inheritedFrom := ""
+		requiresLocal := false
+		if p.Base != nil && p.Base.Config != nil {
+			for _, baseAxis := range p.Base.Config.Axes {
+				if baseAxis.Name == a.Name {
+					inheritedFrom = p.Base.Name
+					requiresLocal = baseAxis.Deferred()
+					break
+				}
+			}
+		}
+		isOverride := inheritedFrom != "" && definition != nil
+		if definition == nil {
+			definition = effectiveAxisDefinition(a)
+		}
 		out.Axes = append(out.Axes, ValuesAxis{
-			Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
+			InheritedFrom: inheritedFrom, IsOverride: isOverride, RequiresLocalDefinition: requiresLocal,
+			Definition: definition, Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
 			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name], ExplicitBase: a.AllowsBaseConstraint(),
 		})
 	}
@@ -269,4 +300,37 @@ func dtcg(s *tokens.Set, v *tokens.Value) any {
 		return "{" + strings.Join(target.Path, ".") + "}"
 	}
 	return "{" + v.Alias + "}"
+}
+
+// An inherited axis has no local YAML node. Give authoring the complete
+// effective definition so a selector-only change can create a valid override.
+func effectiveAxisDefinition(axis config.Axis) map[string]any {
+	definition := map[string]any{"values": slices.Clone(axis.Values), "binding": axis.Binding}
+	if axis.Source != "" {
+		definition["values"] = "from " + axis.Source
+	}
+	if axis.Base != "" {
+		definition["base"] = axis.Base
+	}
+	if axis.Group != "" {
+		definition["group"] = axis.Group
+	}
+	web := map[string]any{}
+	if axis.Web.Attr != "" {
+		web["attr"] = axis.Web.Attr
+	}
+	for value, selectors := range axis.Web.Selectors {
+		if len(selectors) == 1 {
+			web[value] = selectors[0]
+		} else {
+			web[value] = slices.Clone(selectors)
+		}
+	}
+	if len(axis.Web.Also) > 0 {
+		web["also"] = maps.Clone(axis.Web.Also)
+	}
+	if len(web) > 0 {
+		definition["web"] = web
+	}
+	return definition
 }

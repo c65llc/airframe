@@ -69,6 +69,8 @@ export interface AirframeCore {
   tokenSet(files: Files, args: TokenSetArgs): Promise<EditResult>;
   /** A component edit, computed and not written. */
   componentSet(files: Files, args: ComponentSetArgs): Promise<EditResult>;
+  /** Replace/add/remove a mode axis, preserving unrelated config. */
+  axisSet(files: Files, args: { name: string; value: unknown }): Promise<EditResult>;
   /** Which of a folder's files the project reaches (ScopeResult). */
   scope(files: Files): Promise<ScopeResult>;
   /** Every token resolved in each of opts.contexts, as show resolves it, with canRead for opts.file (ValuesResult). */
@@ -259,6 +261,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),
     tokenSet: (files, args) => call("tokenSet", { ...args, files }),
     componentSet: (files, args) => call("componentSet", { ...args, files }),
+    axisSet: (files, args) => call("axisSet", { ...args, files }),
     scope: (files) => call("scope", { files }),
     values: (files, opts = {}) => call("values", { ...opts, files }),
     refs: (files, file) => call("refs", { files, file }),

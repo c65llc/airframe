@@ -87,6 +87,7 @@ implementations:
 | `owners` | unless `shared` | Repo-relative globs: the files allowed to read its tokens. Declared, never inferred. |
 | `shared` | no | `true` lets any consumer read its tokens. Default `false`. |
 | `hostedBy` | no | The container component that hosts this one (§5), or `null`. |
+| `contract` | no | Typed runtime properties, named partial state presets, and event payload property names (below). |
 | `implementations` | for each platform with consumers | Platform name to the file that builds it there, or `"n/a: <reason>"` (§4). |
 
 Any other key is `schema-invalid`, and `airframe fmt` rewrites the file
@@ -111,6 +112,39 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 ```
+
+### Runtime contracts
+
+A component can also declare toolkit-independent values and event names:
+
+```text
+contract:
+  properties:
+    text: {type: string, default: ""}
+    enabled: {type: boolean, default: true}
+    depth: {type: integer, default: 0, minimum: 0}
+    mode: {type: enum, default: edit, values: [edit, read-only]}
+  states:
+    disabled: {enabled: false}
+  events:
+    commit: [text]
+    select: []
+```
+
+Property names use lower camel case; `state` and `self` are reserved for native
+resolution. Component, state, event and enum-value IDs use lowercase kebab case
+without empty segments. Integers share the exact JSON range ±9007199254740991.
+Defaults and state assignments must match their declared type and minimum; events
+may reference only declared properties. Invalid contracts are refused before saving.
+Contracts are optional and existing component files keep their behavior.
+
+Swift and Kotlin output includes `ComponentContracts.<PascalComponentID>` value
+records with typed defaults, nested property enums, and State/Event enums. When
+states exist, `.resolved(state: ..., ...)` applies defaults, a state preset, then
+explicit values. `.applying(...)` applies a preset to an existing value. Events name
+payload properties; the host supplies those values to its own event handler. These
+records do not replace native text input or implement document commands.
+
 
 ## 3. Rulings and Gantry
 
@@ -326,13 +360,14 @@ consumers:
 
 A component with several rulings lists each with its status on the
 `ruling:` line, comma separated. `--json` prints the same fields with
-stable keys: `rulings` holds every ruling, and `ruling` repeats the first
+stable keys: `file` identifies the effective component declaration, `rulings` holds every ruling, and `ruling` repeats the first
 for readers of the one-ruling form. A superseded ruling carries its
 replacement in `supersededBy`, which is omitted otherwise:
 
 ```text
 $ airframe show menu --json
 {
+  "file": "design-system/components/menu.yaml",
   "id": "menu",
   "noun": "Menu",
   "description": "",
@@ -547,3 +582,25 @@ the consumer rules behave as in v0.6.0.
 `args: lint --format gate`) runs these rules with every other rule: a
 finding fails the gate, and the JSON lists each rule's scanned count and
 every honoured exemption, treatment markers included.
+
+When a local component inherits its runtime contract from the base, its first
+field edit copies the complete effective contract before applying the change.
+Changing a property default therefore preserves inherited state presets and events;
+editing states or events retains their property definitions. Base files remain
+read-only. A local contract continues to replace the base contract as a whole;
+removing the local contract restores inheritance.
+
+
+### Shared runtime contracts in the editor
+
+The component editor identifies the base supplying an inherited runtime contract.
+Its first edit creates a local override, including when no local component file
+exists yet. Unedited properties, state presets and event payloads remain intact.
+A local contract override offers **Reset to shared runtime contract** through the
+normal Preview and Save transaction; unrelated inventory edits remain local.
+
+The JSON report includes `inherited: true` when the whole component has no local
+file, `contractInheritedFrom` when a base supplies a runtime contract, and
+`contractIsOverride: true` when a local contract replaces it. These flags are
+omitted otherwise. Source paths for inherited components identify read-only base
+files; editing creates a local file rather than modifying that base.

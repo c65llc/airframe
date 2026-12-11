@@ -53,9 +53,14 @@ type ConsumerFile struct {
 // Component is a component as show reports it. Every list is sorted and
 // non-nil, so the JSON keys and shapes are stable.
 type Component struct {
-	ID          string `json:"id"`
-	Noun        string `json:"noun"`
-	Description string `json:"description"`
+	File                  string              `json:"file,omitempty"`
+	Inherited             bool                `json:"inherited,omitempty"`
+	ContractInheritedFrom string              `json:"contractInheritedFrom,omitempty"`
+	ContractIsOverride    bool                `json:"contractIsOverride,omitempty"`
+	Contract              *component.Contract `json:"contract,omitempty"`
+	ID                    string              `json:"id"`
+	Noun                  string              `json:"noun"`
+	Description           string              `json:"description"`
 	// Ruling is the first of Rulings (with an empty ref when there are
 	// none), kept for readers of the one-ruling form.
 	Ruling          Ruling                    `json:"ruling"`
@@ -109,7 +114,9 @@ func Components(p *project.Project) ([]Component, error) {
 // describeComponent is DescribeComponent with the consumer scan scan.
 func describeComponent(p *project.Project, c *component.Component, scan func() (consumer.Result, error)) (Component, error) {
 	s := Component{
-		ID: c.ID, Noun: c.Noun, Description: c.Description, Shared: c.Shared, HostedBy: c.HostedBy,
+		File: c.File, Inherited: c.Base,
+		Contract: c.Contract,
+		ID:       c.ID, Noun: c.Noun, Description: c.Description, Shared: c.Shared, HostedBy: c.HostedBy,
 		Rulings:         []Ruling{},
 		Variants:        []Variant{},
 		Hosts:           []string{},
@@ -117,6 +124,10 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 		Owners:          slices.Sorted(slices.Values(c.Owners)),
 		Implementations: map[string]string{},
 		Consumers:       map[string][]ConsumerFile{},
+	}
+	if source, base := c.ContractSources(); p.IsBase(base) {
+		s.ContractInheritedFrom = p.Base.Name
+		s.ContractIsOverride = !p.IsBase(source)
 	}
 	if s.Owners == nil {
 		s.Owners = []string{}

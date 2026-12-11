@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/testfix"
@@ -449,5 +450,28 @@ func TestForEachAccentGroupEmpty(t *testing.T) {
 			assert.Equal(t, 1, ds[0].Line)
 			assert.Zero(t, tally.Items)
 		}
+	}
+}
+
+func TestInvariantResolutionReusesOnlyEquivalentDependentContexts(t *testing.T) {
+	files := testfix.Big576()
+	files["design-system/derived.tokens.json"] = `{"hover":{"$type":"color","$value":{"colorSpace":"oklch","from":"{accent}","components":["l - 0.01","c","h"]},"$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`
+	p, diagnostics, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, diagnostics)
+	contexts := p.Config.Contexts(loadedAxes(p.Config))
+	require.Len(t, contexts, 576)
+	for name, variants := range map[string]int{"gap-1": 1, "accent": 12, "channel-badge": 2, "button-target": 3, "row-bg": 2, "hover": 12} {
+		t.Run(name, func(t *testing.T) {
+			cache := &Context{}
+			// Omitted choices use the configured base; they must share its
+			// entry, while aliases and derivations keep all dependent axes.
+			for _, context := range append([]config.Context{nil}, contexts...) {
+				want, err := p.Tokens.Resolve(name, context)
+				require.NoError(t, err)
+				require.Same(t, want, cache.resolve(p, name, context))
+			}
+			require.Equal(t, variants, len(cache.resolved), "unrelated axes must not multiply token resolutions")
+		})
 	}
 }
