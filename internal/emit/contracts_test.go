@@ -70,11 +70,36 @@ func TestNativeContractNamesRejectCollisionsAndBuiltinShadowing(t *testing.T) {
 	for name, components := range cases {
 		t.Run(name, func(t *testing.T) {
 			p := &project.Project{Components: components}
-			require.ErrorContains(t, validateContracts(p), "contract")
+			require.ErrorContains(t, validateContracts(p, "swift"), "contract")
 			_, err := Swift(p, config.Platform{})
 			require.ErrorContains(t, err, "contract")
 			_, err = Kotlin(p, config.Platform{})
 			require.ErrorContains(t, err, "contract")
+		})
+	}
+}
+
+func TestContractContainerCannotShadowConfiguredTokenType(t *testing.T) {
+	for _, format := range []string{"swift", "kotlin"} {
+		t.Run(format, func(t *testing.T) {
+			var p *project.Project
+			var platform config.Platform
+			emitter := Swift
+			if format == "swift" {
+				p = loadFS(t, memFS(t, appleDir))
+				platform = applePlatform(t, p)
+			} else {
+				p = loadFS(t, memFS(t, androidDir))
+				platform = androidPlatform(t, p)
+				emitter = Kotlin
+			}
+			p.Config.Naming = map[string]string{format: "ComponentContracts.{camel}"}
+			p.Components = map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}
+			_, err := emitter(p, platform)
+			require.ErrorContains(t, err, "ComponentContracts")
+			delete(p.Components, "row")
+			_, err = emitter(p, platform)
+			require.NoError(t, err, "namespace remains valid when no contract is emitted")
 		})
 	}
 }
