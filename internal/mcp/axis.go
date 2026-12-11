@@ -11,7 +11,6 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 	"go.yaml.in/yaml/v3"
 	"io/fs"
-	"regexp"
 )
 
 // AxisSetArgs replaces one complete mode-axis definition; null removes it.
@@ -23,8 +22,8 @@ type AxisSetArgs struct {
 // PlanAxisSet preserves unrelated YAML/comments and uses the standard transaction
 // planner to refuse edits leaving token keys, emitters or selectors invalid.
 func PlanAxisSet(fsys fs.FS, a AxisSetArgs) (*Plan, error) {
-	if !regexp.MustCompile(`^[a-z][a-z0-9-]*$`).MatchString(a.Name) {
-		return nil, failf("invalid axis name; use lowercase words joined by hyphens")
+	if a.Name == "" {
+		return nil, failf("axis name is required; choose the mode axis to create or edit")
 	}
 	p, _, err := loadIn(fsys, "")
 	if err != nil {

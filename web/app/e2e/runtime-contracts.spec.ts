@@ -109,3 +109,34 @@ test("mode axes add edit and remove without losing config; referenced removals r
   expect((await hostFiles(page))['airframe.yaml']).not.toContain('contrast:');
   await expectNoAxeViolations(page);
 });
+
+test("schema-valid axis names can be created, edited, reopened and removed", async ({ page }) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.getByRole("link", { name: "Modes", exact: true }).click();
+  for (const name of ["colorScheme", "font_scale"]) {
+    await page.getByLabel("New axis name", { exact: true }).fill(name);
+    const prepare = page.getByRole("button", { name: "Prepare new axis", exact: true });
+    await expect(prepare).toBeEnabled();
+    await prepare.click();
+    const form = page.getByRole("form", { name: `Edit axis ${name}`, exact: true });
+    await form.locator('[id="field-values"]').fill('["standard","increased"]');
+    await form.locator('[id="field-base"]').fill("standard");
+    await form.getByRole("button", { name: "Preview", exact: true }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+    const saved = await hostFiles(page);
+    await openFiles(page, saved, `reopened ${name}`);
+    await page.evaluate(() => { location.hash = "#/modes"; });
+    await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption(name);
+    await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
+    await form.locator('[id="field-values"]').fill('["standard","increased","maximum"]');
+    await form.getByRole("button", { name: "Preview", exact: true }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+    await form.getByLabel("Remove this axis", { exact: false }).check();
+    await form.getByRole("button", { name: "Preview", exact: true }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+    expect((await hostFiles(page))["airframe.yaml"]).not.toContain(`${name}:`);
+  }
+});

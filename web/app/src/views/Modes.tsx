@@ -36,7 +36,7 @@ export function Modes() {
       {value?.axes.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
     </select></label>
     <label class="field"><span>New axis name</span><input value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
-    <button class="button" type="button" disabled={!/^[a-z][a-z0-9-]*$/.test(name) || value?.axes.some((item) => item.name === name)} onClick={() => select(name)}>Prepare new axis</button>
+    <button class="button" type="button" disabled={!name.trim() || value?.axes.some((item) => item.name === name)} onClick={() => select(name)}>Prepare new axis</button>
     {selected ? <EditPage key={selected} what={`axis ${selected}`} source="airframe.yaml" fields={fields}
       run={(current, changes) => {
         let updated: Record<string, unknown> = { ...definition };

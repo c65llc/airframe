@@ -5,6 +5,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/require"
 	"testing"
@@ -78,5 +79,29 @@ func TestFirstContractOverridePreservesTheWholeEffectiveContract(t *testing.T) {
 			require.Contains(t, contract.States, "disabled")
 			require.Contains(t, contract.Events, "commit")
 		})
+	}
+}
+
+func TestAxisEditingAcceptsExistingAndNewSchemaValidNames(t *testing.T) {
+	for _, name := range []string{"colorScheme", "font_scale"} {
+		for _, existing := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s-existing-%t", name, existing), func(t *testing.T) {
+				config := "version: 1\ncontent: design-system\nplatforms:\n  macos: {emit: [swift], out: {swift: out.swift}}\n"
+				if existing {
+					config += "modes:\n  " + name + ": {values: [standard, increased], base: standard, binding: runtime}\n"
+				}
+				files := project.MemFS{"airframe.yaml": config, "design-system/a.tokens.json": `{"gap":{"$type":"number","$value":8}}`}
+				plan, err := PlanAxisSet(files, AxisSetArgs{Name: name, Value: json.RawMessage(`{"values":["standard","increased","maximum"],"base":"standard","binding":"runtime"}`)})
+				require.NoError(t, err)
+				require.Empty(t, plan.Refused)
+				for path, data := range plan.Sources {
+					files[path] = string(data)
+				}
+				removed, err := PlanAxisSet(files, AxisSetArgs{Name: name, Value: json.RawMessage(`null`)})
+				require.NoError(t, err)
+				require.Empty(t, removed.Refused)
+				require.NotContains(t, string(removed.Sources["airframe.yaml"]), name+":")
+			})
+		}
 	}
 }
