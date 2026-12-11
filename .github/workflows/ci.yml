@@ -67,11 +67,8 @@ jobs:
         env:
           GOBIN: ${{ runner.temp }}/design-tools
         run: |
-          # extends (app-design/ is a Gantry base and a Starboard base) is on
-          # both tools' main but in no release yet: pinned to their commits
-          # until one is cut.
-          go install github.com/c65llc/gantry/cmd/gantry@b33f1dc72e227702d59109747e2ad016af9b8946
-          go install github.com/c65llc/starboard/cmd/starboard@4e1f8baeac5e94ef3cf0ce836c00a4b202a0a54c
+          go install github.com/c65llc/gantry/cmd/gantry@v0.15.0
+          go install github.com/c65llc/starboard/cmd/starboard@v0.10.0
           PATH="$GOBIN:$PATH" make design-check
 
   # The web workspace (ported from Starboard's web job): the wasm build's

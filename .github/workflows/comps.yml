@@ -85,8 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: c65llc/starboard
-          # main: widgets are in no release yet
-          ref: 671851da7a9d0fec8b5b97a824114fd07c8906c0
+          ref: 760f3859d2efb84d54aee8de325f4d330a58068a # v0.10.0
           path: .ci-tools/starboard
           persist-credentials: false
       - name: Build Starboard
