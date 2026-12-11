@@ -8,6 +8,8 @@
 
 import { TokenProperties } from "../edit/TokenProperties.tsx";
 
+import { TokenProperties } from "../edit/TokenProperties.tsx";
+
 import { getCore } from "../core.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";

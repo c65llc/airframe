@@ -41,6 +41,7 @@ const Tier = "component"
 // lays anything over it: File is the base's virtual path, and it has no
 // owners or implementations, which name files in the base's repository.
 type Component struct {
+	Contract          *Contract
 	ID, File          string
 	Line              int
 	Tokens, Owners    []string
@@ -193,6 +194,14 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 			if v.ShortTag() != "!!null" {
 				c.HostedBy, err = stringAt(k, v)
 			}
+		case "contract":
+			c.Contract = &Contract{}
+			if failure := v.Decode(c.Contract); failure != nil {
+				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
+			}
+			if failure := c.Contract.Validate(); failure != nil {
+				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
+			}
 		case "shared":
 			c.Shared = v.Value == "true" // the schema checked it is a boolean
 			c.sharedSet = true
@@ -260,6 +269,9 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 
 // over fills what c, an app's file, leaves to base b.
 func (c *Component) over(b *Component) {
+	if c.Contract == nil {
+		c.Contract = b.Contract
+	}
 	if c.Noun == "" {
 		c.Noun = b.Noun
 	}
