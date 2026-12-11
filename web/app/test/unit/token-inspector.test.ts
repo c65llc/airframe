@@ -78,3 +78,19 @@ describe("TokenInspector without a usages or components page", () => {
     expect(el.querySelector('a[href^="#/components"]')).not.toBeNull();
   });
 });
+
+describe("TokenInspector for a base token", () => {
+  it("names the base, says it is read-only, and offers no Edit", () => {
+    const el = mount();
+    act(() => render(h(TokenInspector, { token: { ...token, layer: "app-design", file: "extends/app-design/a.json" }, close: () => undefined }), el));
+    expect(el.querySelector('a[href^="#/tokens/gap/edit"]')).toBeNull();
+    expect([...el.querySelectorAll("dd")].some((d) => d.textContent === "app-design (read-only)")).toBe(true);
+    expect(el.textContent).toContain("airframe extends update");
+  });
+
+  it("offers Edit for the app's own", () => {
+    const el = mount();
+    act(() => render(h(TokenInspector, { token, close: () => undefined }), el));
+    expect(el.querySelector('a[href^="#/tokens/gap/edit"]')).not.toBeNull();
+  });
+});

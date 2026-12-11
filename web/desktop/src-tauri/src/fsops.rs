@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::confine::{confine, is_git};
+use crate::confine::{confine, is_git, is_vendored};
 use crate::Refusal;
 
 /// The folders a walk skips anywhere: version control and installed
@@ -158,7 +158,8 @@ pub fn stat(root: &Path, rel: &str) -> Result<Option<Stamp>, Refusal> {
 /// write writes changes (each path's new text) under root. A None is a
 /// deletion, which Airframe never makes: the whole write is refused,
 /// writing nothing, when any path is one, or is not confined (confine), or
-/// resolves to the root itself. Then each file is written atomically, in
+/// resolves to the root itself, or is in the vendored base copy
+/// (is_vendored), which only `airframe extends vendor` writes. Then each file is written atomically, in
 /// path order. It gives the paths written.
 pub fn write(
     root: &Path,
@@ -172,6 +173,16 @@ pub fn write(
         let path = confine(root, rel)?;
         if path == root {
             return Err(Refusal::invalid_path(rel));
+        }
+        // The vendored base copy is the CLI's to write, as written or once
+        // a link inside the project is resolved.
+        let inside = path.strip_prefix(root).unwrap_or(&path);
+        let segments: Vec<String> = inside
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        if is_vendored(rel.split('/')) || is_vendored(segments.iter().map(String::as_str)) {
+            return Err(Refusal::vendored(rel));
         }
         plan.push((rel.clone(), path, text));
     }
@@ -468,6 +479,54 @@ mod tests {
         assert_eq!(err.name, "DeletionRefusedError");
         assert_eq!(d.read("design-system/a.json"), "keep");
         assert!(!d.path().join("design-system/b.json").exists());
+    }
+
+    #[test]
+    fn the_vendored_base_copy_is_never_written() {
+        let d = TestDir::new();
+        d.write(".airframe/base/app-design/airframe.yaml", "version: 1\n");
+        let r = root(&d);
+        for rel in [
+            ".airframe/base/app-design/airframe.yaml",
+            ".airframe/base/app-design/new.tokens.json",
+        ] {
+            let err = write(&r, &changes(&[("a.json", Some("x")), (rel, Some("x"))])).unwrap_err();
+            assert_eq!(err.name, "VendoredBaseError", "{rel}");
+        }
+        assert_eq!(
+            d.read(".airframe/base/app-design/airframe.yaml"),
+            "version: 1\n"
+        );
+        assert!(!d.path().join("a.json").exists());
+        // Reading it is the point: the core reads the base from there.
+        assert_eq!(
+            read_text(&r, ".airframe/base/app-design/airframe.yaml")
+                .unwrap()
+                .as_deref(),
+            Some("version: 1\n")
+        );
+        // Another file of .airframe is written as any other.
+        write(&r, &changes(&[(".airframe/notes.json", Some("{}"))])).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_into_the_vendored_base_copy_is_refused() {
+        let d = TestDir::new();
+        d.write(".airframe/base/app-design/airframe.yaml", "version: 1\n");
+        std::os::unix::fs::symlink(d.path().join(".airframe/base"), d.path().join("vendored"))
+            .unwrap();
+        let r = root(&d);
+        let err = write(
+            &r,
+            &changes(&[("vendored/app-design/airframe.yaml", Some("x"))]),
+        )
+        .unwrap_err();
+        assert_eq!(err.name, "VendoredBaseError");
+        assert_eq!(
+            d.read(".airframe/base/app-design/airframe.yaml"),
+            "version: 1\n"
+        );
     }
 
     #[test]
