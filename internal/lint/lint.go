@@ -27,11 +27,13 @@ type Context struct {
 	Generated map[string][]byte
 
 	exemptions []Exemption
-	// resolved memoises Resolve per (token, full context) for the invariant
-	// rules; a nil value is a token that does not resolve there.
+	// resolved memoises Resolve per token and dependent axis choices for the
+	// invariant rules; a nil value is a token that does not resolve there.
 	resolved map[resolveKey]*tokens.Value
 	// axesOf memoises the axes each token's value can vary on.
 	axesOf map[string]map[string]bool
+	// resolutionAxes caches the ordered dependencies and their configured bases.
+	resolutionAxes map[string][]resolutionAxis
 	// scan is the run's one consumer scan, read by every consumer rule;
 	// scanNA says why it is nil. See consumerScan.
 	scan    *consumer.Result
