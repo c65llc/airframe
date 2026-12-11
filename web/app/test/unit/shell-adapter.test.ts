@@ -27,9 +27,10 @@ describe("Airframe's shell host", () => {
     expect(shellHost.openFolderKbd).toBeUndefined();
   });
 
-  it("switches between its five views, and Problems is the Lint view", () => {
+  it("switches between its six views, and Problems is the Lint view", () => {
     expect(shellHost.views.map((v) => [v.label, hrefFor(v.to)])).toEqual([
       ["Tokens", "#/tokens"],
+      ["Modes", "#/modes"],
       ["Contrast", "#/contrast"],
       ["Components", "#/components"],
       ["Diff", "#/diff"],

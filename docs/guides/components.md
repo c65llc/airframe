@@ -581,3 +581,10 @@ the consumer rules behave as in v0.6.0.
 `args: lint --format gate`) runs these rules with every other rule: a
 finding fails the gate, and the JSON lists each rule's scanned count and
 every honoured exemption, treatment markers included.
+
+When a local component inherits its runtime contract from the base, its first
+field edit copies the complete effective contract before applying the change.
+Changing a property default therefore preserves inherited state presets and events;
+editing states or events retains their property definitions. Base files remain
+read-only. A local contract continues to replace the base contract as a whole;
+removing the local contract restores inheritance.
