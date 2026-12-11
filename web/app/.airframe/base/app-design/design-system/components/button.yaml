@@ -1,0 +1,25 @@
+# Variants: default (bordered: bg-control, 0.5px border-control, shadow-control),
+# primary (the neutral accent, one per screen), plain (borderless, label-secondary)
+# and small (22px, 12px text, 5px radius). Focus: focus-ring, :focus-visible only.
+id: button
+noun: Button
+ruling: "@ruling:chrome-button"
+tokens:
+  - button-h
+  - button-h-small
+  - button-padding-x
+  - button-padding-x-small
+  - button-radius
+  - button-radius-small
+  - button-bg
+  - button-bg-hover
+  - button-border
+  - button-label
+  - button-primary-bg
+  - button-primary-bg-hover
+  - button-primary-label
+  - button-plain-label
+  - button-plain-bg-hover
+# The apps that extend this base declare their own copy of this component,
+# with their owners and implementations: a base's components are not loaded.
+shared: true
