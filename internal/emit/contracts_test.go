@@ -159,3 +159,15 @@ func TestConfiguredTokenTypeCannotShadowContractBuiltins(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeComponentTypesRejectInvalidConvertedIdentifiers(t *testing.T) {
+	for _, id := range []string{"123-row", "row.name", "🐟"} {
+		t.Run(id, func(t *testing.T) {
+			p := loadFS(t, memFS(t, androidDir))
+			p.Components = map[string]*componentmodel.Component{id: {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}
+			_, err := Kotlin(p, androidPlatform(t, p))
+			require.ErrorContains(t, err, "contract")
+			require.ErrorContains(t, err, "component ID")
+		})
+	}
+}

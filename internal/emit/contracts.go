@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	componentmodel "github.com/c65llc/airframe/internal/component"
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
 )
 
@@ -135,7 +136,11 @@ func validateContracts(p *project.Project, format string) error {
 		return err
 	}
 	for _, id := range ids {
-		if reserved[Pascal(id)] || (format == "swift" && !swiftTypeName(Pascal(id))) {
+		typ := Pascal(id)
+		if format == "kotlin" && (!kotlinIdentRE.MatchString(typ) || slices.Contains(config.KotlinKeywords, typ)) {
+			return fmt.Errorf("contract %s: native type %q is not a Kotlin type name; choose a different component ID", id, typ)
+		}
+		if reserved[typ] || (format == "swift" && !swiftTypeName(typ)) {
 			return fmt.Errorf("contract %s: native type %s is reserved; choose a different component ID", id, Pascal(id))
 		}
 		contract := p.Components[id].Contract
