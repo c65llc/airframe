@@ -22,6 +22,7 @@ import { Diff } from "./views/Diff.tsx";
 import { Open } from "./views/Open.tsx";
 import { Specimen } from "./views/Specimen.tsx";
 import { TokenEdit } from "./views/TokenEdit.tsx";
+import { Modes } from "./views/Modes.tsx";
 import { Tokens } from "./views/Tokens.tsx";
 import { Usages } from "./views/Usages.tsx";
 
@@ -29,6 +30,7 @@ import { Usages } from "./views/Usages.tsx";
 const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>> = {
   tokens: Tokens,
   tokenEdit: TokenEdit,
+  modes: Modes,
   contrast: Contrast,
   components: Components,
   componentEdit: ComponentEdit,

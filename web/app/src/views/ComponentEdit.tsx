@@ -47,7 +47,7 @@ export function ComponentEdit({ route }: { route: Route }) {
         <>
         <section aria-label="Component token properties">
           <h2>Component properties</h2>
-          <p class="view__note">Edit the typed tokens this component owns, including shared values and platform/environment variations. Behavior and input properties stay in its native implementation.</p>
+          <p class="view__note">Edit the typed tokens this component owns, including shared values and platform/environment variations. Runtime properties, state presets and event payloads are declared below; native input and document commands remain in their hosts.</p>
           {properties.error ? <p role="alert">{properties.error}</p> : null}
           <label class="field"><span>Property token</span><select value={property} onChange={(event) => setProperty(event.currentTarget.value)}>
             <option value="">Choose a property</option>

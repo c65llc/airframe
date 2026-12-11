@@ -50,6 +50,7 @@ export const shellHost: ShellHost = {
 
   views: [
     { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit", "usages"] },
+    { label: "Modes", to: { name: "modes" }, match: ["modes"] },
     { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
     { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
     { label: "Diff", to: { name: "diff" }, match: ["diff"] },

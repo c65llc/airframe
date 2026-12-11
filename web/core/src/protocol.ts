@@ -18,6 +18,7 @@ export type FnName =
   | "specimen"
   | "tokenSet"
   | "componentSet"
+  | "axisSet"
   | "scope"
   | "values"
   | "refs"

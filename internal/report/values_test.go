@@ -81,7 +81,12 @@ func TestValuesResolvesEachContext(t *testing.T) {
 
 	// The axes, in config order, as the switcher and columns need them.
 	require.Len(t, v.Axes, 2)
-	assert.Equal(t, ValuesAxis{Name: "appearance", Values: []string{"light", "dark"}, Base: "light", Binding: "runtime"}, v.Axes[0])
+	require.NotNil(t, v.Axes[0].Definition)
+	require.Contains(t, v.Axes[0].Definition, "values")
+	require.Contains(t, v.Axes[0].Definition, "web")
+	axis := v.Axes[0]
+	axis.Definition = nil
+	assert.Equal(t, ValuesAxis{Name: "appearance", Values: []string{"light", "dark"}, Base: "light", Binding: "runtime"}, axis)
 	assert.Equal(t, "standard", v.Axes[1].Base)
 
 	// One specimen set, unnamed, for a project that does not fan out.
