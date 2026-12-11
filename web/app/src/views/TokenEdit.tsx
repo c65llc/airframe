@@ -6,6 +6,9 @@
 // mode values, through the core's tokenSet. The form starts from the token as values reports it.
 // A base token is read-only: the page says so and offers no form.
 
+import { useState } from "preact/hooks";
+import { ModeVariation } from "../edit/ModeVariation.tsx";
+
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import { tokenFields } from "../edit/form.ts";
@@ -16,6 +19,7 @@ import { useCoreCall } from "../use-core.ts";
 
 export function TokenEdit({ route }: { route: Route }) {
   const files = app.files.value;
+  const [added, setAdded] = useState<{ name: string; keys: string[] }>({ name: "", keys: [] });
   const name = route.name === "tokenEdit" ? route.token : "";
   // The base context alone: the colour picker starts from a token's base value.
   const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
@@ -44,13 +48,18 @@ export function TokenEdit({ route }: { route: Route }) {
           base&rsquo;s repository, then move the pin with <code>airframe extends update</code>.
         </p>
       ) : (
+        <>
+        <ModeVariation axes={value.axes} token={token.name} add={(key) => {
+          setAdded((previous) => ({ name: token.name, keys: [...new Set([...(previous.name === token.name ? previous.keys : []), key])] }));
+        }} />
         <EditPage
           key={token.name}
           what={`token ${token.name}`}
-          fields={tokenFields(token, value.axes)}
+          fields={tokenFields(token, value.axes, added.name === token.name ? added.keys : [])}
           source={token.file}
           run={(f, set) => getCore().tokenSet(f, { name: token.name, set })}
         />
+        </>
       )}
     </main>
   );

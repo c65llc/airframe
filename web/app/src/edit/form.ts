@@ -61,8 +61,8 @@ export function showsKey(field: Pick<Field, "key" | "label">): boolean {
   return field.label.replace(/\s+/g, "").toLowerCase() !== field.key.toLowerCase();
 }
 
-/** tokenFields is a token's form: its fields, a field per density value but the base, and one per other mode value it has. */
-export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
+/** tokenFields offers writable metadata, native names and configured or added contexts. */
+export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = []): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
     key,
     label,
@@ -82,6 +82,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
     f("$description", "Description", "text", t.set["$description"]),
     f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
     f("component", "Component", "text", t.set["component"], { hint: "The component that owns it, for a component-tier token" }),
+    f("widget", "Widget", "text", t.set["widget"], { hint: "The reusable layout widget that owns this token, if any" }),
     f("emit", "Emit", "list", t.set["emit"], { hint: "Formats it is emitted in, comma separated; empty for all" }),
     f("retired", "Retired", "bool", t.set["retired"]),
   ];
@@ -89,6 +90,11 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
   // refuses it on any other, so only a dimension's form offers it.
   if (t.type === "dimension") {
     fields.push(f("xaml", "XAML", "text", t.set["xaml"], { hint: "thickness or cornerRadius, for Padding or CornerRadius; empty for x:Double" }));
+  }
+  for (const format of ["swift", "kotlin", "xaml"]) {
+    fields.push(f(`names.${format}`, `${format === "xaml" ? "XAML" : format[0]?.toUpperCase() + format.slice(1)} name`, "text", t.set[`names.${format}`], {
+      hint: "Native emitted name; leave empty to use the generated name",
+    }));
   }
   const density = axes.find((a) => a.name === DENSITY);
   const modeKeys = Object.keys(t.set)
@@ -101,11 +107,31 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[]): Field[] {
       fields.push(f(key, v, "json", t.set[key], { group: "density", hint: JSON_HINT, ...color }));
     }
   }
-  for (const key of modeKeys) {
+  for (const axis of axes) {
+    for (const value of axis.values) {
+      if (value !== (axis.base ?? axis.values[0])) modeKeys.push(`modes.${axis.name}:${value}`);
+    }
+  }
+  modeKeys.push(...addedModes.map((key) => `modes.${key}`));
+  for (const key of [...new Set(modeKeys)].sort()) {
     if (fields.some((x) => x.key === key)) continue;
     fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: JSON_HINT, ...color }));
   }
   return fields;
+}
+
+
+/** modeKey builds a legal, canonical context; omitted/base choices inherit. */
+export function modeKey(axes: ValuesAxis[], choices: Record<string, string>): string | null {
+  if (Object.keys(choices).some((name) => !axes.some((axis) => axis.name === name))) return null;
+  const parts: string[] = [];
+  for (const axis of axes) {
+    const choice = choices[axis.name];
+    if (!choice) continue;
+    if (!axis.values.includes(choice)) return null;
+    if (choice !== (axis.base ?? axis.values[0])) parts.push(`${axis.name}:${choice}`);
+  }
+  return parts.length ? parts.sort().join("+") : null;
 }
 
 /** componentFields is a component's form: every field componentSet takes, and an implementation per configured platform. */

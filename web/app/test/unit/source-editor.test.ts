@@ -50,8 +50,8 @@ const view = () => {
 const note = () => document.querySelector(".source__stale");
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(name));
 
-afterEach(() => {
-  render(null, document.body);
+afterEach(async () => {
+  await act(() => render(null, document.body));
   views.length = 0;
   saves.length = 0;
 });
