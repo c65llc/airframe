@@ -110,3 +110,27 @@ func TestSwiftContractRejectsReservedMetatypeName(t *testing.T) {
 	_, err := Swift(p, applePlatform(t, p))
 	require.ErrorContains(t, err, "Protocol")
 }
+
+func TestSwiftContractRejectsSynthesizedCaseIterableMember(t *testing.T) {
+	for _, kind := range []string{"property", "state", "event"} {
+		t.Run(kind, func(t *testing.T) {
+			p := loadFS(t, memFS(t, appleDir))
+			contract := &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}
+			switch kind {
+			case "property":
+				contract.Properties["mode"] = componentmodel.Property{Type: "enum", Default: "all-cases", Values: []string{"all-cases"}}
+			case "state":
+				contract.States = map[string]map[string]any{"all-cases": {}}
+			case "event":
+				contract.Events = map[string][]string{"all-cases": {}}
+			}
+			p.Components = map[string]*componentmodel.Component{"row": {Contract: contract}}
+			_, err := Swift(p, applePlatform(t, p))
+			require.ErrorContains(t, err, "allCases")
+			require.ErrorContains(t, err, "rename")
+			_, err = Kotlin(p, config.Platform{})
+			require.NoError(t, err, "Kotlin's AllCases case has no synthesized-member conflict")
+			require.Contains(t, runtimeContracts(p, true), "AllCases")
+		})
+	}
+}
