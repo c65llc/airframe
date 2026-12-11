@@ -3,7 +3,8 @@
 
 // The tier browser's inspector (its side-panel pattern after Starboard's
 // Inspector): one token as the core's show reports it, each mode key with
-// its alias chain and resolved value, the names each emitter writes for
+// its alias chain (and, for a derived colour, its relative colour syntax)
+// and resolved value, the names each emitter writes for
 // it, and the ways on: its usages and its edit page. Every string here is
 // the project's and is rendered as text.
 
@@ -30,8 +31,13 @@ export function TokenInspector({ token, close }: Props) {
   const files = app.files.value;
   const showUsages = app.host.value?.showUsages?.bind(app.host.value);
 
+  // Focus moves within the page, never into it: the effect runs after the
+  // inspector paints, and by then the person may be elsewhere. In the VS
+  // Code panel, focus taken into the webview makes it the active editor,
+  // so a page that loaded (or followed the editor back to this token)
+  // while they typed would take the editor from under them.
   useEffect(() => {
-    heading.current?.focus();
+    if (document.hasFocus()) heading.current?.focus();
   }, [token.name]);
 
   useEffect(() => {
@@ -136,6 +142,13 @@ export function TokenInspector({ token, close }: Props) {
                 </th>
                 <td>
                   <code>{v.chain.join(" → ")}</code>
+                  {v.value.startsWith("oklch(from ") ? (
+                    <>
+                      <br />
+                      <span class="token-inspector__note">derived: </span>
+                      <code>{v.value}</code>
+                    </>
+                  ) : null}
                 </td>
                 <td>{v.problem ? <span class="value--error">{v.problem}</span> : <code>{v.resolved ?? v.value}</code>}</td>
               </tr>

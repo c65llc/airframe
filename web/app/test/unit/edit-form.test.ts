@@ -81,12 +81,21 @@ describe("the colour picker's fields", () => {
     expect(space.some((x) => x.color)).toBe(false);
   });
 
-  it("starts from the field's OKLCH literal, else the resolved value, else a default; it converts nothing itself", () => {
+  it("starts from the field's OKLCH or sRGB literal, else the resolved value, else a default; it converts nothing itself", () => {
     const literal = '{"colorSpace":"oklch","components":[0.7,0.35,30]}';
     expect(startColor(literal, "oklch(10% 0 0)")).toEqual({ colorSpace: "oklch", components: [0.7, 0.35, 30] });
     expect(startColor('"{gray.50}"', "oklch(98% 0.004 250)")).toBe("oklch(98% 0.004 250)");
-    expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
+    // An sRGB literal goes to the core as written: gamut converts it.
+    expect(startColor('{"colorSpace": "srgb", "components": [1, 0, 0]}', undefined)).toEqual({ colorSpace: "srgb", components: [1, 0, 0] });
+    expect(startColor('{"colorSpace": "srgb", "hex": "#3366ff"}', "oklch(10% 0 0)")).toEqual({ colorSpace: "srgb", hex: "#3366ff" });
+    expect(startColor('{"colorSpace": "display-p3", "components": [1, 0, 0]}', undefined)).toBe("oklch(60% 0.1 250)");
     expect(startColor("{not json", undefined)).toBe("oklch(60% 0.1 250)");
+  });
+
+  it("starts a relative colour (from) at what it resolves to, not at its expressions", () => {
+    const derived = '{"colorSpace":"oklch","from":"{accent}","components":["l - 0.08","c","h"]}';
+    expect(startColor(derived, "oklch(52% 0.15 255)")).toBe("oklch(52% 0.15 255)");
+    expect(startColor(derived, undefined)).toBe("oklch(60% 0.1 250)");
   });
 });
 
@@ -134,7 +143,10 @@ describe("componentFields", () => {
   const button: Component = {
     id: "button",
     noun: "Button",
+    description: "",
     ruling: { ref: "@ruling:button", status: "ruled" },
+    rulings: [{ ref: "@ruling:button", status: "ruled" }],
+    variants: [],
     shared: false,
     hostedBy: "",
     hosts: [],
@@ -151,7 +163,8 @@ describe("componentFields", () => {
     const f = componentFields(button, ["web", "apple"]);
     expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
       ["noun", "text", "Button"],
-      ["ruling", "text", "@ruling:button"],
+      ["description", "text", ""],
+      ["ruling", "lines", "@ruling:button"],
       ["tokens", "list", "button-bg, button-ink"],
       ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
       ["hostedBy", "text", ""],
@@ -166,6 +179,36 @@ describe("componentFields", () => {
     expect(changedSet(f, { owners: "web/src/button/**\n\n web/src/ui/** ", "implementations.apple": "n/a: no button" }).set).toEqual({
       owners: ["web/src/button/**", "web/src/ui/**"],
       "implementations.apple": "n/a: no button",
+    });
+  });
+});
+
+describe("componentFields' ruling", () => {
+  const two: Component = {
+    id: "toolbar",
+    noun: "",
+    description: "",
+    ruling: { ref: "@ruling:toolbar", status: "ruled" },
+    rulings: [
+      { ref: "@ruling:toolbar", status: "ruled" },
+      { ref: "@ruling:chrome", status: "ruled" },
+    ],
+    variants: [],
+    shared: true,
+    hostedBy: "",
+    hosts: [],
+    tokens: [],
+    owners: [],
+    implementations: {},
+    consumers: {},
+  };
+
+  it("starts from every ruling, one per line, and sends one as a string and several as a list", () => {
+    const f = componentFields(two, []);
+    expect(f.find((x) => x.key === "ruling")?.initial).toBe("@ruling:toolbar\n@ruling:chrome");
+    expect(changedSet(f, { ruling: "@ruling:toolbar" }).set).toEqual({ ruling: "@ruling:toolbar" });
+    expect(changedSet(f, { ruling: "@ruling:toolbar\n@ruling:chrome\n@ruling:new" }).set).toEqual({
+      ruling: ["@ruling:toolbar", "@ruling:chrome", "@ruling:new"],
     });
   });
 });

@@ -166,19 +166,32 @@ func ruleTierViolation(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 				continue // alias-unresolved or token-unclassified reports it
 			}
 			why := readable(t, target)
+			verb := "aliases"
+			if kv.v.Derive != nil {
+				verb = "derives from"
+				if t.Tier == tierPrimitive {
+					// A derived colour is a new colour, not a second
+					// name for one: a palette's steps derive from its
+					// seed, primitives from primitives.
+					why = ""
+					if target.Tier != tierPrimitive {
+						why = "a primitive may derive a colour only from another primitive"
+					}
+				}
+			}
 			if why == "" {
 				continue
 			}
 			var msg string
 			switch t.Tier {
 			case tierPrimitive:
-				msg = fmt.Sprintf("primitive token %q aliases %q%s; %s", t.Name, target.Name, inMode(kv.key), why)
+				msg = fmt.Sprintf("primitive token %q %s %q%s; %s", t.Name, verb, target.Name, inMode(kv.key), why)
 			case tierComponent:
-				msg = fmt.Sprintf("component token %q (%s) aliases %q (%s)%s; %s",
-					t.Name, t.Component, target.Name, describe(target), inMode(kv.key), why)
+				msg = fmt.Sprintf("component token %q (%s) %s %q (%s)%s; %s",
+					t.Name, t.Component, verb, target.Name, describe(target), inMode(kv.key), why)
 			default:
-				msg = fmt.Sprintf("%s token %q aliases %q (%s)%s; %s",
-					t.Tier, t.Name, target.Name, describe(target), inMode(kv.key), why)
+				msg = fmt.Sprintf("%s token %q %s %q (%s)%s; %s",
+					t.Tier, t.Name, verb, target.Name, describe(target), inMode(kv.key), why)
 			}
 			out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
 		}
@@ -224,7 +237,7 @@ func ruleDensityMissing(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 			return
 		}
 		k.add(t)
-		if strings.TrimSpace(t.Chrome) != "" {
+		if strings.TrimSpace(t.DensityReason) != "" {
 			return
 		}
 		var missing []string
@@ -232,18 +245,52 @@ func ruleDensityMissing(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 			if density.IsBase(v) {
 				continue // $value is the base density's value
 			}
-			if _, ok := t.Modes[config.ModeKey(density.Name+":"+v)]; !ok {
-				missing = append(missing, v)
+			if _, ok := t.Modes[config.ModeKey(density.Name+":"+v)]; ok {
+				continue
 			}
+			if aliasVaries(p.Tokens, t.Name, density.Name, v) {
+				continue // the alias target already gives this density its own value
+			}
+			missing = append(missing, v)
 		}
 		if len(missing) == 0 {
 			return
 		}
-		msg := fmt.Sprintf(`component dimension %q has no density value for %s; give every density a value or set chrome: "<reason>"`,
+		msg := fmt.Sprintf(`component dimension %q has no density value for %s; give every density a value or set densityReason: "<reason>"`,
 			t.Name, strings.Join(missing, ", "))
 		out = add(out, c.TokenFinding(id, t, "", 0, msg))
 	})
 	return out, k.tally()
+}
+
+// aliasVaries reports whether the named token's value in the context
+// axis:value is an alias that reaches, before any literal, a token with a
+// value of its own for axis:value (a mode key with that pair) or a
+// densityReason for being fixed. Such a token follows its target's density, so
+// it needs no density table of its own.
+func aliasVaries(s *tokens.Set, name, axis, value string) bool {
+	ctx := config.Context{axis: value}
+	seen := map[string]bool{name: true}
+	for {
+		v, _ := s.ValueFor(name, ctx)
+		if v == nil || v.Alias == "" || seen[v.Alias] {
+			return false
+		}
+		name = v.Alias
+		seen[name] = true
+		t := s.Tokens[name]
+		if t == nil {
+			return false
+		}
+		if strings.TrimSpace(t.DensityReason) != "" {
+			return true
+		}
+		for k := range t.Modes {
+			if slices.Contains(strings.Split(string(k), "+"), axis+":"+value) {
+				return true
+			}
+		}
+	}
 }
 
 // ruleAccentGroupPartial checks, for each value of each loaded accent axis,
@@ -404,6 +451,37 @@ func ruleExemptionWithoutReason(p *project.Project, _ *Context) ([]diag.Diagnost
 				File: t.File, Path: jsonPath(t), Line: t.Line,
 				Message: fmt.Sprintf("token %q is exempt from %s with no reason; give the reason", t.Name, rule),
 			})
+		}
+	})
+	return out, k.tally()
+}
+
+// ruleColorHexMismatch checks each colour literal's hex fallback, a token's
+// own or a shadow layer's, against the colour its components give: an
+// srgb colour's components as written, an oklch colour's gamut-mapped into
+// sRGB, each channel rounded to 8 bits, and alpha when the hex has one. A
+// hex that has drifted from its components shows a reader, a diff or a
+// tool that reads hex a colour Airframe never writes.
+func ruleColorHexMismatch(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "color-hex-mismatch"
+	var out []diag.Diagnostic
+	var k counter
+	eachToken(p, func(t *tokens.Token) {
+		counted := false
+		for _, kv := range valuesOf(t) {
+			for _, h := range kv.v.Hexes {
+				if !counted {
+					k.add(t)
+					counted = true
+				}
+				want := h.Mismatch()
+				if want == "" {
+					continue
+				}
+				msg := fmt.Sprintf("token %q%s has hex %q, but its components give %s; correct the hex or remove it",
+					t.Name, inMode(kv.key), h.Hex, want)
+				out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), h.Line, msg))
+			}
 		}
 	})
 	return out, k.tally()

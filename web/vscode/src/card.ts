@@ -93,13 +93,17 @@ export function card(model: Model, t: ValuesToken, findings: Finding[]): vscode.
   return md;
 }
 
-/** ownerLine is the component, its ruling and the ruling's status, escaped. */
+/** ownerLine is the component, each of its rulings and their statuses, escaped. */
 function ownerLine(id: string, c: Component | undefined): string {
   if (!c) return `${escape(id)} (no component file)`;
   const name = c.noun ? `${escape(c.noun)} (${escape(c.id)})` : escape(c.id);
-  if (!c.ruling.ref) return `${name}, no ruling`;
-  const superseded = c.ruling.supersededBy ? `, superseded by ${escape(c.ruling.supersededBy)}` : "";
-  return `${name}, ruling ${escape(c.ruling.ref)} (${escape(c.ruling.status || "unknown")}${superseded})`;
+  const rulings = c.rulings.filter((r) => r.ref);
+  if (rulings.length === 0) return `${name}, no ruling`;
+  const each = rulings.map((r) => {
+    const superseded = r.supersededBy ? `, superseded by ${escape(r.supersededBy)}` : "";
+    return `${escape(r.ref)} (${escape(r.status || "unknown")}${superseded})`;
+  });
+  return `${name}, ${rulings.length === 1 ? "ruling" : "rulings"} ${each.join(", ")}`;
 }
 
 /**

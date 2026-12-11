@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// The shell, ported from Starboard's: header, the current route's view,
-// footer and toasts. Without an open project every route shows Open.
+// The page: the window's chrome (AppShell) around the current route's view,
+// and the toasts, ported from Starboard's. Without an open project every
+// route shows the start screen (Open).
 
 import type { ComponentType } from "preact";
 
-import { OpenHeader, ProjectHeader } from "./components/AppHeader.tsx";
-import { Footer } from "./components/Footer.tsx";
+import { AppShell } from "./components/AppShell.tsx";
 import { Toasts } from "./components/Toasts.tsx";
-import { AgentPanel } from "./components/AgentPanel.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route, routeAvailable } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
@@ -47,19 +46,15 @@ export function App() {
   const View = inProject ? (routeAvailable(r.name) ? views[r.name as Exclude<RouteName, "open">] : NotFound) : undefined;
   return (
     <>
-      <a class="skip-link" href="#main">
-        Skip to content
-      </a>
-      {View ? <ProjectHeader /> : <OpenHeader />}
-      {View ? (
-        <ViewBoundary key={r.name === "tokens" ? "tokens" : hrefFor(r)} name={r.name}>
-          <View route={r} />
-        </ViewBoundary>
-      ) : (
-        <Open />
-      )}
-      {View ? <AgentPanel /> : null}
-      <Footer />
+      <AppShell inProject={inProject}>
+        {View ? (
+          <ViewBoundary key={r.name === "tokens" ? "tokens" : hrefFor(r)} name={r.name}>
+            <View route={r} />
+          </ViewBoundary>
+        ) : (
+          <Open />
+        )}
+      </AppShell>
       <Toasts />
     </>
   );

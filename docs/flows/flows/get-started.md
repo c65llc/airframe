@@ -11,7 +11,7 @@ entry: site.home
 ```mermaid
 flowchart TD
   home["@site.home"] -->|"@site.home#get-started"| start["@site.start"]
-  home -->|"@site.home#navigation"| app["@site.app"]
+  home -->|"@site.home#navigation"| app["@app.open"]
 ```
 
 ## Steps
@@ -19,4 +19,4 @@ flowchart TD
 1. On @site.home, choose @site.home#get-started or Docs in
    @site.home#navigation to open @site.start.
 2. To open Airframe in the browser, choose Web app in @site.home#navigation
-   to go to @site.app.
+   to go to @app.open.

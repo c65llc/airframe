@@ -58,7 +58,7 @@ test.describe("The desktop app's path", () => {
     const form = page.getByRole("form", { name: "Edit token accent" });
     await form.getByRole("textbox", { name: /^Description/ }).fill("Saved from the desktop app");
     await form.getByRole("button", { name: "Preview" }).click();
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\.$/);
     expect(await text(page, SEMANTIC)).toContain("Saved from the desktop app");
     // The app's own write is no outside change.
@@ -117,7 +117,7 @@ test.describe("Compare git refs", () => {
 
   test("the PWA says comparing refs is the CLI's or the desktop app's", async ({ page }) => {
     await page.goto("./");
-    await page.getByRole("button", { name: "Explore the example" }).click();
+    await page.getByRole("button", { name: "Open Example Project" }).click();
     await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
     await page.evaluate(() => {
       location.hash = "#/diff";

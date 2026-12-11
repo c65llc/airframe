@@ -53,6 +53,20 @@ export async function waitFor(what: string, ok: () => boolean, timeoutMs = WAIT_
   }
 }
 
+/**
+ * settles polls ok every 25 ms, as waitFor does, and resolves with whether
+ * it held within timeoutMs, for a caller that has something to do when it
+ * does not.
+ */
+export async function settles(ok: () => boolean, timeoutMs: number): Promise<boolean> {
+  try {
+    await waitFor("", ok, timeoutMs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** open opens the file at uri in an editor and returns its document. */
 export async function open(uri: vscode.Uri): Promise<vscode.TextDocument> {
   const doc = await vscode.workspace.openTextDocument(uri);

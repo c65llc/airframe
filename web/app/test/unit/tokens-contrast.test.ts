@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// The chrome's contrast, from the token contract Airframe builds for the
+// app (design-system/generated/tokens.json, web/app/airframe.yaml), in
+// light and dark: text labels hold 4.5:1 on every chrome surface, a
+// selected row's label too (its translucent fill composited over the
+// sidebar, as app-design's stacked contrast invariants now hold it in the
+// base as well), and the status glyphs
+// 3:1 (WCAG 1.4.11). The chrome has no hue but the status glyphs'
+// (@ruling:chrome-no-accent). It replaces the old tokens.test.ts, which tied
+// the app's colours to the website's (site/style.css): the app's chrome no
+// longer carries the brand.
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+
+interface Colour {
+  colorSpace: string;
+  components: [number, number, number];
+  alpha?: number;
+}
+interface Token {
+  type: string;
+  value: unknown;
+  modes?: Record<string, unknown>;
+}
+
+/** cssHex is an oklch() as #rrggbb, through OKLab and linear sRGB, clamped to the gamut. */
+function cssHex(value: string): string {
+  const m = /^oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)$/i.exec(value.trim());
+  if (!m) throw new Error(`${value} is not an oklch()`);
+  const l = Number(m[1]) / 100;
+  const c = Number(m[2]);
+  const h = (Number(m[3]) * Math.PI) / 180;
+  const a = c * Math.cos(h);
+  const b = c * Math.sin(h);
+  const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const linear = [
+    4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+    -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+    -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+  ];
+  const hex = linear.map((x) => {
+    const clamped = Math.min(1, Math.max(0, x));
+    const srgb = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055;
+    return Math.round(srgb * 255)
+      .toString(16)
+      .padStart(2, "0");
+  });
+  return `#${hex.join("")}`;
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const contract = JSON.parse(
+  readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../design-system/generated/tokens.json"), "utf8"),
+) as { tokens: Record<string, Token> };
+
+type Appearance = "light" | "dark";
+
+/** colour is a token's colour in an appearance. */
+function colour(name: string, appearance: Appearance): Colour {
+  const t = contract.tokens[name];
+  if (!t || t.type !== "color") throw new Error(`${name} is not a colour token`);
+  const v = (appearance === "dark" ? (t.modes?.["appearance:dark"] ?? t.value) : t.value) as Colour;
+  if (v.colorSpace !== "oklch") throw new Error(`${name} is not OKLCH`);
+  return v;
+}
+
+/** opaque is a colour as #rrggbb, composited over under (itself #rrggbb) when translucent. */
+function opaque(c: Colour, under = "#ffffff"): string {
+  const [l, ch, h] = c.components;
+  const hex = cssHex(`oklch(${l * 100}% ${ch} ${h})`);
+  const a = c.alpha ?? 1;
+  if (a === 1) return hex;
+  const mix = (i: number) =>
+    Math.round(parseInt(hex.slice(i, i + 2), 16) * a + parseInt(under.slice(i, i + 2), 16) * (1 - a))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${mix(1)}${mix(3)}${mix(5)}`;
+}
+
+/** on is fg's contrast against the stack of backgrounds, bottom first, in an appearance. */
+function on(fg: string, stack: string[], appearance: Appearance): number {
+  let under = "#ffffff";
+  for (const bg of stack) under = opaque(colour(bg, appearance), under);
+  return contrast(opaque(colour(fg, appearance), under), under);
+}
+
+const APPEARANCES: Appearance[] = ["light", "dark"];
+const SURFACES = [["bg-window"], ["bg-sidebar"], ["bg-toolbar"], ["bg-control"], ["bg-sidebar", "fill-selected"], ["bg-window", "fill-selected"], ["bg-sidebar", "fill-hover"]];
+
+describe("chrome contrast", () => {
+  for (const appearance of APPEARANCES) {
+    for (const stack of SURFACES) {
+      for (const fg of ["label-primary", "label-secondary"]) {
+        it(`${appearance}: ${fg} on ${stack.join(" + ")} is at least 4.5:1`, () => {
+          expect(on(fg, stack, appearance)).toBeGreaterThanOrEqual(4.5);
+        });
+      }
+    }
+    it(`${appearance}: the primary button's label is at least 4.5:1 on the neutral accent`, () => {
+      expect(on("on-accent", ["accent"], appearance)).toBeGreaterThanOrEqual(4.5);
+    });
+    for (const fg of ["status-error", "status-warn"]) {
+      for (const bg of ["bg-window", "bg-canvas"]) {
+        it(`${appearance}: ${fg} is at least 3:1 against ${bg}`, () => {
+          expect(on(fg, [bg], appearance)).toBeGreaterThanOrEqual(3);
+        });
+      }
+    }
+  }
+
+  it("reads OKLCH greys as the proposal's hex", () => {
+    expect(opaque(colour("bg-sidebar", "light"))).toBe("#f4f4f4");
+    expect(opaque(colour("bg-window", "dark"))).toBe("#1e1e1e");
+  });
+
+  it("has no hue but the status colours", () => {
+    for (const [name, t] of Object.entries(contract.tokens)) {
+      if (t.type !== "color" || name.startsWith("status-") || /^(red|orange|amber)-/.test(name)) continue;
+      for (const appearance of APPEARANCES) expect(colour(name, appearance).components[1], `${name} (${appearance})`).toBeLessThan(0.02);
+    }
+  });
+});

@@ -9,7 +9,7 @@ A token defines the same mode key twice: once in its own `modes`, and once in a 
 
 ## Why
 
-A theme file (one with a file-level `mode`) and a token's `modes` map are two ways to write the same override. If both write it, which one wins is an accident of load order.
+A theme file (one with a file-level `mode`) and a token's `modes` map are two ways to write the same override. If both write it, which one wins is an accident of load order. Two declarations in files with no `mode` that join to one name are [`token-duplicate`](token-duplicate.md), not this.
 
 ## Fix
 

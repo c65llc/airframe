@@ -653,26 +653,60 @@ func TestXAMLOptions(t *testing.T) {
 	assert.Equal(t, "platforms.web.options.highContrast", d.Path)
 }
 
+// TestCSSDeclarations: the css declarations option maps base or a mode
+// key, in any pair order, to plain declarations kept in file order; a key
+// that is not a mode key, names a base value or repeats a block, a custom
+// or malformed property, and a value with ; { or } are refused.
+func TestCSSDeclarations(t *testing.T) {
+	const head = "version: 1\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}\n" +
+		"  density: {values: [standard, touch], base: standard, binding: runtime, web: {attr: data-density}}\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n"
+	c, ds := Load([]byte(head + "    options:\n      declarations:\n        base: {color-scheme: light, accent-color: auto}\n" +
+		"        appearance:dark: {color-scheme: dark}\n        density:touch+appearance:dark: {-webkit-tap-highlight-color: transparent}\n"))
+	require.Empty(t, ds)
+	assert.Equal(t, map[ModeKey][]Declaration{
+		"":                              {{"color-scheme", "light"}, {"accent-color", "auto"}},
+		"appearance:dark":               {{"color-scheme", "dark"}},
+		"appearance:dark+density:touch": {{"-webkit-tap-highlight-color", "transparent"}},
+	}, c.Platforms[0].CSSDeclarations)
+
+	for _, tc := range []struct{ label, decl, path, msg string }{
+		{"a list", "      declarations: [a]\n", "platforms.web.options.declarations", "must map base or a mode key"},
+		{"unknown axis", "      declarations: {contrast:high: {color-scheme: dark}}\n", "platforms.web.options.declarations.contrast:high", `unknown axis "contrast"`},
+		{"unknown value", "      declarations: {appearance:dim: {color-scheme: dark}}\n", "platforms.web.options.declarations.appearance:dim", `unknown value "dim"`},
+		{"base value", "      declarations: {appearance:light: {color-scheme: light}}\n", "platforms.web.options.declarations.appearance:light", "write it under base"},
+		{"same block twice", "      declarations: {appearance:dark+density:touch: {a: b}, density:touch+appearance:dark: {a: b}}\n", "platforms.web.options.declarations.density:touch+appearance:dark", "same block"},
+		{"no declarations", "      declarations: {base: {}}\n", "platforms.web.options.declarations.base", "must map CSS properties"},
+		{"custom property", "      declarations: {base: {--x: 1}}\n", "platforms.web.options.declarations.base.--x", "custom properties are tokens"},
+		{"a semicolon", "      declarations: {base: {color-scheme: 'dark; color: red'}}\n", "platforms.web.options.declarations.base.color-scheme", "no ; { or }"},
+		{"a mapping value", "      declarations: {base: {color-scheme: {a: b}}}\n", "platforms.web.options.declarations.base.color-scheme", "one CSS value"},
+	} {
+		d := loadErr(t, head+"    options:\n"+tc.decl)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Contains(t, d.Message, tc.msg, tc.label)
+	}
+}
+
 // TestOptionsByEmittedFormat: options are checked by the formats a
-// platform emits, not by its name. css, json and swift read none, so an
-// option on a platform emitting only those would be silently ignored; it
-// is refused instead, naming the platform and the option.
+// platform emits, not by its name. json and swift read none, and css only
+// declarations, so any other option on a platform emitting only those
+// would be silently ignored; it is refused instead, naming the platform
+// and the option.
 func TestOptionsByEmittedFormat(t *testing.T) {
 	for _, tc := range []struct{ label, platform, path, msg string }{
 		{
 			"css and json", "  web:\n    emit: [css, json]\n    out: { css: x.css, json: x.json }\n    options: { material3Scheme: { primary: accent } }\n",
 			"platforms.web.options.material3Scheme",
-			"platform web: option material3Scheme is not read by any format it emits (css, json); only colorsets, kotlin, xaml take options",
+			"platform web: unknown option material3Scheme; known: declarations",
 		},
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
 			"platforms.apple.options.gamut",
-			"platform apple: option gamut is not read by any format it emits (swift); only colorsets, kotlin, xaml take options",
+			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml take options",
 		},
 		{
 			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
 			"platforms.bare.options.gamut",
-			"platform bare: option gamut is not read by any format it emits (none); only colorsets, kotlin, xaml take options",
+			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml take options",
 		},
 		{
 			// colorsets options are checked whatever the platform is called.
@@ -939,14 +973,14 @@ func TestExtendsParses(t *testing.T) {
 func TestExtendsShortCommitInvalid(t *testing.T) {
 	_, ds := Load([]byte("version: 1\nextends:\n  name: reef-ui\n  repo: x\n  commit: 254d15f\n"))
 	require.Len(t, ds, 1)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Equal(t, "extends.commit", ds[0].Path)
 }
 
 func TestExtendsNameInvalid(t *testing.T) {
 	_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", "Reef_UI", 1)))
 	require.NotEmpty(t, ds)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Equal(t, "extends.name", ds[0].Path)
 }
 
@@ -957,7 +991,7 @@ func TestExtendsNameHyphens(t *testing.T) {
 	for _, name := range []string{"reef--ui", "-reef", "reef-"} {
 		_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", name, 1)))
 		require.NotEmpty(t, ds, name)
-		assert.Equal(t, "schema-invalid", ds[0].Rule, name)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, name)
 		assert.Equal(t, "extends.name", ds[0].Path, name)
 	}
 	for _, name := range []string{"reef-ui", "reef", "a-b-c-1"} {
@@ -980,11 +1014,77 @@ func TestExtendsContentUnderExtends(t *testing.T) {
 	assert.Equal(t, "extends-ds", mustLoad(t, extendsPre+"content: extends-ds\n").Content)
 }
 
+// TestExtendsShapeIsExtendsInvalid: every shape error inside the extends
+// block (its type, a missing or unknown key, a value's type or pattern)
+// is extends-invalid with its docs link, keeping its message, path and
+// line, so the block reports under the extends rules; the same error
+// outside it stays schema-invalid.
+func TestExtendsShapeIsExtendsInvalid(t *testing.T) {
+	for src, want := range map[string]diag.Diagnostic{
+		"version: 1\nextends: 5\n":                            {Path: "extends", Line: 2, Message: "got number, want object"},
+		"version: 1\nextends:\n  name: reef-ui\n  repo: x\n":  {Path: "extends", Line: 2, Message: "missing property 'commit'"},
+		extendsPre + "  overrides: [{token: 3, reason: r}]\n": {Path: "extends.overrides.0.token", Line: 6, Message: "got number, want string"},
+		extendsPre + "  exempt: {invariant: x}\n":             {Path: "extends.exempt", Line: 6, Message: "got object, want array"},
+	} {
+		_, ds := Load([]byte(src))
+		require.Len(t, ds, 1, src)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, src)
+		assert.Equal(t, diag.DocsURL("extends-invalid"), ds[0].Docs, src)
+		assert.Equal(t, File, ds[0].File, src)
+		assert.Equal(t, want.Path, ds[0].Path, src)
+		assert.Equal(t, want.Line, ds[0].Line, src)
+		assert.Equal(t, want.Message, ds[0].Message, src)
+	}
+	_, ds := Load([]byte(extendsPre + "extendz: 1\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, diag.DocsURL("schema-invalid"), ds[0].Docs)
+}
+
 func TestExtendsUnknownKey(t *testing.T) {
 	_, ds := Load([]byte(extendsPre + "  branch: main\n"))
 	require.NotEmpty(t, ds)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Contains(t, ds[0].Path, "extends")
+}
+
+// TestExtendsPath: extends.path names the base's directory in its repo,
+// a clean relative slash path; absent or empty is the repo's root.
+func TestExtendsPath(t *testing.T) {
+	for _, v := range []string{"app-design", "packages/app-design", "a.b/c"} {
+		c := mustLoad(t, extendsPre+"  path: "+v+"\n")
+		assert.Equal(t, v, c.Extends.Path, v)
+		assert.Equal(t, `base "reef-ui" (path `+v+`)`, c.Extends.Label())
+	}
+	c := mustLoad(t, extendsPre)
+	assert.Equal(t, "", c.Extends.Path)
+	assert.Equal(t, `base "reef-ui"`, c.Extends.Label())
+	assert.Equal(t, "", mustLoad(t, extendsPre+"  path: \"\"\n").Extends.Path, "empty is the root")
+
+	for v, want := range map[string]string{
+		".":            "names the repo's root; leave path out",
+		"./":           "names the repo's root; leave path out",
+		"/app-design":  "must be a clean slash path inside the base's repo",
+		"../sibling":   "must be a clean slash path",
+		"..":           "must be a clean slash path",
+		"a/../b":       "must be a clean slash path",
+		"./app-design": "must be a clean slash path",
+		"app-design/":  "must be a clean slash path",
+		"a//b":         "must be a clean slash path",
+		`'a\b'`:        "must be a clean slash path",
+		"C:/x":         "must be a clean slash path",
+	} {
+		_, ds := Load([]byte(extendsPre + "  path: " + v + "\n"))
+		require.Len(t, ds, 1, v)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, v)
+		assert.Equal(t, "extends.path", ds[0].Path, v)
+		assert.Equal(t, 6, ds[0].Line, v)
+		assert.Contains(t, ds[0].Message, want, v)
+	}
+	_, ds := Load([]byte(extendsPre + "  path: [a]\n"))
+	require.NotEmpty(t, ds)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
+	assert.Equal(t, "extends.path", ds[0].Path)
 }
 
 func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
@@ -995,13 +1095,30 @@ func TestOverrideReasonMayBeEmptyAtLoad(t *testing.T) {
 func TestPlatformTokenFilter(t *testing.T) {
 	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      exclude: [status-awaiting-you-*]\n")
 	f := c.Platforms[0].Tokens
-	assert.False(t, f.Allows("status-awaiting-you-ink"))
-	assert.True(t, f.Allows("accent"))
+	assert.False(t, f.Allows("status-awaiting-you-ink", "semantic"))
+	assert.True(t, f.Allows("accent", "semantic"))
 	inc := TokenFilter{Include: []string{"accent*"}, Exclude: []string{"accent-soft"}}
-	assert.True(t, inc.Allows("accent-ink"))
-	assert.False(t, inc.Allows("accent-soft"), "exclude wins")
-	assert.False(t, inc.Allows("space-4"))
-	assert.True(t, TokenFilter{}.Allows("anything"))
+	assert.True(t, inc.Allows("accent-ink", "semantic"))
+	assert.False(t, inc.Allows("accent-soft", "semantic"), "exclude wins")
+	assert.False(t, inc.Allows("space-4", "semantic"))
+	assert.True(t, TokenFilter{}.Allows("anything", ""))
+}
+
+func TestPlatformTokenFilterTiers(t *testing.T) {
+	c := mustLoad(t, "version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, component]\n      exclude: [accent-soft]\n")
+	f := c.Platforms[0].Tokens
+	assert.Equal(t, []string{"semantic", "component"}, f.Tiers)
+	assert.True(t, f.Allows("accent", "semantic"))
+	assert.True(t, f.Allows("button-bg", "component"))
+	assert.False(t, f.Allows("gray-500", "primitive"), "a tier not listed")
+	assert.False(t, f.Allows("odd", ""), "an unclassified token has no listed tier")
+	assert.False(t, f.Allows("accent-soft", "semantic"), "exclude still wins")
+
+	_, ds := Load([]byte("version: 1\nplatforms:\n  web:\n    emit: css\n    out: a.css\n    tokens:\n      tiers: [semantic, brand]\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Contains(t, ds[0].Message, `tokens.tiers names tier "brand", which tiers does not define; defined: component, primitive, semantic`)
+	assert.Equal(t, 7, ds[0].Line)
 }
 
 func TestPlatformTokenFilterBadGlob(t *testing.T) {
@@ -1031,5 +1148,20 @@ func TestCompsMustBeGlobsUnderTheRoot(t *testing.T) {
 		assert.Equal(t, "comps[1]", ds[0].Path, in)
 		assert.Equal(t, 4, ds[0].Line, in)
 		assert.Equal(t, msg, ds[0].Message, in)
+	}
+}
+
+func TestExtendsExempt(t *testing.T) {
+	c := mustLoad(t, extendsPre+"  exempt:\n    - {invariant: no-hue, tokens: [brand-*, logo], reason: the start screen's brand}\n")
+	assert.Equal(t, []Exempt{{Invariant: "no-hue", Tokens: []string{"brand-*", "logo"}, Reason: "the start screen's brand", Line: 7}}, c.Extends.Exempt)
+	for entry, path := range map[string]string{
+		"{invariant: no-hue, tokens: [brand-*]}":              "extends.exempt.0",
+		"{invariant: no-hue, tokens: [brand-*], reason: ' '}": "extends.exempt.0.reason",
+		"{invariant: no-hue, tokens: [], reason: r}":          "extends.exempt.0.tokens",
+	} {
+		_, ds := Load([]byte(extendsPre + "  exempt:\n    - " + entry + "\n"))
+		require.Len(t, ds, 1, entry)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, entry)
+		assert.Equal(t, path, ds[0].Path, entry)
 	}
 }

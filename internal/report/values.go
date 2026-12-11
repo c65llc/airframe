@@ -254,8 +254,12 @@ func tokenSetFields(s *tokens.Set, t *tokens.Token) map[string]any {
 }
 
 // dtcg is v as a token file writes it: an alias as "{dotted.path}" of the
-// token it names (its name when it names none), a literal in DTCG form.
+// token it names (its name when it names none), a derived colour as its
+// relative colour object, a literal in DTCG form.
 func dtcg(s *tokens.Set, v *tokens.Value) any {
+	if v.Derive != nil {
+		return emit.DerivedDTCG(v.Derive, v.Alias)
+	}
 	if v.Alias == "" {
 		return emit.DTCGValue(v.Lit)
 	}

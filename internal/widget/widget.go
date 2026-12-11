@@ -22,6 +22,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/c65llc/airframe/internal/component"
+	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
@@ -147,9 +149,12 @@ func File(p *project.Project, id string) string {
 	return path.Join(p.Config.Content, "widgets", id+".tokens.json")
 }
 
-// Minted is one token Declare writes: Name aliases Target.
+// Minted is one token Declare writes: Name aliases Target. Component is
+// the component Target belongs to when it is a component-tier token: the
+// minted token is then a component token of that component too, since a
+// semantic token may not read a component's.
 type Minted struct {
-	Name, Target string
+	Name, Target, Component string
 }
 
 // ErrUnknownTokens is returned when a widget picks tokens p does not have.
@@ -175,6 +180,13 @@ func Declare(p *project.Project, w *Widget) ([]byte, []Minted, error) {
 		existing = n
 	}
 	root := object()
+	// The root marks the file as the widget's, so a widget with no picks
+	// is declared too.
+	ext := object()
+	marker := object()
+	set(marker, "widget", str(w.ID))
+	set(ext, tokens.Namespace, marker)
+	set(root, "$extensions", ext)
 	var minted []Minted
 	var missing []string
 	seen := map[string]bool{}
@@ -196,7 +208,7 @@ func Declare(p *project.Project, w *Widget) ([]byte, []Minted, error) {
 				continue
 			}
 			put(root, segs, old)
-			minted = append(minted, Minted{Name: name, Target: aliasOf(old)})
+			minted = append(minted, Minted{Name: name, Target: aliasOf(old), Component: componentOf(p, name)})
 			continue
 		}
 		t := p.Tokens.Tokens[target]
@@ -217,14 +229,102 @@ func Declare(p *project.Project, w *Widget) ([]byte, []Minted, error) {
 			set(ext, tokens.Namespace, ns)
 			set(node, "$extensions", ext)
 		}
+		comp := ""
+		if t.Tier == component.Tier && t.Component != "" {
+			// A component's token is read by that component's tokens
+			// alone: the widget's token joins the component.
+			comp = t.Component
+			if ns := at(node, []string{"$extensions", tokens.Namespace}); ns != nil {
+				set(ns, "tier", str(component.Tier))
+				set(ns, "component", str(comp))
+			}
+		}
 		set(node, "$value", str("{"+target+"}"))
 		put(root, segs, node)
-		minted = append(minted, Minted{Name: name, Target: target})
+		minted = append(minted, Minted{Name: name, Target: target, Component: comp})
 	}
 	if len(missing) > 0 {
 		return nil, nil, fmt.Errorf("%w: %s", ErrUnknownTokens, strings.Join(missing, "; "))
 	}
 	return ojson.Marshal(root, "  "), minted, nil
+}
+
+// componentOf is the component of token name in p when it is a
+// component-tier token, else "".
+func componentOf(p *project.Project, name string) string {
+	if t := p.Tokens.Tokens[name]; t != nil && t.Tier == component.Tier {
+		return t.Component
+	}
+	return ""
+}
+
+// ErrComponent is returned when a widget's tokens would join a component
+// the project cannot list them in.
+var ErrComponent = errors.New("the widget picks a component's tokens")
+
+// ComponentFiles are the component files to write so that each component
+// minted's tokens join lists them: the app's components/<id>.yaml with
+// the missing names added to its tokens, or, for a component of the base
+// the app has no file for, a new file over it that lists them. A
+// component no file declares, or a base component that is not shared
+// (an app file over it needs owners, which only the app can name), is
+// ErrComponent with what to do.
+func ComponentFiles(p *project.Project, minted []Minted) (map[string][]byte, error) {
+	byComp := map[string][]string{}
+	var comps []string
+	for _, m := range minted {
+		if m.Component == "" {
+			continue
+		}
+		if byComp[m.Component] == nil {
+			comps = append(comps, m.Component)
+		}
+		byComp[m.Component] = append(byComp[m.Component], m.Name)
+	}
+	out := map[string][]byte{}
+	for _, id := range comps {
+		file := path.Join(p.Config.Content, component.Dir, id+".yaml")
+		c := p.Components[id]
+		var doc yaml.Node
+		switch {
+		case slices.Contains(p.ComponentFiles, file):
+			if err := yaml.Unmarshal(p.Sources[file], &doc); err != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+				return nil, fmt.Errorf("%s does not parse; run airframe lint", file)
+			}
+		case c == nil:
+			return nil, fmt.Errorf("%w of component %s, which no component file declares: add %s listing them, or pick semantic tokens", ErrComponent, id, file)
+		case c.Base && !c.Shared:
+			return nil, fmt.Errorf("%w of base component %s, which is not shared: add %s with its owners in this project, then declare again", ErrComponent, id, file)
+		default:
+			doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Content: []*yaml.Node{
+				{Kind: yaml.ScalarNode, Value: "id"}, {Kind: yaml.ScalarNode, Value: id}}}}}
+		}
+		m := doc.Content[0]
+		list := field(m, "tokens")
+		if list == nil || list.Kind != yaml.SequenceNode {
+			list = &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+			m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "tokens"}, list)
+		}
+		added := false
+		for _, name := range byComp[id] {
+			if c == nil || !slices.Contains(c.Tokens, name) {
+				list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: name})
+				added = true
+			}
+		}
+		if !added {
+			continue
+		}
+		data, err := yaml.Marshal(&doc)
+		if err == nil {
+			data, err = format.YAML(data)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("write %s: %w", file, err)
+		}
+		out[file] = data
+	}
+	return out, nil
 }
 
 func object() *ojson.Node { return &ojson.Node{Kind: ojson.Object, Fields: map[string]*ojson.Node{}} }

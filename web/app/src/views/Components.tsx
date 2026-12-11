@@ -3,9 +3,10 @@
 
 // The component inventory (#/components) and one component
 // (#/components/<id>), from the core's components: each component's noun,
-// ruling and status, and per platform its implementation, its n/a reason,
-// or missing, in words. The detail page lists the tokens it owns (each
-// opening the token inspector), its owners, hosts, and the consumer files
+// rulings and their status, and per platform its implementation, its n/a reason,
+// or missing, in words. The detail page adds its description and variants,
+// lists the tokens it owns (each opening the token inspector), its owners,
+// hosts, and the consumer files
 // per platform with their read counts. Every string is the project's and
 // is rendered as text.
 
@@ -44,11 +45,22 @@ function CoverageCell({ c }: { c: Coverage }) {
 }
 
 function RulingText({ c }: { c: Component }) {
+  if (c.rulings.length === 0) {
+    return (
+      <>
+        <span class="inventory__sub">no ref</span> <span class="inventory__status">{c.ruling.status}</span>
+      </>
+    );
+  }
   return (
     <>
-      {c.ruling.ref ? <code>{c.ruling.ref}</code> : <span class="inventory__sub">no ref</span>}{" "}
-      <span class="inventory__status">{c.ruling.status}</span>
-      {c.ruling.supersededBy ? <span class="inventory__sub"> superseded by {c.ruling.supersededBy}</span> : null}
+      {c.rulings.map((r, i) => (
+        <span key={r.ref}>
+          {i > 0 ? ", " : null}
+          <code>{r.ref}</code> <span class="inventory__status">{r.status}</span>
+          {r.supersededBy ? <span class="inventory__sub"> superseded by {r.supersededBy}</span> : null}
+        </span>
+      ))}
     </>
   );
 }
@@ -115,7 +127,13 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
       <dl class="inventory__facts">
         <dt>Noun</dt>
         <dd>{c.noun || "none"}</dd>
-        <dt>Ruling</dt>
+        {c.description ? (
+          <>
+            <dt>Description</dt>
+            <dd>{c.description}</dd>
+          </>
+        ) : null}
+        <dt>{c.rulings.length > 1 ? "Rulings" : "Ruling"}</dt>
         <dd>
           <RulingText c={c} />
         </dd>
@@ -159,6 +177,34 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
           </ul>
         )}
       </section>
+
+      {c.variants.length > 0 ? (
+        <section aria-labelledby="variants-title">
+          <h2 id="variants-title">Variants</h2>
+          <ul class="inventory__list">
+            {c.variants.map((v) => (
+              <li key={v.id}>
+                <code>{v.id}</code>
+                {v.description ? <> {v.description}</> : null}
+                {v.tokens.length > 0 ? (
+                  <span class="inventory__sub">
+                    {" "}
+                    reads{" "}
+                    {v.tokens.map((t, i) => (
+                      <span key={t}>
+                        {i > 0 ? ", " : null}
+                        <a href={hrefFor({ name: "tokens", token: t })}>
+                          <code>{t}</code>
+                        </a>
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section aria-labelledby="owners-title">
         <h2 id="owners-title">Owners</h2>

@@ -24,6 +24,7 @@ var flagAll = map[string]string{
     "2": { "$value": "{moss.1}", ` + ext(`"tier": "primitive", "exempt": { "token-unclassified": " " }`) + ` },
     "3": { "$value": ` + oklch(150) + `, ` + ext(`"tier": "primitive"`) + ` } },
   "surface": { "$type": "color", "$value": ` + oklch(150) + `, ` + ext(`"tier": "semantic"`) + ` },
+  "sky": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "#3366fe" }, ` + ext(`"tier": "primitive"`) + ` },
   "tab-h": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, ` + ext(`"tier": "component", "component": "tabstrip"`) + ` },
   "glow": { "$type": "color", "$value": ` + oklch(150) + `, ` + ext(`"modes": { "appearance:dark": `+oklch(160)+` }`) + ` },
   ` + accentToken("accent", `"app:slides": `+oklch(30)) + `
@@ -32,11 +33,12 @@ var flagAll = map[string]string{
 - { id: h, kind: hue-reserved, hue: 150, tolerance: 2, only: ["moss-*"] }
 - { id: a, kind: same-hue-across-appearances, tokens: [glow] }
 - { id: d, kind: min-dimension, match: "tab-*", min: 44 }
+- { id: m, kind: max-chroma, match: "surface", max: 0 }
 `,
 }
 
 // invariantRules count checks, read invariants.yaml as well as tokens.
-var invariantRules = []string{"accent-flip", "contrast-below", "dimension-below", "hue-reserved"}
+var invariantRules = []string{"accent-flip", "chroma-above", "contrast-below", "dimension-below", "hue-reserved"}
 
 func ruleIDs() []string {
 	var out []string
@@ -66,7 +68,7 @@ func TestRulesStableOrder(t *testing.T) {
 	ids := ruleIDs()
 	assert.True(t, slices.IsSorted(ids), ids)
 	assert.Equal(t, []string{
-		"accent-flip", "accent-group-partial", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
+		"accent-flip", "accent-group-partial", "chroma-above", "color-hex-mismatch", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
 		"density-missing", "dimension-below", "emitted-stale", "exemption-without-reason", "fallback-literal",
 		"hue-reserved", "literal-in-semantic", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
 		"reference-undeclared", "retired-used", "tier-violation", "token-owner-violation", "token-unclassified",
@@ -74,7 +76,7 @@ func TestRulesStableOrder(t *testing.T) {
 	}, ids)
 	for _, r := range Rules() {
 		want := diag.Error
-		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" {
+		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" || r.ID == "color-hex-mismatch" {
 			want = diag.Warn
 		}
 		assert.Equal(t, want, r.Default, r.ID)

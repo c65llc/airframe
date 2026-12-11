@@ -45,7 +45,7 @@ var readTools = []tool{
 	},
 	{
 		name: "airframe_show", title: "Show a token or a component",
-		description: "One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its ruling, tokens, owners, implementations, hosts and consumer files. A name that is both is the token unless component is true. The result adds recordVersion, the version of the record's source, to pass back as baseVersion when editing it.",
+		description: "One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its noun, description, rulings, tokens, variants, owners, implementations, hosts and consumer files. A name that is both is the token unless component is true. The result adds recordVersion, the version of the record's source, to pass back as baseVersion when editing it.",
 		input: object([]string{"name"}, map[string]any{
 			"name":      str("A token name, with - or the DTCG path's . (accent-bg or accent.bg), or a component ID."),
 			"component": boolean("Show the component of that name, even when a token has it too."),
@@ -93,6 +93,12 @@ var readTools = []tool{
 			"variant": str("The fan-out value whose sheet to draw, as in the file name colors-<variant>.svg. Leave it out for a project that does not fan out."),
 		}),
 		run: specimenTool,
+	},
+	{
+		name: "airframe_contrast", title: "Check the contrast pairs",
+		description: "The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context \"\" when it has none), in file order; empty when none is declared. When the invariant's bg is a stack of translucent layers, bg is the top layer, stack lists every layer bottom first and composite is the #rrggbb they composite to in sRGB; a cell whose bottom layer is translucent has ratio 0 and a problem saying so. A cell that does not pass is a contrast-below finding in airframe_lint.",
+		input:       object(nil, map[string]any{}),
+		run:         contrastTool,
 	},
 	{
 		name: "airframe_rules", title: "List lint rules",
@@ -486,6 +492,28 @@ func specimenTool(s *server, raw json.RawMessage) (toolResult, error) {
 		return toolResult{}, forMCP(err)
 	}
 	return fencedSVG(svg), nil
+}
+
+func contrastTool(s *server, raw json.RawMessage) (toolResult, error) {
+	if err := decodeArgs(raw, &struct{}{}); err != nil {
+		return toolResult{}, err
+	}
+	dir, err := s.absDir()
+	if err != nil {
+		return toolResult{}, err
+	}
+	p, _, err := loadIn(s.fsys, dir)
+	if err != nil {
+		return toolResult{}, forMCP(err)
+	}
+	cells := lint.Matrix(p)
+	// The fenced text is contrast --json's array; structuredContent, which
+	// MCP makes an object, holds it as cells.
+	r := fencedJSON(encodeJSON(cells))
+	r.Structured = encodeJSON(struct {
+		Cells []lint.ContrastCell `json:"cells"`
+	}{cells})
+	return r, nil
 }
 
 func rulesTool(_ *server, raw json.RawMessage) (toolResult, error) {

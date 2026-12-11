@@ -158,11 +158,11 @@ func header(p *project.Project) string {
 
 // emitted lists the tokens that go to format on platform pl, sorted by
 // name: those whose emit list is empty or names the format, and that pl's
-// tokens filter allows.
+// tokens filter (names and tiers) allows.
 func emitted(p *project.Project, pl config.Platform, format string) []*tokens.Token {
 	var out []*tokens.Token
 	for _, t := range inFormat(p, format) {
-		if pl.Tokens.Allows(t.Name) {
+		if pl.Tokens.Allows(t.Name, t.Tier) {
 			out = append(out, t)
 		}
 	}
