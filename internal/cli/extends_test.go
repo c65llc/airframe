@@ -569,7 +569,7 @@ func TestExtendsBaseInSubfolder(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "airframe.yaml"), []byte(cfg), 0o600))
 	code, out, stderr = run("--root", f.dir, "lint")
 	assert.Equal(t, ExitFindings, code)
-	assert.Contains(t, out+stderr, "schema-invalid")
+	assert.Contains(t, out+stderr, "extends-invalid")
 	assert.Contains(t, out+stderr, `extends.path "../app-design" must be a clean slash path inside the base's repo`)
 }
 

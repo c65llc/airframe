@@ -973,14 +973,14 @@ func TestExtendsParses(t *testing.T) {
 func TestExtendsShortCommitInvalid(t *testing.T) {
 	_, ds := Load([]byte("version: 1\nextends:\n  name: reef-ui\n  repo: x\n  commit: 254d15f\n"))
 	require.Len(t, ds, 1)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Equal(t, "extends.commit", ds[0].Path)
 }
 
 func TestExtendsNameInvalid(t *testing.T) {
 	_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", "Reef_UI", 1)))
 	require.NotEmpty(t, ds)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Equal(t, "extends.name", ds[0].Path)
 }
 
@@ -991,7 +991,7 @@ func TestExtendsNameHyphens(t *testing.T) {
 	for _, name := range []string{"reef--ui", "-reef", "reef-"} {
 		_, ds := Load([]byte(strings.Replace(extendsPre, "reef-ui", name, 1)))
 		require.NotEmpty(t, ds, name)
-		assert.Equal(t, "schema-invalid", ds[0].Rule, name)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, name)
 		assert.Equal(t, "extends.name", ds[0].Path, name)
 	}
 	for _, name := range []string{"reef-ui", "reef", "a-b-c-1"} {
@@ -1014,10 +1014,37 @@ func TestExtendsContentUnderExtends(t *testing.T) {
 	assert.Equal(t, "extends-ds", mustLoad(t, extendsPre+"content: extends-ds\n").Content)
 }
 
+// TestExtendsShapeIsExtendsInvalid: every shape error inside the extends
+// block (its type, a missing or unknown key, a value's type or pattern)
+// is extends-invalid with its docs link, keeping its message, path and
+// line, so the block reports under the extends rules; the same error
+// outside it stays schema-invalid.
+func TestExtendsShapeIsExtendsInvalid(t *testing.T) {
+	for src, want := range map[string]diag.Diagnostic{
+		"version: 1\nextends: 5\n":                            {Path: "extends", Line: 2, Message: "got number, want object"},
+		"version: 1\nextends:\n  name: reef-ui\n  repo: x\n":  {Path: "extends", Line: 2, Message: "missing property 'commit'"},
+		extendsPre + "  overrides: [{token: 3, reason: r}]\n": {Path: "extends.overrides.0.token", Line: 6, Message: "got number, want string"},
+		extendsPre + "  exempt: {invariant: x}\n":             {Path: "extends.exempt", Line: 6, Message: "got object, want array"},
+	} {
+		_, ds := Load([]byte(src))
+		require.Len(t, ds, 1, src)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, src)
+		assert.Equal(t, diag.DocsURL("extends-invalid"), ds[0].Docs, src)
+		assert.Equal(t, File, ds[0].File, src)
+		assert.Equal(t, want.Path, ds[0].Path, src)
+		assert.Equal(t, want.Line, ds[0].Line, src)
+		assert.Equal(t, want.Message, ds[0].Message, src)
+	}
+	_, ds := Load([]byte(extendsPre + "extendz: 1\n"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, diag.DocsURL("schema-invalid"), ds[0].Docs)
+}
+
 func TestExtendsUnknownKey(t *testing.T) {
 	_, ds := Load([]byte(extendsPre + "  branch: main\n"))
 	require.NotEmpty(t, ds)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Contains(t, ds[0].Path, "extends")
 }
 
@@ -1049,14 +1076,14 @@ func TestExtendsPath(t *testing.T) {
 	} {
 		_, ds := Load([]byte(extendsPre + "  path: " + v + "\n"))
 		require.Len(t, ds, 1, v)
-		assert.Equal(t, "schema-invalid", ds[0].Rule, v)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, v)
 		assert.Equal(t, "extends.path", ds[0].Path, v)
 		assert.Equal(t, 6, ds[0].Line, v)
 		assert.Contains(t, ds[0].Message, want, v)
 	}
 	_, ds := Load([]byte(extendsPre + "  path: [a]\n"))
 	require.NotEmpty(t, ds)
-	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, "extends-invalid", ds[0].Rule)
 	assert.Equal(t, "extends.path", ds[0].Path)
 }
 
@@ -1134,7 +1161,7 @@ func TestExtendsExempt(t *testing.T) {
 	} {
 		_, ds := Load([]byte(extendsPre + "  exempt:\n    - " + entry + "\n"))
 		require.Len(t, ds, 1, entry)
-		assert.Equal(t, "schema-invalid", ds[0].Rule, entry)
+		assert.Equal(t, "extends-invalid", ds[0].Rule, entry)
 		assert.Equal(t, path, ds[0].Path, entry)
 	}
 }

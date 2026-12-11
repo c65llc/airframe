@@ -309,8 +309,8 @@ extends:
 - **`invariant`** is the id of one of the base's invariants of kind
   `hue-reserved` or `min-dimension`. Another kind names its tokens, which
   are the base's, so there is nothing of the app's to exempt; an id the
-  base does not have, or a malformed glob, is `schema-invalid` at the
-  entry.
+  base does not have, or a malformed glob, is
+  [`extends-invalid`](../rules/extends-invalid.md) at the entry.
 - **`tokens`** are `path.Match` globs over token names. They match the
   **app's own tokens only**: a base token, overridden or not, is held to
   the base's invariants whatever the globs say.
@@ -649,7 +649,8 @@ folder is read: the root project is not the base, and is not merged in.
 - **`path` is a clean, relative slash path**: no leading `/`, no `.` or
   `..` segments, no trailing slash, no backslash. Leave it out (or empty)
   for the root; `path: .` is refused, so there is one way to write the
-  root. A path that is not clean is `schema-invalid` on `extends.path`.
+  root. A path that is not clean is
+  [`extends-invalid`](../rules/extends-invalid.md) on `extends.path`.
 - **Everything in the base resolves inside the folder.** Its `content`
   directory, its `invariants.yaml` and its `retired.yaml` are found under
   `app-design/`, as they would be if the folder were a repository of its
@@ -820,7 +821,7 @@ everything about the app's own files.
 | Rule | Severity | When |
 | --- | --- | --- |
 | [`extends-unavailable`](../rules/extends-unavailable.md) | error | git is missing, the fetch failed, the commit is absent, or fetching is off and it is not cached |
-| [`extends-invalid`](../rules/extends-invalid.md) | error | the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
+| [`extends-invalid`](../rules/extends-invalid.md) | error | the `extends` block is malformed (not a mapping, a missing or unknown key, a value of the wrong type, a short `commit`, a `path` that is not clean, an `exempt` entry naming no hue-reserved or min-dimension base invariant or with a bad glob), the base's config or token files do not load, `path` names no folder with an `airframe.yaml`, it has an `extends` of its own, or it is the app |
 | [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use, or `repo: .` and the clone lacks the pinned commit |
 | [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis the app restates has other values or another base, or a base axis read from a file is missing |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |
