@@ -10,7 +10,8 @@ OKLCH and warns, per platform, where a colour is out of gamut (the web app
 has the picker too). It runs the same core as the CLI, compiled to
 WebAssembly in the window, so what it lints, diffs and writes is what
 `airframe` lints, diffs and writes. Nothing leaves your machine: there is no
-account, no server, no telemetry and no auto-update. Only if you set up the [Agent panel](agent-panel.md) does the app send anything: the project's files go to the AI provider or coding agent you chose, as the agent reads them.
+account, no server and no telemetry. The one request it makes on its own is
+the check for a newer signed release on GitHub (see [Updates](#updates)). Beyond that, only if you set up the [Agent panel](agent-panel.md) does the app send anything: the project's files go to the AI provider or coding agent you chose, as the agent reads them.
 
 It runs on macOS (Apple silicon), Windows (x64) and Linux (x64), and ships
 with each release since v0.13.0.
