@@ -59,8 +59,9 @@ public partial class App : Application
         var report = Environment.GetEnvironmentVariable("AIRFRAME_WINUI_REPORT")
             ?? Path.Combine(AppContext.BaseDirectory, "result.json");
         File.WriteAllText(report, JsonSerializer.Serialize(new { windows = Environment.OSVersion.VersionString, dotnet = Environment.Version.ToString(), checks, failures }, new JsonSerializerOptions { WriteIndented = true }));
-        Environment.ExitCode = failures.Count == 0 ? 0 : 1;
-        Exit();
+        // This disposable host creates no window. End the process explicitly
+        // after the synchronous report write, independently of XAML shutdown.
+        Environment.Exit(failures.Count == 0 ? 0 : 1);
     }
 
     private void CheckDictionary(string file, List<string> checks, Dictionary<string, int> verified)

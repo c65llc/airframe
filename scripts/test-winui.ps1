@@ -34,15 +34,29 @@ dotnet build $csproj -p:Platform=x64 --nologo
 if ($LASTEXITCODE -ne 0) { throw 'WinUI compilation failed.' }
 $output = "$stage/bin/x64/Debug/net8.0-windows10.0.19041.0/win-x64"
 Copy-Item -LiteralPath "$stage/Snippets" -Destination $output -Recurse -Force
-$env:AIRFRAME_WINUI_REPORT = "$stage/result.json"
-if (Test-Path -LiteralPath $env:AIRFRAME_WINUI_REPORT) { Remove-Item -LiteralPath $env:AIRFRAME_WINUI_REPORT }
-$process = Start-Process -FilePath "$output/WinUIHost.exe" -WindowStyle Hidden -PassThru
-if (-not $process.WaitForExit(45000)) {
-    Stop-Process -Id $process.Id
-    throw 'WinUI validation timed out.'
+function Invoke-WinUIValidation([string] $report) {
+    $env:AIRFRAME_WINUI_REPORT = $report
+    if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
+    $process = Start-Process -FilePath "$output/WinUIHost.exe" -WindowStyle Hidden -PassThru
+    if (-not $process.WaitForExit(45000)) {
+        # Distinguish validation/startup hangs from a completed report whose
+        # windowless process failed to terminate. Both remain failures.
+        if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw | Write-Host }
+        else { Write-Host 'WinUI has not produced its validation report.' }
+        Stop-Process -Id $process.Id
+        throw 'WinUI validation timed out.'
+    }
+    if (-not (Test-Path -LiteralPath $report)) { throw "WinUI exited without a report (exit $($process.ExitCode))." }
+    $process.Refresh()
+    if ($null -eq $process.ExitCode) { throw 'WinUI did not return a process exit code.' }
+    return [pscustomobject]@{
+        ExitCode = $process.ExitCode
+        Report = (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json)
+    }
 }
-if (-not (Test-Path -LiteralPath $env:AIRFRAME_WINUI_REPORT)) { throw "WinUI exited without a report (exit $($process.ExitCode))." }
-$result = Get-Content -LiteralPath $env:AIRFRAME_WINUI_REPORT -Raw | ConvertFrom-Json
+$positive = Invoke-WinUIValidation "$stage/result.json"
+$result = $positive.Report
+if ($positive.ExitCode -ne 0) { throw "WinUI validation failed with exit $($positive.ExitCode): $($result.failures -join '; ')" }
 $result.checks | Write-Output
 if ($result.failures.Count -gt 0) { throw ($result.failures -join "`n") }
 # One check for the guide's helpers, one per theme dictionary of each golden
@@ -53,4 +67,20 @@ foreach ($path in $goldens.Values) {
 }
 $expected = 1 + $themes + $xmlBlocks.Count - 1
 if ($result.checks.Count -ne $expected) { throw "WinUI report has $($result.checks.Count) checks, expected $($expected): not every dictionary/theme and guide snippet was covered." }
-Write-Output 'WinUI validation passed.'
+# A separate negative case proves the host rejects a real malformed dictionary
+# and returns failure to its caller. It does not repeat the positive case.
+$dictionary = Join-Path $output 'Dictionaries/notes.xml'
+$original = [IO.File]::ReadAllBytes($dictionary)
+$text = [Text.Encoding]::UTF8.GetString($original)
+$number = [regex]::new('(<x:Double\b[^>]*>)[^<]+(</x:Double>)')
+$invalid = $number.Replace($text, '${1}not-a-number${2}', 1)
+if ($invalid -eq $text) { throw 'The negative WinUI case found no numeric resource to corrupt.' }
+try {
+    [IO.File]::WriteAllText($dictionary, $invalid)
+    $negative = Invoke-WinUIValidation "$stage/invalid-result.json"
+} finally {
+    [IO.File]::WriteAllBytes($dictionary, $original)
+}
+if ($negative.ExitCode -eq 0 -or $negative.Report.failures.Count -eq 0) { throw 'WinUI accepted an invalid resource dictionary.' }
+if (($negative.Report.failures -join "`n") -notmatch 'notes.xml') { throw 'WinUI failed without identifying the corrupted dictionary.' }
+Write-Output 'WinUI validation and invalid-dictionary rejection passed.'
