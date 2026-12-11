@@ -132,6 +132,12 @@ builds it and pushes it to `live`, and holds no Cloudflare token.
 
 Edit the homepage copy in [its Sagegrouse content entry](../website/content/site/landing/index.md).
 Edit guides and rule pages in their existing source directories under `docs/`.
+Blog posts live in `website/blog/<slug>/index.md` (title, description, date,
+`authors: c65`); a push to `main` that touches one publishes `main` under the
+newest stable release's version, so a post goes live when it merges. The
+release history (`/releases/` and its feed) is read from the GitHub releases
+API when the site is built (`website/scripts/releases.mjs`), so each
+release's publish lists it.
 During `pnpm dev` and `pnpm build`, the website syncs the repository docs and
 Sagegrouse validates the homepage and the generated Starlight content before Astro runs.
 
@@ -240,7 +246,7 @@ re-running **Publish site** instead.
 
 ```bash
 site=https://airframe.uijig.com
-for p in / /start/ /app/ /schema/v1/config.json /rules/ /rules/contrast-below/ /rules/emit-unsupported/; do
+for p in / /start/ /app/ /schema/v1/config.json /rules/ /rules/contrast-below/ /rules/emit-unsupported/ /blog/ /releases/ /releases/rss.xml; do
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$site$p")" "$p"
 done
 curl -s -o /dev/null -w '%{http_code}\n' "$site/no-such-page/"   # 404
@@ -249,8 +255,8 @@ curl -sI "$site/app/" | grep -i '^content-security-policy'
 curl -sI "$site/app/core/airframe.wasm" | grep -i '^content-type'
 ```
 
-- Every page answers `200`, a missing one `404`, and the landing page shows
-  the new version.
+- Every page answers `200`, a missing one `404`, the landing page shows
+  the new version, and `/releases/` lists it first, linking to GitHub.
 - `/` has a `Content-Security-Policy` with hashes in `script-src` and no
   `'unsafe-inline'` there; `/app/` has the site's policy and the `/app/*`
   one (joined into one header, or two), the latter with `worker-src 'self'`.

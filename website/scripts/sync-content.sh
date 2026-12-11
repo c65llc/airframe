@@ -11,6 +11,10 @@
 #                       -> src/content/docs/ (scripts/prepare-docs.mjs: titles,
 #                          links, rule meta, the rule index, start and license
 #                          pages; it needs bin/airframe, or AIRFRAME_BIN)
+#   website/blog/<slug>/   -> src/content/docs/blog/<slug>/ (the blog, which
+#                          starlight-blog publishes at /blog/ with its feed at
+#                          /blog/rss.xml), each post given an editUrl naming
+#                          its index.md
 #   internal/schema/<name>.schema.json
 #                       -> public/schema/v1/<name>.json, byte for byte
 #   web/app/dist        -> public/app/, without dist/.vite (Vite's build
@@ -36,6 +40,17 @@ echo "[sync-content] version: $VERSION"
 # The docs pages.
 mkdir -p "$WEBSITE_DIR/src/content/docs"
 node "$SCRIPT_DIR/prepare-docs.mjs" --version "$VERSION"
+
+# The blog's posts, each "Edit page" opening its source.
+for dir in "$WEBSITE_DIR"/blog/*/; do
+	[ -f "$dir/index.md" ] || continue
+	slug="$(basename "$dir")"
+	dest="$WEBSITE_DIR/src/content/docs/blog/$slug"
+	mkdir -p "$dest"
+	cp -R "$dir". "$dest/"
+	EDIT_URL="https://github.com/c65llc/airframe/edit/main/website/blog/$slug/index.md" \
+		perl -0pi -e 's/\A---\n/---\neditUrl: $ENV{EDIT_URL}\n/ unless /\A---\n(?:(?!---\n).*\n)*?editUrl:/' "$dest/index.md"
+done
 
 # Brand assets: site/assets is their source (site/README.md lists them).
 rm -rf "$PUBLIC_DIR/assets"

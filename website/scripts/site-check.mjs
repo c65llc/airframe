@@ -27,7 +27,8 @@
 //   6. no page names Starboard unless the repository page it is built from
 //      does (the spec names its sibling products), apart from the link to
 //      starboard.uijig.com that the footers carry (src/components/Siblings.astro
-//      and the landing page's footer navigation).
+//      and the landing page's footer navigation), and the release history
+//      (/releases/), whose notes are the GitHub releases' own text.
 //
 // Usage, from the repository root after `make build` and the site build:
 //   node website/scripts/site-check.mjs [--dist <dir>] [--bin <airframe>]
@@ -261,7 +262,8 @@ function checkNames(dist) {
   const siblingLink = /<a\b[^>]*\bhref="https:\/\/starboard\.uijig\.com\/"[^>]*>\s*Starboard\s*<\/a>/g;
   const content = join(websiteDir, 'src', 'content', 'docs');
   for (const file of walkFiles(dist)) {
-    if (!file.endsWith('.html') || relative(dist, file).split(sep)[0] === 'app') continue;
+    const top = relative(dist, file).split(sep)[0];
+    if (!file.endsWith('.html') || top === 'app' || top === 'releases') continue;
     if (!/starboard/i.test(readFileSync(file, 'utf8').replace(siblingLink, ''))) continue;
     const slug = relative(dist, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '');
     const source = join(content, `${slug}.md`);
