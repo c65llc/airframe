@@ -349,25 +349,6 @@
         }
       }
     },
-    "a360": {
-      "$type": "color",
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [
-          0,
-          0,
-          0
-        ],
-        "alpha": 0.36,
-        "hex": "#000000"
-      },
-      "$description": "Black at 36% opacity.",
-      "$extensions": {
-        "com.c65llc.airframe": {
-          "tier": "primitive"
-        }
-      }
-    },
     "a380": {
       "$type": "color",
       "$value": {
@@ -381,6 +362,25 @@
         "hex": "#000000"
       },
       "$description": "Black at 38% opacity.",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "a550": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0,
+          0,
+          0
+        ],
+        "alpha": 0.55,
+        "hex": "#000000"
+      },
+      "$description": "Black at 55% opacity.",
       "$extensions": {
         "com.c65llc.airframe": {
           "tier": "primitive"
@@ -484,25 +484,6 @@
         }
       }
     },
-    "a360": {
-      "$type": "color",
-      "$value": {
-        "colorSpace": "oklch",
-        "components": [
-          1,
-          0,
-          0
-        ],
-        "alpha": 0.36,
-        "hex": "#ffffff"
-      },
-      "$description": "White at 36% opacity.",
-      "$extensions": {
-        "com.c65llc.airframe": {
-          "tier": "primitive"
-        }
-      }
-    },
     "a500": {
       "$type": "color",
       "$value": {
@@ -516,6 +497,25 @@
         "hex": "#ffffff"
       },
       "$description": "White at 50% opacity.",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "a520": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 0.52,
+        "hex": "#ffffff"
+      },
+      "$description": "White at 52% opacity.",
       "$extensions": {
         "com.c65llc.airframe": {
           "tier": "primitive"

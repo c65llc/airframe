@@ -11,4 +11,4 @@ assertions:
     platform: web
 ---
 
-The token inspector on @screen:app.tokens docks in the right pane, which it shares with the Agent panel.
+The inspector docks in the right pane, which it shares with the Agent panel.
