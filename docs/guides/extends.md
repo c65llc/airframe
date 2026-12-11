@@ -424,8 +424,8 @@ The header names the base and the short pin.
 ## What build writes: the lock file
 
 Other tools that read Airframe's files directly, Gantry first, check
-`@token:` references against the app's token files and cannot see base
-tokens. So whenever `extends` is set, `airframe build` also writes
+`@token:` and `@component:` references against the app's files and cannot
+see the base's. So whenever `extends` is set, `airframe build` also writes
 `airframe.lock.json` at the project root, and removes it when `extends` is
 dropped (it keeps a file there that is not Airframe's lock, and says so):
 
@@ -484,8 +484,11 @@ dropped (it keeps a file there that is not Airframe's lock, and says so):
 ```
 
 It holds the base's tokens: names, types and tiers, sorted by name, with
-`overridable` and `retired` only when true. It holds **no values**: it is a
-lock, not a copy. `digest` is the SHA-256 of the base's files as build read
+`overridable` and `retired` only when true. When the base declares
+components, a `components` list follows with each one's ID, sorted, also
+those the app lays a file over (`"components": ["button", "card"]`); the
+base above has none, so its lock has no such key. It holds **no values**:
+it is a lock, not a copy. `digest` is the SHA-256 of the base's files as build read
 them, which a vendored copy of the base is checked against
 ([In the web, desktop and VS Code apps](#in-the-web-desktop-and-vs-code-apps)).
 Commit it. `airframe build --check` and `lint` report it

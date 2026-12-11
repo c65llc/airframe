@@ -1026,5 +1026,16 @@
       "type": "color",
       "tier": "semantic"
     }
+  ],
+  "components": [
+    "button",
+    "group-box",
+    "inspector-form-row",
+    "search-field",
+    "segmented-control",
+    "select",
+    "sidebar",
+    "source-list-row",
+    "toolbar"
   ]
 }
