@@ -745,9 +745,14 @@ func ruleAccentFlip(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tal
 // a dimension its match glob selects must resolve to at least min px (a
 // rem is pxPerRem).
 func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
-	return eachBound(p, c, "dimension-below", kindMinDim, "dimension", "match ", func(inv invariants.Invariant) ([]string, string) {
+	return eachBound(p, c, "dimension-below", kindMinDim, "dimension", "match ", inDensities, func(inv invariants.Invariant) ([]string, string) {
 		if inv.Match == "" || inv.Min <= 0 {
 			return nil, "needs match and a min above 0"
+		}
+		for _, d := range inv.Densities {
+			if !slices.ContainsFunc(p.Config.Axes, func(a config.Axis) bool { return a.Name == "density" && slices.Contains(a.Values, d) }) {
+				return nil, "lists density " + strconv.Quote(d) + ", which is not a value of the density mode axis"
+			}
 		}
 		return []string{inv.Match}, ""
 	}, func(inv invariants.Invariant, v *tokens.Value) string {
@@ -764,12 +769,20 @@ func ruleDimensionBelow(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 	})
 }
 
+// inDensities says whether a min-dimension invariant covers ctx: every
+// context, unless its densities lists the density values it holds in.
+// A project with no density axis has no density to leave out.
+func inDensities(inv invariants.Invariant, ctx config.Context) bool {
+	d, ok := ctx["density"]
+	return len(inv.Densities) == 0 || !ok || slices.Contains(inv.Densities, d)
+}
+
 // ruleChromaAbove checks each max-chroma invariant in every context: a
 // colour token its match glob or any of its only globs selects must
 // resolve to an OKLCH chroma of at most max, so "chrome colours have no
 // hue" is stated as max: 0.
 func ruleChromaAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
-	return eachBound(p, c, "chroma-above", kindMaxChroma, "color", "", func(inv invariants.Invariant) ([]string, string) {
+	return eachBound(p, c, "chroma-above", kindMaxChroma, "color", "", nil, func(inv invariants.Invariant) ([]string, string) {
 		globs := slices.Clone(inv.Only)
 		if inv.Match != "" {
 			globs = append([]string{inv.Match}, globs...)
@@ -792,9 +805,11 @@ func ruleChromaAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 // checked; test returns a finding's text for a value of a selected token
 // of type typ that breaks the bound (%s marks where the context goes), or
 // "". label names the selector in messages ("match ", or "" for several).
+// include, when not nil, says which contexts an invariant covers.
 // Each selected token is checked in every context; a value breaking the
 // bound in many contexts is reported once.
 func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
+	include func(invariants.Invariant, config.Context) bool,
 	selectors func(invariants.Invariant) ([]string, string),
 	test func(invariants.Invariant, *tokens.Value) string) ([]diag.Diagnostic, diag.Tally) {
 	invs := ofKind(p, kind)
@@ -827,6 +842,9 @@ func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
 			selected = true
 			seen := map[*tokens.Value]bool{}
 			for i, ctx := range contexts {
+				if include != nil && !include(inv, ctx) {
+					continue
+				}
 				v := c.resolve(p, t.Name, ctx, keys[i])
 				if v == nil || v.Alias != "" {
 					continue

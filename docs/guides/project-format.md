@@ -660,7 +660,7 @@ each in every context it applies to, the base one included.
 | `same-hue-across-appearances` | `tokens`, `forEach` | [`accent-flip`](../rules/accent-flip.md) |
 | `hue-reserved` | `hue`, `tolerance` (degrees), `only` (the token globs that may have it) | [`hue-reserved`](../rules/hue-reserved.md) |
 | `max-chroma` | `match` and/or `only` (token globs), `max` (OKLCH chroma; 0 is no hue) | [`chroma-above`](../rules/chroma-above.md) |
-| `min-dimension` | `match` (a token glob), `min`, `densities` (`all`, or a list) | [`dimension-below`](../rules/dimension-below.md) |
+| `min-dimension` | `match` (a token glob), `min`, `densities` (`all`, the default, or the density values it holds in, such as `[touch]`: a compact desktop control may then be smaller) | [`dimension-below`](../rules/dimension-below.md) |
 
 **A stacked background.** `bg` may list layers, bottom first, each
 composited over the one below in sRGB; the bottom one must be opaque.
