@@ -214,3 +214,24 @@ func sha256hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
 }
+
+// TestVendoredNotInContent: with content: . the copy's token files are
+// under the app's content too; they stay the base's, not the app's.
+func TestVendoredNotInContent(t *testing.T) {
+	app := appOf("")
+	app["airframe.yaml"] = strings.Replace(app["airframe.yaml"], "version: 1\n", "version: 1\ncontent: .\n", 1)
+	app = vendored(app, reefUI())
+	p, ds, err := LoadWith(app, Vendored{}, "")
+	require.NoError(t, err)
+	require.NotNil(t, p, "%v", ds)
+	assert.Empty(t, ds)
+	for _, f := range p.TokenFiles {
+		assert.False(t, InVendor(f), "%s is read as the app's", f)
+	}
+	assert.Equal(t, tokens.LayerBase, p.Tokens.Tokens["ink"].Layer)
+
+	assert.True(t, InVendor(".airframe/base/reef-ui/x.tokens.json"))
+	assert.True(t, InVendor("./.airframe/base"))
+	assert.False(t, InVendor(".airframe/basement/x.tokens.json"))
+	assert.False(t, InVendor("design-system/.airframe/base/x.tokens.json"))
+}

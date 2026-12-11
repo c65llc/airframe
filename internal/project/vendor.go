@@ -36,6 +36,12 @@ const LockFile = "airframe.lock.json"
 // VendorPath is the folder of the vendored copy of base name.
 func VendorPath(name string) string { return VendorDir + "/" + name }
 
+// InVendor reports whether p, a slash path from the app's root, is in
+// VendorDir.
+func InVendor(p string) bool {
+	return strings.HasPrefix(path.Clean(p)+"/", VendorDir+"/")
+}
+
 // BaseDigest is the digest of a base's files, keyed by their slash paths
 // from the base's directory: "sha256:" and the SHA-256 of one line per
 // file, in path order, as sha256sum prints it (the hex SHA-256 of the
