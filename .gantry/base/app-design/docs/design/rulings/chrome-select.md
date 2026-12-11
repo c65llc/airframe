@@ -11,4 +11,4 @@ assertions:
     platform: web
 ---
 
-The Build and accent axes in the subbar of @screen:app.tokens, and the Specimen view's sheet and variant pickers, are selects.
+The fixed-value fields of an inspector or a dialog are selects.

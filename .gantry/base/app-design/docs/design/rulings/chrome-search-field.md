@@ -11,4 +11,4 @@ assertions:
     platform: web
 ---
 
-Find, by what a token is for, sits at the top of the sidebar on @screen:app.tokens.
+Each view's filter sits at the top of its sidebar, as the search-field component's tokens draw it.
