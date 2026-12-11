@@ -38,7 +38,12 @@ type ValuesReport struct {
 // value $value is, when declared), its binding, its group, and whether a
 // platform fans its outputs out over it.
 type ValuesAxis struct {
-	Definition map[string]any `json:"definition,omitempty"`
+	// File-backed base axes cannot inherit without a local declaration.
+	RequiresLocalDefinition bool `json:"requiresLocalDefinition,omitempty"`
+	// InheritedFrom names the base that defines this axis, even when overridden.
+	InheritedFrom string         `json:"inheritedFrom,omitempty"`
+	IsOverride    bool           `json:"isOverride,omitempty"`
+	Definition    map[string]any `json:"definition,omitempty"`
 
 	ExplicitBase bool     `json:"explicitBase,omitempty"`
 	Name         string   `json:"name"`
@@ -135,10 +140,23 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 	}
 	for _, a := range p.Config.Axes {
 		definition := authored.Modes[a.Name]
+		inheritedFrom := ""
+		requiresLocal := false
+		if p.Base != nil && p.Base.Config != nil {
+			for _, baseAxis := range p.Base.Config.Axes {
+				if baseAxis.Name == a.Name {
+					inheritedFrom = p.Base.Name
+					requiresLocal = baseAxis.Deferred()
+					break
+				}
+			}
+		}
+		isOverride := inheritedFrom != "" && definition != nil
 		if definition == nil {
 			definition = effectiveAxisDefinition(a)
 		}
 		out.Axes = append(out.Axes, ValuesAxis{
+			InheritedFrom: inheritedFrom, IsOverride: isOverride, RequiresLocalDefinition: requiresLocal,
 			Definition: definition, Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
 			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name], ExplicitBase: a.AllowsBaseConstraint(),
 		})

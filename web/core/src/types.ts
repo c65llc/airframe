@@ -341,6 +341,12 @@ export type Context = Record<string, string>;
 
 /** One configured axis, as values reports it. */
 export interface ValuesAxis {
+  /** File-backed base axes require a declaration in the local project. */
+  requiresLocalDefinition?: boolean;
+  /** Base defining this axis, including axes with a local override. */
+  inheritedFrom?: string;
+  /** A local definition overrides the inherited axis. */
+  isOverride?: boolean;
   /** Authored axis definition, including selectors and file-backed values. */
   definition?: Record<string, unknown>;
   /** Native-only axes can constrain a base value independently of shared inheritance. */

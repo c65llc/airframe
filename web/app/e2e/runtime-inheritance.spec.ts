@@ -87,3 +87,57 @@ test("an inherited axis opens with its full effective definition and supports a 
   await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","compact"]');
   await expect(form.locator('[id="field-web"]')).toHaveValue(/data-spacing/);
 });
+
+
+test("inherited axis origins update after override and reset, including reopen", async ({ page }) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.getByRole("link", { name: "Modes", exact: true }).click();
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
+  await expect(form.getByRole("checkbox", { name: "Remove this axis", exact: true })).toHaveCount(0);
+  await expect(form.getByRole("checkbox", { name: "Reset to shared definition", exact: true })).toHaveCount(0);
+  await form.locator('[id="field-web"]').fill('{"attr":"data-spacing"}');
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Overrides foundation. Reset restores the shared definition.", { exact: true })).toBeVisible();
+  const overridden = await hostFiles(page);
+  await openFiles(page, overridden, "reopened axis override origin");
+  await page.evaluate(() => { location.hash = "#/modes"; });
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await form.getByRole("checkbox", { name: "Reset to shared definition", exact: true }).check();
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
+  await expect(form.locator('[id="field-web"]')).toHaveValue(/data-density/);
+  const reset = await hostFiles(page);
+  expect(reset["airframe.yaml"]).not.toContain("data-spacing");
+  for (const name of Object.keys(base)) expect(reset[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
+  await openFiles(page, reset, "reopened reset axis origin");
+  await page.evaluate(() => { location.hash = "#/modes"; });
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await expect(form.locator('[id="field-web"]')).toHaveValue(/data-density/);
+  await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
+});
+
+
+test("file-backed base axes explain their required local declaration and offer no destructive reset", async ({ page }) => {
+  const config = "version: 1\ncontent: design-system\nmodes:\n  density: {values: from densities.yaml, binding: runtime}\n";
+  const fileBase = { ...base, "airframe.yaml": config };
+  const digestLines = Object.entries(fileBase).sort(([a], [b]) => a.localeCompare(b)).map(([name, text]) => `${createHash("sha256").update(text).digest("hex")}  ${name}\n`).join("");
+  const filePin = { ...pin, digest: `sha256:${createHash("sha256").update(digestLines).digest("hex")}` };
+  const files = {
+    ...fixture,
+    ...Object.fromEntries(Object.entries(fileBase).map(([name, text]) => [`.airframe/base/foundation/${name}`, text])),
+    "airframe.yaml": fixture["airframe.yaml"] + "modes:\n  density: {values: from densities.yaml, binding: runtime}\n",
+    "airframe.lock.json": JSON.stringify({ version: 1, extends: filePin }),
+  };
+  await page.goto("./"); await openFiles(page, files);
+  await page.getByRole("link", { name: "Modes", exact: true }).click();
+  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await expect(page.getByText("Declared locally from foundation. This file-backed axis requires a local declaration.", { exact: true })).toBeVisible();
+  await expect(form.getByRole("checkbox", { name: "Reset to shared definition", exact: true })).toHaveCount(0);
+  await expect(form.getByRole("checkbox", { name: "Remove this axis", exact: true })).toHaveCount(0);
+  await expect(form.locator('[id="field-values"]')).toHaveValue('"from densities.yaml"');
+});
