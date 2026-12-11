@@ -299,13 +299,13 @@ impl Desktop {
         changes: &BTreeMap<String, Option<String>>,
     ) -> Result<Vec<String>, Refusal> {
         let root = self.root(id)?;
-        // Noted before the first byte lands (a write refused whole lands none).
+        // Hold suppression through I/O and start its quiet window at completion;
+        // delayed own-write notifications must not reload the page's edits.
         let named: Vec<String> = changes.keys().cloned().collect();
         self.suppress
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .note(id, &named, std::time::Instant::now());
-        fsops::write(&root, changes)
+            .during_write(id, &named, || fsops::write(&root, changes))
     }
 
     /// git_refs lists the branches and tags of root id's repository.

@@ -46,14 +46,57 @@ const flipLimit = 1.0
 // pxPerRem converts rem dimensions to px for min-dimension.
 const pxPerRem = 16.0
 
-// resolveKey memoises one Resolve: a token in a full context, the context
-// rendered by fullKey.
+// resolveKey memoises one Resolve for only the axes that can affect a token.
 type resolveKey struct{ name, ctx string }
+type resolutionAxis struct{ name, base string }
+
+// resolutionContext projects away unrelated axes but retains every dependency
+// through alias/derivation chains. Omitted choices equal their configured bases.
+func (c *Context) resolutionContext(p *project.Project, name string, ctx config.Context) string {
+	axes, cached := c.resolutionAxes[name]
+	if !cached {
+		for _, axisName := range slices.Sorted(maps.Keys(c.varies(p, name))) {
+			axis := resolutionAxis{name: axisName}
+			for _, configured := range p.Config.Axes {
+				if configured.Name == axisName {
+					axis.base = configured.Base
+					break
+				}
+			}
+			axes = append(axes, axis)
+		}
+		if c.resolutionAxes == nil {
+			c.resolutionAxes = map[string][]resolutionAxis{}
+		}
+		c.resolutionAxes[name] = axes
+	}
+	if len(axes) == 0 {
+		return ""
+	}
+	var key strings.Builder
+	key.Grow(32 * len(axes))
+	for _, axis := range axes {
+		value, given := ctx[axis.name]
+		if !given {
+			value = axis.base
+			if value == "" {
+				continue
+			}
+		}
+		if key.Len() > 0 {
+			key.WriteByte('+')
+		}
+		key.WriteString(axis.name)
+		key.WriteByte(':')
+		key.WriteString(value)
+	}
+	return key.String()
+}
 
 // resolve is p.Tokens.Resolve memoised in c for the run; nil when the token
-// does not resolve (Tokens.Check reports why). key is fullKey(ctx).
-func (c *Context) resolve(p *project.Project, name string, ctx config.Context, key string) *tokens.Value {
-	k := resolveKey{name, key}
+// does not resolve (Tokens.Check reports why).
+func (c *Context) resolve(p *project.Project, name string, ctx config.Context) *tokens.Value {
+	k := resolveKey{name, c.resolutionContext(p, name, ctx)}
 	if v, ok := c.resolved[k]; ok {
 		return v
 	}
@@ -388,12 +431,11 @@ func contrastChecks(p *project.Project, c *Context, inv invariants.Invariant) (f
 	}
 	all := append([]*tokens.Token{fg}, bg...)
 	for _, ctx := range p.Config.Contexts(axes) {
-		key := fullKey(ctx)
 		e := contrastCheck{ctx: ctx, vals: make([]*tokens.Value, len(all))}
 		lits := make([]color.OKLCH, len(all))
 		ok := true
 		for i, t := range all {
-			e.vals[i] = c.resolve(p, t.Name, ctx, key)
+			e.vals[i] = c.resolve(p, t.Name, ctx)
 			if lits[i], ok = asColor(e.vals[i]); !ok {
 				break
 			}
@@ -581,10 +623,6 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 	var k checks
 	axes := loadedAxes(p.Config)
 	contexts := p.Config.Contexts(axes)
-	keys := make([]string, len(contexts))
-	for i, ctx := range contexts {
-		keys[i] = fullKey(ctx)
-	}
 	for _, inv := range invs {
 		if !inv.Has["hue"] || len(inv.Only) == 0 || inv.Tolerance <= 0 {
 			out = append(out, badInvariant(p, inv, " (%s) needs hue, only and a tolerance above 0", inv.Kind))
@@ -603,8 +641,8 @@ func ruleHueReserved(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Ta
 			allowed := matchesAny(t.Name, inv.Only)
 			selected = selected || allowed
 			seen := map[*tokens.Value]bool{}
-			for i, ctx := range contexts {
-				v := c.resolve(p, t.Name, ctx, keys[i])
+			for _, ctx := range contexts {
+				v := c.resolve(p, t.Name, ctx)
 				if v == nil {
 					continue
 				}
@@ -708,17 +746,15 @@ func ruleAccentFlip(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tal
 		seen := map[valuePair]bool{}
 		for _, base := range p.Config.Contexts(axes) {
 			per := make([]config.Context, len(appearance))
-			keys := make([]string, len(appearance))
 			for i, v := range appearance {
 				per[i] = maps.Clone(base)
 				per[i][appearanceAxis] = v
-				keys[i] = fullKey(per[i])
 			}
 			for _, t := range ts {
 				for i := range appearance {
 					for j := i + 1; j < len(appearance); j++ {
-						va := c.resolve(p, t.Name, per[i], keys[i])
-						vb := c.resolve(p, t.Name, per[j], keys[j])
+						va := c.resolve(p, t.Name, per[i])
+						vb := c.resolve(p, t.Name, per[j])
 						ca, ok1 := asColor(va)
 						cb, ok2 := asColor(vb)
 						if !ok1 || !ok2 {
@@ -805,10 +841,6 @@ func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
 	var k checks
 	axes := loadedAxes(p.Config)
 	contexts := p.Config.Contexts(axes)
-	keys := make([]string, len(contexts))
-	for i, ctx := range contexts {
-		keys[i] = fullKey(ctx)
-	}
 	for _, inv := range invs {
 		globs, why := selectors(inv)
 		if why != "" {
@@ -826,8 +858,8 @@ func eachBound(p *project.Project, c *Context, id, kind, typ, label string,
 			}
 			selected = true
 			seen := map[*tokens.Value]bool{}
-			for i, ctx := range contexts {
-				v := c.resolve(p, t.Name, ctx, keys[i])
+			for _, ctx := range contexts {
+				v := c.resolve(p, t.Name, ctx)
 				if v == nil || v.Alias != "" {
 					continue
 				}
