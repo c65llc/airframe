@@ -35,6 +35,9 @@ import (
 // colorSpace: display-p3, Display P3 components, mapped into gamut by CSS
 // Color 4 or, with gamut: clip, clipped.
 func Kotlin(p *project.Project, pl config.Platform) (map[string][]byte, error) {
+	if err := validateContracts(p); err != nil {
+		return nil, err
+	}
 	out, _, err := buildKotlin(p, pl)
 	return out, err
 }

@@ -47,3 +47,28 @@ func TestRuntimeContractsEmitTypedDefaultsPresetsAndOverrides(t *testing.T) {
 		require.NoError(t, err, "%s", output)
 	}
 }
+
+func TestNativeContractNamesRejectCollisionsAndBuiltinShadowing(t *testing.T) {
+	base := func() *componentmodel.Contract {
+		return &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}
+	}
+	cases := map[string]map[string]*componentmodel.Component{}
+	for _, id := range []string{"string", "bool", "long", "any", "equatable", "state"} {
+		cases[id] = map[string]*componentmodel.Component{id: {Contract: base()}}
+	}
+	cases["components"] = map[string]*componentmodel.Component{"level-1": {Contract: base()}, "level1": {Contract: base()}}
+	enum := base()
+	enum.Properties["mode"] = componentmodel.Property{Type: "enum", Default: "level-1", Values: []string{"level-1", "level1"}}
+	cases["enum"] = map[string]*componentmodel.Component{"row": {Contract: enum}}
+	state := base()
+	state.States = map[string]map[string]any{"level-1": {}, "level1": {}}
+	cases["states"] = map[string]*componentmodel.Component{"row": {Contract: state}}
+	event := base()
+	event.Events = map[string][]string{"level-1": {}, "level1": {}}
+	cases["events"] = map[string]*componentmodel.Component{"row": {Contract: event}}
+	for name, components := range cases {
+		t.Run(name, func(t *testing.T) {
+			require.ErrorContains(t, validateContracts(&project.Project{Components: components}), "contract")
+		})
+	}
+}

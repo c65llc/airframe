@@ -82,6 +82,60 @@ func contractValue(name string, p componentmodel.Property, value any, kotlin boo
 	return result
 }
 
+// validateContracts rejects native declarations whose converted names cannot coexist.
+func validateContracts(p *project.Project) error {
+	reserved := map[string]bool{}
+	for _, name := range strings.Fields("Any AnyObject Bool Boolean Int Long String Self Type State Event Equatable Sendable CaseIterable ComponentContracts") {
+		reserved[name] = true
+	}
+	check := func(scope string, ids []string) error {
+		seen := map[string]string{}
+		for _, id := range ids {
+			name := Pascal(id)
+			if previous, exists := seen[name]; exists {
+				return fmt.Errorf("contract %s: %q and %q both emit as %s; rename one", scope, previous, id, name)
+			}
+			seen[name] = id
+		}
+		return nil
+	}
+	ids := []string{}
+	for id, component := range p.Components {
+		if component.Contract != nil {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	if err := check("components", ids); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if reserved[Pascal(id)] {
+			return fmt.Errorf("contract %s: native type %s is reserved; choose a different component ID", id, Pascal(id))
+		}
+		contract := p.Components[id].Contract
+		if err := check(id+" states", contractKeys(contract.States)); err != nil {
+			return err
+		}
+		if err := check(id+" events", contractKeys(contract.Events)); err != nil {
+			return err
+		}
+		for _, name := range contractKeys(contract.Properties) {
+			property := contract.Properties[name]
+			if property.Type != "enum" {
+				continue
+			}
+			if Pascal(name)+"Value" == Pascal(id) {
+				return fmt.Errorf("contract %s: property %s shadows its native component type; rename it", id, name)
+			}
+			if err := check(id+" property "+name, property.Values); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // runtimeContracts appends independently reusable typed properties and events to
 // native token output. Empty inventories leave every existing output unchanged.
 func runtimeContracts(p *project.Project, kotlin bool) string {
