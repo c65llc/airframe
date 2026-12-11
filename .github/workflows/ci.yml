@@ -67,11 +67,11 @@ jobs:
         env:
           GOBIN: ${{ runner.temp }}/design-tools
         run: |
-          go install github.com/c65llc/gantry/cmd/gantry@v0.11.0
-          # Widgets (docs/flows screens.yaml's widgets:, starboard.yaml's design:)
-          # are on Starboard's main but in no release yet: pinned to its commit
+          # extends (app-design/ is a Gantry base and a Starboard base) is on
+          # both tools' main but in no release yet: pinned to their commits
           # until one is cut.
-          go install github.com/c65llc/starboard/cmd/starboard@671851da7a9d0fec8b5b97a824114fd07c8906c0
+          go install github.com/c65llc/gantry/cmd/gantry@686e02b58cf7051e8b6e9e79ac75f9bd0a3186ea
+          go install github.com/c65llc/starboard/cmd/starboard@4e1f8baeac5e94ef3cf0ce836c00a4b202a0a54c
           PATH="$GOBIN:$PATH" make design-check
 
   # The web workspace (ported from Starboard's web job): the wasm build's
