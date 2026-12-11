@@ -26,6 +26,7 @@
 - {id: label-primary-on-segmented-track, kind: contrast, fg: label-primary, bg: [toolbar-bg, segmented-control-track-bg], min: 4.5, forEach: [appearance]}
 - {id: label-primary-in-search-field, kind: contrast, fg: label-primary, bg: [sidebar-bg, search-field-bg], min: 4.5, forEach: [appearance]}
 - {id: search-glyph-in-search-field, kind: contrast, fg: search-field-glyph, bg: [sidebar-bg, search-field-bg], min: 3, forEach: [appearance]}
+- {id: placeholder-in-search-field, kind: contrast, fg: search-field-placeholder, bg: [sidebar-bg, search-field-bg], min: 4.5, forEach: [appearance]}
 - {id: plain-button-label-on-hover, kind: contrast, fg: button-plain-label, bg: [bg-window, button-plain-bg-hover], min: 4.5, forEach: [appearance]}
 # Status text: an error or warning said in words holds 4.5:1 on the window
 # and the sidebar, and on fill-quiet (a translucent track) over either.

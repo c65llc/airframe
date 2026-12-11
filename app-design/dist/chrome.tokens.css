@@ -16,8 +16,8 @@
   --black-a090: oklch(0% 0 0 / 0.09);
   --black-a110: oklch(0% 0 0 / 0.11);
   --black-a170: oklch(0% 0 0 / 0.17);
-  --black-a360: oklch(0% 0 0 / 0.36);
   --black-a380: oklch(0% 0 0 / 0.38);
+  --black-a550: oklch(0% 0 0 / 0.55);
   --black-a560: oklch(0% 0 0 / 0.56);
   --black-a880: oklch(0% 0 0 / 0.88);
   --border-control: var(--black-a170);
@@ -96,7 +96,7 @@
   --inspector-form-row-label-w: 76px;
   --label-primary: var(--black-a880);
   --label-secondary: var(--black-a560);
-  --label-tertiary: var(--black-a360);
+  --label-tertiary: var(--black-a550);
   --leading-body: var(--ratio-138);
   --on-accent: var(--gray-255);
   --orange-600: oklch(56.82% 0.1384 56.42);
@@ -175,8 +175,8 @@
   --white-a070: oklch(100% 0 0 / 0.07);
   --white-a100: oklch(100% 0 0 / 0.1);
   --white-a130: oklch(100% 0 0 / 0.13);
-  --white-a360: oklch(100% 0 0 / 0.36);
   --white-a500: oklch(100% 0 0 / 0.5);
+  --white-a520: oklch(100% 0 0 / 0.52);
   --white-a580: oklch(100% 0 0 / 0.58);
   --white-a880: oklch(100% 0 0 / 0.88);
 }
@@ -199,7 +199,7 @@
     --focus-ring: var(--white-a500);
     --label-primary: var(--white-a880);
     --label-secondary: var(--white-a580);
-    --label-tertiary: var(--white-a360);
+    --label-tertiary: var(--white-a520);
     --on-accent: var(--gray-26);
     --separator: var(--white-a100);
     --shadow-control: var(--elevation-hairline-dark);
@@ -229,7 +229,7 @@
   --focus-ring: var(--white-a500);
   --label-primary: var(--white-a880);
   --label-secondary: var(--white-a580);
-  --label-tertiary: var(--white-a360);
+  --label-tertiary: var(--white-a520);
   --on-accent: var(--gray-26);
   --separator: var(--white-a100);
   --shadow-control: var(--elevation-hairline-dark);

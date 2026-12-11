@@ -111,7 +111,7 @@
   },
   "label-tertiary": {
     "$type": "color",
-    "$value": "{black.a360}",
+    "$value": "{black.a550}",
     "$description": "Placeholders, n/a and disabled text only.",
     "$extensions": {
       "com.c65llc.airframe": {

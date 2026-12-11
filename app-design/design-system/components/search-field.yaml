@@ -1,6 +1,6 @@
 id: search-field
 noun: Search field
-description: A filled, borderless field with a magnifier glyph; placeholder in label-tertiary.
+description: A filled, borderless field with a magnifier glyph; placeholder in label-tertiary, held at 4.5:1.
 ruling: "@ruling:chrome-search-field"
 tokens:
   - search-field-h
