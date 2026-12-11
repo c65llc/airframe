@@ -258,6 +258,8 @@ export class TokenPanel implements vscode.Disposable {
   private readonly testing: boolean;
   /** The project shown; undefined once it is gone and no editor has named another. */
   private project: Project | undefined;
+  /** Project embedded in the HTML, reused when VS Code recreates a hidden page. */
+  private renderedProject: Project | undefined;
   private readonly held = new HeldEdit();
   /**
    * Bumped by every clear of the held edit for a reason the page did not
@@ -342,6 +344,7 @@ export class TokenPanel implements vscode.Disposable {
   /** render sets the page afresh: on token, or on the token list. */
   private render(token: string | undefined): void {
     this.drop();
+    this.renderedProject = this.project;
     const webview = this.panel.webview;
     const config: EmbedConfig = {
       project: this.project ? nameOf(this.project) : "",
@@ -425,6 +428,11 @@ export class TokenPanel implements vscode.Disposable {
     const msg: ToExtension = checked.value;
     switch (msg.type) {
       case "ready":
+        // Project messages sent while a webview loads are dropped. Reconcile
+        // against its HTML snapshot once its listener is ready, including none.
+        if (this.project !== this.renderedProject) {
+          this.post({ type: "project", name: this.project ? nameOf(this.project) : "" });
+        }
         return;
       case "test-status":
         if (this.testing) {
