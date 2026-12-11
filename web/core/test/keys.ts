@@ -87,6 +87,10 @@ export const SHOWN_TOKEN: Fields<ShownToken & { recordVersion: string }> = {
 export const SHOWN_VALUE: Fields<ShownValue> = { key: true, value: true, chain: true, resolved: false, problem: false };
 
 export const COMPONENT: Fields<Component> = {
+  file: false,
+  inherited: false,
+  contractInheritedFrom: false,
+  contractIsOverride: false,
   contract: false,
   id: true,
   noun: true,
@@ -177,6 +181,9 @@ export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true,
 export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
+  requiresLocalDefinition: false,
+  inheritedFrom: false,
+  isOverride: false,
   definition: false,
   explicitBase: false,
   name: true,

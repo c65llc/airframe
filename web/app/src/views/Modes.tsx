@@ -25,7 +25,9 @@ export function Modes() {
     field("binding", "Binding (runtime or build)", "text", definition["binding"]),
     field("group", "Group", "text", definition["group"]),
     field("web", "Web selectors and media fallback", "json", definition["web"]),
-    field("remove", "Remove this axis", "bool", false),
+    ...(!axis?.inheritedFrom || (axis.isOverride && !axis.requiresLocalDefinition)
+      ? [field("remove", axis?.inheritedFrom ? "Reset to shared definition" : "Remove this axis", "bool", false)]
+      : []),
   ];
   return <main id="main" class="view edit" aria-labelledby="edit-title">
     <h1 id="edit-title">Mode axes</h1>
@@ -37,6 +39,11 @@ export function Modes() {
     </select></label>
     <label class="field"><span>New axis name</span><input value={name} onInput={(event) => setName(event.currentTarget.value)} /></label>
     <button class="button" type="button" disabled={!name.trim() || value?.axes.some((item) => item.name === name)} onClick={() => select(name)}>Prepare new axis</button>
+    {axis?.inheritedFrom ? <p class="view__note">{axis.requiresLocalDefinition
+      ? `Declared locally from ${axis.inheritedFrom}. This file-backed axis requires a local declaration.`
+      : axis.isOverride
+      ? `Overrides ${axis.inheritedFrom}. Reset restores the shared definition.`
+      : `Inherited from ${axis.inheritedFrom}. Changes create a local override.`}</p> : null}
     {selected ? <EditPage key={selected} what={`axis ${selected}`} source="airframe.yaml" fields={fields}
       run={(current, changes) => {
         let updated: Record<string, unknown> = { ...definition };

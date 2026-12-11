@@ -4,6 +4,8 @@
 package report
 
 import (
+	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokendiff"
@@ -135,4 +138,46 @@ func TestValuesRefusesAnUnknownContext(t *testing.T) {
 	require.ErrorContains(t, err, `unknown axis "nope"`)
 	_, err = Values(p, []config.Context{{"appearance": "sepia"}}, nil)
 	require.ErrorContains(t, err, `unknown value "sepia" for axis appearance`)
+}
+
+// Serve a real base through the normal loader, without git or a vendored lock.
+type axisOriginBase struct{ fs.FS }
+
+func (b axisOriginBase) Base(e *config.Extends, _ string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+	return b.FS, project.BaseInfo{Name: e.Name, Repo: e.Repo, Commit: e.Commit}, nil
+}
+
+func TestValuesAxisReportsInheritedAndOverrideOrigins(t *testing.T) {
+	definition := "  density: {values: [standard, compact], base: standard, binding: runtime}\n"
+	base := project.MemFS{"airframe.yaml": "version: 1\nmodes:\n" + definition}
+	for _, scenario := range []struct {
+		name, definition string
+		local, required  bool
+	}{
+		{"inherited", definition, false, false},
+		{"override", definition, true, false},
+		{"file-backed declaration", "  density: {values: from densities.yaml, binding: runtime}\n", true, true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			base["airframe.yaml"] = "version: 1\nmodes:\n" + scenario.definition
+			app := project.MemFS{"airframe.yaml": "version: 1\nextends: {name: foundation, repo: https://example.com/base, commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}\n"}
+			app["design-system/app.tokens.json"] = `{ "gap": {"$type": "number", "$value": 8} }`
+			if scenario.local {
+				app["airframe.yaml"] += "modes:\n" + scenario.definition
+			}
+			p, ds, err := project.LoadWith(app, axisOriginBase{base}, "")
+			require.NoError(t, err)
+			require.Empty(t, ds)
+			report, err := Values(p, nil, nil)
+			require.NoError(t, err)
+			require.Len(t, report.Axes, 1)
+			encoded, err := json.Marshal(report.Axes[0])
+			require.NoError(t, err)
+			var fields map[string]any
+			require.NoError(t, json.Unmarshal(encoded, &fields))
+			assert.Equal(t, "foundation", fields["inheritedFrom"])
+			assert.Equal(t, scenario.local, fields["isOverride"] == true)
+			assert.Equal(t, scenario.required, fields["requiresLocalDefinition"] == true)
+		})
+	}
 }
