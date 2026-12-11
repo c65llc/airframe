@@ -50,7 +50,7 @@ func TestBaseInvariantAliasAndExempt(t *testing.T) {
 	} {
 		_, ds = extLoad(t, "  exempt:\n    - "+entry+"\n", files, extBase("", noHue))
 		require.Len(t, ds, 1, entry)
-		assert.Equal(t, "schema-invalid", ds[0].Rule)
+		assert.Equal(t, "extends-invalid", ds[0].Rule)
 		assert.Equal(t, "extends.exempt", ds[0].Path)
 		assert.Contains(t, ds[0].Message, want)
 	}
