@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Airframe's ShellHost (shell-host.ts): what the shared shell
+// (components/AppShell.tsx, views/Open.tsx, shell.ts) knows of Airframe.
+// This file is Airframe's own; the shell files are the same in Starboard
+// and Gantry, whose adapters say the same things of them.
+
+import { signal } from "@preact/signals";
+
+import { ExternalLink } from "./components/ExternalLink.tsx";
+import { ReadonlyHost } from "./host/readonly.ts";
+import type { Route } from "./router.ts";
+import type { ShellHost } from "./shell-host.ts";
+import { subtitle } from "./shell.ts";
+import { app, cliSetup, desktop, desktopRecents, openDesktopFolder, openDesktopRecent } from "./store.ts";
+
+/**
+ * subtitleFor is what the toolbar says under the project's name: whether
+ * the edits are on disk (Saved, Saving…, or View only), then the
+ * selection as the current view says it (shell.ts subtitle).
+ */
+export function subtitleFor(r: Route, readonly: boolean): string {
+  const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : "Saved";
+  const what = r.name === "tokens" && r.token ? r.token : subtitle.value;
+  return what ? `${state} · ${what}` : state;
+}
+
+/**
+ * Counts each open the desktop app's own ways made, or tried: opening moves
+ * a checkout to the top of its recent list, and one that has moved or gone
+ * leaves it, so the start screen reads the list again after each.
+ */
+const recentsChanged = signal(0);
+const afterOpen = (open: Promise<void>) =>
+  open.finally(() => {
+    recentsChanged.value++;
+  });
+
+/** The desktop app's recents, from Rust; one object, so the start screen reads them once per change. */
+const desktopList = { recents: () => desktopRecents() };
+
+export const shellHost: ShellHost = {
+  name: "Airframe",
+  tagline: "Design tokens, as typed source files.",
+  docs: "https://airframe.uijig.com/guides/app/",
+  source: "https://github.com/c65llc/airframe",
+  iconUrl: `${import.meta.env.BASE_URL}icons/icon-192.png`,
+  projectFile: "airframe.yaml",
+
+  views: [
+    { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit", "usages"] },
+    { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
+    { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
+    { label: "Diff", to: { name: "diff" }, match: ["diff"] },
+    { label: "Specimen", to: { name: "specimen" }, match: ["specimen"] },
+  ],
+  subtitle: subtitleFor,
+  problems: { to: { name: "lint" }, isView: true },
+  menuFirst: () => [],
+  menuAfterRecent: () => [],
+
+  // ExternalLink knows the desktop app itself (plain text there), so the shell's externalLinks is not needed.
+  ExternalLink: ({ href, children }) => ExternalLink({ href, children }),
+
+  desktop: () => (desktop ? desktopList : null),
+  desktopRecentsChanged: () => recentsChanged.value,
+  // Arrows, not the functions themselves: the shell and the store import each other, so read them when called.
+  openDesktopFolder: () => afterOpen(openDesktopFolder()),
+  openDesktopRecent: (path) => afterOpen(openDesktopRecent(path)),
+  // The desktop app's File menu has no Open Folder… shortcut.
+  openFolderKbd: undefined,
+  cliSetup: () => cliSetup,
+
+  // A recent folder's row says only how it lints.
+  recentCounts: () => null,
+  notice: () => null,
+
+  pendingChanges: () => {
+    const host = app.host.value;
+    if (!(host instanceof ReadonlyHost)) return 0;
+    return host.downloadSummary().length;
+  },
+};

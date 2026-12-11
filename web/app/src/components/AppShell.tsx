@@ -10,7 +10,12 @@
 // About and the docs and source), the view switcher, the problems
 // indicator and the pane toggles. There is no footer
 // (@ruling:chrome-no-footer); the version is in About
-// (@ruling:chrome-version-in-about). Ported from Starboard's.
+// (@ruling:chrome-version-in-about).
+//
+// Shared shell: byte-identical in Starboard, Gantry and Airframe, listed in
+// web/app/shared-shell.sha256 and checked by test/unit/shared-shell.test.ts.
+// Change it in all three with the same diff; what differs between the apps
+// is in shell-adapter.ts (the ShellHost of shell-host.ts).
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -18,63 +23,29 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { agentAvailable, agentOpen } from "../agent/store.ts";
 import { canOpenInPlace, restoreRecent } from "../host/fsaccess.ts";
 import type { RecentEntry } from "../host/fsaccess.ts";
-import type { RecentCheckout } from "../host/desktop-messages.ts";
 import { ReadonlyHost } from "../host/readonly.ts";
 import { hrefFor, route } from "../router.ts";
-import type { Route, RouteName } from "../router.ts";
-import { aboutOpen, closeProject, inspectorSlot, isNarrowWindow, NARROW_WINDOW, paneOpen, paneShows, sidebarOpen, sidebarSlot, subtitle, togglePane } from "../shell.ts";
-import { app, cliSetup, desktop, desktopRecents, openDesktopFolder, openDesktopRecent, openInPlace, openRecent } from "../store.ts";
+import { shellHost } from "../shell-adapter.ts";
+import type { ShellMenuEntry, ShellRecent } from "../shell-host.ts";
+import { aboutOpen, closeProject, inspectorSlot, isNarrowWindow, NARROW_WINDOW, paneOpen, paneShows, sidebarOpen, sidebarSlot, togglePane } from "../shell.ts";
+import { app, openInPlace, openRecent } from "../store.ts";
 import { AgentPanel } from "./AgentPanel.tsx";
-import { ExternalLink } from "./ExternalLink.tsx";
 import { Icon } from "./icons.tsx";
 import { lintSummary } from "./lint-summary.ts";
 import { Pending } from "./Pending.tsx";
 import { inShell } from "./Slots.tsx";
 
-export const DOCS = "https://airframe.uijig.com/guides/app/";
-export const SOURCE = "https://github.com/c65llc/airframe";
-export const TAGLINE = "Design tokens, as typed source files.";
-/** The app icon, as the PWA's manifest has it. */
-export const ICON_URL = `${import.meta.env.BASE_URL}icons/icon-192.png`;
-
-const views: { label: string; to: RouteName; match: RouteName[] }[] = [
-  { label: "Tokens", to: "tokens", match: ["tokens", "tokenEdit", "usages"] },
-  { label: "Contrast", to: "contrast", match: ["contrast"] },
-  { label: "Components", to: "components", match: ["components", "componentEdit"] },
-  { label: "Diff", to: "diff", match: ["diff"] },
-  { label: "Specimen", to: "specimen", match: ["specimen"] },
-];
-
-/**
- * subtitleFor is what the toolbar says under the project's name: whether
- * the edits are on disk (Saved, Saving…, or View only), then the
- * selection as the current view says it (shell.ts subtitle).
- */
-export function subtitleFor(r: Route, readonly: boolean): string {
-  const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : "Saved";
-  const what = r.name === "tokens" && r.token ? r.token : subtitle.value;
-  return what ? `${state} · ${what}` : state;
-}
-
 /** isDesktop: the desktop app, whose native menus hold About, Help and the shortcuts. */
-const isDesktop = () => desktop;
+const isDesktop = () => shellHost.desktop() !== null;
 
-interface MenuItem {
-  label: string;
-  kbd?: string | undefined;
-  run?: () => void;
-  href?: string;
-  checked?: boolean;
-}
-
-type MenuEntry = MenuItem | { heading: string } | "separator";
+type MenuEntry = ShellMenuEntry;
 
 /**
  * ProjectMenu is the project's name in the toolbar and the menu it opens:
  * the way back to the start screen (Close Project) as well as Open
  * Folder…, the recent projects and, in the browser, About and Help.
  */
-function ProjectMenu({ name, subtitle }: { name: string; subtitle: string }) {
+function ProjectMenu({ name, subtitle, externalLinks }: { name: string; subtitle: string; externalLinks: boolean }) {
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState<{ label: string; run: () => void; current: boolean }[]>([]);
   const button = useRef<HTMLButtonElement>(null);
@@ -84,10 +55,12 @@ function ProjectMenu({ name, subtitle }: { name: string; subtitle: string }) {
   useEffect(() => {
     if (!open) return;
     let live = true;
+    const opener = shellHost.desktop();
     const shown = (list: { label: string; run: () => void; current: boolean }[]) => live && setRecent(list.slice(0, 6));
-    if (desktop) {
-      desktopRecents()
-        .then((rs: RecentCheckout[]) => shown(rs.map((r) => ({ label: r.name, run: () => void openDesktopRecent(r.path), current: r.name === name }))))
+    if (opener) {
+      opener
+        .recents()
+        .then((rs: ShellRecent[]) => shown(rs.map((r) => ({ label: r.name, run: () => void shellHost.openDesktopRecent(r.path), current: r.name === name }))))
         .catch(() => undefined);
     } else if (canOpenInPlace()) {
       restoreRecent()
@@ -109,26 +82,29 @@ function ProjectMenu({ name, subtitle }: { name: string; subtitle: string }) {
     setOpen(false);
     if (refocus) setTimeout(() => button.current?.focus(), 0);
   };
-  const cli = cliSetup;
+  const cli = shellHost.cliSetup();
   const entries: MenuEntry[] = [
+    ...shellHost.menuFirst(),
     {
       label: "Open Folder…",
+      kbd: desktop ? shellHost.openFolderKbd : undefined,
       run: () => {
-        if (desktop) void openDesktopFolder();
+        if (desktop) void shellHost.openDesktopFolder();
         else if (canOpenInPlace()) void openInPlace();
         else closeProject();
       },
     },
     ...(recent.length > 0 ? [{ heading: "Recent" }, ...recent.map((r) => ({ label: r.label, run: r.run, checked: r.current }))] : []),
+    ...shellHost.menuAfterRecent(),
     ...(desktop && cli ? (["separator", { label: "Install Command Line Tools…", run: () => void cli.install().catch(() => undefined) }] as MenuEntry[]) : []),
     ...(desktop
       ? []
       : ([
           "separator",
-          { label: "About Airframe", run: () => (aboutOpen.value = true) },
-          { label: "Documentation", href: DOCS },
-          { label: "Source Code (AGPL-3.0)", href: SOURCE },
-        ] as MenuEntry[])),
+          { label: `About ${shellHost.name}`, run: () => (aboutOpen.value = true) },
+          externalLinks ? { label: "Documentation", href: shellHost.docs } : null,
+          externalLinks ? { label: "Source Code (AGPL-3.0)", href: shellHost.source } : null,
+        ].filter(Boolean) as MenuEntry[])),
     "separator",
     { label: "Close Project", kbd: desktop ? "⇧⌘W" : undefined, run: () => void closeProject() },
   ];
@@ -218,16 +194,17 @@ function ProjectMenu({ name, subtitle }: { name: string; subtitle: string }) {
   );
 }
 
-/** Problems is the toolbar's lint glyph and count; it opens the Lint view. */
+/** Problems is the toolbar's lint glyph and count; it opens the app's lint view (ShellHost problems). */
 function Problems() {
   const summary = lintSummary(app.lint.value);
   const glyph = summary.tone === "error" ? "error" : summary.tone === "warn" ? "warn" : "ok";
+  const { to, isView } = shellHost.problems;
   return (
     <a
       class={`tb-btn problems problems--${summary.tone}`}
-      href={hrefFor({ name: "lint" })}
+      href={hrefFor(to)}
       aria-label={summary.label}
-      aria-current={route.value.name === "lint" ? "page" : undefined}
+      aria-current={isView && route.value.name === to.name ? "page" : undefined}
       title={summary.text}
     >
       <Icon name={glyph} />
@@ -237,7 +214,8 @@ function Problems() {
 }
 
 /** About is the browser's About box: the app's icon, name, version and licence (the desktop app has the OS's). */
-export function AboutDialog() {
+export function AboutDialog({ externalLinks = true }: { externalLinks?: boolean }) {
+  const { ExternalLink } = shellHost;
   const dialog = useRef<HTMLDialogElement>(null);
   const isOpen = aboutOpen.value;
   useEffect(() => {
@@ -248,16 +226,20 @@ export function AboutDialog() {
   }, [isOpen]);
   return (
     <dialog ref={dialog} class="about" aria-labelledby="about-title" onClose={() => (aboutOpen.value = false)}>
-      <img class="about__icon" src={ICON_URL} width={64} height={64} alt="" />
+      <img class="about__icon" src={shellHost.iconUrl} width={64} height={64} alt="" />
       <h2 id="about-title" class="about__name">
-        Airframe
+        {shellHost.name}
       </h2>
       <p class="about__version">Version {__APP_VERSION__}</p>
-      <p class="about__line">{TAGLINE}</p>
+      <p class="about__line">{shellHost.tagline}</p>
       <p class="about__line about__fine">© 2026 C65 LLC · AGPL-3.0-only · No account, no server, no telemetry.</p>
       <p class="about__links">
-        <ExternalLink href={DOCS}>Documentation</ExternalLink>
-        <ExternalLink href={SOURCE}>Source code</ExternalLink>
+        <ExternalLink href={shellHost.docs} external={externalLinks}>
+          Documentation
+        </ExternalLink>
+        <ExternalLink href={shellHost.source} external={externalLinks}>
+          Source code
+        </ExternalLink>
       </p>
       <form method="dialog" class="about__actions">
         <button type="submit" class="button button--primary">
@@ -279,9 +261,11 @@ interface Props {
   /** The project's view, or null on the start screen. */
   children: ComponentChildren;
   inProject: boolean;
+  /** False where a link would take the window away from the app: links show as text (ShellHost ExternalLink). */
+  externalLinks?: boolean;
 }
 
-export function AppShell({ children, inProject }: Props) {
+export function AppShell({ children, inProject, externalLinks = true }: Props) {
   inShell.value = true;
   const host = app.host.value;
   const r = route.value;
@@ -343,11 +327,11 @@ export function AppShell({ children, inProject }: Props) {
         )}
         {inProject && host ? (
           <>
-            <ProjectMenu name={host.name} subtitle={subtitleFor(r, host.kind === "readonly")} />
+            <ProjectMenu name={host.name} subtitle={shellHost.subtitle(r, host.kind === "readonly")} externalLinks={externalLinks} />
             <div class="toolbar__spacer" data-tauri-drag-region />
             <nav class="segmented view-switcher" aria-label="Project">
-              {views.map((v) => (
-                <a key={v.to} href={hrefFor({ name: v.to } as Route)} aria-current={v.match.includes(current) ? "page" : undefined}>
+              {shellHost.views.map((v) => (
+                <a key={v.label} href={hrefFor(v.to)} aria-current={v.match.includes(current) ? "page" : undefined}>
                   {v.label}
                 </a>
               ))}
@@ -418,7 +402,7 @@ export function AppShell({ children, inProject }: Props) {
           ) : null}
         </div>
       ) : null}
-      <AboutDialog />
+      <AboutDialog externalLinks={externalLinks} />
     </div>
   );
 }
