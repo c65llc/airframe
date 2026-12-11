@@ -83,7 +83,7 @@ func contractValue(name string, p componentmodel.Property, value any, kotlin boo
 }
 
 // validateContracts rejects native declarations whose converted names cannot coexist.
-func validateContracts(p *project.Project) error {
+func validateContracts(p *project.Project, format string) error {
 	reserved := map[string]bool{}
 	for _, name := range strings.Fields("Any AnyObject Bool Boolean Int Long String Self Type State Event Equatable Sendable CaseIterable ComponentContracts") {
 		reserved[name] = true
@@ -106,6 +106,12 @@ func validateContracts(p *project.Project) error {
 		}
 	}
 	slices.Sort(ids)
+	if len(ids) > 0 && p.Config != nil {
+		typ, _ := Apply(p.Config.NamingFor(format), "sample")
+		if typ == "ComponentContracts" {
+			return fmt.Errorf("contract namespace ComponentContracts conflicts with %s token naming; choose another token type", format)
+		}
+	}
 	if err := check("components", ids); err != nil {
 		return err
 	}

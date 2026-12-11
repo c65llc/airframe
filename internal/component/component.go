@@ -269,6 +269,9 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 
 // over fills what c, an app's file, leaves to base b.
 func (c *Component) over(b *Component) {
+	if c.Contract == nil {
+		c.Contract = b.Contract
+	}
 	if c.Noun == "" {
 		c.Noun = b.Noun
 	}
