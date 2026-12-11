@@ -26,6 +26,9 @@ type BaseInfo struct {
 	Name, Repo, Commit, Local string
 	Path, Vendored, Digest    string
 	Config                    *config.Config
+	// Components is the ID of every component the base declares, sorted,
+	// whether or not an app file is laid over it.
+	Components []string
 }
 
 // BaseSource turns an app's extends block into the base repo's files:

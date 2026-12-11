@@ -227,3 +227,30 @@ func TestStaleLock(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, stale, "with extends the lock is checked by its bytes, as an output")
 }
+
+// TestLockListsBaseComponents: the lock lists every base component's ID,
+// sorted, also one the app lays a file over, and none of the app's own;
+// it still validates against lock.schema.json.
+func TestLockListsBaseComponents(t *testing.T) {
+	base := lockBaseFS()
+	base["design-system/components/tag.yaml"] = "id: tag\nnoun: Tag\nshared: true\ntokens: [ink]\n"
+	base["design-system/components/card.yaml"] = "id: card\nnoun: Card\nshared: true\ntokens: [surface, ink]\n"
+	app := project.MemFS{
+		"airframe.yaml":                          "version: 1\nextends:\n  name: reef-ui\n  repo: https://github.com/dalbrecht/reef-ui.git\n  commit: " + lockPin + "\n",
+		"design-system/components/card.yaml":     "id: card\nnoun: Card\nowners: [web/card.css]\n",
+		"design-system/components/app-only.yaml": "id: app-only\nnoun: App only\ntokens: [ink]\n",
+	}
+	p, ds, err := project.LoadWith(app, lockSource{base, ""}, "")
+	require.NoError(t, err)
+	require.NotNil(t, p, "%v", ds)
+	got := Lock(p)
+	var doc struct {
+		Components []string `json:"components"`
+	}
+	require.NoError(t, json.Unmarshal(got, &doc))
+	assert.Equal(t, []string{"card", "tag"}, doc.Components)
+
+	var raw any
+	require.NoError(t, json.Unmarshal(got, &raw))
+	assert.Empty(t, schema.Validate("lock", raw))
+}
