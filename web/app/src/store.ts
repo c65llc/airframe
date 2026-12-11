@@ -9,6 +9,7 @@ import { effect, signal } from "@preact/signals";
 import type { Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
+import { fetchDemo } from "./demo.ts";
 import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
 import type { CliSetup } from "./components/CliPrompt.tsx";
@@ -56,6 +57,20 @@ export const openExample = () =>
     const { exampleFiles, EXAMPLE_NAME } = await import("./example.ts");
     return createMemoryHost(exampleFiles, { name: EXAMPLE_NAME });
   });
+
+/**
+ * openDemo opens one of uijig.com's example projects in memory (src/demo.ts),
+ * for /app/?demo=<name>. A route in the address is where the reader lands;
+ * without one, the Tokens view.
+ */
+export async function openDemo(name: string): Promise<void> {
+  const hash = location.hash;
+  await openWith(async () => {
+    const demo = await fetchDemo(name);
+    return createMemoryHost(demo.files, { name: demo.name });
+  });
+  if (app.host.value && hash.length > 2) location.hash = hash;
+}
 
 /** openMemory opens files held in memory: the e2e hook's way in (src/e2e-hook.ts). */
 export const openMemory = (files: Files, name: string) => openWith(() => Promise.resolve(createMemoryHost(files, { name })));
