@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-brand-on-start-only.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the start screen alone shows the app's icon, name and tagline cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-brand-on-start-only.md",
+      "path": "assertions[1]",
+      "message": "web configures no test globs in gantry.yaml, so Close Project, in the project menu, goes back to the start screen cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-button.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so controls are the system's: buttons, segmented controls, search fields and selects at the control heights cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-button.md",
+      "path": "assertions[1]",
+      "message": "web configures no test globs in gantry.yaml, so the chrome has no colour accent: the primary button, the selection and the focus ring are grey, light and dark cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-group-box.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so is a group box: a titled section with its text and two small buttons, neither of them primary cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-inspector-form.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the inspector is a form of right-aligned labels in the right pane cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-no-accent.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the chrome has no colour accent: the primary button, the selection and the focus ring are grey, light and dark cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-no-footer.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so there is no footer: no version, docs or offline line in the window cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-search-field.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so controls are the system's: buttons, segmented controls, search fields and selects at the control heights cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-segmented-control.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the toolbar holds the project menu, the view switcher, problems and the pane toggles cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-segmented-control.md",
+      "path": "assertions[1]",
+      "message": "web configures no test globs in gantry.yaml, so controls are the system's: buttons, segmented controls, search fields and selects at the control heights cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-select.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so controls are the system's: buttons, segmented controls, search fields and selects at the control heights cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-sidebar.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the sidebar is a source list: the view's navigator, its selected row grey, and it hides and shows cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-source-list.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the sidebar is a source list: the view's navigator, its selected row grey, and it hides and shows cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-system-fonts.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the chrome uses the system's fonts and ships none cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-toolbar.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so the toolbar holds the project menu, the view switcher, problems and the pane toggles cannot resolve"
+    },
+    {
+      "rule": "assertion-unresolved",
+      "file": "docs/design/rulings/chrome-version-in-about.md",
+      "path": "assertions[0]",
+      "message": "web configures no test globs in gantry.yaml, so About, from the project menu, shows the version, the license and the docs and source cannot resolve"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+version: 1
+content: .
+design:
+  path: .
+  contract: dist/chrome.tokens.json
+  tokens:
+    surface: bg-window
+    text: label-primary
+    border: separator
+    accent: accent
+    spacing: space-2
+    radius: radius-sm
+    font: font-ui
+    text-size: text-body

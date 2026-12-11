@@ -337,7 +337,10 @@ func collectCorpus(t *testing.T) []corpusDoc {
 		rel, _ := filepath.Rel(root, path)
 		if e.IsDir() {
 			switch e.Name() {
-			case ".git", "node_modules", "web", "website", "site", "bin":
+			// dist holds generated outputs: a JSON contract is named
+			// *.tokens.json but is not a token file, and the CLI never
+			// reads one as tokens.
+			case ".git", "node_modules", "web", "website", "site", "bin", "dist":
 				return filepath.SkipDir
 			}
 			return nil
