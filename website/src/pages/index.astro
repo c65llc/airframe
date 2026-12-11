@@ -27,7 +27,7 @@ const goRef = released ? version : 'latest';
 const releaseLabel = released ? `Early release · ${version}` : 'Development build';
 const landing = await getEntry('site', 'landing');
 if (!landing) throw new Error('Missing Sagegrouse homepage at content/site/landing/index.md');
-const { title, description, hero, features, workflow } = landing.data;
+const { title, description, hero, features, app, workflow } = landing.data;
 const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`, 'airframe init', 'airframe lint', 'airframe build'];
 ---
 
@@ -122,6 +122,46 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
               <p>{features.comps.summary} <code>airframe extract</code> lists each pattern with the token every property reads, or says it is hardcoded. <a href="/guides/components/#comps">Comps</a>.</p>
             </article>
           </div>
+          <div class="feature-grid feature-grid-more">
+            <article>
+              <h3>{features.palette.title}</h3>
+              <p>{features.palette.summary} <a href="/guides/colors/">Colours</a>.</p>
+            </article>
+            <article>
+              <h3>{features.layers.title}</h3>
+              <p>{features.layers.summary} <code>airframe contrast</code> prints the whole matrix. <a href="/guides/reference/#8-airframe-contrast">contrast</a>.</p>
+            </article>
+            <article>
+              <h3>{features.extends.title}</h3>
+              <p>{features.extends.summary} <a href="/guides/extends/">Extending a base project</a>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="app-section wrap" id="app" aria-labelledby="app-title">
+        <div class="app-intro">
+          <div class="workflow-copy corners">
+            <h2 id="app-title">{app.heading}<br class="desktop-break" /> {app.continuation}</h2>
+            <p>{app.summary}</p>
+            <a class="text-link" href="/app/">Open the web app</a>
+          </div>
+          <figure class="app-shot">
+            <img src="/screens/tokens.webp" width="1600" height="1000" loading="lazy" decoding="async" alt={app.shotAlt} />
+          </figure>
+        </div>
+        <div class="app-grid">
+          <article>
+            <h3>{app.views.title}</h3>
+            <p>{app.views.summary} <a href="/guides/app/">The web app</a>.</p>
+          </article>
+          <article>
+            <h3>{app.agent.title}</h3>
+            <p>{app.agent.summary} <a href="/guides/agent-panel/">The agent chat panel</a>.</p>
+          </article>
+          <article>
+            <h3>{app.desktop.title}</h3>
+            <p>{app.desktop.summary} <a href="/guides/desktop/">The desktop app</a>.</p>
+          </article>
         </div>
       </section>
       <section class="workflow wrap" id="workflow" aria-labelledby="workflow-title">

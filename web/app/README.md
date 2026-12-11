@@ -52,6 +52,15 @@ The app chooses by feature detection, never by user agent.
   `InInspector` (`src/components/Slots.tsx`); in the VS Code panel, with no
   shell, they draw them in place. There is no footer; the version is in
   About.
+- The window's shell is shared: `src/components/AppShell.tsx`,
+  `src/views/Open.tsx` (the start screen), `src/shell.ts`,
+  `src/components/Slots.tsx`, `src/host/window-chrome.ts` and the
+  `ShellHost` interface (`src/shell-host.ts`) are byte-identical in
+  Starboard, Gantry and Airframe. What differs (name, links, views, the
+  desktop app's opening) is in `src/shell-adapter.ts`, Airframe's
+  `ShellHost`. Change a shared file in all three apps with the same diff
+  and update `shared-shell.sha256`; `test/unit/shared-shell.test.ts`
+  checks it.
 - `src/views/Tokens.tsx`: the tier browser. Every value in it comes from
   the core's `values` call; `src/tokens/browse.ts` only lays the answers
   out. `src/views/Specimen.tsx` shows the core's SVG, sanitised by

@@ -27,6 +27,29 @@ features:
   comps:
     title: Model what your comps repeat
     summary: Point lint at your HTML design comps, and it warns about each chip, button, toolbar or other part a board repeats that no component models yet. Model those parts before the screens that need them.
+  palette:
+    title: Build a palette from one colour
+    summary: Write colours in OKLCH, and derive a ramp, a hover state or a translucent veil from another token with relative colours, as CSS does with oklch(from …). Paste hex or sRGB where that is what you have; lint flags a hex note that no longer matches its value.
+  layers:
+    title: Check contrast as it renders
+    summary: A contrast invariant can check text over a stack of layers, such as a translucent selection on a sidebar, composited the way a browser draws them.
+  extends:
+    title: Share one design system
+    summary: An app's airframe.yaml can extend a base project, pinned at a commit, from another repository or a folder in one, with its tokens, components, modes and invariants. The three uijig desktop apps share one base this way.
+app:
+  heading: Edit tokens
+  continuation: in the app.
+  summary: The web and desktop apps open a project folder and edit the same token files the CLI checks, through the same core. There is no account and no server.
+  shotAlt: "Airframe's Tokens view on a demo project: tokens grouped by tier in the sidebar, a table of each colour's swatch, hex and OKLCH value in light and dark, and the Inspector on the right with the selected token's alias chain and emitted names."
+  views:
+    title: Tokens, contrast and components
+    summary: Browse and edit tokens by tier and mode, see every contrast pair pass or fail, model components, diff two git refs and preview a specimen. The colour picker edits in OKLCH.
+  agent:
+    title: An agent that edits tokens
+    summary: Ask the agent to add a token, fix a failing contrast pair or rename a colour. It works with Airframe's own tools, and you see every change before it is saved. Use an API key, or, in the desktop app, Claude Code, Codex or Gemini CLI from your computer.
+  desktop:
+    title: The desktop app and the CLI
+    summary: A native app for macOS, Windows and Linux with neutral grey chrome, so the only colour on screen is your design's. It installs the airframe command for you and updates itself from signed releases.
 workflow:
   heading: From source
   continuation: to build.
