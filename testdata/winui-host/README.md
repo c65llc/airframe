@@ -25,3 +25,12 @@ The Windows CI matrix runs it after the Go tests.
 HighContrast dictionaries are selected explicitly without changing system
 accessibility settings. This verifies the keys and system-colour mappings;
 it does not test a live contrast-theme switch or visual accessibility.
+
+The windowless host explicitly terminates its process only after writing its
+complete report. The runner checks its exit code as well as the report and keeps
+the 45-second deadline for each invocation. A separate negative case corrupts a
+numeric resource in a staged copy, requires a failed report naming that dictionary
+and a nonzero exit code, and restores the original bytes in `finally`. The positive
+case still requires every dictionary/theme and guide snippet to be covered.
+Timeouts print any completed report so startup/validation and shutdown failures
+can be distinguished without accepting either as a pass.
