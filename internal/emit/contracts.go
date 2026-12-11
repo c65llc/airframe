@@ -99,6 +99,19 @@ func validateContracts(p *project.Project, format string) error {
 		}
 		return nil
 	}
+	checkCases := func(scope string, ids []string) error {
+		if err := check(scope, ids); err != nil {
+			return err
+		}
+		if format == "swift" {
+			for _, id := range ids {
+				if Camel(id) == "allCases" {
+					return fmt.Errorf("contract %s: %q emits as synthesized Swift member allCases; rename it", scope, id)
+				}
+			}
+		}
+		return nil
+	}
 	ids := []string{}
 	for id, component := range p.Components {
 		if component.Contract != nil {
@@ -120,10 +133,10 @@ func validateContracts(p *project.Project, format string) error {
 			return fmt.Errorf("contract %s: native type %s is reserved; choose a different component ID", id, Pascal(id))
 		}
 		contract := p.Components[id].Contract
-		if err := check(id+" states", contractKeys(contract.States)); err != nil {
+		if err := checkCases(id+" states", contractKeys(contract.States)); err != nil {
 			return err
 		}
-		if err := check(id+" events", contractKeys(contract.Events)); err != nil {
+		if err := checkCases(id+" events", contractKeys(contract.Events)); err != nil {
 			return err
 		}
 		for _, name := range contractKeys(contract.Properties) {
@@ -134,7 +147,7 @@ func validateContracts(p *project.Project, format string) error {
 			if Pascal(name)+"Value" == Pascal(id) {
 				return fmt.Errorf("contract %s: property %s shadows its native component type; rename it", id, name)
 			}
-			if err := check(id+" property "+name, property.Values); err != nil {
+			if err := checkCases(id+" property "+name, property.Values); err != nil {
 				return err
 			}
 		}
