@@ -955,8 +955,10 @@ func prepareComponentSet(fsys fs.FS, dir string, a ComponentSetArgs, baseVersion
 		// skills write them.
 		m.Content[i+1].Style = yaml.FlowStyle
 	}
-	if i := pair(m, "implementations"); i >= 0 && m.Content[i+1].Kind == yaml.MappingNode && len(m.Content[i+1].Content) == 0 {
-		m.Content = slices.Delete(m.Content, i, i+2)
+	for _, parent := range []string{"implementations", "contract"} {
+		if i := pair(m, parent); i >= 0 && m.Content[i+1].Kind == yaml.MappingNode && len(m.Content[i+1].Content) == 0 {
+			m.Content = slices.Delete(m.Content, i, i+2)
+		}
 	}
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)

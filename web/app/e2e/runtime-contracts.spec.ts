@@ -56,6 +56,18 @@ test("runtime properties and state presets validate, generate both targets, save
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
   expect((await hostFiles(page))[component]).toContain('active:');
+  await properties.fill(""); await states.fill("");
+  await form.locator('[id="field-contract.events"]').fill("");
+  await form.getByRole("button", {name:"Preview",exact:true}).click();
+  await form.getByRole("button", {name:"Save",exact:true}).click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  const removed = await hostFiles(page);
+  expect(removed[component]).not.toContain('contract:');
+  expect(removed["generated/Tokens.swift"]).not.toContain("public struct OutlineRow");
+  await openFiles(page, removed, "reopened without contract");
+  await page.evaluate(() => {location.hash = "#/components/outline-row/edit";});
+  await expect(properties).toHaveValue("");
+
   await expectNoAxeViolations(page);
 });
 

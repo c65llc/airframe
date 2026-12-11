@@ -25,3 +25,19 @@ func TestAxisEditPreservesConfigAndRefusesDanglingVariants(t *testing.T) {
 	require.NotEmpty(t, plan.Refused)
 	require.Contains(t, files["airframe.yaml"], "density:")
 }
+
+func TestComponentFormCanRemoveItsWholeRuntimeContract(t *testing.T) {
+	const file = "design-system/components/row.yaml"
+	files := project.MemFS{
+		"airframe.yaml":               "version: 1\ncontent: design-system\nplatforms:\n  macos: {emit: [swift], out: {swift: out.swift}}\n",
+		"design-system/a.tokens.json": `{"gap":{"$type":"number","$value":8}}`,
+		file:                          "id: row\nshared: true\ncontract:\n  properties: {text: {type: string, default: ''}}\n  states: {empty: {text: ''}}\n  events: {commit: [text]}\n",
+	}
+	plan, err := PlanComponentSet(files, ComponentSetArgs{ID: "row", Set: map[string]json.RawMessage{
+		"contract.properties": json.RawMessage("null"), "contract.states": json.RawMessage("null"), "contract.events": json.RawMessage("null"),
+	}})
+	require.NoError(t, err)
+	require.Empty(t, plan.Refused)
+	require.NotContains(t, string(plan.Sources[file]), "contract:")
+	require.Contains(t, string(plan.Sources[file]), "id: row")
+}
