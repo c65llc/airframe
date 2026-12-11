@@ -134,8 +134,12 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		}
 	}
 	for _, a := range p.Config.Axes {
+		definition := authored.Modes[a.Name]
+		if definition == nil {
+			definition = effectiveAxisDefinition(a)
+		}
 		out.Axes = append(out.Axes, ValuesAxis{
-			Definition: authored.Modes[a.Name], Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
+			Definition: definition, Name: a.Name, Values: append([]string{}, a.Values...), Base: a.Base,
 			Binding: a.Binding, Group: a.Group, FanOut: fanOut[a.Name], ExplicitBase: a.AllowsBaseConstraint(),
 		})
 	}
@@ -278,4 +282,37 @@ func dtcg(s *tokens.Set, v *tokens.Value) any {
 		return "{" + strings.Join(target.Path, ".") + "}"
 	}
 	return "{" + v.Alias + "}"
+}
+
+// An inherited axis has no local YAML node. Give authoring the complete
+// effective definition so a selector-only change can create a valid override.
+func effectiveAxisDefinition(axis config.Axis) map[string]any {
+	definition := map[string]any{"values": slices.Clone(axis.Values), "binding": axis.Binding}
+	if axis.Source != "" {
+		definition["values"] = "from " + axis.Source
+	}
+	if axis.Base != "" {
+		definition["base"] = axis.Base
+	}
+	if axis.Group != "" {
+		definition["group"] = axis.Group
+	}
+	web := map[string]any{}
+	if axis.Web.Attr != "" {
+		web["attr"] = axis.Web.Attr
+	}
+	for value, selectors := range axis.Web.Selectors {
+		if len(selectors) == 1 {
+			web[value] = selectors[0]
+		} else {
+			web[value] = slices.Clone(selectors)
+		}
+	}
+	if len(axis.Web.Also) > 0 {
+		web["also"] = maps.Clone(axis.Web.Also)
+	}
+	if len(web) > 0 {
+		definition["web"] = web
+	}
+	return definition
 }

@@ -928,6 +928,17 @@ func prepareComponentSet(fsys fs.FS, dir string, a ComponentSetArgs, baseVersion
 		}
 	}
 	m := doc.Content[0]
+	// A contract is replaced as a whole by an app's first local declaration.
+	// Seed its effective inherited record before patching one field, so the
+	// unedited properties, states and events keep their generated APIs.
+	if pair(m, "contract") < 0 && slices.ContainsFunc(keys, func(key string) bool { return strings.HasPrefix(key, "contract.") }) {
+		if existing := p.Components[a.ID]; existing != nil && existing.Contract != nil {
+			if err := setYAML(m, "contract", existing.Contract); err != nil {
+				return prepared{}, failf("the inherited contract cannot be copied; check the component and retry")
+			}
+			m.Content[pair(m, "contract")+1].Style = 0
+		}
+	}
 	for _, k := range keys {
 		target, key := m, k
 		parent, sub, nested := strings.Cut(k, ".")
