@@ -2,21 +2,21 @@
 {
   "version": 1,
   "files": {
-    ".claude/skills/airframe-add-token/SKILL.md": "6ddfb2431ef2f3160956b11a884a89d8ddf98b1f91f59b30a8c36d2dd3570df9",
+    ".claude/skills/airframe-add-token/SKILL.md": "87a0e00592b338f9cc838a346c7873d6bf0b359d2af3878bdeee8057ffb290bc",
     ".claude/skills/airframe-adopt/SKILL.md": "f8f39d486750c089688bd8a4d39b81c62782c22bc49efff221bcc2e2e0f0c7a6",
-    ".claude/skills/airframe-component/SKILL.md": "6211e8884379626c7b971f2fc64dc73f48de7700f9bd4989a320cd978d56c24c",
-    ".claude/skills/airframe/SKILL.md": "14f87115326e3e2eeb4fe9a6576c764d30e8f3217b8071eed18958abff079b8a",
-    ".cursor/commands/airframe-add-token.md": "2593a1005c5875801b58826be050dd4d42544688f7fc2a083c13c440125c3d25",
+    ".claude/skills/airframe-component/SKILL.md": "82e794fa613460bdd76d2cc0c5eb396547af31db6067e410d704a616e3887d5a",
+    ".claude/skills/airframe/SKILL.md": "cca21d93bd05806100ffb59a246bdbaa2ed8d8d47902f249ee7acadb80cdcb30",
+    ".cursor/commands/airframe-add-token.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".cursor/commands/airframe-adopt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
-    ".cursor/commands/airframe-component.md": "bb4304eab99239140ef840d85aa6e2f5d70c0a7c3bf17b4fbf0b1c9886b93af3",
-    ".cursor/commands/airframe.md": "9818f89966f1cf3157b3327c1eee4b5a38fe5d4f3aca35867e994cd42d78569e",
-    ".github/prompts/airframe-add-token.prompt.md": "2593a1005c5875801b58826be050dd4d42544688f7fc2a083c13c440125c3d25",
+    ".cursor/commands/airframe-component.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
+    ".cursor/commands/airframe.md": "a72c19e2957d303f284f30429e63fc036482c7a96cbdcbbe746831be3fb049f0",
+    ".github/prompts/airframe-add-token.prompt.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".github/prompts/airframe-adopt.prompt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
-    ".github/prompts/airframe-component.prompt.md": "bb4304eab99239140ef840d85aa6e2f5d70c0a7c3bf17b4fbf0b1c9886b93af3",
-    ".github/prompts/airframe.prompt.md": "9818f89966f1cf3157b3327c1eee4b5a38fe5d4f3aca35867e994cd42d78569e",
-    "AGENTS.md": "de108ad181ca8b1bb9fad480c204059f9d70ee5b1cf51d288adb19a280925974",
-    "CONVENTIONS.md": "de108ad181ca8b1bb9fad480c204059f9d70ee5b1cf51d288adb19a280925974",
-    "GEMINI.md": "de108ad181ca8b1bb9fad480c204059f9d70ee5b1cf51d288adb19a280925974"
+    ".github/prompts/airframe-component.prompt.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
+    ".github/prompts/airframe.prompt.md": "a72c19e2957d303f284f30429e63fc036482c7a96cbdcbbe746831be3fb049f0",
+    "AGENTS.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb",
+    "CONVENTIONS.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb",
+    "GEMINI.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb"
   }
 }
 -- .claude/skills/airframe-add-token/SKILL.md --
