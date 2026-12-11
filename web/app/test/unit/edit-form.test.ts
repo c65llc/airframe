@@ -169,6 +169,9 @@ describe("componentFields", () => {
       ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
       ["hostedBy", "text", ""],
       ["shared", "bool", "false"],
+      ["contract.properties", "json", ""],
+      ["contract.states", "json", ""],
+      ["contract.events", "json", ""],
       ["implementations.web", "text", "web/src/Button.tsx"],
       ["implementations.apple", "text", ""],
     ]);

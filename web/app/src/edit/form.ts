@@ -158,6 +158,9 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
     f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),
     f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"),
     f("shared", "Shared", "bool", c.shared),
+    f("contract.properties", "Runtime properties", "json", c.contract?.properties, "Map each property to type and default; enum supports values; integer supports minimum"),
+    f("contract.states", "State presets", "json", c.contract?.states, "Named partial assignments to declared properties"),
+    f("contract.events", "Events and payloads", "json", c.contract?.events, "Map each event to the property names its payload carries"),
     ...platforms.map((p) => f(`implementations.${p}`, p, "text", c.implementations[p], 'A file, or "n/a: <reason>"')),
   ];
 }
