@@ -59,25 +59,70 @@ pub type Sink = Arc<dyn Fn(FilesChanged) + Send + Sync>;
 /// project-relative slash path, each until one DEBOUNCE after the write.
 #[derive(Debug, Default)]
 pub struct Suppress {
-    until: HashMap<(u32, String), Instant>,
+    windows: HashMap<(u32, String), Vec<(Instant, Instant)>>,
 }
 
 impl Suppress {
+    /// Keep the suppression lock through I/O, then allow one quiet window
+    /// for its notifications. Slow writes must not consume that window.
+    pub fn during_write<T>(
+        &mut self,
+        root_id: u32,
+        rels: &[String],
+        write: impl FnOnce() -> T,
+    ) -> T {
+        self.during_write_with_clock(root_id, rels, write, Instant::now)
+    }
+
+    fn during_write_with_clock<T>(
+        &mut self,
+        root_id: u32,
+        rels: &[String],
+        write: impl FnOnce() -> T,
+        mut now: impl FnMut() -> Instant,
+    ) -> T {
+        let started = now();
+        self.note_window(root_id, rels, started, started + DEBOUNCE);
+        let result = write();
+        self.note_window(root_id, rels, started, now() + DEBOUNCE);
+        result
+    }
+
     /// note records that the app wrote each of rels under root_id at now:
     /// the files themselves, and the folders a write may have made for them.
-    pub fn note(&mut self, root_id: u32, rels: &[String], now: Instant) {
-        let until = now + DEBOUNCE;
+    #[cfg(test)]
+    fn note(&mut self, root_id: u32, rels: &[String], now: Instant) {
+        self.note_window(root_id, rels, now, now + DEBOUNCE);
+    }
+
+    fn note_window(&mut self, root_id: u32, rels: &[String], started: Instant, until: Instant) {
         for rel in rels {
             let mut at = rel.as_str();
             loop {
-                self.until.insert((root_id, at.to_string()), until);
+                let windows = self.windows.entry((root_id, at.to_string())).or_default();
+                if let Some(last) = windows.last_mut().filter(|last| last.1 >= started) {
+                    last.1 = until.max(last.1);
+                } else {
+                    windows.push((started, until));
+                }
                 match at.rfind('/') {
                     Some(i) => at = &at[..i],
                     None => break,
                 }
             }
         }
-        self.until.retain(|_, t| *t > now);
+    }
+
+    // Each watcher's FnMut callback sends arrivals in order. Only that root's
+    // receiver may retire windows, after classifying its current arrival;
+    // later writes and other roots cannot discard history its queue needs.
+    fn retire_through(&mut self, root_id: u32, arrived: Instant) {
+        self.windows.retain(|(id, _), windows| {
+            if *id == root_id {
+                windows.retain(|(_, end)| *end > arrived);
+            }
+            !windows.is_empty()
+        });
     }
 
     /// covers reports whether rel (or the temporary file a write of it
@@ -87,9 +132,13 @@ impl Suppress {
             Some(i) if !rel[i..].contains('/') => &rel[..i],
             _ => rel,
         };
-        self.until
+        self.windows
             .get(&(root_id, rel.to_string()))
-            .is_some_and(|t| *t > now)
+            .is_some_and(|windows| {
+                windows
+                    .iter()
+                    .any(|(start, end)| *start <= now && now < *end)
+            })
     }
 }
 
@@ -314,9 +363,9 @@ pub fn watch_project_in(
     scope: SharedScope,
     sink: Sink,
 ) -> notify::Result<ProjectWatch> {
-    let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
+    let (tx, rx) = mpsc::channel::<(Instant, notify::Result<notify::Event>)>();
     let mut watcher = notify::recommended_watcher(move |res| {
-        let _ = tx.send(res);
+        let _ = tx.send((Instant::now(), res));
     })?;
     match mode {
         WatchMode::Recursive => watcher.watch(&root, RecursiveMode::Recursive)?,
@@ -336,25 +385,27 @@ pub fn watch_project_in(
                     .wait(Instant::now())
                     .unwrap_or(Duration::from_secs(3600));
                 match rx.recv_timeout(wait) {
-                    Ok(Ok(event)) => {
+                    Ok((arrived, Ok(event))) => {
                         if matches!(event.kind, EventKind::Access(_)) {
                             continue;
                         }
-                        let now = Instant::now();
                         let found: Vec<News> = {
-                            let s = suppress.lock().unwrap_or_else(|e| e.into_inner());
+                            let mut s = suppress.lock().unwrap_or_else(|e| e.into_inner());
                             let sc = scope.lock().unwrap_or_else(|e| e.into_inner());
                             // A folder is never news: the page reads files.
                             // Windows reports the folder a file was made in
                             // as modified too; the file's own event carries
                             // the change.
-                            event
+                            let found = event
                                 .paths
                                 .iter()
                                 .filter(|p| !std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir()))
-                                .map(|p| news(root_id, &root, p, &s, sc.as_ref(), now))
-                                .collect()
+                                .map(|p| news(root_id, &root, p, &s, sc.as_ref(), arrived))
+                                .collect();
+                            s.retire_through(root_id, arrived);
+                            found
                         };
+                        let now = Instant::now();
                         for n in found {
                             match n {
                                 News::None => {}
@@ -368,7 +419,7 @@ pub fn watch_project_in(
                             register_new_folders(&weak, &root, &event.paths);
                         }
                     }
-                    Ok(Err(e)) => eprintln!("airframe: the project's watcher failed: {e}"),
+                    Ok((_, Err(e))) => eprintln!("airframe: the project's watcher failed: {e}"),
                     Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
@@ -428,9 +479,78 @@ mod tests {
         assert!(!s.covers(0, "design-system/tokens/b.tokens.json", t0));
         assert!(!s.covers(1, &rel, t0));
         assert!(!s.covers(0, &rel, t0 + DEBOUNCE));
-        // A later note drops what has expired.
-        s.note(0, &["x.json".to_string()], t0 + DEBOUNCE * 2);
-        assert!(!s.until.contains_key(&(0, rel)));
+        // A receiver retires only its own root after classifying arrivals.
+        s.retire_through(1, t0 + DEBOUNCE * 2);
+        assert!(s.windows.contains_key(&(0, rel.clone())));
+        s.retire_through(0, t0 + DEBOUNCE * 2);
+        assert!(!s.windows.contains_key(&(0, rel)));
+    }
+
+    #[test]
+    fn own_write_suppression_starts_after_io_completes_without_extending_external_changes() {
+        let start = Instant::now();
+        let completed = start + DEBOUNCE * 4;
+        let mut clock = [start, completed].into_iter();
+        let mut suppress = Suppress::default();
+        let rel = "design-system/tokens/a.json".to_string();
+        let result = suppress.during_write_with_clock(
+            2,
+            std::slice::from_ref(&rel),
+            || "written",
+            || clock.next().unwrap(),
+        );
+        assert_eq!(result, "written");
+        assert!(!suppress.covers(2, &rel, start - DEBOUNCE));
+        assert!(suppress.covers(2, &rel, start + DEBOUNCE * 2));
+        assert!(suppress.covers(2, &rel, completed));
+        assert!(suppress.covers(2, &rel, completed + DEBOUNCE / 2));
+        assert!(!suppress.covers(2, &rel, completed + DEBOUNCE));
+        // A queued notification is classified by arrival, not by when the
+        // receiver eventually gets CPU after the quiet window has elapsed.
+        let arrived = completed + DEBOUNCE / 2;
+        assert!(!suppress.covers(2, &rel, completed + DEBOUNCE * 3));
+        assert_eq!(
+            news(
+                2,
+                Path::new("/project"),
+                &Path::new("/project").join(&rel),
+                &suppress,
+                None,
+                arrived
+            ),
+            News::None
+        );
+        assert!(!suppress.covers(3, &rel, completed));
+        assert!(!suppress.covers(2, "design-system/tokens/other.json", completed));
+    }
+
+    #[test]
+    fn slow_second_write_keeps_suppression_for_queued_first_write_events() {
+        let start = Instant::now();
+        let mut suppress = Suppress::default();
+        let first = "design-system/tokens/first.json".to_string();
+        let second = "design-system/tokens/second.json".to_string();
+        let mut first_clock = [start, start + DEBOUNCE].into_iter();
+        suppress.during_write_with_clock(
+            2,
+            std::slice::from_ref(&first),
+            || (),
+            || first_clock.next().unwrap(),
+        );
+        let arrived = start + DEBOUNCE + DEBOUNCE / 2;
+        let mut second_clock = [arrived, start + DEBOUNCE * 5].into_iter();
+        suppress.during_write_with_clock(2, &[second], || (), || second_clock.next().unwrap());
+        assert_eq!(
+            news(
+                2,
+                Path::new("/project"),
+                &Path::new("/project").join(first),
+                &suppress,
+                None,
+                arrived
+            ),
+            News::None
+        );
     }
 
     fn scope() -> Scope {
@@ -661,8 +781,9 @@ mod tests {
         suppress
             .lock()
             .unwrap()
-            .note(2, std::slice::from_ref(&rel), Instant::now());
-        crate::fsops::atomic_write(&root.join(&rel), b"{\"mine\": 1}\n").unwrap();
+            .during_write(2, std::slice::from_ref(&rel), || {
+                crate::fsops::atomic_write(&root.join(&rel), b"{\"mine\": 1}\n").unwrap();
+            });
         std::thread::sleep(Duration::from_millis(800));
         assert!(got.lock().unwrap().is_empty(), "{:?}", got.lock().unwrap());
         // A burst from outside, in scope: one event, within about a second.
