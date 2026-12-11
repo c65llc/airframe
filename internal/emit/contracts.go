@@ -121,8 +121,14 @@ func validateContracts(p *project.Project, format string) error {
 	slices.Sort(ids)
 	if len(ids) > 0 && p.Config != nil {
 		typ, _ := Apply(p.Config.NamingFor(format), "sample")
-		if typ == "ComponentContracts" {
-			return fmt.Errorf("contract namespace ComponentContracts conflicts with %s token naming; choose another token type", format)
+		nativeTypes := []string{"ComponentContracts"}
+		if format == "swift" {
+			nativeTypes = append(nativeTypes, "Int")
+		} else if format == "kotlin" {
+			nativeTypes = append(nativeTypes, "Long", "Boolean", "String")
+		}
+		if slices.Contains(nativeTypes, typ) {
+			return fmt.Errorf("contract output needs native type %s, which conflicts with %s token naming; choose another token type", typ, format)
 		}
 	}
 	if err := check("components", ids); err != nil {
