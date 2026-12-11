@@ -134,3 +134,28 @@ func TestSwiftContractRejectsSynthesizedCaseIterableMember(t *testing.T) {
 		})
 	}
 }
+
+func TestConfiguredTokenTypeCannotShadowContractBuiltins(t *testing.T) {
+	for _, tc := range []struct{ format, name string }{{"swift", "Int"}, {"kotlin", "Long"}, {"kotlin", "Boolean"}, {"kotlin", "String"}} {
+		t.Run(tc.format+tc.name, func(t *testing.T) {
+			p := loadFS(t, memFS(t, appleDir))
+			platform := applePlatform(t, p)
+			emitter := Swift
+			if tc.format == "kotlin" {
+				p = loadFS(t, memFS(t, androidDir))
+				platform = androidPlatform(t, p)
+				emitter = Kotlin
+			}
+			p.Config.Naming = map[string]string{tc.format: tc.name + ".{camel}"}
+			p.Components = map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{
+				"count": {Type: "integer", Default: 0}, "enabled": {Type: "boolean", Default: true}, "text": {Type: "string", Default: ""},
+			}}}}
+			_, err := emitter(p, platform)
+			require.ErrorContains(t, err, tc.name)
+			require.ErrorContains(t, err, "contract")
+			delete(p.Components, "row")
+			_, err = emitter(p, platform)
+			require.NoError(t, err, "existing token-only naming is unchanged")
+		})
+	}
+}
