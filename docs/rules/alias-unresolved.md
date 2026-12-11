@@ -5,7 +5,7 @@ since: v0.1.0
 
 # alias-unresolved
 
-A token aliases a token that is not defined.
+A token aliases, or derives a colour from (`"from"`, a relative colour), a token that is not defined.
 
 ## Why
 

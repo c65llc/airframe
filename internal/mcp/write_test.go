@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/format"
@@ -390,7 +391,7 @@ func TestComponentSet(t *testing.T) {
 	p, _ := loaded(t, root)
 	c := p.Components["button"]
 	assert.Equal(t, "Button", c.Noun)
-	assert.Equal(t, "@ruling:button", c.Ruling)
+	assert.Equal(t, []string{"@ruling:button"}, c.Rulings)
 	assert.Equal(t, map[string]string{"web": "web/src/button/Button.tsx"}, c.Implementations)
 	assert.Equal(t, componentVersion(p, c), r.RecordVersion)
 	src := read(t, root, buttonYAML)
@@ -662,6 +663,44 @@ func TestTokenVersionInheritsGroupType(t *testing.T) {
 }
 
 // m-7: a created component's tokens are a flow list.
+// description, a list of rulings and variants are set like the other
+// keys; a variant reading a token the component does not list is refused.
+func TestComponentSetVariants(t *testing.T) {
+	root := fixture(t, "consumers")
+	var r writeResult
+	ok(t, root, "airframe_component_set", map[string]any{"id": "button", "set": map[string]any{
+		"description": "A pressable control.",
+		"ruling":      []any{"@ruling:button", "@ruling:chrome"},
+		"variants": []any{
+			map[string]any{"id": "primary", "description": "The one accent action.", "tokens": []any{"button-bg"}},
+			map[string]any{"id": "plain"},
+		},
+	}}, &r)
+	assert.Equal(t, []string{buttonYAML}, r.Written)
+	src := read(t, root, buttonYAML)
+	assert.Contains(t, src, "description: A pressable control.\nruling:\n  - '@ruling:button'\n  - '@ruling:chrome'\nvariants:\n  - id: primary\n    description: The one accent action.\n    tokens: [button-bg]\n  - id: plain\n")
+	p, _ := loaded(t, root)
+	c := p.Components["button"]
+	assert.Equal(t, "A pressable control.", c.Description)
+	assert.Equal(t, []string{"@ruling:button", "@ruling:chrome"}, c.Rulings)
+	assert.Equal(t, []component.Variant{{ID: "primary", Description: "The one accent action.", Tokens: []string{"button-bg"}}, {ID: "plain"}}, c.Variants)
+
+	// A single ruling is written as the string form.
+	ok(t, root, "airframe_component_set", map[string]any{"id": "button", "set": map[string]any{"ruling": "@ruling:button"}}, &r)
+	assert.Contains(t, read(t, root, buttonYAML), "ruling: '@ruling:button'\n")
+
+	before := snapshot(t, root)
+	for want, set := range map[string]map[string]any{
+		"ruling must be":                    {"ruling": 5},
+		"variants must be a list":           {"variants": []any{map[string]any{"id": "a", "colour": "red"}}},
+		"description must be a string":      {"description": []any{"x"}},
+		"refused: the edit would leave the": {"variants": []any{map[string]any{"id": "a", "tokens": []any{"nope"}}}},
+	} {
+		assert.Contains(t, fails(t, root, "airframe_component_set", map[string]any{"id": "button", "set": set}), want)
+		assert.Equal(t, before, snapshot(t, root), want)
+	}
+}
+
 func TestComponentCreateTokensFlow(t *testing.T) {
 	root := fixture(t, "consumers")
 	var r writeResult
@@ -697,4 +736,57 @@ func TestTokenSetXAML(t *testing.T) {
 	assert.Contains(t, msg, "refused: the edit would ")
 	assert.Contains(t, msg, "schema-invalid")
 	assert.Equal(t, before, snapshot(t, root))
+}
+
+// A relative colour is set as any $value is, and the outputs rebuilt hold
+// the colour it resolves to in each appearance; show describes it.
+func TestTokenSetRelativeColour(t *testing.T) {
+	root := fixture(t, "minimal")
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "oklch", "from": "{accent}", "components": []any{"l - 0.2", "c", "h"}},
+	}}, &r)
+	assert.Equal(t, []string{semanticFile}, r.Written)
+	p := clean(t, root)
+	v := p.Tokens.Tokens["accent-ink"].Default
+	require.NotNil(t, v.Derive)
+	assert.Equal(t, "accent", v.Alias)
+	css := read(t, root, cssOut)
+	assert.Contains(t, css, "--accent-ink: oklch(43% 0.13 75);", "amber 500 less 0.2")
+	assert.Contains(t, css, "--accent-ink: oklch(58% 0.12 75);", "amber 300, accent's dark value, less 0.2")
+
+	got := fails(t, root, "airframe_token_set", map[string]any{"name": "accent-ink", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "oklch", "from": "{accent}", "components": []any{"l -", "c", "h"}},
+	}})
+	assert.Contains(t, got, "schema-invalid", "a bad expression is refused, writing nothing")
+}
+
+// An sRGB colour is set as any $value is: it is written as given, and
+// the outputs rebuilt hold it as OKLCH. A hex that disagrees with the
+// components is written too, and the lint report warns about it.
+func TestTokenSetSRGBColour(t *testing.T) {
+	root := fixture(t, "minimal")
+	primitiveFile := "design-system/tokens/primitive.tokens.json"
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "hex": "#e7ad57"},
+	}}, &r)
+	assert.Equal(t, []string{primitiveFile}, r.Written)
+	assert.Empty(t, r.Lint.Errors)
+	assert.Empty(t, r.Lint.Warnings)
+	assert.Contains(t, read(t, root, primitiveFile), `"hex": "#e7ad57"`, "the source keeps the colour as written")
+	assert.Contains(t, read(t, root, cssOut), "--amber-300: oklch(", "the output is OKLCH, as for every colour")
+	assert.NotContains(t, read(t, root, cssOut), "--amber-300: oklch(78% 0.12 75);")
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "components": []any{1, 0.6, 0.2}, "hex": "#e7ad57"},
+	}}, &r)
+	require.Len(t, r.Lint.Warnings, 1)
+	assert.Equal(t, "color-hex-mismatch", r.Lint.Warnings[0].Rule)
+	assert.Contains(t, r.Lint.Warnings[0].Message, `has hex "#e7ad57", but its components give #ff9933`)
+
+	got := fails(t, root, "airframe_token_set", map[string]any{"name": "amber-300", "set": map[string]any{
+		"$value": map[string]any{"colorSpace": "srgb", "components": []any{255, 153, 51}},
+	}})
+	assert.Contains(t, got, "schema-invalid", "components out of 0 to 1 are refused, writing nothing")
 }

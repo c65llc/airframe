@@ -1,0 +1,1 @@
+- {id: chrome-neutral, kind: max-chroma, match: "chrome-*", max: 0}

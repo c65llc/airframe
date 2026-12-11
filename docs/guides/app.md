@@ -9,7 +9,7 @@ It shows exactly what the CLI computes. The app runs Airframe's own Go
 core, compiled to WebAssembly, in a worker: lint, resolution, contrast,
 naming, diff and every edit are the core's, never a second implementation
 in the browser. Nothing leaves your machine. There is no server, no
-account and no telemetry, and the fonts are served with the app. Only if you set up the [Agent panel](agent-panel.md) does the app send anything: the project's files go to the AI provider or coding agent you chose, as the agent reads them.
+account and no telemetry, and the app uses your system's own fonts. Only if you set up the [Agent panel](agent-panel.md) does the app send anything: the project's files go to the AI provider or coding agent you chose, as the agent reads them.
 
 The app ships in v0.11.0. The website publishes it at
 `https://airframe.uijig.com/app/` with each release after v0.11.0; you can
@@ -18,18 +18,19 @@ also run it from this repository (see
 
 ## Opening a project
 
-The first screen (`#/`) offers three ways in:
+The start screen (`#/`) shows the app's icon, name and tagline, and
+offers three ways in:
 
-- **Open folder…** (Chromium browsers: Chrome, Edge, Arc, Brave). Choose
+- **Open Folder…** (Chromium browsers: Chrome, Edge, Arc, Brave). Choose
   the folder that holds `airframe.yaml`. The browser asks once whether
   Airframe may edit the files in it; the app then reads and writes them in
   place. The folder is listed under Recent, so you can reopen it in one
   click; the browser asks again for access when you do.
-- **Open folder (view only)** (Firefox and Safari, which cannot write to a
+- **Open Folder (View Only)…** (Firefox and Safari, which cannot write to a
   folder), or drop the folder on the page. You can browse and edit, and
   your changes are collected for you to download (see
   [Saving](#saving-by-browser)).
-- **Explore the example**: the `testdata/demo` project from this
+- **Open Example Project**: the `testdata/demo` project from this
   repository, held in memory: two platforms, appearance and density, a
   ruled component and two contrast invariants. It lints clean but for one
   contrast pair it fails on purpose, so each view has something to show.
@@ -56,9 +57,19 @@ It never reads `.git` or `node_modules`. This is the one place the app and
 the CLI can differ: a consumer glob that reaches into `node_modules` is
 scanned by the CLI and not by the app.
 
-The header shows the project's name, the lint summary (errors and
-warnings, linking to the findings), whether your changes are saved, and
-the app's version.
+A project opens in a window with three parts. The **sidebar** on the left
+holds the current view's navigator (on Tokens: Find, the tiers and their
+groups with counts, and Readable by file). The **toolbar** holds the
+project menu (the project's name, with whether your changes are saved
+under it), the view switcher, the problems indicator (the error or
+warning count, linking to the lint findings) and the Agent and Inspector
+toggles. The **right pane** shows the Inspector or the Agent panel. There
+is no footer.
+
+The project menu has Open Folder…, the recent projects, About Airframe
+(the version, the license, and the docs and source) and **Close Project**,
+which goes back to the start screen. The start screen is the only screen
+with the app's name; the version is only in About.
 
 ## The views
 
@@ -86,10 +97,10 @@ the app's version.
   accent value). Each cell gives the ratio as lint writes it, the minimum,
   and pass or fail in words. Filter to the failing cells, or to one
   invariant.
-- **Components** (`#/components`): each component's noun, ruling and
-  status, and on each platform its implementation, its `n/a` reason, or
-  **missing**. A component's page (`#/components/<id>`) lists the tokens
-  it owns, its owners and hosts, and the files that read its tokens on
+- **Components** (`#/components`): each component's noun, rulings and
+  their status, and on each platform its implementation, its `n/a` reason, or
+  **missing**. A component's page (`#/components/<id>`) adds its
+  description and variants, and lists the tokens it owns, its owners and hosts, and the files that read its tokens on
   each platform, with counts.
 - **Usages** (`#/usages/<token>`): every read of a token, by platform, at
   file, line and column: the text as written, whether it is direct or
@@ -108,8 +119,9 @@ A token's edit page (`#/tokens/<name>/edit`) has its value, type,
 description, tier, component, emit list, retired flag, for a dimension its
 XAML resource type (`xaml`, see the [Windows guide](windows.md)), a value
 for each density, and its other mode values. A component's
-(`#/components/<id>/edit`) has its noun, ruling, tokens, owners, host,
-shared flag and an implementation for each platform. Values are DTCG JSON:
+(`#/components/<id>/edit`) has its noun, description, rulings (one per
+line), tokens, owners, host, shared flag and an implementation for each
+platform; its variants are edited in the file. Values are DTCG JSON:
 an alias in quotes, such as `"{gray.50}"`, or a literal object.
 
 ### The colour picker
@@ -144,7 +156,7 @@ formatted as `airframe fmt` formats them.
 - **Chromium**, with a folder opened in place: the files are written to
   the folder.
 - **Firefox and Safari**, or any folder opened view only: the changes are
-  kept, and the header says **Not saved to disk** with their count. Open it
+  kept, and the toolbar says **Not saved to disk** with their count. Open it
   and choose **Download changes**: one file downloads as itself, several
   as a zip of project-relative paths. Copy them into the project.
 - **The example** lives in memory: saving changes it for the session.
@@ -182,14 +194,14 @@ itself.
 ## Offline and privacy
 
 After its first load the app works offline: a service worker keeps the
-app, the core and the fonts, and the example. When a new version is
+app, the core and the example. When a new version is
 available, the app says so and reloads when you choose.
 
 Installed as an app (from the browser's install button), its window's
-title bar and its splash screen are Airframe's midnight blue (`#101E30`)
-in light and dark alike: the web app manifest has one theme colour. The
-header the app draws below it is the same midnight in the light theme and
-a deeper one (`#0B1522`) in the dark.
+title bar and its splash screen are white: the web app manifest has one
+theme colour. The window the app draws is neutral grey, light or dark as
+your system is, with no colour of its own: the only colours on screen are
+your design system's (and the red and amber of error and warning glyphs).
 
 Your project never leaves the browser. The app makes no request to any
 other origin (its Content-Security-Policy forbids it), has no account and

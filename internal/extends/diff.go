@@ -82,6 +82,56 @@ func (a atCommit) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInf
 // not from AIRFRAME_EXTENDS_DIR. The error is a *NotLoadedError when the
 // app does not load at toCommit, or an I/O failure.
 func Compare(app *project.Project, toCommit string, src project.BaseSource, appDir string) (Impact, error) {
+	return compare(app, app.FS, AtCommit(src, toCommit), toCommit, appDir)
+}
+
+// CompareAt is Compare with the base also moved to toPath in its
+// repository ("" for the root), as extends update --path moves it: the
+// app is loaded the second time with its airframe.yaml's extends.path
+// rewritten (Repath), so the move is validated as the pin is.
+func CompareAt(app *project.Project, toCommit, toPath string, src project.BaseSource, appDir string) (Impact, error) {
+	e := app.Config.Extends
+	if e == nil || toPath == e.Path {
+		return Compare(app, toCommit, src, appDir)
+	}
+	data, err := fs.ReadFile(app.FS, config.File)
+	if err != nil {
+		return Impact{}, err
+	}
+	if data, err = Repath(data, toPath); err != nil {
+		return Impact{}, err
+	}
+	return compare(app, withConfig{app.FS, data}, AtCommit(src, toCommit), toCommit, appDir)
+}
+
+// withConfig is fsys with airframe.yaml's bytes replaced by cfg.
+type withConfig struct {
+	fs.FS
+	cfg []byte
+}
+
+func (w withConfig) Open(name string) (fs.File, error) {
+	if name == config.File {
+		return project.MemFS{config.File: string(w.cfg)}.Open(name)
+	}
+	return w.FS.Open(name)
+}
+
+func (w withConfig) ReadFile(name string) ([]byte, error) {
+	if name == config.File {
+		return slices.Clone(w.cfg), nil
+	}
+	return fs.ReadFile(w.FS, name)
+}
+
+func (w withConfig) Stat(name string) (fs.FileInfo, error) {
+	if name == config.File {
+		return project.MemFS{config.File: string(w.cfg)}.Stat(name)
+	}
+	return fs.Stat(w.FS, name)
+}
+
+func compare(app *project.Project, fsys fs.FS, at project.BaseSource, toCommit, appDir string) (Impact, error) {
 	e := app.Config.Extends
 	if e == nil || app.Base == nil {
 		return Impact{}, errors.New("airframe.yaml has no extends block")
@@ -89,7 +139,7 @@ func Compare(app *project.Project, toCommit string, src project.BaseSource, appD
 	if app.Base.Local != "" {
 		return Impact{}, fmt.Errorf("the base is read from %s (AIRFRAME_EXTENDS_DIR), so the pin is not in use; unset it to compare commits", app.Base.Local)
 	}
-	moved, ds, err := project.LoadWith(app.FS, AtCommit(src, toCommit), appDir)
+	moved, ds, err := project.LoadWith(fsys, at, appDir)
 	if err != nil {
 		return Impact{}, err
 	}

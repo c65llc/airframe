@@ -15,7 +15,7 @@ import (
 )
 
 func TestProfiles(t *testing.T) {
-	assert.Equal(t, []string{"minimal"}, Profiles())
+	assert.Equal(t, []string{"base", "minimal"}, Profiles())
 	_, ok := Files("nope")
 	assert.False(t, ok)
 }

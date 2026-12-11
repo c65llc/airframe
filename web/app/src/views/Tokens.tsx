@@ -4,9 +4,12 @@
 // The tier browser (#/tokens): every token, sectioned by tier and grouped
 // by its path's first segment, with one column per appearance value side
 // by side and, when a token varies on density, a group of density columns.
-// A switcher sets the build, fan-out and accent axes. Find searches through
-// the core, and "Readable by file" asks the core which tokens a consumer
-// file may read, and why. A row opens the inspector.
+// A switcher in the subbar sets the build, fan-out and accent axes. The
+// window's sidebar is the navigator: Find (by purpose, through the core),
+// the tiers and their groups with counts, which narrow the tables to one
+// group, and "Readable by file", which asks the core which tokens a
+// consumer file may read, and why. A row opens the inspector, in the
+// window's right pane (InInspector).
 //
 // Every value is the core's: the values bridge call resolves each token in
 // each column's context. This view only lays the answers out.
@@ -14,12 +17,16 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ValuesResult, ValuesToken } from "@c65llc/airframe-core";
 
+import { Icon } from "../components/icons.tsx";
+import { InInspector, InSidebar } from "../components/Slots.tsx";
 import { TokenInspector } from "../components/TokenInspector.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle } from "../tokens/browse.ts";
 import type { Column, Selection } from "../tokens/browse.ts";
+import { agentOpen } from "../agent/store.ts";
 import { replaceRoute } from "../router.ts";
+import { paneOpen } from "../shell.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
 import "./tier-browser.css";
@@ -182,6 +189,8 @@ export function Tokens({ route }: { route: Route }) {
   const [fileInput, setFileInput] = useState("");
   const [file, setFile] = useState<string | null>(null);
   const [onlyReadable, setOnlyReadable] = useState(true);
+  // The sidebar's group: the tables narrowed to one tier's group, or null for all.
+  const [only, setOnly] = useState<{ tier: string; group: string } | null>(null);
   const [grid, setGrid] = useState<{ result: ValuesResult; columns: Column[] } | null>(null);
   const [gridError, setGridError] = useState<string | null>(null);
   // The inspected token is the route's (#/tokens/<name>), so a link from
@@ -257,6 +266,9 @@ export function Tokens({ route }: { route: Route }) {
   }
 
   function open(name: string) {
+    // The inspector is the right pane's: a row shows it there.
+    paneOpen.value = true;
+    agentOpen.value = false;
     replaceRoute(selected === name ? { name: "tokens" } : { name: "tokens", token: name });
   }
 
@@ -272,49 +284,82 @@ export function Tokens({ route }: { route: Route }) {
   const shownColumns = grid?.columns ?? [];
   const why = file !== null && grid !== null && grid.result.tokens.some((t) => t.readable !== undefined);
   const rows = grid ? filterRows(grid.result.tokens, { hits: hits?.names ?? null, readable: why && onlyReadable }) : [];
-  const sections = groupRows(rows);
+  const all = groupRows(rows);
+  const sections = only
+    ? all.filter((s) => s.tier === only.tier).map((s) => ({ ...s, groups: s.groups.filter((g) => g.name === only.group) })).filter((s) => s.groups.length > 0)
+    : all;
   const total = grid?.result.tokens.length ?? 0;
+  const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
   return (
     <main id="main" class="view tokens" aria-labelledby="tokens-title">
-      <h1 id="tokens-title">Tokens</h1>
-      <div class="tokens__controls">
+      <div class="subbar">
+        <h1 id="tokens-title">Tokens</h1>
+        {grid ? (
+          <span class="subbar__tag">
+            {total} {total === 1 ? "token" : "tokens"} · {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
+          </span>
+        ) : null}
+        <span class="toolbar__spacer" />
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />
-        <form class="tokens__form" role="search" aria-label="Find tokens" onSubmit={find}>
-          <label class="field">
-            <span>Find</span>
-            <input
-              type="search"
-              value={query}
-              placeholder="what the token is for"
-              onInput={(e) => setQuery(e.currentTarget.value)}
-            />
-          </label>
-          <button type="submit" class="button button--small">
-            Find
-          </button>
-        </form>
-        <form class="tokens__form" aria-label="Readable by file" onSubmit={applyFile}>
-          <label class="field">
-            <span>Readable by file</span>
-            <input
-              type="text"
-              class="mono"
-              value={fileInput}
-              placeholder="web/src/App.tsx"
-              aria-describedby="readable-hint"
-              onInput={(e) => setFileInput(e.currentTarget.value)}
-            />
-          </label>
-          <button type="submit" class="button button--small">
-            Check
-          </button>
-          <small id="readable-hint" class="tokens__hint">
-            A consumer file from the project root; empty for none.
-          </small>
-        </form>
       </div>
+      <InSidebar>
+        <nav class="tokens-nav" aria-label="Token groups">
+          <form class="tokens__form tokens-nav__find" role="search" aria-label="Find tokens" onSubmit={find}>
+            <label class="field search-field">
+              <span class="visually-hidden">Find</span>
+              <Icon name="search" />
+              <input type="search" value={query} placeholder="Find a token by purpose" onInput={(e) => setQuery(e.currentTarget.value)} />
+            </label>
+          </form>
+          <button type="button" class="src-row" aria-current={only === null ? "true" : undefined} onClick={() => setOnly(null)}>
+            <span class="src-row__text">All tokens</span>
+            <span class="src-row__badge">{total}</span>
+          </button>
+          {tiers.map((t) => (
+            <section key={t.tier} aria-labelledby={`nav-tier-${t.tier || "untiered"}`}>
+              <p id={`nav-tier-${t.tier || "untiered"}`} class="src-head">
+                {tierTitle(t.tier)}
+              </p>
+              {t.groups.map((g) => {
+                const current = only?.tier === t.tier && only.group === g.name;
+                return (
+                  <button
+                    key={g.name}
+                    type="button"
+                    class="src-row"
+                    aria-current={current ? "true" : undefined}
+                    onClick={() => setOnly(current ? null : { tier: t.tier, group: g.name })}
+                  >
+                    <span class="src-row__text">{g.name}</span>
+                    <span class="src-row__badge">{g.tokens.length}</span>
+                  </button>
+                );
+              })}
+            </section>
+          ))}
+          <form class="tokens__form tokens-nav__readable" aria-label="Readable by file" onSubmit={applyFile}>
+            <label class="field">
+              <span class="src-head">Readable by file</span>
+              <input
+                type="text"
+                class="mono"
+                value={fileInput}
+                placeholder="web/src/App.tsx"
+                aria-describedby="readable-hint"
+                onInput={(e) => setFileInput(e.currentTarget.value)}
+              />
+            </label>
+            <button type="submit" class="button button--small">
+              Check
+            </button>
+            <small id="readable-hint" class="tokens__hint">
+              A consumer file from the project root; empty for none.
+            </small>
+          </form>
+        </nav>
+      </InSidebar>
 
       <div role="status" class="tokens__status">
         {findError ? <span class="tokens__error">{findError}</span> : null}
@@ -347,7 +392,7 @@ export function Tokens({ route }: { route: Route }) {
         </p>
       ) : null}
 
-      <div class={inspected ? "tokens__body tokens__body--inspecting" : "tokens__body"}>
+      <div class="tokens__body">
         <div class="tokens__tables">
           {!grid && !error ? <p class="view__note">Resolving…</p> : null}
           {grid && rows.length === 0 ? <p class="view__note">No tokens to show.</p> : null}
@@ -378,7 +423,7 @@ export function Tokens({ route }: { route: Route }) {
             </section>
           ))}
         </div>
-        {inspected ? <TokenInspector token={inspected} close={close} /> : null}
+        <InInspector>{inspected ? <TokenInspector token={inspected} close={close} /> : null}</InInspector>
       </div>
     </main>
   );

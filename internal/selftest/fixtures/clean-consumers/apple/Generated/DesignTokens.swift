@@ -50,8 +50,20 @@ public struct DesignTokens: Sendable {
 
     public static let accent = Color("Tokens/Accent")
     public var accent: Color { Self.accent }
+    public static let accentHover = Color("Tokens/AccentHover")
+    public var accentHover: Color { Self.accentHover }
     public static let blue500 = Color("Tokens/Blue500")
     public var blue500: Color { Self.blue500 }
+    public static let blue700 = Color("Tokens/Blue700")
+    public var blue700: Color { Self.blue700 }
+    public static let brand300 = Color("Tokens/Brand300")
+    public var brand300: Color { Self.brand300 }
+    public static let brand50 = Color("Tokens/Brand50")
+    public var brand50: Color { Self.brand50 }
+    public static let brand500 = Color("Tokens/Brand500")
+    public var brand500: Color { Self.brand500 }
+    public static let brand900 = Color("Tokens/Brand900")
+    public var brand900: Color { Self.brand900 }
     public static let buttonBg = Color("Tokens/ButtonBg")
     public var buttonBg: Color { Self.buttonBg }
     public static let buttonInk = Color("Tokens/ButtonInk")

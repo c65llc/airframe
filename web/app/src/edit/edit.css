@@ -118,7 +118,7 @@
 
 .edit__line--del {
   background: var(--color-error-bg);
-  color: var(--color-error);
+  color: var(--status-error);
 }
 
 .edit__line--hunk,
@@ -244,8 +244,21 @@
   margin: 0;
 }
 
+/* A warning is text with a warn-coloured dot: the status hue on a glyph,
+   never on the text (@ruling:chrome-no-accent). */
 .picker__warn {
-  color: var(--color-warn);
+  color: var(--label-primary);
+}
+
+.picker__warn::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: var(--status-warn);
 }
 
 .picker__rows {

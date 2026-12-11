@@ -9,7 +9,7 @@ A component is in the design system when it has an inventory file: `components/<
 
 ## When to use
 
-- A person asks for a new component, or to change an existing one's tokens, owners, ruling, host or platform implementations
+- A person asks for a new component, or to change an existing one's description, tokens, variants, owners, rulings, host or platform implementations
 - A component is built, moved or dropped on a platform, so its `implementations` entry changes
 - When a `component-unruled`, `component-incomplete` or `token-owner-violation` finding names a component
 
@@ -22,8 +22,15 @@ A component is in the design system when it has an inventory file: `components/<
    ```yaml
    id: button
    noun: Button
+   description: The app's push button; one filled primary per screen.
    ruling: "@ruling:button"
    tokens: [button-bg, button-ink]
+   variants:
+     - id: primary
+       description: Filled with button-bg, the label in button-ink.
+       tokens: [button-bg, button-ink]
+     - id: plain
+       tokens: [button-ink]
    owners:
      - web/src/button/**
      - apple/Sources/Button*.swift
@@ -34,13 +41,15 @@ A component is in the design system when it has an inventory file: `components/<
    ```
 
    - `noun` is what people call it; `airframe find` matches it, so give one.
-   - `ruling` is `"@ruling:<id>"`, the Gantry ruling the component answers to. When a `gantry.yaml` is present (beside `airframe.yaml`, or where the `gantry` key in `airframe.yaml` says), the ruling must exist and be `ruled`; a superseded one names its replacement, which is the one to use. Without a Gantry project only its shape is checked. If there is no ruling for the component, do not make one up: ask the person, who records it in Gantry.
+   - `description` says what the component is and when to use it, in a sentence or two. Write it here rather than in a YAML comment, so `airframe show` and the inventory carry it.
+   - `ruling` is `"@ruling:<id>"`, the Gantry ruling the component answers to. When a `gantry.yaml` is present (beside `airframe.yaml`, or where the `gantry` key in `airframe.yaml` says), the ruling must exist and be `ruled`; a superseded one names its replacement, which is the one to use. Without a Gantry project only its shape is checked. When more than one ruling governs the component, list them all, `ruling: ["@ruling:a", "@ruling:b"]`: each is checked on its own. If there is no ruling for the component, do not make one up: ask the person, who records it in Gantry.
    - `tokens` lists every component token it owns. Each must exist, have `tier: component` and say `component: <id>`, and every token that names the component must be listed. Add a missing token with the `airframe-add-token` skill.
+   - `variants` are the component's named forms (a button's primary and plain), when it has them: each an `id` (kebab-case, unique in the component), a `description`, and the `tokens` it reads, each one the component lists in `tokens`. Do not invent variants the tokens do not draw.
    - `owners` are repo-relative globs of the files allowed to read those tokens. They are declared, never inferred: list the component's own files, not the screens that use it. A component every file may read is `shared: true` instead, and needs no `owners`.
    - `implementations` has an entry for every platform that declares `consumers`: the repo-relative file that builds the component there, which must exist, or `"n/a: <reason>"` saying why that platform does not build it. A bare `n/a` says nothing and is reported.
    - `hostedBy` names the container component it lives in, such as a split button's menu half hosted by `button`; it must name a component, and hosts may not form a cycle.
 
-3. **With the MCP tools, edit with `airframe_component_set`.** Pass the component's `id` and a `set` map: `noun`, `ruling`, `tokens`, `owners`, `implementations.<platform>`, `hostedBy` and `shared`; `create: true` adds a new file. Call it with `preview: true` and `format: "diff"` first: it writes nothing and returns the diff and the lint report it would give. Check that is the change you meant, then repeat the call without `preview`, passing the `recordVersion` you read as `baseVersion`; a conflict means the file changed since you read it, so read it again and redo the edit.
+3. **With the MCP tools, edit with `airframe_component_set`.** Pass the component's `id` and a `set` map: `noun`, `description`, `ruling` (one or a list), `tokens`, `variants`, `owners`, `implementations.<platform>`, `hostedBy` and `shared`; `create: true` adds a new file. Call it with `preview: true` and `format: "diff"` first: it writes nothing and returns the diff and the lint report it would give. Check that is the change you meant, then repeat the call without `preview`, passing the `recordVersion` you read as `baseVersion`; a conflict means the file changed since you read it, so read it again and redo the edit.
 
 4. **Check the readers.** Run `airframe usages <token>` for each owned token: a read marked `[not owner]` is a `token-owner-violation` finding. Fix the reader to use a semantic token, or widen `owners` only when that file really is part of the component.
 

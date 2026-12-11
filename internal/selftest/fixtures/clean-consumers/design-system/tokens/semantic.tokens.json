@@ -42,6 +42,34 @@
       }
     }
   },
+  "accent-hover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "oklch",
+      "from": "{accent}",
+      "components": [
+        "l - 0.08",
+        "c",
+        "h"
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic",
+        "modes": {
+          "appearance:dark": {
+            "colorSpace": "oklch",
+            "from": "{accent}",
+            "components": [
+              "l + 0.1",
+              "c",
+              "h"
+            ]
+          }
+        }
+      }
+    }
+  },
   "gap": {
     "$type": "dimension",
     "$value": "{space.2}",

@@ -19,6 +19,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/cli"
 	"github.com/c65llc/airframe/internal/gittest"
+	"github.com/c65llc/airframe/internal/lint"
 )
 
 // writeProject writes files under a new temporary directory and returns it.
@@ -304,11 +305,7 @@ func TestBridgeMatchesCLI(t *testing.T) {
 				Errors []struct{ Rule, Message string } `json:"errors"`
 			}
 			require.NoError(t, json.Unmarshal([]byte(runCLI(t, writeProject(t, f), "lint", "--json")), &report))
-			var cells []struct {
-				Invariant, FG, BG string
-				Ratio, Min        float64
-				Pass              bool
-			}
+			var cells []lint.ContrastCell
 			mustCall(t, "matrix", map[string]any{"files": f}, &cells)
 			findings := 0
 			for _, e := range report.Errors {
@@ -318,7 +315,7 @@ func TestBridgeMatchesCLI(t *testing.T) {
 				findings++
 				matched := false
 				for _, c := range cells {
-					if !c.Pass && strings.HasPrefix(e.Message, fmt.Sprintf("%s: %s on %s is %.2f:1", c.Invariant, c.FG, c.BG, c.Ratio)) {
+					if !c.Pass && strings.HasPrefix(e.Message, fmt.Sprintf("%s: %s on %s is %.2f:1", c.Invariant, c.FG, c.OnText(), c.Ratio)) {
 						matched = true
 					}
 				}

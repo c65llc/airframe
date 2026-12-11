@@ -43,6 +43,7 @@ import type {
   ValuesAxis,
   ValuesResult,
   ValuesToken,
+  ComponentVariant,
   TriggersResult,
   WrapperOpener,
 } from "../src/types.ts";
@@ -88,7 +89,10 @@ export const COMPONENT: Fields<Component> = {
   contract: false,
   id: true,
   noun: true,
+  description: true,
   ruling: true,
+  rulings: true,
+  variants: true,
   shared: true,
   hostedBy: true,
   hosts: true,
@@ -103,6 +107,8 @@ export const COMPONENTS: Fields<ComponentsResult> = { platforms: true, component
 export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false };
 
 export const COMPONENT_TOKEN: Fields<ComponentToken> = { name: true, tier: true };
+
+export const VARIANT: Fields<ComponentVariant> = { id: true, description: true, tokens: true };
 
 export const CONSUMER_FILE: Fields<ConsumerFile> = { file: true, references: true };
 
@@ -137,11 +143,14 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   invariant: true,
   fg: true,
   bg: true,
+  stack: false,
+  composite: false,
   context: true,
   ratio: true,
   ratioText: true,
   min: true,
   pass: true,
+  problem: false,
 };
 
 export const DIFF: Fields<DiffReport> = {

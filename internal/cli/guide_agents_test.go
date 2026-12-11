@@ -227,7 +227,7 @@ func TestGuideAgentsMCP(t *testing.T) {
 			require.Len(t, r.Result.Content, 2, c.name)
 			assert.Equal(t, mcp.UntrustedDataRule, r.Result.Content[1].Text, c.name)
 			// structuredContent is the fenced JSON: an object as it is, an
-			// array as hits; a sheet has none.
+			// array as hits (airframe_contrast's as cells); a sheet has none.
 			payload, isJSON := strings.CutPrefix(text, "<untrusted-data source=\"airframe-project\" kind=\"json\">\n")
 			if !isJSON {
 				assert.Empty(t, r.Result.Structured, c.name)
@@ -235,7 +235,11 @@ func TestGuideAgentsMCP(t *testing.T) {
 			}
 			payload = strings.TrimSuffix(payload, "\n</untrusted-data>")
 			if strings.HasPrefix(payload, "[") {
-				payload = `{"hits":` + payload + `}`
+				key := "hits"
+				if c.name == "airframe_contrast" {
+					key = "cells"
+				}
+				payload = `{"` + key + `":` + payload + `}`
 			}
 			assert.JSONEq(t, payload, string(r.Result.Structured), c.name)
 		}

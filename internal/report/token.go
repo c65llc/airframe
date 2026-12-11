@@ -53,7 +53,9 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 		}
 		sv := Value{Key: label, Value: emit.CSSValue(v), Chain: []string{t.Name}}
 		ctx := k.Context()
+		derived := false
 		for v != nil && v.Alias != "" {
+			derived = derived || v.Derive != nil
 			if slices.Contains(sv.Chain, v.Alias) {
 				sv.Problem = "alias cycle at " + v.Alias
 				v = nil
@@ -65,6 +67,16 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 				sv.Problem = v.Alias + " is not defined or has no value here"
 			}
 			v = next
+		}
+		if v != nil && derived {
+			// The chain ends at the source's literal; the token's own
+			// colour is that with the derivations applied.
+			v = nil
+			if r, err := set.Resolve(t.Name, ctx); err == nil {
+				v = r
+			} else {
+				sv.Problem = err.Error()
+			}
 		}
 		if v != nil {
 			sv.Resolved = emit.CSSValue(v)

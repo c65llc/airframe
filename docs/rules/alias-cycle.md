@@ -5,7 +5,7 @@ since: v0.1.0
 
 # alias-cycle
 
-Tokens alias each other in a loop, so none of them has a value.
+Tokens alias each other in a loop, so none of them has a value. A relative colour's `"from"` is a link in the loop as an alias is.
 
 ## Why
 

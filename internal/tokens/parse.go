@@ -58,6 +58,7 @@ type parser struct {
 	base     map[string]bool // tokens with a declaration in a file with no mode
 	declared map[string]bool // the app's declared overrides of base tokens
 	layer    map[string]bool // the files of the extended base
+	plain    map[string]decl // the first declaration of each name in a file with no mode, by layer+"\x00"+name
 	out      []diag.Diagnostic
 }
 
@@ -97,11 +98,12 @@ type Layers struct {
 // that passes both replaces the base's value at each mode key it gives and
 // leaves the rest.
 func ParseLayers(cfg *config.Config, app map[string][]byte, l Layers) (*Set, []diag.Diagnostic) {
-	p := &parser{cfg: cfg, base: map[string]bool{}, declared: l.Declared, layer: map[string]bool{}, set: &Set{
+	p := &parser{cfg: cfg, base: map[string]bool{}, declared: l.Declared, layer: map[string]bool{}, plain: map[string]decl{}, set: &Set{
 		Tokens:   map[string]*Token{},
 		axes:     cfg.Axes,
 		origin:   map[*Value]string{},
 		restated: map[string]bool{},
+		memo:     &memo{m: map[string]*Value{}},
 	}}
 	var decls []decl
 	for _, layer := range []struct {
@@ -216,8 +218,10 @@ func (p *parser) group(file string, n *ojson.Node, path []string, inherited stri
 	return mode, typ, ok
 }
 
-// rootExt reads the Airframe extension on a file root: only "mode" is
-// allowed. It reports and returns ok=false when the mode is unusable.
+// rootExt reads the Airframe extension on a file root: "mode" and
+// "widget" are allowed. It reports and returns ok=false when the mode is
+// unusable. A widget ID marks the file as that Starboard widget's
+// (airframe widget declare), and is added to the set's Widgets.
 func (p *parser) rootExt(file, at string, ext *ojson.Node) (string, bool) {
 	if ext.Kind != ojson.Object {
 		p.invalid(file, at, ext.Line, "%s must be an object", Namespace)
@@ -227,8 +231,17 @@ func (p *parser) rootExt(file, at string, ext *ojson.Node) (string, bool) {
 	mode := ""
 	for _, k := range ext.Keys {
 		v := ext.Fields[k]
+		if k == "widget" {
+			if v.Kind != ojson.String || !WidgetRE.MatchString(v.Str) {
+				p.invalid(file, at+".widget", v.Line, "widget must be a widget ID: lowercase letters, digits and hyphens, starting with a letter")
+			} else if !slices.Contains(p.set.Widgets, v.Str) {
+				p.set.Widgets = append(p.set.Widgets, v.Str)
+				slices.Sort(p.set.Widgets)
+			}
+			continue
+		}
 		if k != "mode" {
-			p.invalid(file, at+"."+k, v.Line, "unknown key %q at the file root (only \"mode\" is allowed)", k)
+			p.invalid(file, at+"."+k, v.Line, "unknown key %q at the file root (only \"mode\" and \"widget\" are allowed)", k)
 			continue
 		}
 		if v.Kind != ojson.String || strings.TrimSpace(v.Str) == "" {
@@ -279,16 +292,18 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 
 // ext is a token's Airframe extension fields as read.
 type ext struct {
-	tier, component, chrome string
-	widget                  string
-	shared, retired         bool
-	overridable             bool
-	emit                    []string
-	exempt                  map[string]string
-	names                   map[string]string
-	xaml                    *ojson.Node // a valid xaml value; merge checks the token's type
-	modes                   *ojson.Node
-	density                 *ojson.Node
+	tier, component  string
+	densityReason    string
+	densityReasonKey string // the key it was given under: densityReason or chrome
+	widget           string
+	shared, retired  bool
+	overridable      bool
+	emit             []string
+	exempt           map[string]string
+	names            map[string]string
+	xaml             *ojson.Node // a valid xaml value; merge checks the token's type
+	modes            *ojson.Node
+	density          *ojson.Node
 }
 
 // readExt reads a token's $extensions[Namespace], reporting bad fields and
@@ -327,8 +342,13 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 			e.tier = str(k, v)
 		case "component":
 			e.component = str(k, v)
-		case "chrome":
-			e.chrome = str(k, v)
+		case "densityReason", "chrome":
+			// chrome is densityReason's first name, still read.
+			if e.densityReasonKey != "" {
+				p.invalid(file, at+"."+k, v.Line, "%s and %s are the same field (chrome is densityReason's older name); keep densityReason", e.densityReasonKey, k)
+				continue
+			}
+			e.densityReason, e.densityReasonKey = str(k, v), k
 		case "widget":
 			switch w := str(k, v); {
 			case w == "" && v.Kind == ojson.String, w != "" && !WidgetRE.MatchString(w):
@@ -458,6 +478,23 @@ func (p *parser) merge(d decl) {
 			return
 		}
 	}
+	// A second declaration in a file with no mode is a second token with
+	// the same joined name (toolbar.h and toolbar-h, say), never an
+	// override: report it once, here, rather than as the conflicts,
+	// stray fields and self-aliases merging it would produce.
+	if first, ok := p.plain[d.layer+"\x00"+d.name]; ok && d.fileMode == "" {
+		if p.set.dups == nil {
+			p.set.dups = map[string]bool{}
+		}
+		p.set.dups[d.name] = true
+		p.report("token-duplicate", d.file, at, d.node.Line,
+			"two tokens named %q (%s:%d, %s:%d); a token's name is its path joined with \"-\", so rename one",
+			d.name, first.file, first.node.Line, d.file, d.node.Line)
+		return
+	}
+	if d.fileMode == "" {
+		p.plain[d.layer+"\x00"+d.name] = d
+	}
 	typ := d.typ
 	if tok != nil {
 		switch {
@@ -516,7 +553,7 @@ func (p *parser) merge(d decl) {
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
-			Chrome: e.chrome, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
+			DensityReason: e.densityReason, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
 			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml,
 			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
@@ -618,7 +655,7 @@ func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) 
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
+var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.

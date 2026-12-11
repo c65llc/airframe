@@ -449,6 +449,9 @@ func WriteImpactMarkdown(w io.Writer, d Diff, i Impact) error {
 type Pin struct {
 	Ref    string `json:"ref"`
 	Commit string `json:"commit"`
+	// Path is the base's folder in its repository on this side ("." for
+	// the root), set only when --path moves it.
+	Path string `json:"path,omitempty"`
 }
 
 // ImpactReport is the JSON document extends diff --format json writes:
@@ -457,6 +460,7 @@ type ImpactReport struct {
 	Version    int                 `json:"version"`
 	Base       string              `json:"base"`
 	Repo       string              `json:"repo"`
+	Path       string              `json:"path,omitempty"`
 	From       Pin                 `json:"from"`
 	To         Pin                 `json:"to"`
 	Added      []Token             `json:"added"`
@@ -468,16 +472,16 @@ type ImpactReport struct {
 	Collisions []string            `json:"collisions"`
 }
 
-// WriteImpactJSON writes the move of base (at repo) from one pin to
-// another as an indented ImpactReport; every list and the readers map are
+// WriteImpactJSON writes the move of base (at path in repo, "" for its
+// root) from one pin to another as an indented ImpactReport; every list and the readers map are
 // present, empty when there is nothing in them.
-func WriteImpactJSON(w io.Writer, base, repo string, from, to Pin, d Diff, i Impact) error {
+func WriteImpactJSON(w io.Writer, base, repo, path string, from, to Pin, d Diff, i Impact) error {
 	readers := i.Readers
 	if readers == nil {
 		readers = map[string][]string{}
 	}
 	r := ImpactReport{
-		Version: 1, Base: base, Repo: repo, From: from, To: to,
+		Version: 1, Base: base, Repo: repo, Path: path, From: from, To: to,
 		Added: orEmpty(d.Added), Removed: orEmpty(d.Removed),
 		Renamed: orEmpty(d.Renamed), Changed: orEmpty(d.Changed),
 		Readers: readers, Overrides: orEmpty(i.Overrides), Collisions: orEmpty(i.Collisions),

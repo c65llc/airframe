@@ -5,11 +5,13 @@ since: v0.1.0
 
 # tier-violation
 
-A token aliases a token its tier may not read.
+A token aliases, or derives a colour from, a token its tier may not read.
 
 ## Why
 
 Tiers keep one component's measurement from becoming a de facto foundation: primitives hold values, semantic tokens name roles, and component tokens size one component's box. So a primitive aliases nothing, a semantic token never reads a component token, and a component token reads semantic tokens, never primitives or another component's unshared tokens.
+
+A derived colour (a relative colour, `"from"`; see [Relative colours](../guides/colors.md)) reads its source as an alias does, with one difference: a primitive may derive from another primitive, since the result is a new colour and a palette's steps are built from its seed. A primitive that derives from a semantic or component token is still a violation, and the other tiers read sources as they read alias targets.
 
 ## Fix
 

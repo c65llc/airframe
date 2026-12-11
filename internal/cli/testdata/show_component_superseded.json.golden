@@ -1,11 +1,20 @@
 {
   "id": "button",
   "noun": "Button",
+  "description": "",
   "ruling": {
     "ref": "@ruling:button",
     "status": "superseded",
     "supersededBy": "new-button"
   },
+  "rulings": [
+    {
+      "ref": "@ruling:button",
+      "status": "superseded",
+      "supersededBy": "new-button"
+    }
+  ],
+  "variants": [],
   "shared": false,
   "hostedBy": "",
   "hosts": [

@@ -40,7 +40,7 @@ const (
 
 // reefUI is a base modelled on reef-ui: two primitives, two semantic
 // tokens (surface overridable, ink locked), one contrast invariant, a
-// retired treatment and a component the app must not inherit.
+// retired treatment and a shared component the app inherits.
 func reefUI() MemFS {
 	return MemFS{
 		"airframe.yaml": "version: 1\n" + appearance,
@@ -58,7 +58,7 @@ func reefUI() MemFS {
 }`,
 		"design-system/invariants.yaml":        baseInv,
 		"design-system/retired.yaml":           "- id: flush-left-bar\n  spellings:\n    css: [\"inset 3px 0 0\"]\n  marker: audited-bar\n",
-		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\ntokens: [ink]\n",
+		"design-system/components/button.yaml": "id: button\nnoun: Button\nruling: \"@ruling:button\"\nshared: true\nowners: [src/**]\nimplementations: {web: src/Button.tsx}\n",
 	}
 }
 
@@ -135,8 +135,15 @@ func TestLoadMergesBase(t *testing.T) {
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/invariants.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/retired.yaml")
 	assert.Contains(t, p.Sources, "extends/reef-ui/airframe.yaml")
-	assert.NotContains(t, p.Components, "button")
-	assert.NotContains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	require.Contains(t, p.Components, "button")
+	b := p.Components["button"]
+	assert.True(t, b.Base)
+	assert.True(t, b.Shared)
+	assert.Equal(t, "extends/reef-ui/design-system/components/button.yaml", b.File)
+	assert.Empty(t, b.Owners, "a base's owners name its own files")
+	assert.Empty(t, b.Implementations)
+	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/components/button.yaml")
+	assert.Empty(t, p.ComponentFiles)
 	require.Len(t, p.Invariants, 2)
 	assert.Equal(t, "ink-on-surface", p.Invariants[0].ID)
 	assert.Equal(t, "extends/reef-ui/design-system/invariants.yaml", p.Invariants[0].File)
@@ -171,7 +178,6 @@ func TestModeMismatch(t *testing.T) {
 	for name, modes := range map[string]string{
 		"values": "modes:\n  appearance: {values: [light, dim], binding: runtime, web: {light: \":root\", dim: [\":root[data-theme='dim']\"]}}\n",
 		"base":   "modes:\n  appearance: {values: [light, dark], base: dark, binding: runtime, web: {light: \":root[data-theme='light']\", dark: [\":root\"]}}\n",
-		"absent": "",
 	} {
 		t.Run(name, func(t *testing.T) {
 			app := appOf("")
@@ -184,6 +190,27 @@ func TestModeMismatch(t *testing.T) {
 			assert.Contains(t, d.Message, "appearance")
 		})
 	}
+	t.Run("absent axis is the base's", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		require.Len(t, p.Config.Axes, 1)
+		assert.Equal(t, p.Base.Config.Axes[0], p.Config.Axes[0], "the base's axis, web spellings included")
+	})
+	t.Run("web spelled the app's way", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg
+		p, ds := loadWith(t, app, reefUI())
+		require.Empty(t, ds)
+		assert.Equal(t, "data-theme", p.Config.Axes[0].Web.Attr)
+	})
+	t.Run("deferred base axis must be declared", func(t *testing.T) {
+		base := reefUI()
+		base["airframe.yaml"] = "version: 1\n" + appearance + "  accent: {values: from accents.yaml, binding: runtime}\n"
+		_, ds := loadWith(t, appOf(""), base)
+		assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `"accent", which takes its values from accents.yaml`)
+	})
 	t.Run("extra axis", func(t *testing.T) {
 		app := appOf("")
 		app["airframe.yaml"] = "version: 1\n" + appearance +
@@ -430,4 +457,100 @@ func TestBaseTokenProblemsErrorsOnly(t *testing.T) {
 	require.Len(t, bad, 1)
 	assert.Equal(t, "extends-invalid", bad[0].Rule)
 	assert.Contains(t, bad[0].Message, at+":2: bad (json-syntax)")
+}
+
+// inSubfolder is base's files under dir/ in a repo whose root holds a
+// project of its own (the repo's website tokens, say), which must not be
+// read.
+func inSubfolder(dir string, base MemFS) MemFS {
+	repo := MemFS{
+		"airframe.yaml": "version: 1\ncontent: tokens\n",
+		"tokens/site.tokens.json": `{"site-ink": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.2, 0, 0]},
+  "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}`,
+	}
+	for name, body := range base {
+		repo[dir+"/"+name] = body
+	}
+	return repo
+}
+
+const subfolderCfg = "  path: app-design\n"
+
+// TestBaseInSubfolder: with extends.path the base is the project in that
+// directory of the repo, and its content directory, invariants and
+// retired treatments resolve there. Its files keep their paths relative
+// to the subfolder under extends/<name>/, and the repo's root project is
+// not read.
+func TestBaseInSubfolder(t *testing.T) {
+	p, ds := loadWith(t, appOf(subfolderCfg), inSubfolder("app-design", reefUI()))
+	require.Empty(t, ds)
+	require.NotNil(t, p)
+	assert.Equal(t, "app-design", p.Base.Path)
+	assert.Equal(t, tokens.LayerBase, p.Tokens.Tokens["ink"].Layer)
+	assert.NotContains(t, p.Tokens.Tokens, "site-ink", "the repo's root project is not the base")
+	assert.Contains(t, p.Sources, "extends/reef-ui/airframe.yaml")
+	assert.Contains(t, p.Sources, "extends/reef-ui/design-system/tokens/semantic.tokens.json")
+	require.Len(t, p.Invariants, 2)
+	assert.Equal(t, "extends/reef-ui/design-system/invariants.yaml", p.Invariants[0].File)
+	require.Len(t, p.Retired, 1)
+
+	// Nested deeper, too.
+	p, ds = loadWith(t, appOf("  path: packages/app-design\n"), inSubfolder("packages/app-design", reefUI()))
+	require.Empty(t, ds)
+	require.NotNil(t, p)
+	assert.Contains(t, p.Tokens.Tokens, "ink")
+}
+
+// TestBaseSubfolderMissing: a path the repo does not have, or one with no
+// airframe.yaml, is extends-invalid naming the path, the repo and the
+// commit.
+func TestBaseSubfolderMissing(t *testing.T) {
+	p, ds := loadWith(t, appOf("  path: app-desing\n"), inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	d := only(t, ds, "extends-invalid")
+	assert.Equal(t, `base "reef-ui" (path app-desing): no directory app-desing in https://github.com/dalbrecht/reef-ui.git at commit 254d15f0123456789abcdef0123456789abcdef0`, d.Message)
+	assert.Equal(t, "extends", d.Path)
+
+	// A file is not a directory.
+	p, ds = loadWith(t, appOf("  path: airframe.yaml\n"), inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no directory airframe.yaml in")
+
+	base := reefUI()
+	delete(base, "airframe.yaml")
+	p, ds = loadWith(t, appOf(subfolderCfg), inSubfolder("app-design", base))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no airframe.yaml in app-design/ of https://github.com/dalbrecht/reef-ui.git at commit")
+}
+
+// TestBaseSubfolderLocal: from a working tree, a base in a subfolder is
+// that directory of the tree, and a path that leads back to the app is
+// refused as the app extending itself.
+func TestBaseSubfolderLocal(t *testing.T) {
+	repo := t.TempDir()
+	app := filepath.Join(repo, "app-design")
+	for name, body := range appOf(subfolderCfg) {
+		require.NoError(t, os.MkdirAll(filepath.Join(app, filepath.Dir(name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(app, name), []byte(body), 0o644))
+	}
+	p, ds, err := LoadWith(os.DirFS(app), memSource{fsys: os.DirFS(repo), local: repo}, app)
+	require.NoError(t, err)
+	assert.Nil(t, p)
+	d := only(t, ds, "extends-invalid")
+	assert.Contains(t, d.Message, "points at this project")
+	assert.Contains(t, d.Message, app)
+
+	_, ds, err = LoadWith(appOf("  path: nope\n"), memSource{fsys: MemFS{"airframe.yaml": "version: 1\n"}, local: "/src/repo"}, "")
+	require.NoError(t, err)
+	assert.Contains(t, only(t, ds, "extends-invalid").Message, "no directory nope in the working tree at /src/repo (AIRFRAME_EXTENDS_DIR)")
+}
+
+// TestBaseSubfolderMismatchNamesPath: a finding about the base names its
+// path, so a repo with two projects says which one disagrees.
+func TestBaseSubfolderMismatchNamesPath(t *testing.T) {
+	app := appOf("")
+	app["airframe.yaml"] = "version: 1\nmodes:\n  appearance: {values: [light, dim], base: light, binding: runtime, web: {attr: data-theme}}\n" + extendsCfg + subfolderCfg
+	p, ds := loadWith(t, app, inSubfolder("app-design", reefUI()))
+	assert.Nil(t, p)
+	assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `base "reef-ui" (path app-design): `)
 }

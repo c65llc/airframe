@@ -4,6 +4,9 @@
 // Package scaffold carries the starter projects airframe init writes. Each
 // profile is a directory of files embedded in the binary; the minimal one
 // is testdata/minimal without its generated outputs, which init builds.
+// The base one is a project for apps to extend: minimal's primitive and
+// semantic tokens and dark theme, no component tokens, a platform with no
+// consumers, the invariants apps are held to, and a README on extending it.
 package scaffold
 
 import (
