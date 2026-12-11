@@ -12,8 +12,6 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const macRunner = `${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}`
-
 func TestValidationWorkflowsRouteMacOSToOrganizationRunners(t *testing.T) {
 	root, err := os.OpenRoot("../..")
 	if err != nil {
@@ -65,9 +63,11 @@ func TestValidationWorkflowsRouteMacOSToOrganizationRunners(t *testing.T) {
 			switch runner := job.RunsOn.(type) {
 			case string:
 				valid = runner == "ubuntu-latest" || runner == "ubuntu-22.04" || runner == "windows-latest"
-				if runner == macRunner {
+				if runner == "${{ matrix.os }}" {
 					valid = true
-					selfHosted = true
+					if strings.Contains(job.If, "github.event.pull_request.head.repo.full_name") {
+						t.Errorf("%s job %s: keep hosted validation available to forks", path, name)
+					}
 					systems := append([]string{}, job.Strategy.Matrix.OS...)
 					for _, row := range job.Strategy.Matrix.Include {
 						systems = append(systems, row.OS)
@@ -76,7 +76,7 @@ func TestValidationWorkflowsRouteMacOSToOrganizationRunners(t *testing.T) {
 						t.Errorf("%s job %s: missing platform matrix", path, name)
 					}
 					for _, system := range systems {
-						if system != "ubuntu-latest" && system != "ubuntu-22.04" && system != "macos-latest" && system != "windows-latest" {
+						if system != "ubuntu-latest" && system != "ubuntu-22.04" && system != "windows-latest" {
 							t.Errorf("%s job %s: unsupported platform runner %s", path, name, system)
 						}
 					}

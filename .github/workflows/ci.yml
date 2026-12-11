@@ -29,14 +29,12 @@ permissions:
 
 jobs:
   test:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
-    steps:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps: &ci_test_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -54,6 +52,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-winui.ps1
+
+  test-macos:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: test (macos-latest)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: [self-hosted, macOS, ARM64]
+    steps: *ci_test_steps
 
   design:
     runs-on: ubuntu-latest
@@ -137,19 +146,17 @@ jobs:
   # by scripts/check-vsix.sh. Its unit tests run in the web job, with the
   # rest of the workspace's.
   vscode:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: vscode (${{ matrix.os }})
-    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &ci_vscode_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -188,25 +195,38 @@ jobs:
           path: web/vscode/test-results/*/logs/
           retention-days: 14
 
+  vscode-macos:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: vscode (${{ matrix.os }})
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps: *ci_vscode_steps
+
   # The desktop app (ported from Gantry's desktop job), on each OS it ships
   # for: make desktop-test (the PWA's desktop build and its check, cargo
   # test, clippy with warnings as errors, and the desktop host's Vitest),
   # then the app built. The Rust toolchain is pinned; the crates are
   # pinned in Cargo.lock (--locked).
   desktop:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &ci_desktop_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -246,28 +266,36 @@ jobs:
       - name: Build the app
         run: cargo build --locked --manifest-path web/desktop/src-tauri/Cargo.toml
 
+  desktop-macos:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    name: desktop (${{ matrix.os }})
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps: *ci_desktop_steps
+
   # The release's bundle path on pull requests (ported from Gantry's): every
   # bundle the release attaches, each on its own OS, with the same make
   # target, staging names and check as release.yml's desktop-bundle job, at
   # a placeholder version. Each is kept for a week so a reviewer can open
   # the unsigned build.
   desktop-bundle:
-    if: >-
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
-      (needs.changes.outputs.desktop == 'true')
+    if: needs.changes.outputs.desktop == 'true'
     name: desktop-bundle (${{ matrix.os }})
     needs: changes
-    runs-on: ${{ matrix.os == 'macos-latest' && fromJSON('["self-hosted","macOS","ARM64"]') || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            bundles: dmg
-            kind: dmg
-            made: dmg/*.dmg
-            name: Airframe_0.0.0_aarch64.dmg
           - os: windows-latest
             bundles: nsis
             kind: exe
@@ -281,7 +309,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &ci_desktop_bundle_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -351,6 +379,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  desktop-bundle-macos:
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (needs.changes.outputs.desktop == 'true')
+    name: desktop-bundle (${{ matrix.os }})
+    needs: changes
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: dmg
+            kind: dmg
+            made: dmg/*.dmg
+            name: Airframe_0.0.0_aarch64.dmg
+    defaults:
+      run:
+        shell: bash
+    steps: *ci_desktop_bundle_steps
+
   # Whether the website has to be rebuilt and checked: true when the change
   # touches anything the site is built from or checks against. The rule IDs
   # and schemas come from internal/, so a new rule without its page, or a
@@ -409,15 +459,25 @@ jobs:
   # every other job passed, or, for desktop-bundle and site alone, was
   # skipped because nothing they are built from changed. It gives the
   # ruleset one stable check name across matrix changes and path routing.
+  # Forks must pass hosted validation and skip self-hosted macOS. Trusted
+  # changes must pass every requested macOS lane as well as hosted checks.
   ci-gate:
     name: CI Gate
-    needs: [test, design, web, vscode, desktop, desktop-bundle, changes, site]
+    needs: [test, design, web, vscode, desktop, desktop-bundle, changes, site, test-macos, vscode-macos, desktop-macos, desktop-bundle-macos]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail unless every job succeeded
         env:
+          MACOS_REQUIRED: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          MACOS_TEST_RESULT: ${{ needs.test-macos.result }}
+          MACOS_VSCODE_RESULT: ${{ needs.vscode-macos.result }}
+          MACOS_DESKTOP_RESULT: ${{ needs.desktop-macos.result }}
+          MACOS_BUNDLE_RESULT: ${{ needs.desktop-bundle-macos.result }}
+          MACOS_VSCODE_WANTED: "true"
+          MACOS_DESKTOP_WANTED: "true"
+          MACOS_BUNDLE_WANTED: "${{ needs.changes.outputs.desktop }}"
           LANE_RESULTS: ${{ needs.test.result }} ${{ needs.design.result }} ${{ needs.web.result }} ${{ needs.vscode.result }} ${{ needs.desktop.result }} ${{ needs.changes.result }}
           BUNDLE_RESULT: ${{ needs.desktop-bundle.result }}
           BUNDLES_WANTED: ${{ needs.changes.outputs.desktop }}
@@ -425,6 +485,29 @@ jobs:
           SITE_WANTED: ${{ needs.changes.outputs.site }}
         run: |
           set -euo pipefail
+          # Hosted Linux/Windows still validate fork PRs. Only macOS is
+          # deliberately absent for forks; a trusted requested lane must pass.
+          mac_lane() {
+            local name=$1 result=$2 wanted=$3
+            if [ "$wanted" = false ] && [ "$result" = skipped ]; then return 0; fi
+            if [ "$result" != success ]; then
+              echo "::error::The macOS $name job did not succeed: $result"
+              return 1
+            fi
+          }
+          if [ "$MACOS_REQUIRED" = true ]; then
+            mac_lane test "$MACOS_TEST_RESULT" true
+            mac_lane vscode "$MACOS_VSCODE_RESULT" "$MACOS_VSCODE_WANTED"
+            mac_lane desktop "$MACOS_DESKTOP_RESULT" "$MACOS_DESKTOP_WANTED"
+            mac_lane bundle "$MACOS_BUNDLE_RESULT" "$MACOS_BUNDLE_WANTED"
+          else
+            for r in "$MACOS_TEST_RESULT" "$MACOS_VSCODE_RESULT" "$MACOS_DESKTOP_RESULT" "$MACOS_BUNDLE_RESULT"; do
+              if [ "$r" != skipped ]; then
+                echo "::error::Fork pull requests must not execute on the self-hosted macOS pool"
+                exit 1
+              fi
+            done
+          fi
           echo "Job results: $LANE_RESULTS; desktop-bundle: $BUNDLE_RESULT (needed: $BUNDLES_WANTED); site: $SITE_RESULT (needed: $SITE_WANTED)"
           for r in $LANE_RESULTS; do
             if [ "$r" != success ]; then
