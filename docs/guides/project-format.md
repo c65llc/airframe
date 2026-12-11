@@ -565,6 +565,7 @@ implementations:
 | `description` | What it is and when to use it, for `show`, `find` and the apps. |
 | `ruling` | The Gantry ruling it answers to, `"@ruling:<id>"`, or a list when more than one governs it ([`component-unruled`](../rules/component-unruled.md)). |
 | `tokens` | The component tokens it owns. |
+| `contract` | Optional typed runtime `properties`, named state presets and event payload references; see [runtime contracts](components.md#runtime-contracts). |
 | `variants` | Its named forms, each an `id` (kebab-case), a `description` and the owned `tokens` it reads. |
 | `owners` | Globs of the files that may read the owned tokens ([`token-owner-violation`](../rules/token-owner-violation.md)). Required unless `shared: true`. |
 | `shared` | `true`: any file may read its tokens. |
