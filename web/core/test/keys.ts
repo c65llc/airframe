@@ -87,6 +87,10 @@ export const SHOWN_TOKEN: Fields<ShownToken & { recordVersion: string }> = {
 export const SHOWN_VALUE: Fields<ShownValue> = { key: true, value: true, chain: true, resolved: false, problem: false };
 
 export const COMPONENT: Fields<Component> = {
+  file: false,
+  inherited: false,
+  contractInheritedFrom: false,
+  contractIsOverride: false,
   contract: false,
   id: true,
   noun: true,

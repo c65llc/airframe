@@ -449,6 +449,7 @@ record's `recordVersion`, which an edit passes back (see section 7):
 ```text
 <untrusted-data source="airframe-project" kind="json">
 {
+  "file": "design-system/components/button.yaml",
   "id": "button",
   "noun": "Button",
   "description": "",

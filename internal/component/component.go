@@ -42,6 +42,8 @@ const Tier = "component"
 // owners or implementations, which name files in the base's repository.
 type Component struct {
 	Contract          *Contract
+	contractFile      string
+	baseContractFile  string
 	ID, File          string
 	Line              int
 	Tokens, Owners    []string
@@ -121,6 +123,20 @@ var driveLetter = regexp.MustCompile(`^[A-Za-z]:`)
 // basename (minus .yaml) the id must equal. On any diagnostic it returns
 // nil; every diagnostic carries file.
 func Parse(file string, data []byte) (*Component, []diag.Diagnostic) { return Over(nil, file, data) }
+
+// ContractSources reports the effective declaration and the shared declaration
+// beneath it. Empty paths mean that no corresponding contract exists.
+func (c *Component) ContractSources() (source, base string) {
+	if c.Contract == nil {
+		return "", ""
+	}
+	source = cmpOr(c.contractFile, c.File)
+	base = c.baseContractFile
+	if c.Base {
+		base = source
+	}
+	return source, base
+}
 
 // FromBase is base component c as an extending app sees it before any app
 // file is laid over it: Base set, and no owners or implementations.
@@ -269,8 +285,11 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 
 // over fills what c, an app's file, leaves to base b.
 func (c *Component) over(b *Component) {
+	baseSource, _ := b.ContractSources()
+	c.baseContractFile = baseSource
 	if c.Contract == nil {
 		c.Contract = b.Contract
+		c.contractFile = baseSource
 	}
 	if c.Noun == "" {
 		c.Noun = b.Noun
