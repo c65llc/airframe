@@ -11,7 +11,7 @@ A dimension that a `min-dimension` invariant matches resolves below its minimum 
 
 Touch targets have a floor that every density must respect. Here the floor is declared data, not a hard-coded check. The finding names the invariant, the token, the context and the measured size.
 
-A finding from a base's invariants (a project that `extends` a base reads the base's `invariants.yaml` too) is always an error: `lint.rules` in the app's `airframe.yaml` cannot lower it or turn it off. See [Extending a base project](../guides/extends.md#the-bases-invariants-hold).
+A finding from a base's invariants (a project that `extends` a base reads the base's `invariants.yaml` too) is always an error: `lint.rules` in the app's `airframe.yaml` cannot lower it or turn it off. See [Extending a base project](../guides/extends.md#the-bases-invariants-hold). An app may exempt its own tokens from a base's `min-dimension` invariant, each with a reason, in [`extends.exempt`](../guides/extends.md#the-apps-own-tokens-under-the-bases-rules).
 
 ## Fix
 

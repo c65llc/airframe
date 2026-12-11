@@ -22,7 +22,7 @@ test("after one load, the app reloads and lints the example with the network off
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Open an Airframe project");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Airframe");
   await openExample(page);
   await page.goto("./#/lint");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lint findings");

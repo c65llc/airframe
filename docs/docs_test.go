@@ -48,6 +48,10 @@ var laterRules = map[string]string{
 	"override-unused": "v0.16.0", "override-without-reason": "v0.16.0", "token-base-collision": "v0.16.0",
 	// The comp rule.
 	"comp-pattern-unmodelled": "v0.17.0",
+	// The dogfood fixes.
+	"token-duplicate": "v0.17.0", "chroma-above": "v0.17.0",
+	// sRGB and hex colour input.
+	"color-hex-mismatch": "v0.21.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

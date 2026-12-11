@@ -20,6 +20,9 @@ const Name = "airframe"
 type check struct {
 	ID      string `json:"id"`
 	Scanned int    `json:"scanned"`
+	// Note is Airframe's addition: how the check did less than it could
+	// (see diag.Tally.Note). Gantry ignores it as an unknown field.
+	Note string `json:"note,omitempty"`
 }
 
 type selftestJSON struct {
@@ -93,7 +96,7 @@ func Write(w io.Writer, r lint.Result, st selftest.Result, files int) error {
 	for _, t := range r.Tallies {
 		doc.Scanned.Items += t.Items
 		if t.NotApplicable == "" { // lint.Run gives every rule that ran nothing, and found nothing, a reason
-			doc.Checks = append(doc.Checks, check{ID: t.Rule, Scanned: t.Items})
+			doc.Checks = append(doc.Checks, check{ID: t.Rule, Scanned: t.Items, Note: t.Note})
 		} else {
 			doc.NotApplicable = append(doc.NotApplicable, notApplicable{ID: t.Rule, Reason: t.NotApplicable})
 		}

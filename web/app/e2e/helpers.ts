@@ -58,7 +58,7 @@ export const DEMO_LINT = "Lint: 2 errors, 0 warnings";
 /** openExample opens testdata/consumers from the Open screen and waits for its lint. */
 export async function openExample(page: Page): Promise<void> {
   await page.goto("./");
-  await page.getByRole("button", { name: "Explore the example" }).click();
+  await page.getByRole("button", { name: "Open Example Project" }).click();
   await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
 }
 

@@ -55,8 +55,15 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     `node_modules` are never watched at all.
   - `menu.rs`: the native menu. On macOS, Tauri's standard one with
     **Check for Updates…** and **Install Command Line Tools…** after About
-    in the Airframe menu; on Windows and Linux, a menu bar with one menu,
-    **Help**, holding the same two.
+    in the Airframe menu, and **Close Project** (Shift+Cmd+W) at the top of
+    File; on Windows and Linux, a menu bar with **File** (Close Project)
+    and **Help** (About, then the same two). Close Project sends the page
+    `menu-close`, which goes back to the start screen. About is the native
+    About panel, with the version, copyright, license and website: the
+    window itself shows no version.
+  - `main.rs`: on macOS the window has the overlay title bar (the traffic
+    lights over the page's toolbar, which is the drag region; the page
+    sets `data-chrome="mac-overlay"` to leave room for them).
   - `update.rs`: updates (`tauri-plugin-updater`). At launch, and from the
     menu's **Check for Updates…**, it reads the newest release's `latest.json` on
     GitHub and, if it names a newer version, asks in a native dialog before

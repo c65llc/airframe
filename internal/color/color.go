@@ -9,7 +9,10 @@
 // ("Sample code for color conversions").
 package color
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // OKLCH is an OKLab colour in polar form. L is 0-1, H is degrees [0,360).
 type OKLCH struct{ L, C, H, Alpha float64 }
@@ -257,15 +260,67 @@ func luminance(r, g, b float64) float64 {
 	return 0.2126*decode(r) + 0.7152*decode(g) + 0.0722*decode(b)
 }
 
+// RGB is a gamma-encoded sRGB colour, each channel and Alpha 0-1.
+type RGB struct{ R, G, B, Alpha float64 }
+
+// SRGB is c mapped into sRGB with CSSColor4, its alpha kept.
+func (c OKLCH) SRGB() RGB {
+	r, g, b := c.ToSRGB(CSSColor4)
+	return RGB{r, g, b, c.Alpha}
+}
+
+// Over composites top over bottom with the Porter-Duff source-over
+// operator in gamma-encoded sRGB, as CSS and browsers composite by
+// default. Over an opaque bottom the result is opaque.
+func Over(top, bottom RGB) RGB {
+	a := top.Alpha + bottom.Alpha*(1-top.Alpha)
+	if a <= 0 {
+		return RGB{}
+	}
+	mix := func(t, b float64) float64 { return (t*top.Alpha + b*bottom.Alpha*(1-top.Alpha)) / a }
+	return RGB{mix(top.R, bottom.R), mix(top.G, bottom.G), mix(top.B, bottom.B), a}
+}
+
+// Opaque reports whether c's alpha is 1, to float noise.
+func (c OKLCH) Opaque() bool { return c.Alpha >= 1-1e-9 }
+
+// Stack composites layers, bottom first, each over the one below it, in
+// gamma-encoded sRGB (see Over). Its alpha is the bottom's when that is
+// the only layer; a stack whose bottom is opaque is opaque.
+func Stack(layers ...OKLCH) RGB {
+	var out RGB
+	for i, l := range layers {
+		if i == 0 {
+			out = l.SRGB()
+			continue
+		}
+		out = Over(l.SRGB(), out)
+	}
+	return out
+}
+
+// Hex writes c's channels as #rrggbb, rounded to 8 bits; alpha aside.
+func (c RGB) Hex() string {
+	b := func(v float64) int { return int(math.Round(clamp01(v) * 255)) }
+	return fmt.Sprintf("#%02x%02x%02x", b(c.R), b(c.G), b(c.B))
+}
+
 // Contrast is the WCAG 2.x contrast ratio (>= 1) of fg over bg. Both are
-// mapped into sRGB with CSSColor4; fg is composited over bg by fg.Alpha in
-// gamma-encoded sRGB.
+// mapped into sRGB with CSSColor4; bg is taken as opaque, whatever its
+// alpha, and fg is composited over it by fg.Alpha in gamma-encoded sRGB.
 func Contrast(fg, bg OKLCH) float64 {
-	fr, fgn, fb := fg.ToSRGB(CSSColor4)
-	br, bgn, bb := bg.ToSRGB(CSSColor4)
-	a := fg.Alpha
-	lf := luminance(a*fr+(1-a)*br, a*fgn+(1-a)*bgn, a*fb+(1-a)*bb)
-	lb := luminance(br, bgn, bb)
+	b := bg.SRGB()
+	b.Alpha = 1
+	return ContrastOn(fg, b)
+}
+
+// ContrastOn is Contrast over a background already in sRGB, such as a
+// Stack, taken as opaque whatever its alpha.
+func ContrastOn(fg OKLCH, bg RGB) float64 {
+	bg.Alpha = 1
+	f := Over(fg.SRGB(), bg)
+	lf := luminance(f.R, f.G, f.B)
+	lb := luminance(bg.R, bg.G, bg.B)
 	if lf < lb {
 		lf, lb = lb, lf
 	}

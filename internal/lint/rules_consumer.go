@@ -377,6 +377,9 @@ func ruleOwnerViolation(p *project.Project, c *Context) ([]diag.Diagnostic, diag
 		if _, ok := ownerGlob(comp, r.File); ok {
 			return nil
 		}
+		if comp.Base {
+			return find(fmt.Sprintf("base component %s is not shared, and this project gives it no owners: declare them in %s/%s.yaml", t.Component, component.Dir, t.Component))
+		}
 		return find(fmt.Sprintf("%s matches none of its owners (%s)", r.File, strings.Join(comp.Owners, ", ")))
 	})
 }

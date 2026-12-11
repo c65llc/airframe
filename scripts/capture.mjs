@@ -29,9 +29,28 @@ if (!existsSync(join(root, 'website', 'dist', 'index.html'))) {
 // Where each screen lives, and what shows it has rendered.
 const routes = {
   'site.home': { path: '/' },
-  'site.app': { path: '/app/', ready: { role: 'button', name: /Open folder/ } },
   'site.start': { path: '/start/' },
+  'app.open': { path: '/app/', ready: { role: 'button', name: /Open Folder/ } },
+  // The window itself, on the view a project opens to; About over it.
+  'app.project-window': { path: '/app/', ready: { role: 'button', name: /Open Folder/ }, then: openExample },
+  'app.tokens': { path: '/app/', ready: { role: 'button', name: /Open Folder/ }, then: openExample },
+  'app.about': { path: '/app/', ready: { role: 'button', name: /Open Folder/ }, then: about },
 };
+
+/** openExample opens the bundled example from the start screen and waits for its tokens and lint. */
+async function openExample(page) {
+  await page.getByRole('button', { name: 'Open Example Project' }).click();
+  await page.getByRole('link', { name: /^Lint: \d+ errors?, \d+ warnings?$/ }).waitFor({ timeout: 30_000 });
+  await page.locator('button[data-token]').first().waitFor({ timeout: 30_000 });
+}
+
+/** about opens About from the project menu, over the example's window. */
+async function about(page) {
+  await openExample(page);
+  await page.locator('.toolbar__title').click();
+  await page.getByRole('menuitem', { name: 'About Airframe' }).click();
+  await page.getByRole('dialog', { name: 'Airframe' }).waitFor({ timeout: 30_000 });
+}
 
 const port = 4400 + Math.floor(Math.random() * 500);
 const server = spawn(process.execPath, [join(root, 'website', 'e2e', 'server.mjs'), '--port', String(port)], { stdio: 'inherit' });
@@ -60,16 +79,20 @@ try {
     try {
       await page.goto(base + route.path);
       if (route.ready) await page.getByRole(route.ready.role, { name: route.ready.name }).first().waitFor({ timeout: 30_000 });
+      await route.then?.(page);
       await page.waitForLoadState('networkidle');
       await page.evaluate(() => document.fonts.ready);
       const out = join(root, shot.file);
       mkdirSync(dirname(out), { recursive: true });
       // Every release changes the version the pages print, which is not
-      // drift: shoot each vX.Y.Z as vX.Y.Z, so comps and captures agree.
+      // drift: shoot each vX.Y.Z as vX.Y.Z (and About's Version X.Y.Z as
+      // that), so comps and captures agree.
       await page.evaluate(() => {
         const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
           if (/\bv\d+\.\d+\.\d+\b/.test(n.data)) n.data = n.data.replace(/\bv\d+\.\d+\.\d+\b/g, 'vX.Y.Z');
+          // About says "Version X.Y.Z".
+          if (/\bVersion \d+\.\d+\.\d+\S*/.test(n.data)) n.data = n.data.replace(/\bVersion \d+\.\d+\.\d+\S*/g, 'Version X.Y.Z');
         }
       });
       await page.screenshot({ path: out });

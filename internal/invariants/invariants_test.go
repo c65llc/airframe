@@ -51,7 +51,7 @@ func TestInvariantsSpecExample(t *testing.T) {
 	assert.Equal(t, []string{"danger", "danger-*"}, invs[1].Only)
 	assert.Equal(t, []string{"accentGroup", "appearance"}, invs[2].ForEach)
 	assert.Equal(t, "accent-ink", invs[2].FG)
-	assert.Equal(t, "accent-soft", invs[2].BG)
+	assert.Equal(t, []string{"accent-soft"}, invs[2].BG)
 	assert.Equal(t, 4.5, invs[2].Min)
 	assert.Equal(t, "*-target*", invs[3].Match)
 	assert.Equal(t, 44.0, invs[3].Min)
@@ -107,4 +107,17 @@ func TestMergeKeyRejected(t *testing.T) {
 	assert.Equal(t, "YAML merge keys (<<) are not supported", ds[0].Message)
 	assert.Equal(t, "0.<<", ds[0].Path)
 	assert.Equal(t, 3, ds[0].Line)
+}
+
+func TestInvariantBGStack(t *testing.T) {
+	invs, ds := Parse([]byte("- { id: row, kind: contrast, fg: label, bg: [sidebar-bg, selection-bg], min: 4.5 }\n"))
+	require.Empty(t, ds)
+	require.Len(t, invs, 1)
+	assert.Equal(t, []string{"sidebar-bg", "selection-bg"}, invs[0].BG, "bottom first, as written")
+
+	for _, bad := range []string{"bg: []", "bg: [a, '']", "bg: [a, [b]]", "bg: {a: b}"} {
+		_, ds := Parse([]byte("- { id: row, kind: contrast, fg: label, " + bad + ", min: 4.5 }\n"))
+		require.NotEmpty(t, ds, bad)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, bad)
+	}
 }

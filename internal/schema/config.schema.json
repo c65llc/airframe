@@ -19,8 +19,9 @@
       "required": ["name", "repo", "commit"],
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
-        "repo": { "type": "string", "minLength": 1 },
+        "repo": { "type": "string", "minLength": 1, "description": "the base's git repository: a URL or a path, or . for the repository this project is in" },
         "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "the full 40-hex commit the base is pinned to" },
+        "path": { "type": "string", "description": "the directory of the base's airframe.yaml inside the repo, a clean relative slash path such as app-design; absent or empty for the repo's root" },
         "overrides": {
           "type": "array",
           "items": {
@@ -30,6 +31,20 @@
             "properties": {
               "token": { "type": "string", "minLength": 1 },
               "reason": { "type": "string" }
+            }
+          }
+        },
+        "exempt": {
+          "type": "array",
+          "description": "base invariants relaxed for some of the app's own tokens, each with its reason",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["invariant", "tokens", "reason"],
+            "properties": {
+              "invariant": { "type": "string", "minLength": 1, "description": "the id of an invariant of the base" },
+              "tokens": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "globs of the app's own token names the invariant does not hold for" },
+              "reason": { "type": "string", "pattern": "\\S", "description": "why these tokens may break the base's invariant" }
             }
           }
         }
@@ -109,14 +124,15 @@
           "tokens": {
             "type": "object",
             "additionalProperties": false,
-            "description": "path.Match globs over token names this platform emits; empty include means all, exclude wins",
+            "description": "Which tokens this platform emits: path.Match globs over token names (empty include means all, exclude wins) and the tiers emitted (empty means all); a token left out is inlined as its value where an emitted token aliases it",
             "properties": {
               "include": { "type": "array", "items": { "type": "string" } },
-              "exclude": { "type": "array", "items": { "type": "string" } }
+              "exclude": { "type": "array", "items": { "type": "string" } },
+              "tiers": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
             }
           },
           "options": {
-            "description": "Checked by the formats the platform emits: colorsets, kotlin and xaml read options; css, json and swift read none",
+            "description": "Checked by the formats the platform emits: css (declarations), colorsets, kotlin and xaml read options; json and swift read none",
             "type": "object"
           },
           "wrappers": {

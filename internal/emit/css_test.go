@@ -44,6 +44,10 @@ func TestCSSValueFormats(t *testing.T) {
 		{[]string{"IBM Plex Sans", "system-ui"}, `"IBM Plex Sans", system-ui`},
 		{[]string{`Odd "Name"`, "monospace"}, `"Odd \"Name\"", monospace`},
 		{[]string{`"sans-serif"`, "serif"}, `"sans-serif", serif`},
+		// Vendor system-font keywords only work unquoted.
+		{[]string{"system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "ui-monospace", "ui-rounded"},
+			`system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", ui-monospace, ui-rounded`},
+		{[]string{`"-apple-system"`}, `"-apple-system"`},
 		{[4]float64{0.2, 0, 0, 1}, "cubic-bezier(0.2, 0, 0, 1)"},
 		{[]tokens.Shadow{{Color: grey, OffsetY: tokens.Dim{V: 1, Unit: "px"}, Blur: tokens.Dim{V: 2, Unit: "px"},
 			OffsetX: tokens.Dim{Unit: "px"}, Spread: tokens.Dim{Unit: "px"}}}, "0 1px 2px 0 oklch(20% 0.012 250 / 0.2)"},
@@ -204,4 +208,30 @@ func TestScopesExported(t *testing.T) {
 		{Media: []string{"@media (prefers-color-scheme: dark)"}, Selector: ":root:not([data-theme='light'])"},
 		{Selector: ":root[data-theme='dark']"},
 	}, got)
+}
+
+// TestCSSDeclarations: the declarations option writes plain declarations
+// at the top of the matching mode key's blocks, in every scope of the
+// key, in file order and before the custom properties; a key no token
+// uses still gets its blocks.
+func TestCSSDeclarations(t *testing.T) {
+	fsys := memFS(t, minimalDir)
+	decls := "  web:\n    emit: css\n    options:\n      declarations:\n        base: {color-scheme: light}\n" +
+		"        \"appearance:dark\": {color-scheme: dark, accent-color: auto}\n"
+	require.Contains(t, fsys["airframe.yaml"], "  web: {emit: css}\n")
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "  web: {emit: css}\n", decls, 1)
+	p := loadFS(t, fsys)
+	out, ds := Build(p, nil)
+	require.Empty(t, ds)
+	css := string(out[minimalCSS])
+	assert.Contains(t, css, ":root {\n  color-scheme: light;\n  --")
+	assert.Contains(t, css, "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n    color-scheme: dark;\n    accent-color: auto;\n    --")
+	assert.Contains(t, css, ":root[data-theme='dark'] {\n  color-scheme: dark;\n  accent-color: auto;\n  --")
+	assert.Equal(t, 1, strings.Count(css, "color-scheme: light;"))
+
+	// A key that no token has a value for gets its blocks all the same.
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "{color-scheme: light}\n", "{color-scheme: light}\n        \"appearance:dark+density:compact\": {scrollbar-width: thin}\n", 1)
+	out, ds = Build(loadFS(t, fsys), nil)
+	require.Empty(t, ds)
+	assert.Contains(t, string(out[minimalCSS]), ":root[data-theme='dark'][data-density='compact'] {\n  scrollbar-width: thin;\n}\n")
 }

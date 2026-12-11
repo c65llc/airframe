@@ -31,6 +31,8 @@ export interface Field {
   color?: boolean;
   /** The token's resolved base value, as the core spells it (oklch()): where the picker starts when the field holds an alias. */
   resolved?: string;
+  /** A lines field whose one line is sent as a string, not a list: a component's ruling. */
+  oneAsString?: boolean;
 }
 
 /** The axis whose values get a field each, whether or not the token has one yet. */
@@ -144,9 +146,14 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
     removable: true,
     ...(hint ? { hint } : {}),
   });
+  // Variants are a list of records, edited in the file or by an agent.
   return [
     f("noun", "Noun", "text", c.noun),
-    f("ruling", "Ruling", "text", c.ruling.ref, "@ruling:<id>, a Gantry ruling"),
+    f("description", "Description", "text", c.description),
+    {
+      ...f("ruling", "Ruling", "lines", c.rulings.map((r) => r.ref), "@ruling:<id>, a Gantry ruling; one per line when several govern it"),
+      oneAsString: true,
+    },
     f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns, comma separated"),
     f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),
     f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"),
@@ -192,6 +199,7 @@ export function changedSet(fields: Field[], texts: Record<string, string>): { se
     }
     const got = parse(field, text.trim());
     if ("problem" in got) problems.push(got.problem);
+    else if (field.oneAsString && Array.isArray(got.value) && got.value.length === 1) set[field.key] = got.value[0];
     else set[field.key] = got.value;
   }
   return problems.length > 0 ? { set: {}, problems } : { set, problems };

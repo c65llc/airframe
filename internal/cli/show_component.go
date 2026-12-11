@@ -26,15 +26,26 @@ func orList(items []string) string {
 // writeShownComponent renders s as show's text output.
 func writeShownComponent(w interface{ Write([]byte) (int, error) }, s report.Component) {
 	var b strings.Builder
-	ruling := s.Ruling.Ref + " (" + s.Ruling.Status + ")"
-	switch {
-	case s.Ruling.Status == report.StatusUnchecked:
-		ruling = s.Ruling.Ref + " (not checked: " + s.Unchecked + ")"
-	case s.Ruling.SupersededBy != "":
-		ruling = s.Ruling.Ref + " (superseded by " + s.Ruling.SupersededBy + ")"
+	rulings := make([]string, 0, len(s.Rulings))
+	for _, r := range s.Rulings {
+		text := r.Ref + " (" + r.Status + ")"
+		switch {
+		case r.Status == report.StatusUnchecked:
+			text = r.Ref + " (not checked: " + s.Unchecked + ")"
+		case r.SupersededBy != "":
+			text = r.Ref + " (superseded by " + r.SupersededBy + ")"
+		}
+		rulings = append(rulings, text)
 	}
-	fmt.Fprintf(&b, "%s\nnoun: %s\nruling: %s\nshared: %t\nhostedBy: %s\nhosts: %s\n",
-		s.ID, orNone(s.Noun), ruling, s.Shared, orNone(s.HostedBy), orList(s.Hosts))
+	if len(rulings) == 0 {
+		rulings = []string{s.Ruling.Ref + " (" + s.Ruling.Status + ")"}
+	}
+	fmt.Fprintf(&b, "%s\nnoun: %s\n", s.ID, orNone(s.Noun))
+	if s.Description != "" {
+		fmt.Fprintf(&b, "description: %s\n", s.Description)
+	}
+	fmt.Fprintf(&b, "ruling: %s\nshared: %t\nhostedBy: %s\nhosts: %s\n",
+		strings.Join(rulings, ", "), s.Shared, orNone(s.HostedBy), orList(s.Hosts))
 	b.WriteString("tokens:")
 	if len(s.Tokens) == 0 {
 		b.WriteString(" -")
@@ -42,6 +53,15 @@ func writeShownComponent(w interface{ Write([]byte) (int, error) }, s report.Com
 	b.WriteString("\n")
 	for _, t := range s.Tokens {
 		fmt.Fprintf(&b, "  %s: %s\n", t.Name, orNone(t.Tier))
+	}
+	if len(s.Variants) > 0 {
+		b.WriteString("variants:\n")
+		for _, v := range s.Variants {
+			fmt.Fprintf(&b, "  %s: %s\n", v.ID, orNone(v.Description))
+			if len(v.Tokens) > 0 {
+				fmt.Fprintf(&b, "    tokens: %s\n", strings.Join(v.Tokens, ", "))
+			}
+		}
 	}
 	b.WriteString("owners:")
 	if len(s.Owners) == 0 {

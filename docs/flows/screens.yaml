@@ -1,18 +1,4 @@
 screens:
-  site.app:
-    title: Airframe web app
-    area: site
-    purpose: Open a project or try the example to explore and edit its design tokens.
-    presentation: route
-    files:
-      web: [web/app/src/App.tsx, web/app/src/views/Open.tsx]
-    comp:
-      web-narrow: docs/flows/comps/site.app.web-narrow.png
-      web-wide: docs/flows/comps/site.app.web-wide.png
-    layout:
-      - {region: projects, kind: header, label: Open an Airframe project}
-      - {region: open-folder, kind: primary-action, label: Open folder…}
-      - {region: example, kind: action, label: Explore the example}
   site.home:
     title: Airframe homepage
     area: site
@@ -28,7 +14,7 @@ screens:
         kind: nav
         items:
           - {label: Docs, to: site.start}
-          - {label: Web app, to: site.app}
+          - {label: Web app, to: app.open}
       - {region: intro, kind: header, label: Design tokens with structure}
       - {region: get-started, kind: primary-action, label: Get started, to: site.start}
   site.start:
@@ -44,3 +30,250 @@ screens:
     layout:
       - {region: install, kind: text, label: Install}
       - {region: quick-start, kind: text, label: Quick start}
+  app.about:
+    title: About Airframe
+    area: app
+    purpose: Say which version this is, its license and where its docs and source live; the main window never shows them.
+    presentation: dialog
+    files:
+      web: [web/app/src/App.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.about.web-narrow.png
+      web-wide: docs/flows/comps/app.about.web-wide.png
+    layout:
+      - {region: icon, kind: media, label: App icon}
+      - {region: name, kind: header, label: Airframe}
+      - {region: version, kind: text, label: Version}
+      - {region: license, kind: text, label: Copyright and license}
+      - region: links
+        kind: nav
+        items:
+          - {label: Documentation}
+          - {label: Source code}
+      - region: ok
+        widget: button
+        set:
+          face: {label: OK, to: app.project-window}
+  app.open:
+    title: Start screen
+    area: app
+    purpose: Open a local project or the bundled example; the only screen that shows the app's icon, name and tagline.
+    presentation: root
+    files:
+      web: [web/app/src/views/Open.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.open.web-narrow.png
+      web-wide: docs/flows/comps/app.open.web-wide.png
+    layout:
+      - region: recent
+        widget: source-list
+        set:
+          rows: {label: Recent projects}
+      - region: start
+        kind: column
+        children:
+          - {region: brand, widget: brand-header}
+          - region: open
+            kind: section
+            label: Open a project
+            children:
+              - region: folder
+                widget: button
+                set:
+                  face: {label: Open Folder…}
+              - region: example
+                widget: button
+                set:
+                  face: {label: Open Example Project, to: app.tokens}
+          - region: cli
+            widget: group-box
+            set:
+              heading: {label: Set up the command line tools}
+  app.project-window:
+    title: Project window
+    area: app
+    purpose: The window every open project's views share; a sidebar, one toolbar with no app name or brand, and a right pane for the inspector and the agent.
+    presentation: window
+    files:
+      web: [web/app/src/App.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.project-window.web-narrow.png
+      web-wide: docs/flows/comps/app.project-window.web-wide.png
+    layout:
+      - region: window
+        kind: row
+        children:
+          - {region: sidebar, widget: sidebar}
+          - region: main
+            kind: column
+            children:
+              - {region: toolbar, widget: window-toolbar}
+              - {region: view, kind: media, label: The current view}
+          - {region: pane, widget: right-pane}
+  app.tokens:
+    title: Tokens
+    area: app
+    purpose: Browse every token by tier and group, with its value in each context, and inspect one in the right pane.
+    presentation: route
+    files:
+      web: [web/app/src/views/Tokens.tsx]
+    comp:
+      web-narrow: docs/flows/comps/app.tokens.web-narrow.png
+      web-wide: docs/flows/comps/app.tokens.web-wide.png
+    layout:
+      - {region: toolbar, widget: window-toolbar}
+      - region: groups
+        widget: source-list
+        set:
+          rows: {label: Tiers and groups}
+      - {region: contexts, kind: tabs, label: Build and accent}
+      - {region: table, kind: list, label: Tokens by tier}
+      - region: inspector
+        widget: inspector-form
+        set:
+          form: {label: Token inspector}
+widgets:
+  brand-header:
+    title: Brand header
+    purpose: The app icon, name and tagline; on the start screen only.
+    tokens: brand-header
+    layout:
+      - region: brand
+        kind: column
+        style: {text: brand-header-brand-text, font: brand-header-brand-font}
+        children:
+          - {region: icon, kind: media, label: App icon, style: {radius: brand-header-icon-radius}}
+          - {region: name, kind: header, label: Airframe}
+          - region: tagline
+            kind: text
+            label: 'Design tokens, as typed source files.'
+            style:
+              text: brand-header-tagline-text
+  button:
+    title: Button
+    purpose: A push button; the primary one is neutral, never a colour accent.
+    tokens: button
+    layout:
+      - region: face
+        kind: action
+        label: Button
+        style:
+          surface: button-face-surface
+          text: button-face-text
+          border: button-face-border
+          radius: button-face-radius
+  group-box:
+    title: Group box
+    purpose: A rounded, hairline box that groups related controls, such as the command line tools' offer.
+    tokens: group-box
+    layout:
+      - region: frame
+        kind: section
+        style:
+          surface: group-box-frame-surface
+          border: group-box-frame-border
+          radius: group-box-frame-radius
+        children:
+          - {region: heading, kind: header, label: Group title}
+          - {region: detail, kind: text, label: What it is for}
+          - {region: action, widget: button}
+  inspector-form:
+    title: Inspector form
+    purpose: Right-aligned labels beside native fields, in the right pane.
+    tokens: inspector-form
+    layout:
+      - region: form
+        kind: section
+        label: Inspector
+        style:
+          surface: inspector-form-form-surface
+          text: inspector-form-form-text
+          border: inspector-form-form-border
+        children:
+          - {region: name, kind: field, label: Name}
+          - {region: purpose, kind: field, label: Purpose}
+          - {region: presentation, widget: segmented}
+  right-pane:
+    title: Right pane
+    purpose: The docked pane at the window's right; it shows the Inspector or the Agent.
+    tokens: right-pane
+    layout:
+      - region: column
+        kind: column
+        style: {surface: right-pane-column-surface, border: right-pane-column-border}
+        children:
+          - region: tabs
+            widget: segmented
+            set:
+              track: {label: Inspector or Agent}
+          - {region: inspector, widget: inspector-form}
+  segmented:
+    title: Segmented control
+    purpose: A grey track of segments with the chosen one raised; the view switcher and every tab set.
+    tokens: segmented
+    layout:
+      - region: track
+        kind: tabs
+        label: Segments
+        style:
+          surface: segmented-track-surface
+          text: segmented-track-text
+          radius: segmented-track-radius
+        items:
+          - {label: First}
+          - {label: Second}
+  sidebar:
+    title: Sidebar
+    purpose: The window's left column, the view's navigator, on the sidebar material.
+    tokens: sidebar
+    layout:
+      - region: column
+        kind: column
+        style:
+          surface: sidebar-column-surface
+          text: sidebar-column-text
+          border: sidebar-column-border
+        children:
+          - {region: hide, kind: action, label: Hide sidebar}
+          - {region: list, widget: source-list}
+  source-list:
+    title: Source list
+    purpose: The sidebar's rows; the selected one is grey, never a colour accent.
+    tokens: source-list
+    layout:
+      - region: rows
+        kind: list
+        label: Items
+        style: {text: source-list-rows-text, radius: source-list-rows-radius}
+        item: {kind: row, label: Item, style: {surface: source-list-rows-item-surface}}
+  window-toolbar:
+    title: Window toolbar
+    purpose: The project window's one toolbar; the project menu, the view switcher, problems and the pane toggles, and no app name or brand.
+    tokens: window-toolbar
+    layout:
+      - region: bar
+        kind: bar
+        style:
+          surface: window-toolbar-bar-surface
+          text: window-toolbar-bar-text
+          border: window-toolbar-bar-border
+        children:
+          - region: project
+            kind: menu
+            label: Project menu
+            items:
+              - {label: Open Folder…}
+              - {label: Close Project, to: app.open}
+              - {label: About Airframe, to: app.about}
+          - region: views
+            kind: tabs
+            style: {surface: window-toolbar-views-surface, radius: window-toolbar-views-radius}
+            items:
+              - {label: Tokens, to: app.tokens}
+              - {label: Contrast}
+              - {label: Components}
+              - {label: Diff}
+              - {label: Specimen}
+          - {region: problems, kind: action, label: Problems}
+          - {region: agent, kind: action, label: Agent}
+          - {region: inspector, kind: action, label: Inspector}

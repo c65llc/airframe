@@ -25,7 +25,7 @@ import type { AirframeApi } from "../../../src/extension.ts";
 import type { Project } from "../../../src/projects.ts";
 import { EDITED_NOTICE } from "../../../src/panel.ts";
 import type { Reply, TokenPanel } from "../../../src/panel.ts";
-import { api, fileIn, waitFor } from "./helpers.ts";
+import { api, fileIn, settles, waitFor, WAIT_MS } from "./helpers.ts";
 
 const workspace = process.env["AIRFRAME_WORKSPACE"] ?? "";
 const inA = (rel: string) => fileIn(`${workspace}/a`, rel);
@@ -39,6 +39,9 @@ const inNames = (rel: string) => fileIn(`${workspace}/names`, rel);
 /** The edit the suite previews and applies: accent's value, as the form's JSON field takes it and as tokenSet does. */
 const ACCENT = { $value: '"{blue.300}"' };
 const ACCENT_SET = { $value: "{blue.300}" };
+
+/** How long a revert's clean state may take to reach the extension host before revert takes it that the command reverted another editor. */
+const REVERT_SETTLE_MS = 2_000;
 
 /** applied is the edit form's status after an apply of n files. */
 const applied = (n: number) => `Applied: changed ${n} files. They are unsaved: save them with File: Save All, or undo.`;
@@ -88,16 +91,37 @@ describe("the token panel", () => {
       .filter((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri.toString());
     await vscode.window.tabGroups.close(tabs);
   };
-  /** revertAll reverts every dirty buffer, each shown in the first column, so the panel beside stays open. */
-  const revertAll = async () => {
-    for (const doc of dirty()) {
+  /**
+   * revert reverts doc, shown in the first column so the panel beside stays
+   * open. The revert command takes no document: it reverts the active
+   * editor as the workbench sees it when the command arrives, and the
+   * check that doc's editor is active is made a moment before, here. The
+   * panel's webview can take focus in between (a page that focuses an
+   * element, or a reveal landing late), and the command then reverts the
+   * panel, which has nothing to revert, and resolves with doc still dirty.
+   * So each round shows doc again and reverts it, until doc is clean, for
+   * as long as waitFor would wait for it.
+   */
+  const revert = async (doc: vscode.TextDocument) => {
+    const start = Date.now();
+    let rounds = 0;
+    while (doc.isDirty) {
+      if (Date.now() - start > WAIT_MS) {
+        throw new Error(`timed out after ${WAIT_MS} ms waiting for ${doc.uri.path} reverted (${rounds} reverts, the active editor ${vscode.window.activeTextEditor?.document.uri.path ?? "none"})`);
+      }
+      rounds++;
       await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false });
       // revert acts on the active editor, so wait until that is doc's.
       await waitFor(`${doc.uri.path} active`, () => vscode.window.activeTextEditor?.document === doc);
       await vscode.commands.executeCommand("workbench.action.files.revert");
-      await waitFor(`${doc.uri.path} reverted`, () => !doc.isDirty);
-      await closeTabs(doc.uri);
+      // The command resolves once the revert is done; the clean state reaches the extension host just after.
+      await settles(() => !doc.isDirty, REVERT_SETTLE_MS);
     }
+    await closeTabs(doc.uri);
+  };
+  /** revertAll reverts every dirty buffer. */
+  const revertAll = async () => {
+    for (const doc of dirty()) await revert(doc);
     assert.deepEqual(dirty().map((d) => d.uri.path), []);
   };
   /**
@@ -125,6 +149,20 @@ describe("the token panel", () => {
   before(async () => {
     airframe = await api();
     assert.equal(airframe.projects.all().length, 7);
+  });
+
+  // A test that fails before its own revertAll leaves its buffers dirty,
+  // and every later test that checks nothing is dirty would fail on them
+  // too: revert them here, so one failure stays one. A revert that fails
+  // here is reported and the suite goes on (a failing hook would skip
+  // every later test); a test that then finds a buffer dirty says so.
+  afterEach(async function () {
+    if (dirty().length === 0) return;
+    try {
+      await revertAll();
+    } catch (err) {
+      console.error(`after "${this.currentTest?.title ?? ""}": ${err instanceof Error ? err.message : String(err)}`);
+    }
   });
 
   it("opens beside and shows the active project", async () => {

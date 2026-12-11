@@ -745,3 +745,13 @@ func TestFollowBaseRestatementRefused(t *testing.T) {
 	require.ErrorAs(t, err, &ref)
 	assert.Equal(t, "rename --base: ink-navigation-muted still exists; --base follows a rename the base made, after which the old name is gone", ref.Msg)
 }
+
+func TestRenameInvariantBGStack(t *testing.T) {
+	fs := fixture()
+	fs["design-system/invariants.yaml"] = "- id: veiled\n  kind: contrast\n  fg: color-ink\n  bg: [color-surface, color-accent]\n  min: 3\n"
+	pl := plan(t, fs, "color-surface", "color-base", "")
+	assert.Contains(t, string(pl.Files["design-system/invariants.yaml"]), "bg: [color-base, color-accent]")
+	assert.Contains(t, pl.Edits, Edit{File: "design-system/invariants.yaml", Line: 4, Col: 8, Old: "color-surface", New: "color-base"})
+	require.Len(t, pl.After.Invariants, 1)
+	assert.Equal(t, []string{"color-base", "color-accent"}, pl.After.Invariants[0].BG)
+}

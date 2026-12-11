@@ -14,7 +14,7 @@ import { render } from "preact";
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import "./tokens.css";
+import "./generated/chrome.css";
 import "./app.css";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
@@ -83,7 +83,7 @@ function Header() {
     <header class="app-header">
       <div class="app-header__start">
         <span class="app-header__project">{projectName.value}</span>
-        <nav class="project-nav" aria-label="Project">
+        <nav class="segmented segmented--small" aria-label="Project">
           {tabs.map((t) => (
             <a key={t.label} href={hrefFor(t.to)} aria-current={t.match.includes(current) ? "page" : undefined}>
               {t.label}

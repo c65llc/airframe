@@ -132,8 +132,16 @@ that you chose before. Recent lists the last ten projects you opened, with
 their paths, newest first; **Open** reopens one in a click. They are kept
 in the app's own settings folder, never in a project.
 
-**Explore the example** opens the bundled example in memory, as in the web
+**Open Example Project** opens the bundled example in memory, as in the web
 app.
+
+On macOS the window's title bar is the app's own toolbar, with the traffic
+lights over it; drag the window by the toolbar. **File → Close Project**
+(Shift+Cmd/Ctrl+W) closes the project and goes back to the start screen,
+as the project menu's Close Project does. **About Airframe** (the Airframe
+menu on macOS, Help on Windows and Linux) shows the version, the
+copyright, the license and the website: the window itself shows no
+version.
 
 The app reads what the web app reads ([What the app
 reads](app.md#what-the-app-reads)): what the core says the project
