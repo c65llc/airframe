@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	componentmodel "github.com/c65llc/airframe/internal/component"
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/require"
 )
@@ -68,7 +69,12 @@ func TestNativeContractNamesRejectCollisionsAndBuiltinShadowing(t *testing.T) {
 	cases["events"] = map[string]*componentmodel.Component{"row": {Contract: event}}
 	for name, components := range cases {
 		t.Run(name, func(t *testing.T) {
-			require.ErrorContains(t, validateContracts(&project.Project{Components: components}), "contract")
+			p := &project.Project{Components: components}
+			require.ErrorContains(t, validateContracts(p), "contract")
+			_, err := Swift(p, config.Platform{})
+			require.ErrorContains(t, err, "contract")
+			_, err = Kotlin(p, config.Platform{})
+			require.ErrorContains(t, err, "contract")
 		})
 	}
 }
