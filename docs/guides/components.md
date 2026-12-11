@@ -138,6 +138,14 @@ Defaults and state assignments must match their declared type and minimum; event
 may reference only declared properties. Invalid contracts are refused before saving.
 Contracts are optional and existing component files keep their behavior.
 
+Swift and Kotlin output includes `ComponentContracts.<PascalComponentID>` value
+records with typed defaults, nested property enums, and State/Event enums. When
+states exist, `.resolved(state: ..., ...)` applies defaults, a state preset, then
+explicit values. `.applying(...)` applies a preset to an existing value. Events name
+payload properties; the host supplies those values to its own event handler. These
+records do not replace native text input or implement document commands.
+
+
 ## 3. Rulings and Gantry
 
 `ruling` is always checked for its shape: `@ruling:` followed by an id of

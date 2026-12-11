@@ -60,6 +60,7 @@ WASM_DIST := web/core/dist
 
 # wasm_exec.js is the JavaScript half of Go's js/wasm ABI, so it is copied
 # from the very toolchain that builds airframe.wasm, never vendored.
+
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
 	$(WASM_ENV) go build -trimpath -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
