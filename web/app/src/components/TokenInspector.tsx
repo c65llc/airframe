@@ -5,8 +5,9 @@
 // Inspector): one token as the core's show reports it, each mode key with
 // its alias chain (and, for a derived colour, its relative colour syntax)
 // and resolved value, the names each emitter writes for
-// it, and the ways on: its usages and its edit page. Every string here is
-// the project's and is rendered as text.
+// it, and the ways on: its usages and its edit page (none for a base
+// token, which is read-only). Every string here is the project's and is
+// rendered as text.
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShownToken, ValuesToken } from "@c65llc/airframe-core";
@@ -100,11 +101,25 @@ export function TokenInspector({ token, close }: Props) {
             <dd>yes</dd>
           </>
         ) : null}
+        {token.layer ? (
+          <>
+            <dt>Base</dt>
+            <dd>{token.layer} (read-only)</dd>
+          </>
+        ) : null}
       </dl>
+      {token.layer ? (
+        <p class="token-inspector__note">
+          This token is the base {token.layer}&rsquo;s, which this project extends. Change it in the base&rsquo;s repository,
+          then move the pin with <code>airframe extends update</code>.
+        </p>
+      ) : null}
       <div class="token-inspector__actions">
-        <a class="button button--small button--primary" href={hrefFor({ name: "tokenEdit", token: token.name })}>
-          Edit<span class="visually-hidden"> {token.name}</span>
-        </a>
+        {token.layer ? null : (
+          <a class="button button--small button--primary" href={hrefFor({ name: "tokenEdit", token: token.name })}>
+            Edit<span class="visually-hidden"> {token.name}</span>
+          </a>
+        )}
         {routeAvailable("usages") ? (
           <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
             Usages<span class="visually-hidden"> of {token.name}</span>

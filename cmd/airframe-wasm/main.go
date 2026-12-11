@@ -14,10 +14,15 @@ package main
 import (
 	"syscall/js"
 
+	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/wasmbridge"
 )
 
 func main() {
+	// No git here: a base is read from the app's vendored copy, for the
+	// bridge and for the agent tools (internal/mcp) that load through
+	// DefaultBase alike.
+	project.DefaultBase = project.Vendored{}
 	api := js.Global().Get("Object").New()
 	for _, name := range wasmbridge.Names {
 		api.Set(name, js.FuncOf(func(_ js.Value, args []js.Value) any {

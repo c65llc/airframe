@@ -1,0 +1,12 @@
+# A two-column grid in the right pane (pane-w): a 76px right-aligned
+# label in text-small and label-secondary, then the control.
+id: inspector-form-row
+noun: Inspector form row
+ruling: "@ruling:chrome-inspector-form"
+tokens:
+  - inspector-form-row-label-w
+  - inspector-form-row-gap
+  - inspector-form-row-label
+# The apps that extend this base declare their own copy of this component,
+# with their owners and implementations: a base's components are not loaded.
+shared: true

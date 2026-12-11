@@ -5,7 +5,8 @@
     "name": "app-design",
     "repo": "https://github.com/c65llc/airframe",
     "commit": "6a770a2a08950fd89a194065e0b5f4610bfed919",
-    "path": "app-design"
+    "path": "app-design",
+    "digest": "sha256:af5d7bfaca7ff80d6988a7dfa9e79a610a618c522ea8575f21c82655028ff622"
   },
   "tokens": [
     {

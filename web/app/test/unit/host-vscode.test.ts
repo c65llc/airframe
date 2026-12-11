@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createChannel } from "../../src/embed/channel.ts";
-import { DeletionRefusedError } from "../../src/host/host.ts";
+import { DeletionRefusedError, VendoredBaseError } from "../../src/host/host.ts";
 import { VscodeHost, vscodeCore } from "../../src/host/vscode.ts";
 
 /** idOf is the id of the first message the webview posted. */
@@ -41,6 +41,13 @@ describe("VscodeHost", () => {
     const { posts, channel } = setup();
     const h = new VscodeHost(channel, "proj");
     await expect(h.write({ a: null })).rejects.toBeInstanceOf(DeletionRefusedError);
+    expect(posts).toHaveLength(0);
+  });
+
+  it("write refuses the vendored base copy without posting", async () => {
+    const { posts, channel } = setup();
+    const h = new VscodeHost(channel, "proj");
+    await expect(h.write({ "a.json": "x", ".airframe/base/app-design/airframe.yaml": "x" })).rejects.toBeInstanceOf(VendoredBaseError);
     expect(posts).toHaveLength(0);
   });
 

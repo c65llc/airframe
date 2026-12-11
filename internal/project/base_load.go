@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-//go:build !js
-
-// Reading a base is left out of the WebAssembly core (base_js.go): it has
-// no git to fetch one, so every base there is extends-unsupported.
-
 package project
 
 import (
@@ -54,16 +49,26 @@ func relay(e *config.Extends, ds []diag.Diagnostic) []diag.Diagnostic {
 
 // loadBase resolves cfg's base through src and reads it as a read-only
 // layer, adding every base file it reads to sources under
-// extends/<name>/. It returns a nil layer, with why, when the base cannot
+// extends/<name>/. app is the app's own FS: a source that reads the app's
+// vendored copy (Vendored) is given it, and an app's vendored copy is
+// checked against the base (vendorChecks), with extends-vendor-stale
+// coming back beside a usable layer. It returns a nil layer, with why, when the base cannot
 // be used: src could not supply it, it is the app itself, its config does
 // not load or extends a base of its own, its modes or tiers disagree with
 // the app's (extends-mode-mismatch, extends-tier-mismatch), or its
 // invariants or retired treatments do not load. src's warnings come back
 // with a usable layer. The base's FS is closed, when it can be, before
 // loadBase returns.
-func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[string][]byte) (*baseLayer, []diag.Diagnostic, error) {
+func loadBase(cfg *config.Config, src BaseSource, app fs.FS, appDir string, sources map[string][]byte) (*baseLayer, []diag.Diagnostic, error) {
 	e := cfg.Extends
-	fsys, info, ds := src.Base(e, appDir)
+	var fsys fs.FS
+	var info BaseInfo
+	var ds []diag.Diagnostic
+	if a, ok := src.(appBaseSource); ok {
+		fsys, info, ds = a.BaseIn(app, e, appDir)
+	} else {
+		fsys, info, ds = src.Base(e, appDir)
+	}
 	// IsBase keys on the name, so it is the app's, whatever src echoed.
 	info.Name, info.Path = e.Name, e.Path
 	if c, ok := fsys.(io.Closer); ok {
@@ -80,7 +85,7 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 			return nil, append(ds, invalidBase(e, "the base directory %s points at this project; a project cannot extend itself", dir)), nil
 		}
 	}
-	if e.Path != "" {
+	if e.Path != "" && info.Vendored == "" {
 		// config.Load checked that Path is a clean relative path, so
 		// fs.Sub accepts it.
 		fi, err := fs.Stat(fsys, e.Path)
@@ -95,6 +100,7 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 		}
 	}
 	prefix := BasePrefix + e.Name + "/"
+	readFiles := map[string][]byte{} // by path from the base's directory, for its digest
 	read := func(name string) ([]byte, bool, error) {
 		b, err := fs.ReadFile(fsys, name)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -104,6 +110,7 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 			return nil, false, fmt.Errorf("read base %s: %w", prefix+name, err)
 		}
 		sources[prefix+name] = b
+		readFiles[name] = b
 		return b, true, nil
 	}
 
@@ -194,12 +201,20 @@ func loadBase(cfg *config.Config, src BaseSource, appDir string, sources map[str
 	if len(bad) > 0 {
 		return nil, append(ds, relay(e, bad)...), nil
 	}
-	return l, ds, nil
+	l.info.Digest = BaseDigest(readFiles)
+	vds, err := vendorChecks(app, e, l.info)
+	if err != nil {
+		return nil, nil, err
+	}
+	return l, append(ds, vds...), nil
 }
 
 // where names the tree the base was read from, for a message: its repo at
 // the pinned commit, or the working tree that replaced it.
 func where(e *config.Extends, info BaseInfo) string {
+	if info.Vendored != "" {
+		return fmt.Sprintf("the vendored copy in %s/", info.Vendored)
+	}
 	if info.Local != "" {
 		return fmt.Sprintf("the working tree at %s (AIRFRAME_EXTENDS_DIR)", info.Local)
 	}
