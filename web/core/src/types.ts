@@ -123,6 +123,13 @@ export interface ConsumerFile {
 export interface RuntimeProperty { type: "string" | "boolean" | "integer" | "enum"; default: string | boolean | number; values?: string[]; minimum?: number; }
 export interface RuntimeContract { properties: Record<string, RuntimeProperty>; states?: Record<string, Record<string, string | boolean | number>>; events?: Record<string, string[]>; }
 export interface Component {
+  /** Effective component source; inherited paths are read-only. */
+  file?: string;
+  /** No local component file exists yet. The first edit creates one. */
+  inherited?: boolean;
+  /** Shared base that supplies a runtime contract. */
+  contractInheritedFrom?: string;
+  contractIsOverride?: boolean;
   contract?: RuntimeContract;
   id: string;
   noun: string;

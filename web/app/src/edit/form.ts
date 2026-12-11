@@ -161,6 +161,7 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
     f("contract.properties", "Runtime properties", "json", c.contract?.properties, "Map each property to type and default; enum supports values; integer supports minimum"),
     f("contract.states", "State presets", "json", c.contract?.states, "Named partial assignments to declared properties"),
     f("contract.events", "Events and payloads", "json", c.contract?.events, "Map each event to the property names its payload carries"),
+    ...(c.contractIsOverride ? [f("_resetContract", "Reset to shared runtime contract", "bool", false)] : []),
     ...platforms.map((p) => f(`implementations.${p}`, p, "text", c.implementations[p], 'A file, or "n/a: <reason>"')),
   ];
 }

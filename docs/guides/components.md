@@ -360,13 +360,14 @@ consumers:
 
 A component with several rulings lists each with its status on the
 `ruling:` line, comma separated. `--json` prints the same fields with
-stable keys: `rulings` holds every ruling, and `ruling` repeats the first
+stable keys: `file` identifies the effective component declaration, `rulings` holds every ruling, and `ruling` repeats the first
 for readers of the one-ruling form. A superseded ruling carries its
 replacement in `supersededBy`, which is omitted otherwise:
 
 ```text
 $ airframe show menu --json
 {
+  "file": "design-system/components/menu.yaml",
   "id": "menu",
   "noun": "Menu",
   "description": "",
@@ -588,3 +589,18 @@ Changing a property default therefore preserves inherited state presets and even
 editing states or events retains their property definitions. Base files remain
 read-only. A local contract continues to replace the base contract as a whole;
 removing the local contract restores inheritance.
+
+
+### Shared runtime contracts in the editor
+
+The component editor identifies the base supplying an inherited runtime contract.
+Its first edit creates a local override, including when no local component file
+exists yet. Unedited properties, state presets and event payloads remain intact.
+A local contract override offers **Reset to shared runtime contract** through the
+normal Preview and Save transaction; unrelated inventory edits remain local.
+
+The JSON report includes `inherited: true` when the whole component has no local
+file, `contractInheritedFrom` when a base supplies a runtime contract, and
+`contractIsOverride: true` when a local contract replaces it. These flags are
+omitted otherwise. Source paths for inherited components identify read-only base
+files; editing creates a local file rather than modifying that base.

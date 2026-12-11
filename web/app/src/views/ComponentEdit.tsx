@@ -24,7 +24,7 @@ export function ComponentEdit({ route }: { route: Route }) {
   const properties = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
   const c = value?.components.find((x) => x.id === id);
   const token = properties.value?.tokens.find((candidate) => candidate.name === property && c?.tokens.some((owned) => owned.name === candidate.name));
-  const source = Object.keys(files).find((p) => p.endsWith(`/components/${id}.yaml`)) ?? null;
+  const source = c?.inherited ? null : c?.file ?? Object.keys(files).find((p) => p.endsWith(`/components/${id}.yaml`)) ?? null;
   return (
     <main id="main" class="view edit" aria-labelledby="edit-title">
       <h1 id="edit-title">
@@ -56,12 +56,20 @@ export function ComponentEdit({ route }: { route: Route }) {
           {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} /> : null}
         </section>
         <h2>Component inventory</h2>
+        {c.contractInheritedFrom ? <p class="view__note">{c.contractIsOverride
+          ? `Runtime contract overrides ${c.contractInheritedFrom}. Reset restores shared properties, states and events.`
+          : `Runtime contract inherited from ${c.contractInheritedFrom}. Changes create a local override.`}</p> : null}
         <EditPage
           key={c.id}
           what={`component ${c.id}`}
           fields={componentFields(c, value.platforms)}
           source={source}
-          run={(f, set) => getCore().componentSet(f, { id: c.id, set })}
+          run={(f, set) => {
+            const reset = set["_resetContract"] === true;
+            const changes = Object.fromEntries(Object.entries(set).filter(([key]) => key !== "_resetContract" && (!reset || !key.startsWith("contract."))));
+            if (reset) changes["contract"] = null;
+            return getCore().componentSet(f, { id: c.id, set: changes, ...(c.inherited ? { create: true } : {}) });
+          }}
         />
         </>
       )}
