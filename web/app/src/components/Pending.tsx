@@ -9,57 +9,6 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ReadonlyHost } from "../host/readonly.ts";
 import { app, downloadChanges } from "../store.ts";
 
-<<<<<<< HEAD:web/app/src/components/AppHeader.tsx
-const markUrl = `${import.meta.env.BASE_URL}favicon.svg`;
-
-function Brand() {
-  return (
-    <a class="brand" href={hrefFor({ name: "open" })} aria-label="Airframe home">
-      <img src={markUrl} width={24} height={24} alt="" />
-      <span>Airframe</span>
-    </a>
-  );
-}
-
-/** count is "1 error" or "3 warnings". */
-function count(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? "" : "s"}`;
-}
-
-export function lintSummary(lint: LintReport | null): { text: string; label: string; tone: string } {
-  if (!lint) return { text: "Linting…", label: "Linting the project", tone: "busy" };
-  const errors = count(lint.errors.length, "error");
-  const warnings = count(lint.warnings.length, "warning");
-  const tone = lint.errors.length > 0 ? "error" : lint.warnings.length > 0 ? "warn" : "ok";
-  return { text: `${errors} · ${warnings}`, label: `Lint: ${errors}, ${warnings}`, tone };
-}
-
-const tabs: { label: string; to: Route; match: RouteName[] }[] = [
-  { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit", "usages"] },
-  { label: "Modes", to: { name: "modes" }, match: ["modes"] },
-  { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
-  { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
-  { label: "Diff", to: { name: "diff" }, match: ["diff"] },
-  { label: "Specimen", to: { name: "specimen" }, match: ["specimen"] },
-];
-
-function Version() {
-  return <span class="app-header__meta app-header__version">{__APP_VERSION__} · works offline</span>;
-}
-
-export function OpenHeader() {
-  return (
-    <header class="app-header">
-      <div class="app-header__start">
-        <Brand />
-      </div>
-      <Version />
-    </header>
-  );
-}
-
-=======
->>>>>>> codex/native-component-contracts:web/app/src/components/Pending.tsx
 /**
  * restoreFocus puts focus back on the Not saved to disk button, or, once a
  * download has taken it away, on the current view in the toolbar's view
