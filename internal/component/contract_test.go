@@ -60,3 +60,18 @@ func TestRuntimeContractRejectsNativeNameCollisions(t *testing.T) {
 		require.NotEmpty(t, ds, fragment)
 	}
 }
+
+func TestComponentOverlayInheritsContractUnlessItDeclaresReplacement(t *testing.T) {
+	base, ds := Parse(file, []byte(runtimeContract))
+	require.Empty(t, ds)
+	overlay, ds := Over(base, file, []byte("id: tabstrip\nowners: [src/**]\nimplementations: {macos: src/row.swift}\n"))
+	require.Empty(t, ds)
+	require.NotNil(t, overlay.Contract)
+	require.Equal(t, base.Contract, overlay.Contract)
+	replacement, ds := Over(base, file, []byte("id: tabstrip\ncontract:\n  properties: {text: {type: string, default: Own}}\n"))
+	require.Empty(t, ds)
+	require.NotNil(t, replacement.Contract)
+	require.Equal(t, "Own", replacement.Contract.Properties["text"].Default)
+	require.Empty(t, replacement.Contract.States)
+	require.Equal(t, "", base.Contract.Properties["text"].Default)
+}
