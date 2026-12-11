@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	componentmodel "github.com/c65llc/airframe/internal/component"
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/require"
 )
@@ -45,5 +46,35 @@ func TestRuntimeContractsEmitTypedDefaultsPresetsAndOverrides(t *testing.T) {
 		require.NoError(t, os.WriteFile(file, []byte(kotlin), 0600))
 		output, err := exec.Command(compiler, file, "-d", filepath.Join(dir, "out")).CombinedOutput()
 		require.NoError(t, err, "%s", output)
+	}
+}
+
+func TestNativeContractNamesRejectCollisionsAndBuiltinShadowing(t *testing.T) {
+	base := func() *componentmodel.Contract {
+		return &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}
+	}
+	cases := map[string]map[string]*componentmodel.Component{}
+	for _, id := range []string{"string", "bool", "long", "any", "equatable", "state"} {
+		cases[id] = map[string]*componentmodel.Component{id: {Contract: base()}}
+	}
+	cases["components"] = map[string]*componentmodel.Component{"level-1": {Contract: base()}, "level1": {Contract: base()}}
+	enum := base()
+	enum.Properties["mode"] = componentmodel.Property{Type: "enum", Default: "level-1", Values: []string{"level-1", "level1"}}
+	cases["enum"] = map[string]*componentmodel.Component{"row": {Contract: enum}}
+	state := base()
+	state.States = map[string]map[string]any{"level-1": {}, "level1": {}}
+	cases["states"] = map[string]*componentmodel.Component{"row": {Contract: state}}
+	event := base()
+	event.Events = map[string][]string{"level-1": {}, "level1": {}}
+	cases["events"] = map[string]*componentmodel.Component{"row": {Contract: event}}
+	for name, components := range cases {
+		t.Run(name, func(t *testing.T) {
+			p := &project.Project{Components: components}
+			require.ErrorContains(t, validateContracts(p), "contract")
+			_, err := Swift(p, config.Platform{})
+			require.ErrorContains(t, err, "contract")
+			_, err = Kotlin(p, config.Platform{})
+			require.ErrorContains(t, err, "contract")
+		})
 	}
 }

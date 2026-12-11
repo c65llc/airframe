@@ -43,6 +43,9 @@ func Swift(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 // buildSwift is Swift, also returning the swifter whose names it wrote,
 // which ReferenceNames reads.
 func buildSwift(p *project.Project, pl config.Platform) (map[string][]byte, *swifter, error) {
+	if err := validateContracts(p); err != nil {
+		return nil, nil, err
+	}
 	np := PlanNative(p.Config, pl)
 	sw := &swifter{p: p, np: np, template: p.Config.NamingFor("swift")}
 	tmpl := outPath(p, pl, "swift")
