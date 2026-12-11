@@ -116,7 +116,7 @@ func validateContracts(p *project.Project, format string) error {
 		return err
 	}
 	for _, id := range ids {
-		if reserved[Pascal(id)] {
+		if reserved[Pascal(id)] || (format == "swift" && !swiftTypeName(Pascal(id))) {
 			return fmt.Errorf("contract %s: native type %s is reserved; choose a different component ID", id, Pascal(id))
 		}
 		contract := p.Components[id].Contract

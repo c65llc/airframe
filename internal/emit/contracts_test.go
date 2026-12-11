@@ -103,3 +103,10 @@ func TestContractContainerCannotShadowConfiguredTokenType(t *testing.T) {
 		})
 	}
 }
+
+func TestSwiftContractRejectsReservedMetatypeName(t *testing.T) {
+	p := loadFS(t, memFS(t, appleDir))
+	p.Components = map[string]*componentmodel.Component{"protocol": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}
+	_, err := Swift(p, applePlatform(t, p))
+	require.ErrorContains(t, err, "Protocol")
+}
