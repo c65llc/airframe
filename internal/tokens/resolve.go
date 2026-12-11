@@ -36,7 +36,7 @@ func (s *Set) ValueFor(name string, ctx config.Context) (*Value, config.ModeKey)
 	if t == nil {
 		return nil, ""
 	}
-	return t.valueFor(ctx)
+	return t.valueFor(s.withBaseContext(ctx))
 }
 
 // Resolve follows the named token's aliases in ctx down to a literal. A
@@ -46,6 +46,16 @@ func (s *Set) ValueFor(name string, ctx config.Context) (*Value, config.ModeKey)
 // derivation is a new literal Value, the same pointer each time the same
 // values produce it, so callers that dedupe by pointer still can.
 func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
+	return s.resolve(name, s.withBaseContext(ctx))
+}
+
+// ResolveDeclared follows aliases using only the supplied constraints. Emitters
+// use it to preserve the shared fallback beside explicit base-valued overrides.
+func (s *Set) ResolveDeclared(name string, ctx config.Context) (*Value, error) {
+	return s.resolve(name, ctx)
+}
+
+func (s *Set) resolve(name string, ctx config.Context) (*Value, error) {
 	var chain []string
 	var path []*Value // the values followed, for a derivation's memo key
 	derived := false
@@ -413,4 +423,19 @@ func (s *Set) ambiguities(t *Token) []diag.Diagnostic {
 		}
 	}
 	return out
+}
+
+// Partial authoring/inspection contexts mean configured base values for omitted
+// axes. Copy rather than mutate the caller's map; alias chains use the same context.
+func (s *Set) withBaseContext(ctx config.Context) config.Context {
+	full := make(config.Context, len(ctx)+len(s.axes))
+	for name, value := range ctx {
+		full[name] = value
+	}
+	for _, axis := range s.axes {
+		if _, given := full[axis.Name]; !given && axis.Base != "" {
+			full[axis.Name] = axis.Base
+		}
+	}
+	return full
 }

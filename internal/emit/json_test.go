@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/project"
 )
 
 func TestJSONGolden(t *testing.T) {
@@ -120,4 +121,27 @@ func TestJSONModesDeferredAxis(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out[minimalJSON], &doc))
 	assert.JSONEq(t, `{"values": [], "base": "moss"}`, string(doc.Modes["swatch"]))
 	assert.JSONEq(t, `{"values": []}`, string(doc.Modes["tint"]))
+}
+
+func TestJSONPreservesSharedFallbackBesideExplicitNativeBase(t *testing.T) {
+	p := loadFS(t, project.MemFS{
+		"airframe.yaml":               "version: 1\ncontent: design-system\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime}\nplatforms:\n  contract: {emit: [json], out: {json: tokens.json}}\n",
+		"design-system/a.tokens.json": `{"gap":{"$type":"number","$value":8,"$extensions":{"com.c65llc.airframe":{"modes":{"appearance:light":12}}}},"alias":{"$type":"number","$value":"{gap}"}}`,
+	})
+	out, err := JSON(p, p.Config.Platforms[0])
+	require.NoError(t, err)
+	var doc struct {
+		Tokens map[string]struct {
+			Value float64
+			Modes map[string]float64
+		}
+	}
+	require.NoError(t, json.Unmarshal(out["tokens.json"], &doc))
+	for _, name := range []string{"gap", "alias"} {
+		assert.Equal(t, float64(8), doc.Tokens[name].Value, name)
+		assert.Equal(t, float64(12), doc.Tokens[name].Modes["appearance:light"], name)
+	}
+	preview, err := p.Tokens.Resolve("gap", config.Context{})
+	require.NoError(t, err)
+	assert.Equal(t, float64(12), preview.Lit, "preview still renders the base environment")
 }

@@ -24,8 +24,8 @@ export function ModeVariation({ axes, token, add }: { axes: ValuesAxis[]; token:
         <label class="field" key={axis.name}>
           <span>Variation {axis.name}</span>
           <select value={choices[axis.name] ?? ""} onChange={(event) => { const value = event.currentTarget.value; setChoices((old) => ({ ...old, [axis.name]: value })); }}>
-            <option value="">Shared base ({axis.base ?? axis.values[0]})</option>
-            {axis.values.filter((value) => value !== (axis.base ?? axis.values[0])).map((value) => <option key={value} value={value}>{value}</option>)}
+            <option value="">Inherit (any {axis.name})</option>
+            {axis.values.filter((value) => axis.explicitBase || value !== (axis.base ?? axis.values[0])).map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
       ))}

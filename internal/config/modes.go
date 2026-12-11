@@ -153,7 +153,8 @@ func (k ModeKey) Context() Context {
 func (k ModeKey) Pairs() int { return len(k.pairs()) }
 
 // IsBase reports whether v is the axis's base value: the value $value is,
-// rendered when no attribute is set, so a mode key must not name it.
+// rendered when no attribute is set. CSS axes restrict explicit base pairs;
+// native-only axes may constrain them independently of the shared fallback.
 func (a Axis) IsBase(v string) bool { return a.Base != "" && v == a.Base }
 
 // BasePair is the first pair of k that names its axis's base value, if any.
@@ -162,6 +163,23 @@ func (c *Config) BasePair(k ModeKey) (axis, value string, ok bool) {
 		name, val, _ := strings.Cut(p, ":")
 		if ax, found := c.axis(name); found && ax.IsBase(val) {
 			return name, val, true
+		}
+	}
+	return "", "", false
+}
+
+// AllowsBaseConstraint reports whether this native-only axis can distinguish an
+// explicit base-valued context from an unconstrained shared value. CSS selector
+// axes retain the base-pair restriction to avoid changing their cascade semantics.
+func (a Axis) AllowsBaseConstraint() bool {
+	return a.Web.Attr == "" && len(a.Web.Selectors) == 0 && len(a.Web.Also) == 0
+}
+
+// RestrictedBasePair returns the first base pair whose axis has CSS selectors.
+func (c *Config) RestrictedBasePair(k ModeKey) (axis, value string, ok bool) {
+	for _, a := range c.Axes {
+		if value := k.Context()[a.Name]; a.IsBase(value) && !a.AllowsBaseConstraint() {
+			return a.Name, value, true
 		}
 	}
 	return "", "", false

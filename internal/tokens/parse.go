@@ -594,7 +594,7 @@ func (p *parser) merge(d decl) {
 		// one would contradict $value, the base render.
 		_, _, densityBase := p.cfg.BasePair(config.ModeKey("density:" + r.density))
 		densityBase = densityBase && r.density != ""
-		axis, val, base := p.cfg.BasePair(key)
+		axis, val, base := p.cfg.RestrictedBasePair(key)
 		if base && !densityBase {
 			p.report("mode-base-value", d.file, r.at, r.node.Line, "%s:%s is the base %s; write the key without it", axis, val, axis)
 			continue

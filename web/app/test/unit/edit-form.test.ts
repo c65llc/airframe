@@ -28,8 +28,8 @@ const surface: ValuesToken = {
   names: [],
 };
 const axes: ValuesAxis[] = [
-  { name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime" },
-  { name: "density", values: ["compact", "standard"], base: "standard", binding: "runtime" },
+  { name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime", explicitBase: true },
+  { name: "density", values: ["compact", "standard"], base: "standard", binding: "runtime", explicitBase: true },
 ];
 
 describe("tokenFields", () => {
@@ -257,9 +257,11 @@ describe("outliner property and environment authoring (#106)", () => {
 
 
 describe("modeKey", () => {
-  it("canonicalizes legal non-base choices and rejects invalid choices", () => {
+  it("preserves explicit base constraints, canonicalizes and rejects invalid choices", () => {
     expect(modeKey(axes, { density: "compact", appearance: "dark" })).toBe("appearance:dark+density:compact");
-    expect(modeKey(axes, { appearance: "light" })).toBeNull();
+    expect(modeKey(axes, { appearance: "light" })).toBe("appearance:light");
+    expect(modeKey(axes, { appearance: "light", density: "compact" })).toBe("appearance:light+density:compact");
+    expect(modeKey(axes, {})).toBeNull();
     expect(modeKey(axes, { appearance: "wrong" })).toBeNull();
     expect(modeKey(axes, { unknown: "dark" })).toBeNull();
     expect(modeKey([{ name: "platform", values: ["macos", "android"], binding: "build" }], { platform: "android" })).toBe("platform:android");

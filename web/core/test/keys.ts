@@ -176,6 +176,7 @@ export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true,
 export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
+  explicitBase: false,
   name: true,
   values: true,
   base: false,

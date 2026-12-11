@@ -13,7 +13,7 @@ Every loaded axis has exactly one base value: the value rendered when no attribu
 
 "Unset" is modelled as the base context: lint checks every invariant in it like any other context, so a `$value` that breaks a floor is caught even when every listed density clears it. An `also` media fallback (density relaxed on a coarse pointer, applied only while the attribute is unset) is covered too, because every value's context is linted.
 
-The `density` shorthand is the one allowance: it may list the base density when that entry equals `$value` (a full table reads better), and the entry is dropped. A base entry that differs from `$value` is this finding. An explicit `modes` key naming a base value is always this finding, equal or not.
+The `density` shorthand is the one allowance: it may list the base density when that entry equals `$value` (a full table reads better), and the entry is dropped. A base entry that differs from `$value` is this finding. For an axis with CSS selectors, an explicit `modes` key naming its base value remains this finding. Native-only axes (no `web` attribute, selectors or media fallback) may explicitly constrain a base value: `appearance:light+density:compact` applies only to light compact contexts, while an omitted appearance inherits across appearances. The density shorthand keeps its existing redundant-base rule.
 
 ## Fix
 

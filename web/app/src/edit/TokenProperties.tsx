@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+import { useState } from "preact/hooks";
+import type { ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
+import { getCore } from "../core.ts";
+import { EditPage } from "./EditPage.tsx";
+import { tokenFields } from "./form.ts";
+import { ModeVariation } from "./ModeVariation.tsx";
+
+/** One typed property editor, shared by token and component authoring. */
+export function TokenProperties({ token, axes }: { token: ValuesToken; axes: ValuesAxis[] }) {
+  const [added, setAdded] = useState<string[]>([]);
+  return <>
+    <ModeVariation axes={axes} token={token.name} add={(key) => setAdded((previous) => [...new Set([...previous, key])])} />
+    <EditPage key={token.name} what={`token ${token.name}`} fields={tokenFields(token, axes, added)} source={token.file}
+      run={(files, set) => getCore().tokenSet(files, { name: token.name, set })} />
+  </>;
+}

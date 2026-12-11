@@ -446,11 +446,11 @@ func TestDensityShorthandBaseDiffers(t *testing.T) {
 	assert.Contains(t, d.Message, "density:standard is the base density")
 	assert.Equal(t, []config.ModeKey{"density:compact"}, sortedKeys(s.Tokens["h"].Modes))
 
-	// An explicit modes key naming the base stays an error even when equal.
+	// Native-only explicit modes may constrain a base value independently of inheritance.
 	_, ds = Parse(baseDensityConfig(), map[string][]byte{"t.tokens.json": []byte(`{ "h": {
   "$type": "number", "$value": 1,
   "$extensions": { "com.c65llc.airframe": { "modes": { "density:standard": 1 } } } } }`)})
-	only(t, ds, "mode-base-value")
+	require.Empty(t, ds)
 }
 
 func TestTokenNamesParsed(t *testing.T) {
@@ -619,6 +619,35 @@ func TestSchemaXAMLResource(t *testing.T) {
 	assert.NotEmpty(t, schema.Validate("tokens", doc("dimension", dim, `"margin"`)))
 	assert.NotEmpty(t, schema.Validate("tokens", doc("dimension", dim, `1`)))
 	assert.NotEmpty(t, schema.Validate("tokens", doc("number", num, `"thickness"`)))
+}
+
+// Native-only axes distinguish shared inheritance from an explicit base context.
+func TestNativeBaseConstraintDoesNotLeakToOtherEnvironments(t *testing.T) {
+	cfg, ds := config.Load([]byte(`version: 1
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime}
+  density: {values: [standard, compact], base: standard, binding: runtime}
+`))
+	require.Empty(t, ds)
+	set, ds := Parse(cfg, map[string][]byte{"row.tokens.json": []byte(`{"gap":{"$type":"number","$value":8,"$extensions":{"com.c65llc.airframe":{"modes":{"appearance:light+density:compact":12}}}}}`)})
+	require.Empty(t, ds)
+	require.Empty(t, set.Check())
+	partial := config.Context{"density": "compact"}
+	inheritedBase, err := set.Resolve("gap", partial)
+	require.NoError(t, err)
+	assert.Equal(t, float64(12), inheritedBase.Lit, "omitted appearance resolves at its configured light base")
+	own, key := set.ValueFor("gap", partial)
+	assert.Equal(t, float64(12), own.Lit)
+	assert.Equal(t, config.ModeKey("appearance:light+density:compact"), key)
+	assert.Equal(t, config.Context{"density": "compact"}, partial, "resolution must not mutate the caller's context")
+	for _, tc := range []struct {
+		appearance, density string
+		want                float64
+	}{{"light", "compact", 12}, {"dark", "compact", 8}, {"light", "standard", 8}} {
+		value, err := set.Resolve("gap", config.Context{"appearance": tc.appearance, "density": tc.density})
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, value.Lit)
+	}
 }
 
 // A file's root may mark it as a Starboard widget's: the widget is in
