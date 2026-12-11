@@ -4,10 +4,12 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,20 +17,22 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokendiff"
 )
 
 // extendsSubcommands are the words extends takes first.
-var extendsSubcommands = []string{"fetch", "status", "diff", "update"}
+var extendsSubcommands = []string{"fetch", "status", "vendor", "diff", "update"}
 
 // extendsCommand is extends' entry in Commands.
 var extendsCommand = Command{
 	Name:  "extends",
-	Args:  "<fetch|status|diff|update> [<from>] [<to>]",
-	Short: "<fetch|status|diff|update> …",
-	Summary: "Manage the pinned base airframe.yaml extends: fetch it into the cache, show its status, diff the base alone " +
+	Args:  "<fetch|status|vendor|diff|update> [<from>] [<to>]",
+	Short: "<fetch|status|vendor|diff|update> …",
+	Summary: "Manage the pinned base airframe.yaml extends: fetch it into the cache, show its status, vendor a copy of it " +
+		"into .airframe/base/<name>/ for the web, desktop and VS Code apps (which have no git), diff the base alone " +
 		"between the pin (or <from>) and <to> with the app impact, or update the pin to --to (default: the remote's HEAD) " +
 		"and, with --path, move the base to another folder of its repository.",
 	Flags: []Flag{
@@ -51,7 +55,7 @@ func runExtends(inv *invocation) int {
 		if len(inv.args) > 0 {
 			problem = "unknown subcommand " + inv.args[0]
 		}
-		return inv.usageError("%s; use fetch, status, diff or update", problem)
+		return inv.usageError("%s; use fetch, status, vendor, diff or update", problem)
 	}
 	sub, rest := inv.args[0], inv.args[1:]
 	given := func(name string) bool {
@@ -61,7 +65,7 @@ func runExtends(inv *invocation) int {
 		return inv.value(name) != ""
 	}
 	allowed := map[string][]string{
-		"fetch": nil, "status": nil,
+		"fetch": nil, "status": nil, "vendor": nil,
 		"diff":   {"to", "path", "format", "exit-code"},
 		"update": {"to", "path", "format", "exit-code", "dry-run"},
 	}[sub]
@@ -71,6 +75,11 @@ func runExtends(inv *invocation) int {
 		}
 	}
 	switch sub {
+	case "vendor":
+		if len(rest) > 0 {
+			return inv.usageError("extends vendor takes no arguments")
+		}
+		return inv.extendsVendor()
 	case "fetch", "status":
 		if len(rest) > 0 {
 			return inv.usageError("extends %s takes no arguments", sub)
@@ -311,6 +320,12 @@ func (inv *invocation) extendsMove(sub string, rest []string) int {
 		if code := inv.repin(w, dir, e.Commit, to, e.Path, toPath); code != ExitOK {
 			return code
 		}
+		// A vendored copy follows the pin, so it is not left stale.
+		if !*inv.bools["dry-run"] {
+			if code := inv.revendor(w, dir, e.Name); code != ExitOK {
+				return code
+			}
+		}
 		writeRenameSuggestions(w, imp.Diff.Renamed)
 	}
 	if *inv.bools["exit-code"] && !imp.Empty() {
@@ -413,4 +428,158 @@ func writeRenameSuggestions(w io.Writer, renames []tokendiff.Rename) {
 		fmt.Fprintf(&b, "airframe rename --base %s %s\n", r.From, r.To)
 	}
 	_, _ = io.WriteString(w, b.String())
+}
+
+// extendsVendor writes the base, as the loader reads it at the pin, into
+// the app's vendored copy (project.VendorPath), and the lock that records
+// its digest, so a build of Airframe with no git (the web, desktop and VS
+// Code apps) reads the base from there. A base read from a working tree
+// is refused (exit 2): the copy must be the pin's. A project whose base
+// does not load exits 1 and writes nothing.
+func (inv *invocation) extendsVendor() int {
+	if local := os.Getenv("AIRFRAME_EXTENDS_DIR"); local != "" {
+		return inv.fail(fmt.Errorf("AIRFRAME_EXTENDS_DIR=%s reads the base from a working tree, so the pin is not in use; unset it to vendor the pin", local))
+	}
+	dir, p, ds, err := inv.load()
+	if err != nil {
+		return inv.fail(err)
+	}
+	if p == nil {
+		diag.WriteText(inv.stderr, ds, nil)
+		return ExitFindings
+	}
+	if p.Base == nil {
+		return inv.fail(errors.New("airframe.yaml has no extends block"))
+	}
+	return inv.vendor(inv.stdout, dir, p)
+}
+
+// revendor refreshes dir's vendored copy of base name, when it has one,
+// after extends update moved the pin: the project is loaded again, with
+// the base at the new pin.
+func (inv *invocation) revendor(w io.Writer, dir, name string) int {
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(project.VendorPath(name)))); err != nil {
+		return ExitOK
+	}
+	p, ds, err := loadDir(dir, inv.offline)
+	if err != nil {
+		return inv.fail(err)
+	}
+	if p == nil || p.Base == nil {
+		_, _ = fmt.Fprintf(inv.stderr, "airframe %s: the vendored copy in %s/ was not refreshed: the project does not load at the new pin:\n", inv.cmd.Name, project.VendorPath(name))
+		diag.WriteText(inv.stderr, ds, nil)
+		return ExitFindings
+	}
+	return inv.vendor(w, dir, p)
+}
+
+// vendor makes dir's vendored copy of p's base hold exactly the files the
+// loader read from it (each base file in p.Sources), writing each that
+// differs and removing any other file there, and writes the lock, which
+// records their digest. It refuses a base read from a working tree.
+func (inv *invocation) vendor(w io.Writer, dir string, p *project.Project) int {
+	if p.Base.Local != "" {
+		return inv.fail(fmt.Errorf("the base was read from the working tree at %s, not from the pinned commit %s, so it cannot be vendored; fetch the pin first (see airframe explain extends-local)", p.Base.Local, p.Base.Commit))
+	}
+	vdir := project.VendorPath(p.Base.Name)
+	prefix := project.BasePrefix + p.Base.Name + "/"
+	want := map[string][]byte{}
+	for name, b := range p.Sources {
+		if rel, ok := strings.CutPrefix(name, prefix); ok {
+			want[vdir+"/"+rel] = b
+		}
+	}
+	lock := emit.Lock(p)
+	writes := map[string][]byte{emit.LockFile: lock}
+	maps.Copy(writes, want)
+	if code := inv.refuseLinks(dir, writes); code != ExitOK {
+		return code
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return inv.fail(err)
+	}
+	defer func() { _ = root.Close() }()
+
+	// What is there now: every file of the copy, to keep, rewrite or remove.
+	var have []string
+	err = fs.WalkDir(root.FS(), vdir, func(name string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && name == vdir {
+			return fs.SkipAll
+		}
+		if err != nil || d.IsDir() {
+			return err
+		}
+		have = append(have, name)
+		return nil
+	})
+	if err != nil {
+		return inv.fail(err)
+	}
+	changed := 0
+	for _, name := range have {
+		if _, ok := want[name]; ok {
+			continue
+		}
+		if err := root.Remove(filepath.FromSlash(name)); err != nil {
+			return inv.fail(err)
+		}
+		changed++
+	}
+	for _, name := range slices.Sorted(maps.Keys(writes)) {
+		disk, err := root.ReadFile(filepath.FromSlash(name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return inv.fail(err)
+		}
+		if err == nil && bytes.Equal(disk, writes[name]) {
+			continue
+		}
+		if err := writeFile(root, name, writes[name]); err != nil {
+			return inv.fail(err)
+		}
+		if name == emit.LockFile {
+			_, _ = fmt.Fprintln(w, "wrote", name)
+		} else {
+			changed++
+		}
+	}
+	if err := removeEmptyDirs(root, vdir); err != nil {
+		return inv.fail(err)
+	}
+	if changed == 0 {
+		_, _ = fmt.Fprintf(w, "%s/ already holds %s at %s (%d files, %s)\n", vdir, p.Base.Name, p.Base.Commit, len(want), p.Base.Digest)
+		return ExitOK
+	}
+	_, _ = fmt.Fprintf(w, "vendored %s at %s into %s/ (%d files, %s); commit it with %s\n", p.Base.Name, p.Base.Commit, vdir, len(want), p.Base.Digest, emit.LockFile)
+	return ExitOK
+}
+
+// removeEmptyDirs removes every folder under dir, deepest first, that a
+// removal left empty.
+func removeEmptyDirs(root *os.Root, dir string) error {
+	var dirs []string
+	err := fs.WalkDir(root.FS(), dir, func(name string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) && name == dir {
+			return fs.SkipAll
+		}
+		if err == nil && d.IsDir() && name != dir {
+			dirs = append(dirs, name)
+		}
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	for _, d := range slices.Backward(dirs) {
+		ents, err := fs.ReadDir(root.FS(), d)
+		if err != nil {
+			return err
+		}
+		if len(ents) == 0 {
+			if err := root.Remove(filepath.FromSlash(d)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

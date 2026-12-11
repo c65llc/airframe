@@ -27,6 +27,7 @@ and a network, which are marked.
 - [A base in the same repository](#a-base-in-the-same-repository)
 - [Developing the base and an app together](#developing-the-base-and-an-app-together)
 - [Fetching, the cache and CI](#fetching-the-cache-and-ci)
+- [In the web, desktop and VS Code apps](#in-the-web-desktop-and-vs-code-apps)
 - [What lint reports](#what-lint-reports)
 - [Limits](#limits)
 
@@ -437,7 +438,8 @@ dropped (it keeps a file there that is not Airframe's lock, and says so):
   "extends": {
     "name": "reef-ui",
     "repo": "https://github.com/example/reef-ui.git",
-    "commit": "254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6"
+    "commit": "254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6",
+    "digest": "sha256:fb843e419f89847b64281df757e26e8afe148cc5bc1d7f84da73c7df86b10fc9"
   },
   "tokens": [
     {
@@ -483,7 +485,10 @@ dropped (it keeps a file there that is not Airframe's lock, and says so):
 
 It holds the base's tokens: names, types and tiers, sorted by name, with
 `overridable` and `retired` only when true. It holds **no values**: it is a
-lock, not a copy. Commit it. `airframe build --check` and `lint` report it
+lock, not a copy. `digest` is the SHA-256 of the base's files as build read
+them, which a vendored copy of the base is checked against
+([In the web, desktop and VS Code apps](#in-the-web-desktop-and-vs-code-apps)).
+Commit it. `airframe build --check` and `lint` report it
 stale (`emitted-stale`) when the pin moved without a rebuild, so that is
 caught in CI. Its schema is `airframe schema lock`.
 
@@ -806,6 +811,55 @@ what the base changed is `airframe extends diff --format md`, as
 [`airframe diff`'s](reference.md#in-ci-a-job-summary-on-every-pull-request)
 is for the project's own changes.
 
+## In the web, desktop and VS Code apps
+
+The web app, the desktop app and the VS Code extension run Airframe as
+WebAssembly, which has no git, so they cannot fetch a base. They read it
+from a **vendored copy** in the app instead, which the CLI writes:
+
+```console
+$ airframe extends vendor
+wrote airframe.lock.json
+vendored reef-ui at 254d15f0c1e2a9b8d7c6e5f4a3b2c1d0e9f8a7b6 into .airframe/base/reef-ui/ (4 files, sha256:fb843e419f89847b64281df757e26e8afe148cc5bc1d7f84da73c7df86b10fc9); commit it with airframe.lock.json
+```
+
+It writes the base's files, exactly as the CLI reads them at the pin (its
+`airframe.yaml`, token files, `invariants.yaml`, `retired.yaml` and
+components, from the base's folder when it has a [`path`](#base-in-a-subfolder)),
+into `.airframe/base/<name>/`, removes any other file there, and writes
+`airframe.lock.json`, whose `digest` is theirs. Commit both. Nothing else
+in the folder is read, and the copy is never the app's to edit: the apps
+refuse to write there.
+
+- **The apps read the base from the copy.** Base tokens show in the
+  token table marked with the base's name, read-only, as `find` marks
+  them; the base's invariants and components hold as in the CLI. With no
+  copy, the project does not load in them, and
+  [`extends-unsupported`](../rules/extends-unsupported.md) says to run
+  `airframe extends vendor`.
+- **The copy is checked against the pin.** In the apps, the lock must name
+  the base, repository, commit and path `airframe.yaml` does, and record
+  the copy's digest. The CLI, which reads the base from git, compares the
+  copy with the files at the pin. Either way a copy that drifted is
+  [`extends-vendor-stale`](../rules/extends-vendor-stale.md), an error;
+  the apps still open the project from it and show the finding.
+- **`extends update` refreshes it.** When the app has a copy, moving the
+  pin rewrites it and the lock at the new commit, so the two never part.
+  Run `airframe extends vendor` again after anything else that changes
+  what the CLI reads at the pin.
+
+The digest is the SHA-256 of `sha256sum`'s lines for the copy's files,
+sorted by path from the folder, CRLF line endings counted as LF, so a
+shell can check it:
+
+```sh
+cd .airframe/base/reef-ui && find . -type f | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum | sha256sum
+```
+
+A copy is optional. An app only the CLI and CI read needs none, and a
+base read from a working tree (`AIRFRAME_EXTENDS_DIR`, or `repo: .` without
+the pinned commit) cannot be vendored: `extends vendor` refuses it.
+
 ## What lint reports
 
 `airframe lint` runs over the merged project. **Rule findings located in
@@ -824,7 +878,8 @@ everything about the app's own files.
 | [`extends-local`](../rules/extends-local.md) | warn | `AIRFRAME_EXTENDS_DIR` is in use, or `repo: .` and the clone lacks the pinned commit |
 | [`extends-mode-mismatch`](../rules/extends-mode-mismatch.md) | error | an axis the app restates has other values or another base, or a base axis read from a file is missing |
 | [`extends-tier-mismatch`](../rules/extends-tier-mismatch.md) | error | a tier of the base is missing from the app or may be read by different tiers (they must be equal, not merely compatible) |
-| [`extends-unsupported`](../rules/extends-unsupported.md) | error | `extends` in a host with no git |
+| [`extends-unsupported`](../rules/extends-unsupported.md) | error | `extends` in a host with no git, and the app has no vendored copy of the base |
+| [`extends-vendor-stale`](../rules/extends-vendor-stale.md) | error | the vendored copy in `.airframe/base/<name>/` is not the base at the pin |
 | [`token-base-collision`](../rules/token-base-collision.md) | error | the app restates a locked base token |
 | [`override-undeclared`](../rules/override-undeclared.md) | error | the app restates an overridable token it did not list |
 | [`override-not-allowed`](../rules/override-not-allowed.md) | error | the app lists a locked token |
@@ -853,12 +908,13 @@ base's changes as token changes.
   So a css platform's `options.declarations` (plain declarations such as
   `color-scheme: dark` per mode key) is not inherited either: an app
   that wants them declares them on its own css platform.
-- **Not in the WebAssembly hosts.** The VS Code extension, the web app and
-  the desktop app run the core without git, so a project with `extends`
-  reports [`extends-unsupported`](../rules/extends-unsupported.md) in them
-  and does not load. Run the `airframe` command line over it. The lock
-  file gives tools names but not values; teaching the hosts to read a base
-  is not built.
+- **The WebAssembly hosts need a vendored copy.** The VS Code extension,
+  the web app and the desktop app run the core without git, so they read
+  the base from `.airframe/base/<name>/`, which `airframe extends vendor`
+  writes ([In the web, desktop and VS Code apps](#in-the-web-desktop-and-vs-code-apps)).
+  Without one, a project with `extends` reports
+  [`extends-unsupported`](../rules/extends-unsupported.md) in them and does
+  not load.
 - **Pins are full commit SHAs**, not ranges, branches or tags.
 - **Nothing is written into the base.** `fmt`, `rename`, `retire` and
   `build` leave it alone, and so do the MCP server's edit tools.

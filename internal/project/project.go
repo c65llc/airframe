@@ -134,7 +134,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	var all []diag.Diagnostic
 	var base *baseLayer
 	if cfg.Extends != nil {
-		b, bds, err := loadBase(cfg, src, appDir, p.Sources)
+		b, bds, err := loadBase(cfg, src, fsys, appDir, p.Sources)
 		if err != nil {
 			return nil, nil, err
 		}
