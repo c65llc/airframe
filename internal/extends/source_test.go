@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/gittest"
 )
 
 func TestRepoLocation(t *testing.T) {
@@ -133,4 +134,43 @@ func TestNetworkTimeout(t *testing.T) {
 	assert.Equal(t, "extends-unavailable", ds[0].Rule)
 	assert.True(t, strings.Contains(ds[0].Message, "timed out"), ds[0].Message)
 	assert.Less(t, time.Since(start), 20*time.Second, "nothing waited on the hung git")
+}
+
+// TestSourceSubfolder: with extends.path set, Source still serves the
+// base repo from its root, at the pin and from AIRFRAME_EXTENDS_DIR alike
+// (the loader descends into the path), and its findings name the path.
+func TestSourceSubfolder(t *testing.T) {
+	r := gittest.New(t)
+	r.Write(map[string]string{"airframe.yaml": "version: 1\n", "app-design/airframe.yaml": "version: 1\ncontent: ds\n"})
+	pin := r.Commit("one")
+	isolate(t)
+	e := &config.Extends{Name: "chrome", Repo: fileURL(r.Dir), Commit: pin, Path: "app-design", Line: 3}
+
+	fsys, info, ds := Source{Offline: true}.Base(e, t.TempDir())
+	assert.Nil(t, fsys)
+	require.Len(t, ds, 1)
+	assert.Contains(t, ds[0].Message, `base "chrome" (`+e.Repo+` at commit `+pin+`, path app-design) is unavailable`)
+	assert.Equal(t, "", info.Local)
+
+	fsys, _, ds = Source{}.Base(e, t.TempDir())
+	require.Empty(t, ds)
+	require.NotNil(t, fsys)
+	if c, ok := fsys.(interface{ Close() error }); ok {
+		t.Cleanup(func() { _ = c.Close() })
+	}
+	got, err := fs.ReadFile(fsys, "app-design/airframe.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, "version: 1\ncontent: ds\n", string(got), "the repo is served from its root")
+
+	// AIRFRAME_EXTENDS_DIR names the repo's working tree, not the subfolder.
+	t.Setenv("AIRFRAME_EXTENDS_DIR", r.Dir)
+	fsys, info, ds = Source{}.Base(e, t.TempDir())
+	require.Len(t, ds, 1)
+	assert.Equal(t, "extends-local", ds[0].Rule)
+	assert.Contains(t, ds[0].Message, `base "chrome" (path app-design) is read from the working tree at `)
+	_, err = fs.Stat(fsys, "app-design/airframe.yaml")
+	require.NoError(t, err)
+	abs, err := filepath.Abs(r.Dir)
+	require.NoError(t, err)
+	assert.Equal(t, abs, info.Local)
 }

@@ -68,11 +68,14 @@ type Diagnostic struct {
 // Tally records what one rule scanned, so a clean run never reads as "did
 // nothing". NotApplicable, when non-empty, says why the rule had no input.
 // Noun names the scanned items in text output and defaults to "items".
+// Note, when non-empty, says how the rule checked less than it could
+// (rulings checked for syntax only, say): no finding, but worth knowing.
 type Tally struct {
 	Rule          string
 	Files, Items  int
 	Noun          string
 	NotApplicable string
+	Note          string
 }
 
 // docsBase is where the rule pages are published, one directory per rule.
@@ -104,7 +107,8 @@ func sorted(ds []Diagnostic) []Diagnostic {
 // WriteText writes ds in sorted order, one per line, as
 // "file:line: severity rule: message (path)" (file:line:col when the
 // finding has a column), then one line per tally:
-// "rule  N noun", or "rule  n/a (reason)" when the tally is not applicable.
+// "rule  N noun", with " (note: …)" when the tally has a note, or
+// "rule  n/a (reason)" when the tally is not applicable.
 func WriteText(w io.Writer, ds []Diagnostic, tallies []Tally) {
 	var b strings.Builder
 	for _, d := range sorted(ds) {
@@ -130,7 +134,11 @@ func WriteText(w io.Writer, ds []Diagnostic, tallies []Tally) {
 		if noun == "" {
 			noun = "items"
 		}
-		fmt.Fprintf(&b, "%s  %d %s\n", t.Rule, t.Items, noun)
+		fmt.Fprintf(&b, "%s  %d %s", t.Rule, t.Items, noun)
+		if t.Note != "" {
+			fmt.Fprintf(&b, " (note: %s)", t.Note)
+		}
+		b.WriteByte('\n')
 	}
 	_, _ = io.WriteString(w, b.String())
 }

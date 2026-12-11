@@ -11,7 +11,7 @@
 import type { Files, LintReport } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { DesktopError, DesktopHost, followChanges, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
+import { DesktopError, DesktopHost, followChanges, MENU_CLOSE, onMenuClose, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
 import { FILES_CHANGED } from "../../src/host/desktop-messages.ts";
 import { DeletionRefusedError, InvalidPathError, NoProjectError } from "../../src/host/host.ts";
 import { createState, RELOADED_NOTICE } from "../../src/state.ts";
@@ -271,5 +271,19 @@ describe("the external-change path, driven by files-changed (Review Focus 4)", (
     desk.emit(FILES_CHANGED, changed([TOKENS]));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(check).not.toHaveBeenCalled();
+  });
+});
+
+describe("the desktop app's File menu", () => {
+  it("File → Close Project (menu-close) closes the project, as the project menu's Close Project does, until stopped", async () => {
+    const desk = new FakeDesktop(project());
+    let closed = 0;
+    const stop = await onMenuClose(desk.bridge(), () => (closed += 1));
+    expect(MENU_CLOSE).toBe("menu-close");
+    desk.emit(MENU_CLOSE, null);
+    expect(closed).toBe(1);
+    stop();
+    desk.emit(MENU_CLOSE, null);
+    expect(closed).toBe(1);
   });
 });

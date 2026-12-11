@@ -946,9 +946,9 @@ func (r *renamer) components() error {
 }
 
 // invariants rewrites the exact token names of invariants.yaml (tokens,
-// fg, bg, and only and match entries that are old itself). A glob in only
-// or match that matches old but not new, or new but not old, is a manual
-// item: what the invariant covers would change.
+// fg, bg or a layer of a bg stack, and only and match entries that are old
+// itself). A glob in only or match that matches old but not new, or new
+// but not old, is a manual item: what the invariant covers would change.
 func (r *renamer) invariants() error {
 	d, err := r.yamlDoc(path.Join(r.p.Config.Content, invariants.File))
 	if err != nil || d == nil {
@@ -986,7 +986,7 @@ func (r *renamer) invariants() error {
 		}
 		r.setAll(d, field(inv, "tokens"))
 		r.set(d, field(inv, "fg"))
-		r.set(d, field(inv, "bg"))
+		r.setAll(d, field(inv, "bg"))
 		if only := field(inv, "only"); only != nil {
 			items := only.Content
 			if only.Kind == yaml.ScalarNode {

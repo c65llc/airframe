@@ -147,6 +147,7 @@ func TestWriteTextTallyByName(t *testing.T) {
 	tallies := []Tally{
 		{Rule: "tier-violation", Files: 2, Items: 12, Noun: "tokens"},
 		{Rule: "orphan", Files: 1, Items: 1},
+		{Rule: "component-unruled", Files: 1, Items: 2, Noun: "components", Note: "rulings checked for syntax only"},
 		{Rule: "contrast-below", NotApplicable: "no contrast invariants declared"},
 	}
 	var buf bytes.Buffer
@@ -154,6 +155,7 @@ func TestWriteTextTallyByName(t *testing.T) {
 	want := "a.json: error tier-violation: m\n" +
 		"tier-violation  12 tokens\n" +
 		"orphan  1 items\n" +
+		"component-unruled  2 components (note: rulings checked for syntax only)\n" +
 		"contrast-below  n/a (no contrast invariants declared)\n"
 	if buf.String() != want {
 		t.Fatalf("got %q, want %q", buf.String(), want)

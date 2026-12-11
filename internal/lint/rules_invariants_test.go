@@ -167,11 +167,89 @@ func TestDimensionBelow(t *testing.T) {
 	assert.Equal(t, diag.Tally{Files: 2, Items: 36, Noun: "checks"}, tally)
 }
 
+func TestChromaAbove(t *testing.T) {
+	tokens := `{
+  "gray-9": { "$type": "color", "$value": ` + lch(0.2, 0, 250) + ` },
+  "blue-9": { "$type": "color", "$value": ` + lch(0.2, 0.03, 250) + ` },
+  "chrome-bg": { "$type": "color", "$value": "{gray-9}", ` + ext(`"modes": { "appearance:dark": "{blue-9}" }`) + ` },
+  "chrome-edge": { "$type": "color", "$value": ` + lch(0.8, 0.02, 250) + ` },
+  "divider": { "$type": "color", "$value": ` + lch(0.8, 0.05, 30) + ` },
+  "chrome-gap": { "$type": "dimension", "$value": { "value": 2, "unit": "px" } },
+  "accent": { "$type": "color", "$value": ` + lch(0.6, 0.2, 30) + ` }
+}`
+	invs := `- id: chrome-neutral
+  kind: max-chroma
+  match: "chrome-*"
+  only: [divider]
+  max: 0.02
+`
+	ds, tally := ruleFindings(t, loadInv(t, tokens, invs), "chroma-above")
+	assert.Equal(t, []string{
+		"chrome-neutral: chrome-bg has chroma 0.03 at appearance:dark (max 0.02)",
+		"chrome-neutral: divider has chroma 0.05 (max 0.02)",
+	}, messages(ds), "chrome-edge sits at max; a dimension and an unselected colour are not checked")
+	// 3 selected colour tokens x 12 contexts.
+	assert.Equal(t, diag.Tally{Files: 2, Items: 36, Noun: "checks"}, tally)
+}
+
+// The invariants see what a derived colour resolves to, in each context
+// its source varies by, and report each resolved colour once.
+func TestInvariantsSeeDerivedColours(t *testing.T) {
+	derived := func(from, l, c string) string {
+		return `{ "colorSpace": "oklch", "from": "{` + from + `}", "components": ["` + l + `", "` + c + `", "h"] }`
+	}
+	tokens := `{
+  "accent": { "$type": "color", "$value": ` + lch(0.52, 0.12, 75) + `,
+    ` + ext(`"modes": { "appearance:dark": `+lch(0.8, 0.12, 75)+` }`) + ` },
+  "accent-hover": { "$type": "color", "$value": ` + derived("accent", "l + 0.3", "c") + ` },
+  "chrome-bg": { "$type": "color", "$value": ` + derived("accent", "l", "c * 0.1") + ` },
+  "paper": { "$type": "color", "$value": ` + lch(0.98, 0, 0) + ` }
+}`
+	invs := `- id: hover-text
+  kind: contrast
+  fg: accent-hover
+  bg: paper
+  min: 3
+  forEach: [appearance]
+- id: chrome-neutral
+  kind: max-chroma
+  match: "chrome-*"
+  max: 0.01
+`
+	p := loadInv(t, tokens, invs)
+	ds, _ := ruleFindings(t, p, "contrast-below")
+	assert.Equal(t, []string{
+		"hover-text: accent-hover on paper is 1.67:1 at appearance:light (min 3)",
+		"hover-text: accent-hover on paper is 1.06:1 at appearance:dark (min 3)",
+	}, messages(ds), "L 0.82 in light and 1 (clamped) in dark, from the source's own dark value")
+	ds, _ = ruleFindings(t, p, "chroma-above")
+	assert.Equal(t, []string{
+		"chrome-neutral: chrome-bg has chroma 0.012 at appearance:light (max 0.01)",
+		"chrome-neutral: chrome-bg has chroma 0.012 at appearance:dark (max 0.01)",
+	}, messages(ds), "one finding per colour it resolves to, of the 12 contexts checked")
+}
+
+func TestChromaAboveSchemaInvalid(t *testing.T) {
+	tokens := `{ "chrome-bg": { "$type": "color", "$value": ` + lch(0.2, 0, 0) + ` } }`
+	for invs, want := range map[string]string{
+		"- {id: m, kind: max-chroma, max: 0}\n":                     `invariant "m" (max-chroma) needs match or only, and a max of 0 or more`,
+		"- {id: m, kind: max-chroma, match: \"chrome-*\"}\n":        `invariant "m" (max-chroma) needs match or only, and a max of 0 or more`,
+		"- {id: m, kind: max-chroma, match: \"[\", max: 0}\n":       `invariant "m": bad pattern "["`,
+		"- {id: m, kind: max-chroma, only: [\"nope-*\"], max: 0}\n": "m: nope-* selects no tokens",
+	} {
+		ds, _ := ruleFindings(t, loadInv(t, tokens, invs), "chroma-above")
+		require.Len(t, ds, 1, invs)
+		assert.Equal(t, "schema-invalid", ds[0].Rule, invs)
+		assert.Equal(t, want, ds[0].Message, invs)
+	}
+}
+
 func TestNotApplicableTally(t *testing.T) {
 	p := load(t, map[string]string{"a.tokens.json": `{ "x": { "$type": "number", "$value": 1 } }`})
 	for id, kind := range map[string]string{
 		"contrast-below": "contrast", "hue-reserved": "hue-reserved",
 		"accent-flip": "same-hue-across-appearances", "dimension-below": "min-dimension",
+		"chroma-above": "max-chroma",
 	} {
 		ds, tally := ruleFindings(t, p, id)
 		assert.Empty(t, ds, id)

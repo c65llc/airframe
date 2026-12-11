@@ -44,7 +44,7 @@ var writeTools = []tool{
 	},
 	{
 		name: "airframe_component_set", title: "Create or update a component", write: true,
-		description: "Set or remove fields of one component file, <content>/components/<id>.yaml, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: noun, ruling (@ruling:<id>), tokens, owners, implementations.<platform> (a file, or \"n/a: reason\"), hostedBy and shared. Other keys and comments stay. The file is formatted as airframe fmt formats it; the edit is refused, writing nothing, if the project would not load or build afterwards. The result lists the files written, the component's new recordVersion and the project's lint report.",
+		description: "Set or remove fields of one component file, <content>/components/<id>.yaml, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: noun, description, ruling (\"@ruling:<id>\", or a list of them), tokens, variants (a list of {id, description, tokens}, each token one the component lists), owners, implementations.<platform> (a file, or \"n/a: reason\"), hostedBy and shared. Other keys and comments stay. The file is formatted as airframe fmt formats it; the edit is refused, writing nothing, if the project would not load or build afterwards. The result lists the files written, the component's new recordVersion and the project's lint report.",
 		input: object([]string{"id", "set"}, map[string]any{
 			"id":          str("The component ID, its file name without .yaml, such as tab-strip."),
 			"set":         map[string]any{"type": "object", "description": "Keys to set, such as {\"noun\": \"Tab strip\", \"implementations.web\": \"web/src/TabStrip.tsx\"}. A null value removes the key. Not id."},
@@ -725,7 +725,10 @@ var componentID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // componentKeyOrder is the order a component's keys take when added, as
 // the spec writes a component file.
-var componentKeyOrder = []string{"id", "noun", "ruling", "tokens", "owners", "hostedBy", "implementations", "shared"}
+var componentKeyOrder = []string{"id", "noun", "description", "ruling", "tokens", "variants", "owners", "hostedBy", "implementations", "shared"}
+
+// componentKeys lists what set takes, for an unknown key's message.
+const componentKeys = "noun, description, ruling, tokens, variants, owners, implementations.<platform>, hostedBy and shared"
 
 func componentRank(key string) int {
 	k, _, _ := strings.Cut(key, ".")
@@ -741,13 +744,31 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 	k, sub, dotted := strings.Cut(key, ".")
 	switch {
 	case dotted && (k != "implementations" || sub == ""):
-		return nil, failf("unknown key %q; set takes noun, ruling, tokens, owners, implementations.<platform>, hostedBy and shared", key)
+		return nil, failf("unknown key %q; set takes %s", key, componentKeys)
 	case componentRank(key) < 0:
-		return nil, failf("unknown key %q; set takes noun, ruling, tokens, owners, implementations.<platform>, hostedBy and shared", key)
+		return nil, failf("unknown key %q; set takes %s", key, componentKeys)
 	case isNull(raw):
 		return nil, nil
 	case k == "tokens" || k == "owners":
 		return stringsValue(key, raw)
+	case k == "ruling":
+		// One ruling is the string form; a list is kept a list.
+		if v, err := stringValue(key, raw); err == nil {
+			return v, nil
+		}
+		v, err := stringsValue(key, raw)
+		if err != nil {
+			return nil, failf("ruling must be \"@ruling:<id>\" or a list of them, or null to remove it")
+		}
+		return v, nil
+	case k == "variants":
+		var v []componentVariant
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&v) != nil {
+			return nil, failf("variants must be a list of {id, description, tokens} objects, or null to remove it")
+		}
+		return v, nil
 	case k == "shared":
 		return boolValue(key, raw)
 	case k == "implementations" && !dotted:
@@ -758,6 +779,14 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 		return v, nil
 	}
 	return stringValue(key, raw)
+}
+
+// componentVariant is one variants item as set takes it and the file
+// holds it: empty fields are left out.
+type componentVariant struct {
+	ID          string   `json:"id" yaml:"id"`
+	Description string   `json:"description,omitempty" yaml:"description,omitempty"`
+	Tokens      []string `json:"tokens,omitempty" yaml:"tokens,omitempty,flow"`
 }
 
 // pair is the index of key's key node in mapping m, or -1.

@@ -20,10 +20,21 @@ const Namespace = "com.c65llc.airframe"
 // color.OKLCH, Dim, float64 (number, fontWeight), []string (fontFamily),
 // Duration, [4]float64 (cubicBezier) or []Shadow. Line is where the value
 // starts in its file.
+//
+// A derived colour (a relative colour, "from") has Alias set to its source
+// and Derive to the channel arithmetic applied to the source's resolved
+// colour: it is an alias edge for every check of the alias graph, but its
+// value is a new colour, which Resolve computes.
+//
+// Hexes are the hex fallbacks a colour literal (or a shadow's layer
+// colours) wrote beside its components, for color-hex-mismatch; the
+// colour is the components', never the hex's.
 type Value struct {
-	Alias string
-	Lit   any
-	Line  int
+	Alias  string
+	Derive *Derive
+	Lit    any
+	Hexes  []HexNote
+	Line   int
 }
 
 // Dim is a dimension literal; Unit is "px" or "rem".
@@ -57,9 +68,12 @@ type Shadow struct {
 // override; Overridden is set once a declared app override replaced at
 // least one of its values.
 type Token struct {
-	Name                                       string
-	Path                                       []string
-	Type, Tier, Component, Description, Chrome string
+	Name                               string
+	Path                               []string
+	Type, Tier, Component, Description string
+	// DensityReason is why a component dimension is the same at every
+	// density (extension key densityReason, or its older name chrome).
+	DensityReason string
 	// Widget is the Starboard widget this token was declared for, or "":
 	// a widget's tokens are the ones its styled regions paint with.
 	Widget                       string
@@ -98,10 +112,16 @@ const LayerBase = "base"
 type Set struct {
 	Tokens map[string]*Token
 	Order  []string
+	// Widgets are the Starboard widgets a token file's root marks as its
+	// own (airframe widget declare), sorted; a widget with no style picks
+	// is declared by its marker alone.
+	Widgets []string
 
 	axes     []config.Axis     // the config's axes, for enumerating contexts
 	origin   map[*Value]string // the file each value was declared in
 	restated map[string]bool   // base tokens an app declaration named
+	dups     map[string]bool   // names declared by more than one token (token-duplicate)
+	memo     *memo             // derived colours by the values that produce them (Resolve)
 }
 
 // Restated is the set of base tokens an app file declared again, whether

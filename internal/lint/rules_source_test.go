@@ -110,6 +110,18 @@ func TestTierViolation(t *testing.T) {
 		{"primitive_literal_ok", `
   "moss-2": { "$type": "color", "$value": ` + oklch(141) + `, ` + ext(`"tier": "primitive"`) + ` }`,
 			nil},
+		// A derived colour is a new colour: a palette step derives from
+		// its seed, a primitive from a primitive.
+		{"primitive_derives_from_primitive_ok", `
+  "moss-2": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l - 0.1", "c", "h"] }, ` + ext(`"tier": "primitive"`) + ` }`,
+			nil},
+		{"primitive_derives_from_semantic", `
+  "ground": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
+  "moss-2": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{ground}", "components": ["l - 0.1", "c", "h"] }, ` + ext(`"tier": "primitive"`) + ` }`,
+			[]string{`primitive token "moss-2" derives from "ground"; a primitive may derive a colour only from another primitive`}},
+		{"component_derives_from_primitive", `
+  "tab-bg": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l", "c", "h"], "alpha": 0.5 }, ` + ext(`"tier": "component", "component": "tabstrip"`) + ` }`,
+			[]string{`component token "tab-bg" (tabstrip) derives from "moss-1" (primitive); a component token may read semantic tokens, its own component's tokens or shared tokens`}},
 		{"semantic_reads_component", `
   "ground": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
   "tab-bg": { "$type": "color", "$value": "{ground}", ` + ext(`"tier": "component", "component": "tabstrip"`) + ` },
@@ -144,14 +156,15 @@ func TestLiteralInSemantic(t *testing.T) {
 	p := load(t, map[string]string{"a.tokens.json": `{ ` + primitives + `,
   "surface": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic", "modes": { "appearance:dark": `+oklch(140)+` }`) + ` },
   "ink": { "$type": "color", "$value": ` + oklch(140) + `, ` + ext(`"tier": "semantic"`) + ` },
-  "edge": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` }
+  "edge": { "$type": "color", "$value": "{moss.1}", ` + ext(`"tier": "semantic"`) + ` },
+  "edge-hover": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{moss.1}", "components": ["l - 0.08", "c", "h"] }, ` + ext(`"tier": "semantic"`) + ` }
 }`})
 	ds, tally := ruleFindings(t, p, "literal-in-semantic")
 	assert.Equal(t, []string{
 		`semantic token "surface" is a literal (mode appearance:dark); alias a primitive instead`,
 		`semantic token "ink" is a literal; alias a primitive instead`,
-	}, messages(ds))
-	assert.Equal(t, 3, tally.Items, "the semantic tokens")
+	}, messages(ds), "a colour derived from a primitive reads it, as an alias does")
+	assert.Equal(t, 4, tally.Items, "the semantic tokens")
 }
 
 func TestDensityMissing(t *testing.T) {
@@ -161,14 +174,15 @@ func TestDensityMissing(t *testing.T) {
 		want []string
 	}{
 		{"partial", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32 }`),
-			[]string{`component dimension "tab-h" has no density value for relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for relaxed; give every density a value or set densityReason: "<reason>"`}},
 		{"base_is_value_ok", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32, "relaxed": 40 }`), nil},
 		{"none", ext(`"tier": "component", "component": "tabstrip"`),
-			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`}},
 		{"all_three_ok", ext(`"tier": "component", "component": "tabstrip", "density": { "compact": 32, "standard": 36, "relaxed": 40 }`), nil},
+		{"density_reason_ok", ext(`"tier": "component", "component": "tabstrip", "densityReason": "window title bar is fixed by the OS"`), nil},
 		{"chrome_reason_ok", ext(`"tier": "component", "component": "tabstrip", "chrome": "window title bar is fixed by the OS"`), nil},
 		{"blank_chrome", ext(`"tier": "component", "component": "tabstrip", "chrome": "  "`),
-			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set chrome: "<reason>"`}},
+			[]string{`component dimension "tab-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -182,6 +196,30 @@ func TestDensityMissing(t *testing.T) {
 			assert.Equal(t, 1, tally.Items, "only component dimensions")
 		})
 	}
+}
+
+// A component dimension that aliases a token which already varies by
+// density (directly or down an alias chain) follows that token's values,
+// so it needs no density table of its own; one that aliases a fixed token
+// or covers only some densities still does.
+func TestDensityMissingAliasCovered(t *testing.T) {
+	dim := func(v int) string { return fmt.Sprintf(`{ "value": %d, "unit": "px" }`, v) }
+	p := load(t, map[string]string{"a.tokens.json": `{
+  "row-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic", "density": { "compact": 32, "relaxed": 44 }`) + ` },
+  "row-h-alt": { "$type": "dimension", "$value": "{row-h}", ` + ext(`"tier": "semantic"`) + ` },
+  "half-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic", "density": { "compact": 32 }`) + ` },
+  "flat-h": { "$type": "dimension", "$value": ` + dim(36) + `, ` + ext(`"tier": "semantic"`) + ` },
+  "list-row-h": { "$type": "dimension", "$value": "{row-h}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-chain-h": { "$type": "dimension", "$value": "{row-h-alt}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-half-h": { "$type": "dimension", "$value": "{half-h}", ` + ext(`"tier": "component", "component": "list"`) + ` },
+  "list-flat-h": { "$type": "dimension", "$value": "{flat-h}", ` + ext(`"tier": "component", "component": "list"`) + ` }
+}`})
+	ds, tally := ruleFindings(t, p, "density-missing")
+	assert.Equal(t, []string{
+		`component dimension "list-half-h" has no density value for relaxed; give every density a value or set densityReason: "<reason>"`,
+		`component dimension "list-flat-h" has no density value for compact, relaxed; give every density a value or set densityReason: "<reason>"`,
+	}, messages(ds))
+	assert.Equal(t, 4, tally.Items)
 }
 
 func TestDensityMissingWithoutDensityAxis(t *testing.T) {
@@ -306,4 +344,43 @@ func TestPrefixMultipleHuesExemptTokenLeavesTheSpan(t *testing.T) {
 
 	res = Run(load(t, files(142)), nil, Options{})
 	assert.Empty(t, res.Exemptions, "an exemption that suppressed nothing is not recorded")
+}
+
+func TestColorHexMismatch(t *testing.T) {
+	srgb := func(hex string) string {
+		return `{ "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "` + hex + `" }`
+	}
+	p := load(t, map[string]string{"a.tokens.json": `{
+  "ok": { "$type": "color", "$value": ` + srgb("#3366FF") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "short": { "$type": "color", "$value": ` + srgb("#36f") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "drift": { "$type": "color", "$value": ` + srgb("#3366fe") + `, ` + ext(`"tier": "primitive"`) + ` },
+  "veil": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ff80" }, ` + ext(`"tier": "primitive"`) + ` },
+  "veil-off": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ffcc" }, ` + ext(`"tier": "primitive"`) + ` },
+  "veil-six": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "alpha": 0.5, "hex": "#3366ff" }, ` + ext(`"tier": "primitive"`) + ` },
+  "only-hex": { "$type": "color", "$value": { "colorSpace": "srgb", "hex": "#3366ff80", "alpha": 0.25 }, ` + ext(`"tier": "primitive"`) + ` },
+  "lch": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#4284c5" }, ` + ext(`"tier": "primitive"`) + ` },
+  "lch-off": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#3366ff" },
+    ` + ext(`"tier": "primitive", "modes": { "appearance:dark": { "colorSpace": "oklch", "components": [0.6, 0.12, 250], "hex": "#000" } }`) + ` },
+  "wide": { "$type": "color", "$value": { "colorSpace": "oklch", "components": [0.7, 0.35, 30], "hex": "#ff5843" }, ` + ext(`"tier": "primitive"`) + ` },
+  "lift": { "$type": "shadow", "$value": [
+    { "color": ` + srgb("#3366ff") + `, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 2, "unit": "px" }, "spread": { "value": 0, "unit": "px" } },
+    { "color": ` + srgb("#000000") + `, "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 2, "unit": "px" }, "spread": { "value": 0, "unit": "px" } }
+  ], ` + ext(`"tier": "primitive"`) + ` },
+  "plain": { "$type": "color", "$value": ` + oklch(250) + `, ` + ext(`"tier": "primitive"`) + ` },
+  "excused": { "$type": "color", "$value": ` + srgb("#000000") + `, ` + ext(`"tier": "primitive", "exempt": { "color-hex-mismatch": "the brand book's hex" }`) + ` }
+}`})
+	// ok and short match (case and #rgb aside); veil-six's hex has no
+	// alpha to compare; lch matches oklch(60% 0.12 250) in sRGB, and wide,
+	// out of sRGB, matches it gamut-mapped by CSS Color 4.
+	ds, tally := ruleFindings(t, p, "color-hex-mismatch")
+	assert.Equal(t, []string{
+		`token "drift" has hex "#3366fe", but its components give #3366ff; correct the hex or remove it`,
+		`token "veil-off" has hex "#3366ffcc", but its components give #3366ff80; correct the hex or remove it`,
+		`token "only-hex" has hex "#3366ff80", but its components give #3366ff40; correct the hex or remove it`,
+		`token "lch-off" has hex "#3366ff", but its components give #4284c5; correct the hex or remove it`,
+		`token "lch-off" (mode appearance:dark) has hex "#000", but its components give #4284c5; correct the hex or remove it`,
+		`token "lift" has hex "#000000", but its components give #3366ff; correct the hex or remove it`,
+	}, messages(ds))
+	assert.Equal(t, 4, ds[0].Line, "the finding is at the hex")
+	assert.Equal(t, 12, tally.Items, "every token with a hex to check, the exempt one too: not plain, which has none")
 }

@@ -72,9 +72,9 @@ export interface BuildResult {
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;
-  /** The value in CSS spelling. */
+  /** The value in CSS spelling: var(--target) for an alias, oklch(from var(--source) …) for a derived (relative) colour. */
   value: string;
-  /** The alias chain, from the token to the literal. */
+  /** The alias chain, from the token to the literal; a derived colour's source is on it as an alias target is. */
   chain: string[];
   resolved?: string;
   /** Why the chain stops short. */
@@ -98,6 +98,13 @@ export interface Ruling {
   supersededBy?: string;
 }
 
+/** report.Variant: one of a component's named forms and the owned tokens it reads. */
+export interface ComponentVariant {
+  id: string;
+  description: string;
+  tokens: string[];
+}
+
 /** report.ComponentToken: a token a component owns. */
 export interface ComponentToken {
   name: string;
@@ -114,7 +121,12 @@ export interface ConsumerFile {
 export interface Component {
   id: string;
   noun: string;
+  description: string;
+  /** The first of rulings (an empty ref when there are none), for readers of one ruling. */
   ruling: Ruling;
+  /** Every ruling the component answers to, in file order. */
+  rulings: Ruling[];
+  variants: ComponentVariant[];
   shared: boolean;
   hostedBy: string;
   hosts: string[];
@@ -188,7 +200,12 @@ export interface CanReadResult {
 export interface ContrastCell {
   invariant: string;
   fg: string;
+  /** The layer fg sits on: the invariant's only bg token, or the top of its stack. */
   bg: string;
+  /** For a stacked bg, every layer, bottom first, as invariants.yaml lists them. */
+  stack?: string[];
+  /** For a stacked bg, the colour its layers composite to in sRGB, as #rrggbb. */
+  composite?: string;
   /** The mode key of the invariant's forEach axes, such as "appearance:dark"; "" for none. */
   context: string;
   ratio: number;
@@ -196,6 +213,8 @@ export interface ContrastCell {
   ratioText: string;
   min: number;
   pass: boolean;
+  /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
+  problem?: string;
 }
 
 /** tokendiff.Side: a git ref, or (always, from the bridge) a working tree. */
@@ -292,7 +311,7 @@ export interface TokenSetArgs {
 /** A component edit, as airframe_component_set takes it without preview, format and baseVersion. */
 export interface ComponentSetArgs {
   id: string;
-  /** Each key to its new value; null removes it (noun, ruling, tokens, owners, implementations[.<platform>], hostedBy, shared). */
+  /** Each key to its new value; null removes it (noun, description, ruling, tokens, variants, owners, implementations[.<platform>], hostedBy, shared). */
   set: Record<string, unknown>;
   create?: boolean;
 }
@@ -503,8 +522,8 @@ export interface GamutResult {
   platforms: GamutRow[];
 }
 
-/** A colour gamut reads: a DTCG colour $value object, or a CSS colour string (hex, rgb(), hsl(), oklch() …). */
-export type ColorInput = string | { colorSpace: string; components: number[]; alpha?: number; hex?: string };
+/** A colour gamut reads: a DTCG colour $value object (oklch, or srgb by components or by hex alone), or a CSS colour string (hex, rgb(), hsl(), oklch() …). */
+export type ColorInput = string | { colorSpace: string; components?: number[]; alpha?: number; hex?: string };
 
 /** One tool the agent chat panel offers a model (internal/mcp AgentTool): the MCP server's own. */
 export interface AgentTool {

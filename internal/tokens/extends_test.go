@@ -136,7 +136,7 @@ func TestOverrideTwiceInAppConflicts(t *testing.T) {
 		"a.tokens.json": `{ "page-inset": { "$value": { "value": 16, "unit": "px" } } }`,
 		"b.tokens.json": `{ "page-inset": { "$value": { "value": 12, "unit": "px" } } }`,
 	}, "page-inset")
-	d := only(t, ds, "mode-override-conflict")
+	d := only(t, ds, "token-duplicate")
 	assert.Contains(t, d.Message, "a.tokens.json")
 	assert.Contains(t, d.Message, "b.tokens.json")
 }

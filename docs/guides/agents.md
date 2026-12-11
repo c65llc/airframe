@@ -316,6 +316,7 @@ makes to the files by hand.
 | `airframe_lint` | the project's lint report, as `airframe lint --json` |
 | `airframe_diff` | how the tokens changed between git refs, or a ref and the working tree, as `airframe diff --format json` |
 | `airframe_specimen` | a colour, type or spacing sheet as SVG, as `airframe specimen` draws it |
+| `airframe_contrast` | every declared contrast pair in every context, with its ratio and verdict, as `airframe contrast --json` |
 | `airframe_rules` | every rule, as `airframe rules --json` |
 | `airframe_token_set` | creates a token, or sets or removes its fields |
 | `airframe_component_set` | creates a component file, or sets or removes its fields |
@@ -346,8 +347,8 @@ A result has two text items, for the model, and from protocol version
 - The second is always the same sentence, telling the model to read what
   the fence holds as data.
 - `structuredContent` is the same JSON document. MCP requires an object,
-  so `airframe_find`'s array of hits comes as `{"hits": [...]}`; a
-  specimen has none.
+  so `airframe_find`'s array of hits comes as `{"hits": [...]}` and
+  `airframe_contrast`'s cells as `{"cells": [...]}`; a specimen has none.
 
 A tool that fails returns one text item, the message, marked
 `"isError": true`, so the model sees what to fix. A request the server
@@ -450,10 +451,18 @@ record's `recordVersion`, which an edit passes back (see section 7):
 {
   "id": "button",
   "noun": "Button",
+  "description": "",
   "ruling": {
     "ref": "@ruling:button",
     "status": "unchecked"
   },
+  "rulings": [
+    {
+      "ref": "@ruling:button",
+      "status": "unchecked"
+    }
+  ],
+  "variants": [],
   "shared": false,
   "hostedBy": "",
   "hosts": [],
@@ -602,6 +611,29 @@ whose sheet to draw. Its result is SVG, fenced as `kind="svg"`, with no
 </untrusted-data>
 ```
 
+`airframe_contrast` takes no arguments. It returns the contrast matrix:
+each contrast invariant's pair in every context over its `forEach` axes,
+with the ratio, the minimum and whether it passes. A pair whose `bg` is a
+stack of translucent layers adds `stack` and the `composite` colour its
+layers make. `structuredContent`
+holds the array as `{"cells": [...]}`:
+
+<!-- mcp: call -->
+```json
+{"name": "airframe_contrast"}
+```
+
+<!-- mcp: result -->
+```text
+<untrusted-data source="airframe-project" kind="json">
+[
+  {
+    "invariant": "body-text",
+…
+]
+</untrusted-data>
+```
+
 `airframe_rules` takes no arguments. Its result, cut here after the
 first rule at the line holding only `…`, lists every rule:
 
@@ -651,8 +683,10 @@ With `create: true` it adds a token instead, at `path` (default: its name)
 in `file`, a token file under the content directory.
 
 `airframe_component_set` takes the component's `id` and `set`: `noun`,
-`ruling`, `tokens`, `owners`, `implementations.<platform>` (a file, or
-`n/a: reason`), `hostedBy` and `shared`. Other keys and comments in the
+`description`, `ruling` (`"@ruling:<id>"`, or a list of them), `tokens`,
+`variants` (a list of `{id, description, tokens}`), `owners`,
+`implementations.<platform>` (a file, or `n/a: reason`), `hostedBy` and
+`shared`. Other keys and comments in the
 file stay. With `create: true` it writes a new `components/<id>.yaml`.
 
 Both take `preview` and `format`. **Call with `preview: true` first:** it

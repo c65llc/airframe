@@ -16,7 +16,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { CORE_FNS } from "../../src/host/vscode-messages.ts";
-import { themeAttribute } from "../../vite.config.embed.ts";
 
 const embed = fileURLToPath(new URL("../../dist-embed/", import.meta.url));
 const pwa = fileURLToPath(new URL("../../dist/", import.meta.url));
@@ -36,35 +35,13 @@ const EXCLUDED = [
   { view: "diff", marker: "diff --format json" },
 ];
 
-describe("themeAttribute", () => {
-  const css = `:root { color-scheme: light dark; --brand: #111; --color-ink: #000; --color-ground: #fff; }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-ink: #eee;
-    --color-ground: #123;
-  }
-}
-`;
+describe("the embed's themes", () => {
+  // The webview follows the editor's theme through data-theme (src/embed.tsx), not the OS's.
+  const css = readFileSync(`${appRoot}src/generated/chrome.css`, "utf8");
 
-  it("writes each theme under its data-theme attribute, from the one source", () => {
-    const out = themeAttribute(css);
-    expect(out.startsWith(css)).toBe(true);
-    expect(out).toContain(':root[data-theme="dark"] {\n  color-scheme: dark;\n  --color-ink: #eee;\n  --color-ground: #123;\n}');
-    expect(out).toContain(':root[data-theme="light"] {\n  color-scheme: light;\n  --color-ink: #000;\n  --color-ground: #fff;\n}');
-  });
-
-  it("refuses a dark role the light theme does not define", () => {
-    expect(() => themeAttribute(css.replace("--color-ground: #fff;", ""))).toThrow(/--color-ground/);
-  });
-
-  it("refuses a stylesheet with no dark theme", () => {
-    expect(() => themeAttribute(":root { --a: #fff; }")).toThrow(/no dark theme/);
-  });
-
-  it("holds for the app's own tokens.css", () => {
-    const out = themeAttribute(readFileSync(`${appRoot}src/tokens.css`, "utf8"));
-    expect(out).toMatch(/:root\[data-theme="dark"\][^}]*--color-ground: #101e30;/);
-    expect(out).toMatch(/:root\[data-theme="light"\][^}]*--color-ground: #f5f7f8;/);
+  it("writes the dark theme under data-theme, and lets data-theme=light win over a dark OS", () => {
+    expect(css).toMatch(/:root\[data-theme='dark'\] \{[^}]*--bg-window: oklch\(23\.5% 0 0\);/);
+    expect(css).toContain(":root:not([data-theme='light'])");
   });
 });
 

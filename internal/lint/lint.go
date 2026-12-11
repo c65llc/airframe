@@ -104,19 +104,23 @@ var allRules = []Rule{
 	{ID: "literal-in-semantic", Default: diag.Error, Run: ruleLiteralInSemantic,
 		Summary: "A semantic token, or one of its mode values, is a literal instead of an alias to a primitive."},
 	{ID: "density-missing", Default: diag.Error, Run: ruleDensityMissing,
-		Summary: "A component dimension lacks a value for every density and has no chrome reason."},
+		Summary: "A component dimension lacks a value for every density and has no densityReason."},
 	{ID: "accent-group-partial", Default: diag.Error, Run: ruleAccentGroupPartial,
 		Summary: "An accent mode value sets some of the roles accentGroups.required lists but not all."},
 	{ID: "prefix-multiple-hues", Default: diag.Error, Run: rulePrefixMultipleHues,
 		Summary: "Colour tokens sharing a first name segment span more than 8° of hue."},
 	{ID: "contrast-below", Default: diag.Error, Run: ruleContrastBelow,
-		Summary: "A contrast invariant's fg over bg falls below its minimum ratio in some context."},
+		Summary: "A contrast invariant's fg over bg (a stack of layers composited, when bg lists several) falls below its minimum ratio in some context, or bg's bottom layer is translucent there."},
 	{ID: "hue-reserved", Default: diag.Error, Run: ruleHueReserved,
 		Summary: "A colour within a reserved hue's tolerance belongs to a token the invariant does not allow."},
 	{ID: "accent-flip", Default: diag.Error, Run: ruleAccentFlip,
 		Summary: "A token's hue moves more than 1° between appearances, which same-hue-across-appearances forbids."},
 	{ID: "dimension-below", Default: diag.Error, Run: ruleDimensionBelow,
 		Summary: "A dimension a min-dimension invariant matches resolves below its minimum px in some context."},
+	{ID: "chroma-above", Default: diag.Error, Run: ruleChromaAbove,
+		Summary: "A colour a max-chroma invariant selects resolves above its maximum OKLCH chroma in some context."},
+	{ID: "color-hex-mismatch", Default: diag.Warn, Run: ruleColorHexMismatch,
+		Summary: "A colour's hex fallback does not say the colour its components give, rounded to 8 bits per channel."},
 	{ID: "emitted-stale", Default: diag.Error, Run: ruleEmittedStale,
 		Summary: "A generated output differs from what airframe build would write, or is missing."},
 	{ID: "not-formatted", Default: diag.Error, Run: ruleNotFormatted,
@@ -147,7 +151,7 @@ var allRules = []Rule{
 // invariant's findings are always errors: lint.rules cannot lower or turn
 // them off, since the base set them for every app that extends it.
 var invariantRule = map[string]bool{
-	"contrast-below": true, "hue-reserved": true, "accent-flip": true, "dimension-below": true,
+	"contrast-below": true, "hue-reserved": true, "accent-flip": true, "dimension-below": true, "chroma-above": true,
 }
 
 // loadIDs are the rule IDs reported while loading, parsing, resolving or
@@ -158,7 +162,7 @@ var loadIDs = []string{
 	"extends-invalid", "extends-mode-mismatch", "extends-tier-mismatch", "extends-unavailable", "extends-unsupported",
 	"json-syntax", "mode-ambiguous", "mode-base-value", "mode-override-conflict", "mode-unknown",
 	"no-tokens", "override-not-allowed", "override-undeclared", "override-unknown", "override-without-reason",
-	"schema-invalid", "token-base-collision", "token-name-invalid",
+	"schema-invalid", "token-base-collision", "token-duplicate", "token-name-invalid",
 	"type-unsupported", "yaml-syntax",
 }
 

@@ -8,7 +8,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
+	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 )
@@ -37,9 +39,16 @@ func (s *Set) ValueFor(name string, ctx config.Context) (*Value, config.ModeKey)
 	return t.valueFor(ctx)
 }
 
-// Resolve follows the named token's aliases in ctx down to a literal.
+// Resolve follows the named token's aliases in ctx down to a literal. A
+// derived colour on the way (Value.Derive) is applied to the colour its
+// source resolves to in the same ctx, innermost first, so a source that
+// differs by mode gives a derived colour per mode. The result of a
+// derivation is a new literal Value, the same pointer each time the same
+// values produce it, so callers that dedupe by pointer still can.
 func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
 	var chain []string
+	var path []*Value // the values followed, for a derivation's memo key
+	derived := false
 	for {
 		if slices.Contains(chain, name) {
 			return nil, fmt.Errorf("alias cycle %s", strings.Join(append(chain, name), " → "))
@@ -49,6 +58,10 @@ func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
 			if len(chain) == 0 {
 				return nil, fmt.Errorf("unknown token %q", name)
 			}
+			prev := path[len(path)-1]
+			if prev.Derive != nil {
+				return nil, fmt.Errorf("token %q derives from %q, which is not defined", chain[len(chain)-1], name)
+			}
 			return nil, fmt.Errorf("token %q aliases %q, which is not defined", chain[len(chain)-1], name)
 		}
 		chain = append(chain, name)
@@ -56,11 +69,82 @@ func (s *Set) Resolve(name string, ctx config.Context) (*Value, error) {
 		if v == nil {
 			return nil, fmt.Errorf("token %q has no value for this context", name)
 		}
+		path = append(path, v)
+		derived = derived || v.Derive != nil
 		if v.Alias == "" {
-			return v, nil
+			if !derived {
+				return v, nil
+			}
+			return s.derive(chain, path)
 		}
 		name = v.Alias
 	}
+}
+
+// derive applies the derivations on path, a resolved alias chain whose
+// last value is a literal, from the literal outwards, and memoises the
+// result by the values on the chain.
+func (s *Set) derive(chain []string, path []*Value) (*Value, error) {
+	var key strings.Builder
+	for _, v := range path {
+		fmt.Fprintf(&key, "%p,", v)
+	}
+	if v := s.memo.load(key.String()); v != nil {
+		return v, nil
+	}
+	lit := path[len(path)-1]
+	c, ok := lit.Lit.(color.OKLCH)
+	if !ok {
+		for i, v := range path {
+			if v.Derive != nil {
+				return nil, fmt.Errorf("token %q derives a colour from %q, which resolves to no colour", chain[i], chain[i+1])
+			}
+		}
+	}
+	top := 0
+	for i := len(path) - 2; i >= 0; i-- {
+		d := path[i].Derive
+		if d == nil {
+			continue
+		}
+		var err error
+		if c, err = d.Apply(c); err != nil {
+			return nil, fmt.Errorf("token %q: %v", chain[i], err)
+		}
+		top = i
+	}
+	return s.memo.store(key.String(), &Value{Lit: c, Line: path[top].Line}), nil
+}
+
+// memo holds derived colours by the values that produce them, safe for
+// concurrent Resolves. A nil memo keeps nothing.
+type memo struct {
+	mu sync.Mutex
+	m  map[string]*Value
+}
+
+func (m *memo) load(key string) *Value {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.m[key]
+}
+
+// store keeps v under key unless a Value is there already, and returns the
+// one kept.
+func (m *memo) store(key string, v *Value) *Value {
+	if m == nil {
+		return v
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if prev := m.m[key]; prev != nil {
+		return prev
+	}
+	m.m[key] = v
+	return v
 }
 
 func finding(rule, file, path string, line int, format string, a ...any) diag.Diagnostic {
@@ -93,13 +177,17 @@ func (s *Set) Check() []diag.Diagnostic {
 				continue
 			}
 			target := s.Tokens[v.Alias]
+			verb := "aliases"
+			if v.Derive != nil {
+				verb = "derives from"
+			}
 			switch {
 			case target == nil:
 				out = append(out, finding("alias-unresolved", s.FileOf(v), name, v.Line,
-					"token %q aliases %q, which is not defined%s", name, v.Alias, inMode(keys[i])))
+					"token %q %s %q, which is not defined%s", name, verb, v.Alias, inMode(keys[i])))
 			case target.Type != t.Type:
 				out = append(out, finding("alias-type-mismatch", s.FileOf(v), name, v.Line,
-					"token %q (%s) aliases %q (%s, %s:%d)%s", name, t.Type, target.Name, target.Type,
+					"token %q (%s) %s %q (%s, %s:%d)%s", name, t.Type, verb, target.Name, target.Type,
 					target.File, target.Line, inMode(keys[i])))
 			}
 		}
@@ -260,6 +348,13 @@ func (s *Set) cycles() []diag.Diagnostic {
 					if reported[path] {
 						break
 					}
+					// A token that aliases its own name is, for a
+					// duplicated name, one twin aliasing the other:
+					// token-duplicate already reports it.
+					if len(names) == 1 && s.dups[names[0]] {
+						reported[path] = true
+						break
+					}
 					reported[path] = true
 					when := ""
 					if c, _ := union(used...); len(c) > 0 {
@@ -282,6 +377,9 @@ func (s *Set) cycles() []diag.Diagnostic {
 }
 
 func sameValue(a, b *Value) bool {
+	if (a.Derive == nil) != (b.Derive == nil) || (a.Derive != nil && a.Derive.String() != b.Derive.String()) {
+		return false
+	}
 	return a.Alias == b.Alias && reflect.DeepEqual(a.Lit, b.Lit)
 }
 

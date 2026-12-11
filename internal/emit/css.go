@@ -38,7 +38,12 @@ type option struct {
 // alias to one the platform's tokens filter leaves out is written as its
 // resolved value instead, in every mode key that can change it, as the
 // json emitter writes every token; an alias to a token whose emit list
-// leaves out css is an error.
+// leaves out css is an error. A token with a derived colour (a relative
+// colour, "from") is written so too, as the literal it resolves to in
+// every mode key that can change it, so no browser needs relative colour
+// syntax. The platform's declarations option adds plain declarations
+// (color-scheme: dark) to the top of a mode key's blocks, in file order,
+// writing the key's blocks even when no token has a value there.
 func CSS(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	out, _, err := buildCSS(p, pl)
 	return out, err
@@ -68,7 +73,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			vals = append(vals, v)
 		}
 		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
-			return v != nil && v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias]
+			return v != nil && (v.Derive != nil || v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias])
 		}) {
 			own := map[config.ModeKey]bool{"": true}
 			for _, k := range modeKeys(p.Tokens, t) {
@@ -83,10 +88,16 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			keys[k] = true
 		}
 	}
+	for k := range pl.CSSDeclarations {
+		keys[k] = true
+	}
 	var b strings.Builder
 	b.WriteString("/* " + header(p) + " */\n")
 	for _, key := range slices.SortedFunc(maps.Keys(keys), compareKeys) {
 		var decls []string
+		for _, d := range pl.CSSDeclarations[key] {
+			decls = append(decls, d.Property+": "+d.Value+";")
+		}
 		for _, t := range toks {
 			if own, ok := inlined[t.Name]; ok {
 				if !own[key] {
@@ -314,22 +325,37 @@ var genericFamilies = map[string]bool{
 	"ui-rounded": true, "math": true, "emoji": true, "fangsong": true,
 }
 
+// systemFontKeywords are the vendor system-font names that browsers only
+// recognise unquoted: Safari's -apple-system and Chrome's
+// BlinkMacSystemFont, which predate system-ui. Quoted, they name no font.
+var systemFontKeywords = map[string]bool{"-apple-system": true, "BlinkMacSystemFont": true}
+
 // GenericFamily reports whether name is a CSS generic font family keyword.
 func GenericFamily(name string) bool { return genericFamilies[name] }
 
+// KeywordFamily reports whether name is written unquoted in a CSS
+// font-family list: a generic family or a vendor system-font keyword.
+func KeywordFamily(name string) bool { return genericFamilies[name] || systemFontKeywords[name] }
+
 // QuotedGeneric is the fontFamily name for the font literally named
-// generic, a generic keyword: the keyword in double quotes, which the CSS
+// generic, a keyword family (see KeywordFamily): the keyword in double quotes, which the CSS
 // emitter writes as it is, so it stays distinct from the generic.
 func QuotedGeneric(generic string) string { return `"` + generic + `"` }
 
 // isQuotedGeneric reports whether name is QuotedGeneric of a generic.
 func isQuotedGeneric(name string) bool {
-	return len(name) > 2 && name[0] == '"' && name[len(name)-1] == '"' && genericFamilies[name[1:len(name)-1]]
+	return len(name) > 2 && name[0] == '"' && name[len(name)-1] == '"' && KeywordFamily(name[1:len(name)-1])
 }
 
-// CSSValue is v as a CSS value: var(--target) for an alias, else the
+// CSSValue is v as a CSS value: var(--target) for an alias, CSS relative
+// colour syntax reading var(--source) for a derived colour, else the
 // literal. It is "" when the value cannot be written (CSS reports that).
+// The CSS emitter writes a derived colour resolved, never so; show and
+// the other readers spell a token's own value with it.
 func CSSValue(v *tokens.Value) string {
+	if v.Derive != nil {
+		return v.Derive.CSS("var(--" + v.Alias + ")")
+	}
 	if v.Alias != "" {
 		return "var(--" + v.Alias + ")"
 	}
@@ -345,7 +371,7 @@ func CSSValue(v *tokens.Value) string {
 	case []string:
 		names := make([]string, len(l))
 		for i, n := range l {
-			if genericFamilies[n] || isQuotedGeneric(n) {
+			if KeywordFamily(n) || isQuotedGeneric(n) {
 				names[i] = n
 			} else {
 				names[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(n) + `"`

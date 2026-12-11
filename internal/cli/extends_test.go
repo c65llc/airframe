@@ -79,11 +79,36 @@ type extendsFixture struct {
 
 func newExtendsFixture(t *testing.T) extendsFixture {
 	t.Helper()
+	return newExtendsFixtureAt(t, "")
+}
+
+// siteTokens is the project at the root of a repo whose base is in a
+// subfolder: the repo's own website tokens, which an app extending the
+// subfolder must not see.
+const siteTokens = `{
+  "site-ink": {"$type": "color", "$value": {"colorSpace": "oklch", "components": [0.3, 0.02, 250]}, "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}
+}
+`
+
+// newExtendsFixtureAt is newExtendsFixture with the base in directory sub
+// of its repository ("" for the root), the app's extends.path naming it,
+// and, for a subfolder, a project of the repo's own at the root.
+func newExtendsFixtureAt(t *testing.T, sub string) extendsFixture {
+	t.Helper()
+	at := func(name string) string {
+		if sub == "" {
+			return name
+		}
+		return sub + "/" + name
+	}
 	r := gittest.New(t)
-	r.Write(map[string]string{"airframe.yaml": "version: 1\n", "design-system/tokens/base.tokens.json": baseA})
+	r.Write(map[string]string{at("airframe.yaml"): "version: 1\n", at("design-system/tokens/base.tokens.json"): baseA})
+	if sub != "" {
+		r.Write(map[string]string{"airframe.yaml": "version: 1\ncontent: website\n", "website/site.tokens.json": siteTokens})
+	}
 	a := r.Commit("A")
 	r.Git("tag", "v1")
-	r.Write(map[string]string{"design-system/tokens/base.tokens.json": baseB})
+	r.Write(map[string]string{at("design-system/tokens/base.tokens.json"): baseB})
 	b := r.Commit("B")
 
 	cache := t.TempDir()
@@ -103,8 +128,12 @@ func newExtendsFixture(t *testing.T) extendsFixture {
 		url = "file:///" + filepath.ToSlash(r.Dir)
 	}
 	dir := t.TempDir()
+	cfg := strings.NewReplacer("REPO", url, "PIN", a).Replace(appConfig)
+	if sub != "" {
+		cfg = strings.Replace(cfg, "  overrides:\n", "  path: "+sub+"\n  overrides:\n", 1)
+	}
 	files := map[string]string{
-		"airframe.yaml":                        strings.NewReplacer("REPO", url, "PIN", a).Replace(appConfig),
+		"airframe.yaml":                        cfg,
 		"design-system/tokens/app.tokens.json": appTokens,
 		"web/src/Badge.tsx":                    badge,
 		"web/src/Nav.tsx":                      nav,
@@ -467,4 +496,193 @@ func TestHookLoadsOffline(t *testing.T) {
 	require.Equal(t, ExitOK, code, errOut)
 	_, _, errOut = runIn(editInput(filepath.Join(f.dir, "airframe.yaml")), "--root", f.dir, "hook", "claude-code")
 	assert.NotContains(t, errOut, "extends-unavailable")
+}
+
+// TestExtendsBaseInSubfolder: a base in a subfolder of its repository
+// (extends.path), beside a project of the repo's own at the root, is
+// fetched at the pin and read from that folder: build writes a lock that
+// records the path, lint is clean, status shows the path, diff and update
+// compare the folder at two commits, AIRFRAME_EXTENDS_DIR names the
+// repo's working tree with the path applied under it, and a path the
+// repo lacks is extends-invalid naming it.
+func TestExtendsBaseInSubfolder(t *testing.T) {
+	f := newExtendsFixtureAt(t, "app-design")
+	code, out, stderr := run("--root", f.dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "wrote airframe.lock.json")
+	lock, err := os.ReadFile(filepath.Join(f.dir, "airframe.lock.json"))
+	require.NoError(t, err)
+	assert.Contains(t, string(lock), "\"commit\": \""+f.a+"\",\n    \"path\": \"app-design\"\n")
+	assert.Contains(t, string(lock), `"name": "status-waiting-ink"`)
+	assert.NotContains(t, string(lock), "site-ink", "the repo's root project is not the base")
+	var doc any
+	require.NoError(t, json.Unmarshal(lock, &doc))
+	assert.Empty(t, schema.Validate("lock", doc), "the lock validates against airframe schema lock")
+
+	// The fixture's app has findings of its own (formatting, literals);
+	// none is about the base, and every base token it reads is found.
+	_, out, stderr = run("--root", f.dir, "lint")
+	assert.NotContains(t, out+stderr, "extends-", out+stderr)
+	assert.NotContains(t, out+stderr, "error reference-undeclared", out+stderr)
+	code, out, stderr = run("--root", f.dir, "build", "--check")
+	assert.Equal(t, ExitOK, code, out+stderr)
+
+	code, out, stderr = run("--root", f.dir, "extends", "status")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "commit: "+f.a+"\npath: app-design\ncache: ")
+
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--to", "main")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "web/src/Badge.tsx:14")
+	assert.Contains(t, f.mask(out), "ink-navigation-muted → ink-nav-muted")
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--format", "json")
+	require.Equal(t, ExitOK, code, stderr)
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	assert.Equal(t, "app-design", doc.(map[string]any)["path"])
+	assert.Empty(t, schema.Validate("extends-diff", doc))
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "would set extends.commit <A> → <B>")
+
+	// AIRFRAME_EXTENDS_DIR names the repo's working tree, as for a base
+	// at the root; the path is applied under it.
+	// The working tree holds commit B, so the base's page-inset is no
+	// longer overridable.
+	t.Setenv("AIRFRAME_EXTENDS_DIR", f.base.Dir)
+	_, out, _ = run("--root", f.dir, "lint")
+	assert.Contains(t, out, `extends-local: base "reef-ui" (path app-design) is read from the working tree at `)
+	assert.Contains(t, out, `base "reef-ui" does not mark it overridable (extends/reef-ui/design-system/tokens/base.tokens.json:3)`)
+	assert.NotContains(t, out, "extends-invalid")
+	_, out, _ = run("--root", f.dir, "extends", "status")
+	assert.Contains(t, out, "the base repo's working tree, read at app-design/ in place of the pin")
+	t.Setenv("AIRFRAME_EXTENDS_DIR", "")
+
+	// A path the repo does not have.
+	cfg := strings.Replace(f.config(t), "path: app-design", "path: app-desing", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "airframe.yaml"), []byte(cfg), 0o600))
+	code, out, stderr = run("--root", f.dir, "lint")
+	assert.Equal(t, ExitFindings, code)
+	assert.Contains(t, f.mask(out+stderr), `extends-invalid: base "reef-ui" (path app-desing): no directory app-desing in <url> at commit <A>`)
+
+	// A path that is not clean is refused before anything is fetched.
+	cfg = strings.Replace(cfg, "path: app-desing", "path: ../app-design", 1)
+	require.NoError(t, os.WriteFile(filepath.Join(f.dir, "airframe.yaml"), []byte(cfg), 0o600))
+	code, out, stderr = run("--root", f.dir, "lint")
+	assert.Equal(t, ExitFindings, code)
+	assert.Contains(t, out+stderr, "extends-invalid")
+	assert.Contains(t, out+stderr, `extends.path "../app-design" must be a clean slash path inside the base's repo`)
+}
+
+// TestExtendsUpdatePath: when the base's repository moves it to another
+// folder, update --path moves the pin there with the commit, with the
+// same report and validation: without --path the app does not load at
+// the new commit and nothing is written; a path airframe.yaml would refuse
+// exits 2 before anything is compared; --path . moves it back to the
+// root, removing the key.
+func TestExtendsUpdatePath(t *testing.T) {
+	f := newExtendsFixture(t)
+	f.base.Git("mv", "design-system", "ui-design-system")
+	f.base.Git("mv", "airframe.yaml", "ui-airframe.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Join(f.base.Dir, "ui"), 0o755))
+	f.base.Git("mv", "ui-design-system", "ui/design-system")
+	f.base.Git("mv", "ui-airframe.yaml", "ui/airframe.yaml")
+	c := f.base.Commit("C: the base moves to ui/")
+	before := f.config(t)
+
+	code, _, stderr := run("--root", f.dir, "extends", "update", "--to", c)
+	assert.Equal(t, ExitFindings, code, stderr)
+	assert.Contains(t, stderr, "the project does not load with the base at "+c)
+	assert.Equal(t, before, f.config(t), "nothing written")
+
+	code, _, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "../ui")
+	assert.Equal(t, ExitUsage, code)
+	assert.Contains(t, stderr, `--path ../ui: extends.path "../ui" must be a clean slash path inside the base's repo`)
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr := run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	got := f.mask(out)
+	assert.Contains(t, got, "in . → reef-ui@")
+	assert.Contains(t, got, " in ui")
+	assert.Contains(t, got, "app impact:")
+	assert.Contains(t, got, "would set extends.commit <A> → "+c+" and extends.path . → ui in airframe.yaml")
+	assert.Equal(t, before, f.config(t))
+
+	code, out, stderr = run("--root", f.dir, "extends", "diff", "--to", c, "--path", "ui", "--format", "json")
+	require.Equal(t, ExitOK, code, stderr)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &doc))
+	assert.Empty(t, schema.Validate("extends-diff", doc))
+	assert.Equal(t, ".", doc["from"].(map[string]any)["path"])
+	assert.Equal(t, "ui", doc["to"].(map[string]any)["path"])
+
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "airframe.yaml: extends.commit <A> → "+c+", extends.path . → ui\n")
+	assert.Equal(t, strings.Replace(before, "  commit: "+f.a+"  # the base commit this app is built against\n",
+		"  commit: "+c+"  # the base commit this app is built against\n  path: ui\n", 1), f.config(t))
+	code, out, stderr = run("--root", f.dir, "extends", "status")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "commit: "+c+"\npath: ui\n")
+
+	// Already there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", c, "--path", "ui")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "nothing to update")
+
+	// And back to the root at B, which has the base there.
+	code, out, stderr = run("--root", f.dir, "extends", "update", "--to", f.b, "--path", ".")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, f.mask(out), "extends.path ui → .")
+	assert.Equal(t, strings.Replace(before, f.a, f.b, 1), f.config(t))
+}
+
+// TestInitBaseProfile: init --profile base writes a base that lints clean
+// with no consumers, and an app that extends it (overriding the one
+// overridable token) loads, builds and lints clean over it.
+func TestInitBaseProfile(t *testing.T) {
+	r := gittest.New(t)
+	code, out, stderr := run("--root", r.Dir, "init", "--profile", "base")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "README.md\n")
+	assert.Contains(t, out, "design-system/invariants.yaml\n")
+	assert.Contains(t, out, "wrote dist/tokens.css")
+	cfg, err := os.ReadFile(filepath.Join(r.Dir, "airframe.yaml"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(cfg), "consumers:", "a base's readers are its apps")
+	readme, err := os.ReadFile(filepath.Join(r.Dir, "README.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(readme), "extends:\n  name: my-base")
+	code, out, stderr = run("--root", r.Dir, "lint", "--strict")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.Contains(t, out, "reference-undeclared  n/a (no platform declares consumers)")
+	pin := r.Commit("the base")
+
+	t.Setenv("AIRFRAME_CACHE", t.TempDir())
+	t.Setenv("AIRFRAME_OFFLINE", "")
+	t.Setenv("AIRFRAME_EXTENDS_DIR", "")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	old := project.DefaultBase
+	project.DefaultBase = extends.Source{}
+	t.Cleanup(func() { project.DefaultBase = old })
+	url := "file://" + filepath.ToSlash(r.Dir)
+	if !strings.HasPrefix(filepath.ToSlash(r.Dir), "/") {
+		url = "file:///" + filepath.ToSlash(r.Dir)
+	}
+	app := t.TempDir()
+	files := map[string]string{
+		"airframe.yaml": "version: 1\nextends:\n  name: my-base\n  repo: " + url + "\n  commit: " + pin +
+			"\n  overrides:\n    - token: accent\n      reason: The app's brand accent.\nplatforms:\n  web:\n    emit: [css]\n    out: {css: web/src/tokens.css}\n    consumers: [\"web/src/**/*.tsx\"]\n",
+		"design-system/app.tokens.json": "{\n  \"accent\": {\n    \"$value\": \"{amber.300}\"\n  }\n}\n",
+		"web/src/App.tsx":               "export const App = () => <main style={{ color: \"var(--ink)\", background: \"var(--surface)\" }} />;\n",
+	}
+	for name, data := range files {
+		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(app, name)), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(app, name), []byte(data), 0o600))
+	}
+	code, out, stderr = run("--root", app, "build")
+	require.Equal(t, ExitOK, code, out+stderr)
+	code, out, stderr = run("--root", app, "lint")
+	require.Equal(t, ExitOK, code, out+stderr)
+	assert.NotContains(t, out, "error ")
 }

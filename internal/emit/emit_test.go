@@ -380,6 +380,22 @@ func TestEmittedHonoursPlatformFilter(t *testing.T) {
 	assert.Contains(t, js, "\"badge\": {\n      \"type\": \"number\",\n      \"value\": 1,\n      \"modes\": {\n        \"appearance:dark\": 2\n      }\n    }")
 }
 
+// A tiers filter drops whole tiers: a semantic token reading an excluded
+// primitive is inlined as its value, as exclude does.
+func TestEmittedHonoursTierFilter(t *testing.T) {
+	p := big576With(t, `{
+  "gray-9": { "$type": "number", "$value": 9, "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "modes": { "appearance:dark": 1 } } } },
+  "ink": { "$type": "number", "$value": "{gray-9}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "button-ink": { "$type": "number", "$value": "{ink}", "$extensions": { "com.c65llc.airframe": { "tier": "component", "component": "button" } } } }`)
+	pl := config.Platform{Name: "web", Emit: []string{"css"}, Tokens: config.TokenFilter{Tiers: []string{"semantic", "component"}}}
+	out, err := CSS(p, pl)
+	require.NoError(t, err)
+	css := string(out[minimalCSS])
+	assert.NotContains(t, css, "--gray-9")
+	assert.Contains(t, css, ":root {\n  --button-ink: var(--ink);\n  --ink: 9;\n}\n", "the primitive is inlined; the semantic alias still cascades")
+	assert.Contains(t, css, ":root[data-theme='dark'] {\n  --ink: 1;\n}\n")
+}
+
 // TestNativeEmittersHonourPlatformFilter: the native emitters write
 // resolved values, so an excluded token drops out of their names while
 // an alias of it keeps its value.

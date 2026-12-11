@@ -696,7 +696,9 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Reply<T> + Send + 'stat
 /// acp_agents lists the local agents the panel offers.
 #[tauri::command]
 async fn acp_agents(acp: tauri::State<'_, Arc<acp::Acp>>) -> Reply<acp::Agents> {
-    Ok(acp.agents())
+    let acp = acp.inner().clone();
+    // Asking the login shell takes a moment, so it runs off the main thread.
+    blocking(move || Ok(acp.agents())).await
 }
 
 /// acp_set_custom keeps the command line of the user's own agent.
@@ -769,7 +771,14 @@ fn main() {
             };
             for config in app.config().app.windows.clone() {
                 let dev = dev.clone();
-                tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+                let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+                // macOS: the page draws the title bar (the toolbar), with the
+                // traffic lights over it; the page leaves room (data-chrome).
+                #[cfg(target_os = "macos")]
+                let builder = builder
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true);
+                builder
                     .on_navigation(move |url| {
                         let ok = navigation_allowed(url, dev.as_ref());
                         if !ok {

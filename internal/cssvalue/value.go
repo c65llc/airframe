@@ -232,8 +232,9 @@ func parseFamilies(s string) ([]string, bool) {
 				return nil, false
 			}
 			name := strings.NewReplacer(`\"`, `"`, `\'`, `'`, `\\`, `\`).Replace(p[1 : len(p)-1])
-			if emit.GenericFamily(name) {
-				// A quoted generic keyword names a font, not the generic.
+			if emit.KeywordFamily(name) {
+				// A quoted generic (or vendor system-font) keyword names a
+				// font, not the keyword.
 				name = emit.QuotedGeneric(name)
 			}
 			out = append(out, name)

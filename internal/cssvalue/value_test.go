@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/c65llc/airframe/internal/color"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
@@ -103,6 +104,22 @@ func TestParseFontGenericCase(t *testing.T) {
 	want := []string{"A", "sans-serif", "monospace", "system-ui"}
 	if got, _ := v.Lit.([]string); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A vendor system-font keyword round-trips like a generic: unquoted it is
+// the keyword, quoted it names a font and keeps its quotes.
+func TestParseFontVendorKeyword(t *testing.T) {
+	_, v, _, err := Parse("--body-font", `-apple-system, BlinkMacSystemFont, "-apple-system", sans-serif`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-apple-system", "BlinkMacSystemFont", `"-apple-system"`, "sans-serif"}
+	if got, _ := v.Lit.([]string); !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := emit.CSSValue(v); got != `-apple-system, BlinkMacSystemFont, "-apple-system", sans-serif` {
+		t.Errorf("CSSValue = %s", got)
 	}
 }
 
