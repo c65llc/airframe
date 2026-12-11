@@ -147,7 +147,8 @@ test("the toolbar holds the project menu, the view switcher, problems and the pa
   const toolbar = page.getByRole("banner");
   await expect(toolbar.getByRole("button", { name: /^demo/ })).toHaveAttribute("aria-haspopup", "menu");
   const views = toolbar.getByRole("navigation", { name: "Project" });
-  await expect(views.getByRole("link")).toHaveText(["Tokens", "Contrast", "Components", "Diff", "Specimen"]);
+  await expect(views.getByRole("link")).toHaveText(["Tokens", "Modes", "Contrast", "Components", "Diff", "Specimen"]);
+  await expect(views.getByRole("link", { name: "Modes", exact: true })).toHaveAttribute("href", "#/modes");
   await expect(toolbar.getByRole("link", { name: DEMO_LINT })).toBeVisible();
   const inspector = toolbar.getByRole("button", { name: "Inspector" });
   await expect(inspector).toHaveAttribute("aria-pressed", /true|false/);
