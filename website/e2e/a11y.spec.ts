@@ -9,7 +9,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const PAGES = ["/", "/start/", "/guides/consumers/", "/rules/contrast-below/", "/rules/emit-unsupported/", "/rules/", "/spec/", "/schemas/", "/license/"];
+const PAGES = ["/", "/start/", "/guides/consumers/", "/rules/contrast-below/", "/rules/emit-unsupported/", "/rules/", "/spec/", "/schemas/", "/blog/", "/blog/introducing-airframe/", "/releases/", "/license/"];
 // Starlight's search button is left out, and only it: axe's experimental
 // label-content-name-mismatch rule flags it because its name, "Search", the
 // word it shows, does not also hold the ⌘K shortcut hint beside it. The

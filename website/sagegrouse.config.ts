@@ -45,6 +45,11 @@ export default defineConfig({
     docs: { stages: [], location: docsRoot, schema: docSchema },
     guides: { stages: [], location: `${docsRoot}/guides`, schema: docSchema },
     rules: { stages: [], location: `${docsRoot}/rules`, schema: ruleSchema },
+    blog: {
+      stages: [],
+      location: `${docsRoot}/blog`,
+      schema: docSchema.extend({ date: z.union([text, z.date()]).pipe(z.coerce.date()) }),
+    },
   },
   adapters: [],
 });
