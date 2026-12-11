@@ -356,6 +356,11 @@ agreement; `extends-local` and `override-unused` are always warnings
 - WASM hosts (VS Code, PWA, desktop) supply the base files through the
   scope protocol (`Scope.Named`/`Walk` naming a cache snapshot dir), so
   the editor sees base tokens.
+  *Built in v0.21.0 as a vendored copy:* `airframe extends vendor`
+  writes the base's files at the pin into `.airframe/base/<name>/`, the
+  lock records their digest, scope walks that folder, and the core reads
+  the base from it (`project.Vendored`), checked by
+  `extends-vendor-stale`.
 - Gantry cross-repo rulings and base components (reef project 5).
 - Multiple bases or chains, if a second base appears.
 

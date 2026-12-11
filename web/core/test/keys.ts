@@ -79,6 +79,7 @@ export const SHOWN_TOKEN: Fields<ShownToken & { recordVersion: string }> = {
   component: true,
   type: true,
   description: true,
+  layer: false,
   values: true,
   recordVersion: true,
 };
@@ -192,6 +193,7 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   type: true,
   description: true,
   retired: true,
+  layer: false,
   file: true,
   line: true,
   set: true,

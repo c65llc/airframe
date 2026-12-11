@@ -295,7 +295,7 @@ func TestExtendsDiffRefusals(t *testing.T) {
 
 	code, _, stderr = run("--root", f.dir, "extends", "frobnicate")
 	assert.Equal(t, ExitUsage, code)
-	assert.Contains(t, stderr, "fetch, status, diff or update")
+	assert.Contains(t, stderr, "fetch, status, vendor, diff or update")
 
 	t.Setenv("AIRFRAME_EXTENDS_DIR", f.base.Dir)
 	for _, sub := range []string{"diff", "update"} {
@@ -512,7 +512,7 @@ func TestExtendsBaseInSubfolder(t *testing.T) {
 	assert.Contains(t, out, "wrote airframe.lock.json")
 	lock, err := os.ReadFile(filepath.Join(f.dir, "airframe.lock.json"))
 	require.NoError(t, err)
-	assert.Contains(t, string(lock), "\"commit\": \""+f.a+"\",\n    \"path\": \"app-design\"\n")
+	assert.Contains(t, string(lock), "\"commit\": \""+f.a+"\",\n    \"path\": \"app-design\",\n    \"digest\": \"sha256:")
 	assert.Contains(t, string(lock), `"name": "status-waiting-ink"`)
 	assert.NotContains(t, string(lock), "site-ink", "the repo's root project is not the base")
 	var doc any

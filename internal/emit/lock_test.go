@@ -67,8 +67,18 @@ func lockApp(t *testing.T, commit, local, platforms string) *project.Project {
 	return p
 }
 
-// TestLockContents: the lock lists every base token, sorted, by name, type
-// and tier, with overridable and retired only when true and no values; it
+// lockDigest is the digest of every file of lockBaseFS, all of which the
+// loader reads, keyed from the base's directory.
+func lockDigest() string {
+	files := map[string][]byte{}
+	for name, body := range lockBaseFS() {
+		files[name] = []byte(body)
+	}
+	return project.BaseDigest(files)
+}
+
+// TestLockContents: the lock names the pin and the digest of the base's
+// files, and lists every base token, sorted, by name, type and tier, with overridable and retired only when true and no values; it
 // validates against lock.schema.json.
 func TestLockContents(t *testing.T) {
 	got := Lock(lockApp(t, lockPin, "", ""))
@@ -78,7 +88,8 @@ func TestLockContents(t *testing.T) {
 		"  \"extends\": {\n" +
 		"    \"name\": \"reef-ui\",\n" +
 		"    \"repo\": \"https://github.com/dalbrecht/reef-ui.git\",\n" +
-		"    \"commit\": \"" + lockPin + "\"\n" +
+		"    \"commit\": \"" + lockPin + "\",\n" +
+		"    \"digest\": \"" + lockDigest() + "\"\n" +
 		"  },\n" +
 		"  \"tokens\": [\n" +
 		"    {\n      \"name\": \"gray-900\",\n      \"type\": \"color\",\n      \"tier\": \"primitive\"\n    },\n" +
@@ -123,7 +134,7 @@ func TestLockPath(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, p, "%v", ds)
 	got := string(Lock(p))
-	assert.Contains(t, got, "    \"commit\": \""+lockPin+"\",\n    \"path\": \"app-design\"\n  },\n")
+	assert.Contains(t, got, "    \"commit\": \""+lockPin+"\",\n    \"path\": \"app-design\",\n    \"digest\": \""+lockDigest()+"\"\n  },\n")
 	var doc any
 	require.NoError(t, json.Unmarshal([]byte(got), &doc))
 	assert.Empty(t, schema.Validate("lock", doc))

@@ -42,7 +42,9 @@ export interface Host {
   /**
    * Writes each file: edited sources and the outputs build regenerates.
    * Airframe never deletes a file, so a null value is refused with
-   * DeletionRefusedError, and nothing of that call is written.
+   * DeletionRefusedError, and never writes the vendored base copy, so a
+   * path under VENDOR_DIR is refused with VendoredBaseError; either way
+   * nothing of that call is written.
    */
   write(changes: Record<string, string | null>): Promise<void>;
   /**
@@ -123,10 +125,39 @@ export function checkPath(path: string): void {
   }
 }
 
-/** checkChanges validates a write before any of it happens: every path is clean, and nothing is deleted. */
+/**
+ * The folder of a project's vendored base copies (`airframe extends vendor`
+ * writes .airframe/base/<name>/), which the core reads the base from. It
+ * is generated, so the app never writes there.
+ */
+export const VENDOR_DIR = ".airframe/base";
+
+/** A write named a file of the vendored base copy, which only `airframe extends vendor` writes. */
+export class VendoredBaseError extends Error {
+  override name = "VendoredBaseError";
+  readonly path: string;
+  constructor(path: string) {
+    super(
+      `${path} is in the vendored copy of the base (${VENDOR_DIR}/), which \`airframe extends vendor\` writes; ` +
+        `Airframe does not edit it. Change the base in its own repository instead.`,
+    );
+    this.path = path;
+  }
+}
+
+/** inVendorDir reports whether path is in the vendored base copy (VENDOR_DIR), compared as the file systems the apps run on would: case aside. */
+export function inVendorDir(path: string): boolean {
+  return path.toLowerCase().startsWith(`${VENDOR_DIR}/`);
+}
+
+/**
+ * checkChanges validates a write before any of it happens: every path is
+ * clean, none is in the vendored base copy, and nothing is deleted.
+ */
 export function checkChanges(changes: Record<string, string | null>): void {
   for (const [path, value] of Object.entries(changes)) {
     checkPath(path);
+    if (inVendorDir(path)) throw new VendoredBaseError(path);
     if (value === null) throw new DeletionRefusedError(path);
   }
 }

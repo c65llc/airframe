@@ -20,7 +20,11 @@ export const landingSchema = z.object({
     agents: feature,
     migrate: feature,
     comps: feature,
+    palette: feature,
+    layers: feature,
+    extends: feature,
   }),
+  app: z.object({ heading: text, continuation: text, summary: text, shotAlt: text, views: feature, agent: feature, desktop: feature }),
   workflow: z.object({ heading: text, continuation: text, summary: text }),
 });
 

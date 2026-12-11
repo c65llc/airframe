@@ -142,6 +142,18 @@ describe("confinedPath", () => {
   });
 });
 
+describe("confinedPath and the vendored base copy", () => {
+  it("refuses a file of .airframe/base/, however it is spelt, and takes the rest of .airframe", () => {
+    for (const bad of [".airframe/base/app-design/airframe.yaml", ".Airframe/BASE/x/a.json", ".airframe./base /x", "AIRFRAME~1/base/x"]) {
+      expect(() => confinedPath(bad), bad).toThrow(PanelRefusal);
+      expect(() => confinedPath(bad), bad).toThrow("vendored copy of the base");
+    }
+    for (const ok of [".airframe/skills.lock.json", ".airframe/pending/x", "web/.airframe/base/x", ".airframe/base"]) {
+      expect(() => confinedPath(ok), ok).not.toThrow();
+    }
+  });
+});
+
 describe("confinedPath, however a path spells .git or .vscode", () => {
   it("refuses Windows short names and invisible code points", () => {
     for (const bad of [

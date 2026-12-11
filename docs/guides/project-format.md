@@ -256,7 +256,9 @@ turned off; see [Extending a base project](extends.md#the-bases-invariants-hold)
 A project can build on a base project in another repository (or a folder
 of this one), pinned at a full commit SHA: the base's tokens, components
 and invariants join this project's, read-only, and `build` writes
-`airframe.lock.json`. The keys (`name`, `repo`, `commit`, `path`,
+`airframe.lock.json`. `airframe extends vendor` writes a copy of the base
+into `.airframe/base/<name>/` for the web, desktop and VS Code apps, which
+cannot fetch it. The keys (`name`, `repo`, `commit`, `path`,
 `overrides`, `exempt`) and the whole workflow are in
 [Extending a base project](extends.md).
 

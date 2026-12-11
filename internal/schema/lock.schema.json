@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "airframe.lock.json",
-  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the name, type and tier of every base token, sorted by name, with no values. Tools that read Airframe's files directly read it to know the base's tokens.",
+  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the digest of its files, and the name, type and tier of every base token, sorted by name, with no values. Tools that read Airframe's files directly read it to know the base's tokens.",
   "type": "object",
   "additionalProperties": false,
   "required": ["generated", "version", "extends", "tokens"],
@@ -11,12 +11,13 @@
     "extends": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "repo", "commit"],
+      "required": ["name", "repo", "commit", "digest"],
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "repo": { "type": "string", "minLength": 1 },
         "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|local)$", "description": "the pinned commit; local when the base was read from AIRFRAME_EXTENDS_DIR" },
-        "path": { "type": "string", "minLength": 1, "description": "the directory of the base's airframe.yaml inside the repo; present only when the base is not at the repo's root" }
+        "path": { "type": "string", "minLength": 1, "description": "the directory of the base's airframe.yaml inside the repo; present only when the base is not at the repo's root" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "the SHA-256 of the base's files as read (sha256sum's lines for them, sorted by path from the base's directory, CRLF as LF); a vendored copy of the base (airframe extends vendor, .airframe/base/<name>/) must have the same" }
       }
     },
     "tokens": {

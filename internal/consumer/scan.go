@@ -429,9 +429,12 @@ func (s *scanner) outputGlobs() []string {
 	return s.excl
 }
 
-// excluded reports whether consumer path f is a generated output or under
-// the content root.
+// excluded reports whether consumer path f is a generated output, under
+// the content root, or in the vendored copy of a base.
 func (s *scanner) excluded(f string) bool {
+	if project.InVendor(f) { // the vendored base is not a consumer
+		return true
+	}
 	if c := path.Clean(s.p.Config.Content); c != "." && (f == c || strings.HasPrefix(f, c+"/")) {
 		return true
 	}

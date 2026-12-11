@@ -60,6 +60,21 @@ pub fn is_git(segment: &str) -> bool {
         .eq_ignore_ascii_case(".git")
 }
 
+/// is_vendored reports whether a project-relative path, given by its
+/// segments, is in the vendored copy of a base (`.airframe/base/<name>/…`,
+/// which `airframe extends vendor` writes and the core reads the base
+/// from): its first two segments are `.airframe` and `base`, in any case
+/// and with the trailing dots and spaces Windows ignores. Nothing the page
+/// asks writes there.
+pub fn is_vendored<'a>(segments: impl IntoIterator<Item = &'a str>) -> bool {
+    let plain = |s: &str| s.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    let mut it = segments.into_iter();
+    matches!(
+        (it.next().map(plain), it.next().map(plain), it.next()),
+        (Some(a), Some(b), Some(_)) if a == ".airframe" && b == "base"
+    )
+}
+
 /// is_drive reports whether segment is a drive prefix such as `C:` or `c:x`.
 fn is_drive(segment: &str) -> bool {
     let b = segment.as_bytes();
@@ -134,6 +149,26 @@ pub fn confine(root: &Path, rel: &str) -> Result<PathBuf, Refusal> {
 mod tests {
     use super::*;
     use crate::testdir::TestDir;
+
+    #[test]
+    fn is_vendored_names_the_vendored_base_copy_only() {
+        for rel in [
+            ".airframe/base/app-design/airframe.yaml",
+            ".Airframe/BASE/x/a.json",
+            ".airframe./base /x",
+        ] {
+            assert!(is_vendored(rel.split('/')), "{rel}");
+        }
+        for rel in [
+            ".airframe/base",
+            ".airframe/skills.lock.json",
+            ".airframe/pending/x",
+            "base/.airframe/x",
+            "app/.airframe/base/x",
+        ] {
+            assert!(!is_vendored(rel.split('/')), "{rel}");
+        }
+    }
 
     #[test]
     fn check_rel_takes_clean_relative_paths() {
