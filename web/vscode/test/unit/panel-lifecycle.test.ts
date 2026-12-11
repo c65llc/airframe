@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AirframeCore } from "@c65llc/airframe-core";
+import type * as vscode from "vscode";
+import { Uri } from "vscode";
+import { disk } from "./vscode-stub.ts";
+import { TokenPanel } from "../../src/panel.ts";
+import { Projects } from "../../src/projects.ts";
+
+const harness = vi.hoisted(() => {
+  const state = { ready: false, messages: [] as unknown[], editor: undefined as ((event: unknown) => void) | undefined };
+  const disposable = () => ({ dispose: () => undefined });
+  const panel = {
+    visible: true,
+    webview: {
+      html: "", cspSource: "vscode-webview://test",
+      asWebviewUri: (uri: unknown) => uri,
+      onDidReceiveMessage: disposable,
+      postMessage: async (message: unknown) => { if (state.ready) state.messages.push(message); return state.ready; },
+    },
+    onDidChangeViewState: disposable, onDidDispose: disposable,
+    reveal: () => undefined, dispose: () => undefined,
+  };
+  return { state, panel };
+});
+vi.mock("vscode", async (original) => {
+  const actual = await original<typeof import("./vscode-stub.ts")>();
+  return { ...actual, ViewColumn: { Beside: -2 }, window: { ...actual.window,
+    createWebviewPanel: () => harness.panel,
+    onDidChangeActiveTextEditor: (listener: (event: unknown) => void) => { harness.state.editor = listener; return { dispose: () => undefined }; },
+  } };
+});
+
+let projects: Projects;
+beforeEach(async () => {
+  vi.stubEnv("AIRFRAME_PANEL_TEST", "1");
+  harness.state.ready = false; harness.state.messages.length = 0;
+  disk.clear();
+  for (const name of ["a", "b"]) disk.set(`/w/${name}/airframe.yaml`, new TextEncoder().encode("version: 1\n"));
+  projects = new Projects(() => ({ close: () => undefined }) as unknown as AirframeCore);
+  await projects.refresh();
+  await TokenPanel.show({ extensionUri: Uri.file("/extension") } as vscode.ExtensionContext, projects, "accent");
+});
+afterEach(() => { TokenPanel.current?.dispose(); projects.dispose(); vi.unstubAllEnvs(); });
+
+describe("panel ready synchronization", () => {
+  it("recovers a project switch whose message was dropped before the page became ready", async () => {
+    harness.state.editor?.({ document: { uri: Uri.file("/w/b/app.css") } });
+    expect(harness.state.messages).toEqual([]);
+    harness.state.ready = true;
+    await TokenPanel.current?.testReceive({ type: "ready" });
+    expect(harness.state.messages).toEqual([{ type: "project", name: "b" }]);
+  });
+  it("keeps the initial token route without reloading an unchanged project", async () => {
+    harness.state.ready = true;
+    await TokenPanel.current?.testReceive({ type: "ready" });
+    expect(harness.state.messages).toEqual([]);
+    expect(harness.panel.webview.html).toContain("tokens/accent");
+  });
+  it("reports no project if the selected project disappeared before readiness", async () => {
+    harness.state.editor?.({ document: { uri: Uri.file("/w/b/app.css") } });
+    disk.delete("/w/b/airframe.yaml"); await projects.refresh();
+    harness.state.ready = true;
+    await TokenPanel.current?.testReceive({ type: "ready" });
+    expect(harness.state.messages).toEqual([{ type: "project", name: "" }]);
+  });
+});
