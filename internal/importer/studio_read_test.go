@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"errors"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -40,4 +41,13 @@ func TestStudioReaderKeepsLegacyMetadataNamesUsedAsGroups(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, doc.sets["global"], "type.body")
 	assert.Contains(t, doc.sets["global"], "description.muted")
+}
+
+func TestStudioReaderPreservesTheSyntaxCause(t *testing.T) {
+	_, err := readStudio(project.MemFS{"tokens.json": "{broken"}, "tokens.json")
+	var problem *StudioError
+	require.ErrorAs(t, err, &problem)
+	require.NotNil(t, problem.Cause)
+	assert.True(t, errors.Is(err, problem.Cause))
+	assert.Contains(t, err.Error(), "fix the export and retry")
 }

@@ -19,11 +19,21 @@ import (
 
 // StudioError identifies an unsupported or malformed source value. Imports
 // return it before writing; fix the named source token and retry.
-type StudioError struct{ File, Token, Problem string }
+type StudioError struct {
+	File, Token, Problem string
+	Cause                error
+}
 
 func (e *StudioError) Error() string {
-	return fmt.Sprintf("%s: %s: %s; fix the export and retry", e.File, e.Token, e.Problem)
+	problem := e.Problem
+	if e.Cause != nil {
+		problem += ": " + e.Cause.Error()
+	}
+	return fmt.Sprintf("%s: %s: %s; fix the export and retry", e.File, e.Token, problem)
 }
+
+// Unwrap preserves the parser's original cause for callers and diagnostics.
+func (e *StudioError) Unwrap() error { return e.Cause }
 
 type studioToken struct {
 	Type, Description, Set, Name string
@@ -62,11 +72,11 @@ func readStudio(fsys fs.FS, input string) (*studioDocument, error) {
 		}
 		node, err := ojson.Parse(data)
 		if err != nil {
-			return nil, nil, fmt.Errorf("parse %s: %w", name, err)
+			return nil, nil, &StudioError{File: name, Problem: "invalid JSON export", Cause: err}
 		}
 		var doc map[string]any
 		if err := json.Unmarshal(data, &doc); err != nil {
-			return nil, nil, fmt.Errorf("parse %s: %w", name, err)
+			return nil, nil, &StudioError{File: name, Problem: "invalid JSON export", Cause: err}
 		}
 		if doc == nil || node.Kind != ojson.Object {
 			return nil, nil, &StudioError{File: name, Problem: "expected a JSON object"}
