@@ -317,3 +317,35 @@ func TestFigmaNativeScopeNames(t *testing.T) {
 	assert.Equal(t, []any{"FONT_STYLE"}, figmaExt(t, doc, "weight-body")["com.figma.scopes"])
 	assert.Equal(t, []any{"ALL_FILLS", "STROKE"}, figmaExt(t, doc, "accent")["com.figma.scopes"])
 }
+
+func TestFigmaExplicitScopeOverrides(t *testing.T) {
+	files := figmaFixture("figma: {emit: [figma], out: fg/}")
+	var semantic map[string]any
+	require.NoError(t, json.Unmarshal([]byte(files["ds/tokens/semantic.tokens.json"]), &semantic))
+	for name, definition := range map[string]struct {
+		typ, alias string
+		scopes     []string
+	}{
+		"border-explicit": {"color", "gray.900", []string{"TEXT_FILL"}},
+		"stroke-explicit": {"color", "gray.900", []string{"STROKE_COLOR"}},
+		"weight-explicit": {"fontWeight", "weight.bold", []string{"FONT_WEIGHT"}},
+		"empty-explicit":  {"color", "gray.900", []string{}},
+	} {
+		semantic[name] = map[string]any{"$type": definition.typ, "$value": "{" + definition.alias + "}", "$extensions": map[string]any{"com.c65llc.airframe": map[string]any{"tier": "semantic", "figma": map[string]any{"scopes": definition.scopes}}}}
+	}
+	semantic["inherits-explicit"] = map[string]any{"$type": "color", "$value": "{border-explicit}", "$extensions": map[string]any{"com.c65llc.airframe": map[string]any{"tier": "semantic"}}}
+	data, err := json.Marshal(semantic)
+	require.NoError(t, err)
+	files["ds/tokens/semantic.tokens.json"] = string(data)
+	files["ds/tokens/explicit.tokens.json"] = `{"special":{"$type":"number","$value":0.5,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","figma":{"scopes":["OPACITY"]}}}}}`
+	out, _ := buildTS(t, files, "figma")
+	document := figmaJSON(t, out, "fg/Tokens/Value.tokens.json")
+	assert.Equal(t, []any{"TEXT_FILL"}, figmaExt(t, document, "border-explicit")["com.figma.scopes"])
+	assert.Equal(t, []any{"STROKE"}, figmaExt(t, document, "stroke-explicit")["com.figma.scopes"])
+	assert.Equal(t, []any{"FONT_STYLE"}, figmaExt(t, document, "weight-explicit")["com.figma.scopes"])
+	assert.Equal(t, []any{}, figmaExt(t, document, "empty-explicit")["com.figma.scopes"])
+	assert.Equal(t, []any{"TEXT_FILL"}, figmaExt(t, document, "inherits-explicit")["com.figma.scopes"])
+	primitive := figmaJSON(t, out, "fg/Primitives/Value.tokens.json")
+	assert.Equal(t, []any{"OPACITY"}, figmaExt(t, primitive, "special")["com.figma.scopes"])
+	assert.Equal(t, true, figmaExt(t, primitive, "special")["com.figma.hiddenFromPublishing"])
+}
