@@ -120,6 +120,10 @@ Build with `profile: penpot`, then in Penpot open the tokens panel and
 import the folder (or a zip of it). Penpot reads the sets, `$themes.json`
 and `$metadata.json` alongside them.
 
+Shadow color and dimension-property references are retained in the exported
+boxShadow properties. A dependency excluded by the platform filter is resolved
+using the same mode-aware policy as other composite references.
+
 ## 5. Import an existing export
 
 Run `airframe import tokens-studio <folder-or-file> --dry-run` with the export

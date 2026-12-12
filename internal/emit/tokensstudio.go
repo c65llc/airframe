@@ -324,6 +324,9 @@ func (b *tsBuilder) value(t *tokens.Token, v *tokens.Value) (any, error) {
 	if v.Derive != nil || v.Calculate != nil {
 		return nil, fmt.Errorf("derived colour reached the writer unresolved")
 	}
+	if len(v.ShadowRefs) > 0 {
+		return b.shadowValue(v)
+	}
 	return b.literal(v.Lit)
 }
 
@@ -564,4 +567,49 @@ func encodeTS(v any) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// shadowValue retains references in Tokens Studio's boxShadow property names.
+func (b *tsBuilder) shadowValue(v *tokens.Value) (any, error) {
+	layers := v.Lit.([]tokens.Shadow)
+	out := make([]any, len(layers))
+	for i, layer := range layers {
+		item := &object{}
+		kind := "dropShadow"
+		if layer.Inset {
+			kind = "innerShadow"
+		}
+		for _, key := range []string{"color", "offsetX", "offsetY", "blur", "spread"} {
+			part := v.ShadowPart(i, key)
+			name := key
+			if key == "offsetX" {
+				name = "x"
+			}
+			if key == "offsetY" {
+				name = "y"
+			}
+			if part.Alias != "" && b.written[part.Alias] != nil {
+				item.set(name, b.ref(part.Alias))
+				continue
+			}
+			if part.Alias != "" {
+				resolved, err := declaredValue(b.p.Tokens, part.Alias, "")
+				if err != nil {
+					return nil, err
+				}
+				part = resolved
+			}
+			value, err := b.literal(part.Lit)
+			if err != nil {
+				return nil, err
+			}
+			item.set(name, value)
+		}
+		item.set("type", kind)
+		out[i] = item
+	}
+	if len(out) == 1 {
+		return out[0], nil
+	}
+	return out, nil
 }

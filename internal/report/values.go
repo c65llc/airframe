@@ -302,6 +302,9 @@ func dtcg(s *tokens.Set, v *tokens.Value) any {
 	if v.Calculate != nil {
 		return map[string]any{"from": ref(v.Alias), "expression": v.Calculate.Expression()}
 	}
+	if len(v.ShadowRefs) > 0 {
+		return emit.ShadowValueDTCG(v, ref)
+	}
 	if v.Alias == "" {
 		return emit.DTCGValueRefs(v.Lit, ref)
 	}
