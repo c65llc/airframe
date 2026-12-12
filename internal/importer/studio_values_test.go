@@ -20,6 +20,7 @@ func TestStudioNormalizesDesignerValueSpellings(t *testing.T) {
 		{"opacity", "number", "50%", 0.5},
 		{"lineHeights", "number", "150%", 1.5},
 		{"fontFamilies", "fontFamily", "Inter, system-ui", []string{"Inter", "system-ui"}},
+		{"fontFamilies", "fontFamily", "源ノ角ゴシック, 微软雅黑, system-ui", []string{"源ノ角ゴシック", "微软雅黑", "system-ui"}},
 		{"fontFamily", "fontFamily", `"Font, With Comma", system-ui`, []string{"Font, With Comma", "system-ui"}},
 		{"fontWeights", "fontWeight", "600", float64(600)},
 		{"dimension", "dimension", "{space.base}", "{space.base}"},
