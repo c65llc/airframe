@@ -79,6 +79,12 @@ platforms:
 `out` is a folder (with or without the trailing `/`). Omitted, it is
 `<content>/generated/figma/`. Run `airframe build`, and commit the folder.
 
+In the app (in the browser or the desktop app), **Export for Figma** in the
+project menu writes the same folder without a platform: with the first
+platform that emits `figma` and its options if there is one, otherwise at
+the defaults into `<content>/generated/figma/`. Without a platform, build
+does not keep the folder current, so export again after changing tokens.
+
 ### Options
 
 | Option | Values | What it does |

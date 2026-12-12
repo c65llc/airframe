@@ -14,6 +14,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
 )
@@ -710,4 +711,52 @@ func (b *figmaBuilder) importNote(head string) []byte {
 		fmt.Fprintf(&s, "\nSome collections alias each other. Once all are in, import %s again with Import mode on each mode, so their aliases resolve.\n", strings.Join(again, ", "))
 	}
 	return []byte(s.String())
+}
+
+// FigmaExport is the figma folder ExportFigma builds: Dir is where it
+// goes from the project root, Files its files by repo-relative path, and
+// Configured whether a platform of airframe.yaml emits figma (so build
+// keeps the folder current) or the export used the defaults.
+type FigmaExport struct {
+	Dir        string
+	Files      map[string][]byte
+	Configured bool
+}
+
+// ExportFigma builds the figma folder whether or not airframe.yaml asks
+// for one, for the apps' Export for Figma command: with the first
+// platform that emits figma, its options, filter and out, or else with a
+// platform of its own at the defaults. The diagnostics are build's for
+// that platform alone.
+func ExportFigma(p *project.Project) (FigmaExport, []diag.Diagnostic) {
+	var pl *config.Platform
+	for i := range p.Config.Platforms {
+		if slices.Contains(p.Config.Platforms[i].Emit, "figma") {
+			pl = &p.Config.Platforms[i]
+			break
+		}
+	}
+	q := p
+	configured := pl != nil
+	if !configured {
+		name := "figma"
+		for slices.ContainsFunc(p.Config.Platforms, func(o config.Platform) bool { return o.Name == name }) {
+			name += "-export"
+		}
+		cfg := *p.Config
+		cfg.Platforms = append(slices.Clone(p.Config.Platforms), config.Platform{Name: name, Emit: []string{"figma"}})
+		cp := *p
+		cp.Config = &cfg
+		q = &cp
+		pl = &cfg.Platforms[len(cfg.Platforms)-1]
+	}
+	dir := figmaOutPath(q, *pl)
+	built, ds := Build(q, []string{pl.Name})
+	files := map[string][]byte{}
+	for name, data := range built {
+		if strings.HasPrefix(name, dir+"/") { // not the platform's other formats
+			files[name] = data
+		}
+	}
+	return FigmaExport{Dir: dir, Files: files, Configured: configured}, ds
 }
