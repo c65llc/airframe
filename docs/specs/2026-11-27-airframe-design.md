@@ -40,7 +40,7 @@ The failures it exists to prevent are generic:
 
 - **Rulings.** What a component *should* be, and why, belongs to Gantry. Airframe links to `@ruling:<id>` and never restates it.
 - **A component library.** Airframe inventories components and points at their code; it ships no UI code.
-- **Figma sync in v1.** DTCG source files make an importer or exporter straightforward later.
+- **Figma sync in v1.** DTCG source files make an importer or exporter straightforward later. How tokens map to Figma variables, collections, modes and styles is now specified in [the Figma mapping spec](2026-12-12-figma.md).
 - **Screens, flows, screenshots.** Those are Starboard's and Gantry's.
 
 **Anti-goals**
