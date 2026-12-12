@@ -95,3 +95,34 @@ func TestCalculatedRecipesCannotHideInsideCompositeProperties(t *testing.T) {
 	require.NotEmpty(t, findings)
 	assert.Contains(t, findings[0].Message, "alias a calculated token")
 }
+
+func TestCalculatedValidationChecksPartialExporterContexts(t *testing.T) {
+	set := mustParse(t, map[string]string{"a.tokens.json": `{
+ "source":{"$type":"number","$value":0,"$extensions":{"com.c65llc.airframe":{"modes":{"density:compact":2,"density:standard":3,"density:relaxed":4}}}},
+ "result":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"modes":{"appearance:dark":{"from":"{source}","expression":"1 / value"}}}}}
+ }`})
+	findings := set.Check()
+	require.NotEmpty(t, findings)
+	assert.Contains(t, strings.Join(rules(findings), ","), "schema-invalid")
+	assert.Contains(t, findings[0].Message, "appearance:dark")
+	assert.Contains(t, findings[0].Message, "division by zero")
+}
+
+func TestCalculatedContextClosureIncludesPartialsAndKeepsItsBound(t *testing.T) {
+	set := mustParse(t, map[string]string{"a.tokens.json": `{"source":{"$type":"number","$value":1},"result":{"$type":"number","$value":{"from":"{source}","expression":"value * 2"}}}`})
+	source := set.Tokens["source"]
+	for i := 0; i < 6; i++ {
+		for _, option := range []string{"one", "two", "three"} {
+			source.Modes[config.ModeKey(fmt.Sprintf("axis%d:%s", i, option))] = &Value{Lit: float64(1)}
+		}
+	}
+	source.Modes["axis0:one+axis1:one"] = &Value{Lit: float64(1)}
+	contexts, bounded := set.calculationContexts("result")
+	require.True(t, bounded)
+	assert.Len(t, contexts, 4096)
+	require.Empty(t, set.calculationProblems())
+	source.Modes["extra:one"] = &Value{Lit: float64(1)}
+	findings := set.calculationProblems()
+	require.Len(t, findings, 1)
+	assert.Contains(t, findings[0].Message, "4096")
+}
