@@ -1,0 +1,10 @@
+{
+  "font": {
+    "size": {
+      "body": {
+        "$type": "dimension",
+        "$value": "14px"
+      }
+    }
+  }
+}

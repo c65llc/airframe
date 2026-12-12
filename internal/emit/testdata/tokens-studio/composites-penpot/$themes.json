@@ -1,0 +1,39 @@
+[
+  {
+    "id": "7adefc069a7347d22a35b647cd054ae82eb40836",
+    "name": "light",
+    "group": "appearance",
+    "selectedTokenSets": {
+      "primitive": "source",
+      "semantic": "enabled"
+    }
+  },
+  {
+    "id": "4b4feea120e7b883fd952feea5abdb189836e576",
+    "name": "dark",
+    "group": "appearance",
+    "selectedTokenSets": {
+      "primitive": "source",
+      "semantic": "enabled"
+    }
+  },
+  {
+    "id": "ec6c813c3bdc30fc95522f858617c29044b2171f",
+    "name": "compact",
+    "group": "density",
+    "selectedTokenSets": {
+      "primitive": "source",
+      "semantic": "enabled",
+      "density/compact": "enabled"
+    }
+  },
+  {
+    "id": "ae8f9ecb2cbe2ee600bee51d1d64e509b51858d4",
+    "name": "standard",
+    "group": "density",
+    "selectedTokenSets": {
+      "primitive": "source",
+      "semantic": "enabled"
+    }
+  }
+]

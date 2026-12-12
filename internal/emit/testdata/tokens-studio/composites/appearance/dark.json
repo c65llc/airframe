@@ -1,0 +1,12 @@
+{
+  "border": {
+    "subtle": {
+      "$type": "border",
+      "$value": {
+        "color": "{gray.700}",
+        "width": "{stroke.thin}",
+        "style": "solid"
+      }
+    }
+  }
+}
