@@ -81,7 +81,10 @@ variables. Imported the original value again and confirmed 5px was restored.
 wire names. The existing fixture suite covers all supported type rows,
 combined axes, aliases, code syntax, publishing, filters, options, errors
 and deterministic output. The CLI guide test executes its project and
-compares the documented output. The Go suite, wasm vet/build, and web
+compares the documented output. Export-action regressions also cover a
+project switch while export is pending: a late success, invalid-project
+result or worker failure writes nothing and preserves the new notice.
+The failure notice retains the original cause and supplies a retry step. The Go suite, wasm vet/build, and web
 lint/build/unit suites are run for the final PR head; the PR evidence table
 records that commit and its results.
 

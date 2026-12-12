@@ -193,12 +193,14 @@ export async function exportForFigma(): Promise<void> {
     }
     return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
   });
+  // applyEdit discards work from an earlier project, including its notice.
+  if (outcome === "discarded") return;
   app.notice.value = figmaNotice(outcome, result, error);
 }
 
 /** figmaNotice is what exportForFigma says, given how its write came out. */
 export function figmaNotice(outcome: EditOutcome, result: ExportFigmaResult | null, error: unknown): string | null {
-  if (error) return `Airframe could not export for Figma: ${error instanceof Error ? error.message : String(error)}`;
+  if (error) return `Airframe could not export for Figma: ${error instanceof Error ? error.message : String(error)}. Retry Export for Figma; if it keeps failing, reopen the project.`;
   if (!result) return app.notice.value;
   const r: ExportFigmaResult = result;
   const total = Object.keys(r.files).length;
