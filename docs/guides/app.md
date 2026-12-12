@@ -195,6 +195,16 @@ A browser cannot read git, so comparing with a git ref is the CLI's:
 import the result here. The [desktop app](desktop.md) compares git refs
 itself.
 
+After comparing, **Download review notes** exports the comparison, provenance,
+mode-specific changes and a fresh lint snapshot for the current open project.
+The notes identify the lint snapshot separately from the compared revisions.
+
+On desktop with a local coding agent selected, **Prepare PR request** opens an
+editable, unsent request in Agent. Existing unsent text is preserved. Review it
+and press Send to ask the agent to inspect actual repository changes, run checks
+and prepare a concrete draft PR proposal before publication approval. Changing
+projects clears queued requests and unsent agent text.
+
 ## Offline and privacy
 
 After its first load the app works offline: a service worker keeps the
