@@ -18,20 +18,20 @@ func normalizeFigmaScalar(record figmaMappedVariable, targetType, targetUnit str
 	fail := func(problem string, cause error) (*tokens.Value, error) {
 		return nil, &FigmaError{File: record.File, Token: record.Source.Name, Problem: problem, Cause: cause}
 	}
-	compatible := false
+	isCompatible := false
 	switch targetType {
 	case "color":
-		compatible = record.Source.Type == "color"
+		isCompatible = record.Source.Type == "color"
 	case "number", "fontWeight":
-		compatible = record.Source.Type == "number"
+		isCompatible = record.Source.Type == "number"
 	case "dimension", "duration":
-		compatible = record.Source.Type == "number" || record.Source.Type == targetType
+		isCompatible = record.Source.Type == "number" || record.Source.Type == targetType
 	case "fontFamily":
-		compatible = record.Source.Type == "string" || record.Source.Type == "fontFamily"
+		isCompatible = record.Source.Type == "string" || record.Source.Type == "fontFamily"
 	default:
 		return fail("unsupported canonical type "+targetType+"; select a supported token type", nil)
 	}
-	if !compatible {
+	if !isCompatible {
 		return fail("source type "+record.Source.Type+" cannot become "+targetType+"; correct the type mapping", nil)
 	}
 	if record.Alias != "" {
