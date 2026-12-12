@@ -1,0 +1,17 @@
+{
+  "tokenSetOrder": [
+    "primitive",
+    "semantic",
+    "widgets/button",
+    "widgets/group-box",
+    "widgets/inspector-form",
+    "widgets/right-pane",
+    "widgets/segmented",
+    "widgets/sidebar",
+    "widgets/source-list",
+    "widgets/window-toolbar",
+    "appearance/dark",
+    "density/touch",
+    "titlebar/mac-overlay"
+  ]
+}

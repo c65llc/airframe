@@ -1,0 +1,28 @@
+{
+  "text": {
+    "body": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.sans}",
+        "fontSize": "{font.size.body}",
+        "fontWeight": "{font.weight.regular}",
+        "letterSpacing": "{font.tracking.none}",
+        "lineHeight": "{font.leading.body}"
+      }
+    },
+    "display": {
+      "$type": "typography",
+      "$value": "{type.display}"
+    },
+    "title": {
+      "$type": "typography",
+      "$value": {
+        "fontFamily": "{font.sans}",
+        "fontSize": "{font.size.title}",
+        "fontWeight": "{font.weight.bold}",
+        "letterSpacing": "{font.tracking.tight}",
+        "lineHeight": "{font.leading.tight}"
+      }
+    }
+  }
+}
