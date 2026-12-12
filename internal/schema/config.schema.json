@@ -110,7 +110,7 @@
             "minItems": 1
           },
           "out": {
-            "description": "Output path, or emit format to output path (a folder for colorsets and tokens-studio, unless tokens-studio sets singleFile); the only {placeholder} is the fanOut axis, in a format that fans out (swift, colorsets, kotlin, xaml)",
+            "description": "Output path, or emit format to output path (a folder for colorsets, figma and tokens-studio, unless tokens-studio sets singleFile); the only {placeholder} is the fanOut axis, in a format that fans out (swift, colorsets, kotlin, xaml)",
             "type": ["string", "object"],
             "additionalProperties": { "type": "string" }
           },
@@ -132,7 +132,7 @@
             }
           },
           "options": {
-            "description": "Checked by the formats the platform emits: css (declarations), colorsets, kotlin, xaml and tokens-studio (profile, singleFile) read options; json and swift read none",
+            "description": "Checked by the formats the platform emits: css (declarations), colorsets, kotlin, xaml, tokens-studio (profile, singleFile) and figma (modeLimit, remBase, publishPrimitives, fonts) read options; json and swift read none",
             "type": "object"
           },
           "wrappers": {
