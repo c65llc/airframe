@@ -138,3 +138,13 @@ it("removes old comparison evidence if recomparing newer files fails", async () 
   await act(async () => { failed(new Error("invalid source")); await second.catch(() => undefined); });
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("invalid source");
 });
+
+it("keeps a report imported before the mount's passive effects run", async () => {
+  const { Diff } = await import("../../src/views/Diff.tsx");
+  render(h(Diff, {}), document.body);
+  const input = document.querySelector('input[accept=".json,application/json"]') as HTMLInputElement;
+  Object.defineProperty(input, "files", { value: [{ name: "immediate.json", text: async () => JSON.stringify(report) }] });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  await act(async () => { await Promise.resolve(); });
+  expect(document.querySelector("main")?.textContent).toContain("immediate.json");
+});

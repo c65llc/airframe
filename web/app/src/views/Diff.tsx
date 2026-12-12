@@ -11,7 +11,7 @@
 // and the desktop app's, whose Rust side reads a branch or tag's files
 // (scoped by core.scope, as any read is) for core.diff: "Compare git refs".
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiffChange, DiffReport, DiffToken } from "@c65llc/airframe-core";
 
 import { ReviewActions } from "../components/ReviewActions.tsx";
@@ -283,7 +283,8 @@ export function Diff() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Reset synchronously so a first interaction cannot be cleared by a delayed mount effect.
+  useLayoutEffect(() => {
     request.current++;
     setPair(null); setBase(null); setShown(null); setError(null); setBusy(false);
   }, [host]);
