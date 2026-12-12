@@ -281,11 +281,11 @@
       "additionalProperties": false,
       "required": ["color", "offsetX", "offsetY", "blur", "spread"],
       "properties": {
-        "color": { "anyOf": [{ "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }] },
-        "offsetX": { "$ref": "#/$defs/dimension" },
-        "offsetY": { "$ref": "#/$defs/dimension" },
-        "blur": { "$ref": "#/$defs/dimension" },
-        "spread": { "$ref": "#/$defs/dimension" },
+        "color": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }] },
+        "offsetX": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "offsetY": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "blur": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "spread": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
         "inset": { "type": "boolean" }
       }
     },
