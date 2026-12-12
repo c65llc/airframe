@@ -274,7 +274,8 @@ dist/airframe_*/airframe version
 
 ## Desktop updates
 
-The desktop app updates itself (`web/desktop/src-tauri/src/update.rs`): at
+The desktop app updates itself (`web/desktop/src-tauri/src/update.rs`, which
+runs the updater shared from [tarmac](https://github.com/c65llc/tarmac)): at
 launch and on macOS from the app menu's **Check for Updates…** it reads
 `https://github.com/c65llc/airframe/releases/latest/download/latest.json`,
 which is the newest stable release's (a pre-release is never "latest"), and

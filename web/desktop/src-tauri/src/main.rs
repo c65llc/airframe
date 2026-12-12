@@ -29,7 +29,6 @@ mod fsops;
 mod git;
 mod menu;
 mod recents;
-mod relocate;
 mod update;
 mod watch;
 
