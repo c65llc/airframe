@@ -63,6 +63,9 @@ func (s *Set) resolve(name string, ctx config.Context) (*Value, error) {
 	if c, ok := v.Lit.(Composite); ok {
 		return s.resolveParts(name, v, c, ctx)
 	}
+	if len(v.ShadowRefs) > 0 {
+		return s.resolveShadows(name, v, ctx)
+	}
 	return v, nil
 }
 
@@ -440,6 +443,15 @@ func (s *Set) cycles() []diag.Diagnostic {
 func sameValue(a, b *Value) bool {
 	if (a.Calculate == nil) != (b.Calculate == nil) || (a.Calculate != nil && a.Calculate.Expression() != b.Calculate.Expression()) {
 		return false
+	}
+	if len(a.ShadowRefs) != len(b.ShadowRefs) {
+		return false
+	}
+	for i, ref := range a.ShadowRefs {
+		other := b.ShadowRefs[i]
+		if ref.Layer != other.Layer || ref.Key != other.Key || !sameValue(ref.V, other.V) {
+			return false
+		}
 	}
 
 	if (a.Derive == nil) != (b.Derive == nil) || (a.Derive != nil && a.Derive.String() != b.Derive.String()) {
