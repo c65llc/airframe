@@ -62,7 +62,8 @@ afterEach(async () => {
     await act(() => render(null, document.body));
     expect(outsidePaint).not.toHaveBeenCalled();
   } finally {
-    options.requestAnimationFrame = originalFrame;
+    if (originalFrame) options.requestAnimationFrame = originalFrame;
+    else delete options.requestAnimationFrame;
     resetCliPrompt();
   }
 });
