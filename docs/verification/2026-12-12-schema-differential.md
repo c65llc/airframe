@@ -1,11 +1,17 @@
-# Schema differential race budget
+# Schema differential race verification
 
-Issue #217: full repository race verification timed out after ten minutes in TestDifferential. The stack showed repeated diagnostic message-shape regex matching.
+Issue #217: full repository race verification timed out after ten minutes in TestDifferential. The harness retained every cloned mutation tree for one document and repeatedly classified diagnostics whose message shapes already had witnesses. A process sample recorded an8.4GB peak footprint.
 
-Reachability requires one witness per shape; occurrence counts were never asserted or reported. Stop matching already witnessed shapes, and stop classifying diagnostics once every shape has a witness. All documents, mutations, deterministic seed, sample counts, oracle comparisons, mismatch reports and final shape assertions remain unchanged. No timeout, retries or skips change. Production schema code is unchanged.
+The mutation helper now visits each clone immediately. Two workers compare a bounded queue while generation and random choices remain serial. Shared accounting is locked; the queue closes and drains on normal or fatal return. Mismatch reports sort deterministically. Each message shape needs one witness. Every document, mutation, deterministic seed, sample count, oracle comparison and final assertion remains. No timeout, retry or skip changes. Production schema code is unchanged.
 
-Verification pending: full differential corpus under race, full repository Go race suite, vet and build. No native UI/product behavior is changed or manually verified by this harness fix.
+Tested implementation694f55acbdbc18f5cfa368a01013d71d8c50e098:
 
-The witness-only optimization alone still timed out at600.3s under race. Process sampling showed peak footprint8.4GB. The mutation helper retained all cloned trees for one document before any comparison. It now visits each freshly cloned mutation immediately, preserving order, deterministic random choices and every comparison while releasing the large batch. Baseline normal-run case counts are being captured for exact comparison.
+- Pre-stream normal baseline:185 documents,290046 cases,222321 findings,0 mismatches,85.37s.
+- Full differential race: exactly the same counts,355.38s (package356.535s), pass.
+- Full repository go test -race ./...: pass; schema package378.636s.
+- Full normal Go tests, go vet ./..., make build wasm-vet: pass. Final WASM-linked schema check49.389s.
+- Process sample at4m of bounded race:83.1MB footprint, peak96MB at that point; this is not a final peak measurement.
 
-Streamed generation retains a small live working set. Two bounded comparison workers now process every case; generation/random choices remain serial, shared result accounting is locked, and the channel is closed/drained on normal or fatal return. Mismatch reporting is sorted for deterministic output. Final race and case-count validation is pending.
+Original full race, witness-only and stream-only versions exceeded600s; those failures were not retried unchanged. The final bounded implementation passed without reducing the corpus or extending the default test budget.
+
+Not verified: application/native integration behavior and arbitrary host starvation. Remote required checks and automated review remain required before merge. No dependency, generated-file or CI configuration changes are included.
