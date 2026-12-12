@@ -7,3 +7,5 @@ Tests cover identical Figma skip names/reasons in text and JSON, sorted changed 
 The full CLI suite checks existing init/extends/build text behavior. Exact commits and executed gates are recorded in the PR. Native permission-denied cleanup failures across all operating systems are not manually reproduced; existing filesystem boundaries remain responsible for confinement and safe removal. No Figma UI import or plugin/REST behavior is newly verified by this CLI reporting feature.
 
 An app-design copy with a Figma platform was checked without writes and then built: the JSON reports nine output files and nine skipped shadow tokens; the emitted mode files contain 194 variables and 224 variable/mode records. The site contract initially caught the missing --json spelling in the hand-maintained llms.txt command list; its source template was updated before rerunning the site gate.
+
+The full Go gate also exposed a skills-reference test that used build --json as its invalid example. That now-valid command was moved into the accepted examples; the invalid example uses find’s --retired flag on build instead. The reference validator implementation was not changed.
