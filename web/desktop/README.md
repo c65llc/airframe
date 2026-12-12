@@ -64,7 +64,11 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
   - `main.rs`: on macOS the window has the overlay title bar (the traffic
     lights over the page's toolbar, which is the drag region; the page
     sets `data-chrome="mac-overlay"` to leave room for them).
-  - `update.rs`: updates (`tauri-plugin-updater`). At launch, and from the
+  - `update.rs`: updates (`tauri-plugin-updater`), through the updater the
+    three uijig desktop apps share, `tarmac_desktop::update` from
+    [tarmac](https://github.com/c65llc/tarmac) (pinned in `Cargo.toml`);
+    this file gives it only the app's name, menu wording, releases page and
+    opt-out variable. At launch, and from the
     menu's **Check for Updates…**, it reads the newest release's `latest.json` on
     GitHub and, if it names a newer version, asks in a native dialog before
     downloading anything. The download is kept only if its signature
