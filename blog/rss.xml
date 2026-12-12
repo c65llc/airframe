@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:fh="http://purl.org/syndication/history/1.0"><channel><title>Airframe | Airframe blog</title><description>Design tokens with structure: a Go CLI for defining, checking and building design tokens from a typed source.</description><link>https://airframe.uijig.com/</link><language>en</language><fh:complete/><atom:link rel="self" href="https://airframe.uijig.com/blog/rss.xml"/><item><title>Introducing Airframe</title><link>https://airframe.uijig.com/blog/introducing-airframe/</link><guid isPermaLink="true">https://airframe.uijig.com/blog/introducing-airframe/</guid><description>Design tokens as typed source files, a linter that enforces their structure, and generated outputs for every platform, kept in your repository and checked in CI.</description><pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate><content:encoded>&lt;p&gt;Airframe turns a design system into a tool: design tokens as typed source
+files with tiers, ownership and mode axes, a linter that enforces them, and
+generated outputs for each platform.&lt;/p&gt;
+&lt;div&gt;&lt;h2 id=&quot;why-it-exists&quot;&gt;Why it exists&lt;/h2&gt;&lt;/div&gt;
+&lt;p&gt;A product that ships on the web, iOS, Android and Windows needs the same
+colours, type and spacing in four spellings. Token files help, until the
+structure that made them useful wears away: a semantic token starts holding
+a literal, a component reads a primitive directly, a dark-mode value is
+missing, the generated Swift no longer matches the source, or an app reads
+a token it was never meant to. None of that fails a build, so it ships.&lt;/p&gt;
+&lt;p&gt;Airframe makes that structure something CI can check. The tokens are
+&lt;a href=&quot;https://www.designtokens.org/&quot;&gt;DTCG&lt;/a&gt; JSON in your repository, and
+everything else is generated from them.&lt;/p&gt;
+&lt;div&gt;&lt;h2 id=&quot;what-it-does&quot;&gt;What it does&lt;/h2&gt;&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Lints the token source.&lt;/strong&gt; Tiers (a primitive aliases nothing, a
+semantic token reads primitives, a component token reads semantics),
+alias cycles, type mismatches, missing or conflicting mode values and
+stale generated files. Every rule has &lt;a href=&quot;https://airframe.uijig.com/rules/&quot;&gt;a page&lt;/a&gt;.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Emits every platform’s outputs.&lt;/strong&gt; CSS custom properties and a JSON
+contract, SwiftUI and asset catalogs, Kotlin for Jetpack Compose, and
+WinUI 3 resource dictionaries, all byte-stable.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Checks invariants.&lt;/strong&gt; Contrast floors, reserved hues, hue stability
+across appearances, minimum dimensions and maximum chroma, computed in
+every context they apply to.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Lints the code that reads tokens.&lt;/strong&gt; Each platform’s consumers are
+checked for references to tokens that do not exist, primitives read
+directly and component tokens read outside their owners
+(&lt;a href=&quot;https://airframe.uijig.com/guides/consumers/&quot;&gt;consumers&lt;/a&gt;).&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Extends a pinned base.&lt;/strong&gt; An app can build on another Airframe project,
+pinned at a commit, with overrides that must be allowed and explained
+(&lt;a href=&quot;https://airframe.uijig.com/guides/extends/&quot;&gt;extending a base project&lt;/a&gt;).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The same core runs in the &lt;a href=&quot;https://airframe.uijig.com/app/&quot;&gt;web app&lt;/a&gt;, the VS Code extension and the
+desktop app, so what you see while editing is what CI will say.&lt;/p&gt;
+&lt;div&gt;&lt;h2 id=&quot;try-it&quot;&gt;Try it&lt;/h2&gt;&lt;/div&gt;
+&lt;p&gt;Install the binary from a &lt;a href=&quot;https://airframe.uijig.com/releases/&quot;&gt;release&lt;/a&gt; or with Go, then:&lt;/p&gt;
+&lt;div&gt;&lt;figure&gt;&lt;figcaption&gt;&lt;span&gt;&lt;/span&gt;&lt;/figcaption&gt;&lt;pre&gt;&lt;code&gt;&lt;div&gt;&lt;div&gt;&lt;span&gt;airframe&lt;/span&gt;&lt;span&gt; &lt;/span&gt;&lt;span&gt;init&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;div&gt;&lt;div&gt;&lt;span&gt;airframe&lt;/span&gt;&lt;span&gt; &lt;/span&gt;&lt;span&gt;lint&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;div&gt;&lt;div&gt;&lt;span&gt;airframe&lt;/span&gt;&lt;span&gt; &lt;/span&gt;&lt;span&gt;build&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;&lt;/div&gt;
+&lt;p&gt;&lt;a href=&quot;https://airframe.uijig.com/start/&quot;&gt;Start&lt;/a&gt; has the details, including the GitHub Action for CI.&lt;/p&gt;
+&lt;div&gt;&lt;h2 id=&quot;following-along&quot;&gt;Following along&lt;/h2&gt;&lt;/div&gt;
+&lt;p&gt;Every release is listed in the &lt;a href=&quot;https://airframe.uijig.com/releases/&quot;&gt;release history&lt;/a&gt;, each linking
+to its downloads on GitHub. This blog has the longer stories. Both have RSS
+feeds: &lt;a href=&quot;https://airframe.uijig.com/blog/rss.xml&quot;&gt;the blog’s&lt;/a&gt; and &lt;a href=&quot;https://airframe.uijig.com/releases/rss.xml&quot;&gt;the releases’&lt;/a&gt;.&lt;/p&gt;
+</content:encoded></item></channel></rss>
