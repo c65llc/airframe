@@ -11,6 +11,7 @@ import type {
   AgentCatalog,
   AgentResult,
   BuildResult,
+  ExportFigmaResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -49,6 +50,8 @@ export interface AirframeCore {
   format(files: Files): Promise<FormatResult>;
   /** The outputs `airframe build` would write, and its findings. */
   build(files: Files): Promise<BuildResult>;
+  /** The figma folder, whole, whether or not a platform emits figma. */
+  exportFigma(files: Files): Promise<ExportFigmaResult>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
@@ -251,6 +254,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     lint: (files, strict = false) => call("lint", { files, strict }),
     format: (files) => call("format", { files }),
     build: (files) => call("build", { files }),
+    exportFigma: (files) => call("exportFigma", { files }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),

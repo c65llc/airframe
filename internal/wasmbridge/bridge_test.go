@@ -70,7 +70,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -648,4 +648,46 @@ func sansAudit(t *testing.T, raw string) string {
 	b, err := json.Marshal(v)
 	require.NoError(t, err)
 	return string(b)
+}
+
+// TestExportFigma: exportFigma gives the whole figma folder, at the
+// default out when no platform emits figma, and at that platform's out
+// when one does, even when build has already written it.
+func TestExportFigma(t *testing.T) {
+	type result struct {
+		Dir         string            `json:"dir"`
+		Configured  bool              `json:"configured"`
+		Files       map[string]string `json:"files"`
+		Diagnostics struct {
+			Errors []any `json:"errors"`
+		} `json:"diagnostics"`
+	}
+	f := consumers(t)
+	var r result
+	mustCall(t, "exportFigma", map[string]any{"files": f}, &r)
+	assert.False(t, r.Configured)
+	assert.Equal(t, "design-system/generated/figma", r.Dir)
+	assert.Contains(t, r.Files, "design-system/generated/figma/IMPORT.md")
+	for name := range r.Files {
+		assert.True(t, strings.HasPrefix(name, r.Dir+"/"), name)
+	}
+	assert.Empty(t, r.Diagnostics.Errors)
+
+	f["airframe.yaml"] = strings.Replace(f["airframe.yaml"], "platforms:\n", "platforms:\n  design: {emit: [figma], out: design/figma/}\n", 1)
+	r = result{}
+	mustCall(t, "exportFigma", map[string]any{"files": f}, &r)
+	assert.True(t, r.Configured)
+	assert.Equal(t, "design/figma", r.Dir)
+	require.Contains(t, r.Files, "design/figma/IMPORT.md")
+	for name, data := range r.Files {
+		f[name] = data
+	}
+	r = result{}
+	mustCall(t, "exportFigma", map[string]any{"files": f}, &r)
+	assert.Contains(t, r.Files, "design/figma/IMPORT.md", "an export is whole, even when nothing changed")
+
+	r = result{}
+	mustCall(t, "exportFigma", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}}, &r)
+	assert.Empty(t, r.Files)
+	assert.NotEmpty(t, r.Diagnostics.Errors)
 }
