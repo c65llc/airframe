@@ -168,6 +168,11 @@ func figmaMapMode(cfg *config.Config, mode figmaMode, count int, explicit map[fi
 		}
 		return canonical, nil
 	}
+	// Value is the native neutral mode; its collection name does not
+	// turn it into an axis value. An explicit mapping above still wins.
+	if count == 1 && mode.Name == "Value" {
+		return "", nil
+	}
 	collectionParts := strings.Split(mode.Collection, " × ")
 	values := strings.Split(mode.Name, " + ")
 	if len(collectionParts) == len(values) {
@@ -195,9 +200,6 @@ func figmaMapMode(cfg *config.Config, mode figmaMode, count int, explicit map[fi
 			}
 			return key, nil
 		}
-	}
-	if count == 1 && mode.Name == "Value" {
-		return "", nil
 	}
 	return fail("cannot map mode; supply an explicit collection/mode mapping to configured axis values", nil)
 }

@@ -199,3 +199,16 @@ func TestFigmaMappingAliasToRenamedExistingToken(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "renamed", result.Records[0].Alias)
 }
+
+func TestFigmaMappingSingleValueModeIsNeutralWhenCollectionNamesAnAxis(t *testing.T) {
+	cfg := figmaMappingConfig(t)
+	mode := figmaMode{Collection: "Appearance", Name: "Value", Variables: []figmaVariable{figmaSourceVariable("x")}}
+	result, err := mapFigma(cfg, nil, &figmaDocument{Modes: []figmaMode{mode}}, figmaMappingOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, config.ModeKey(""), result.Records[0].Mode)
+	assert.Equal(t, config.ModeKey(""), result.Records[0].Context)
+	explicit := figmaMappingOptions{Modes: map[figmaReference]config.ModeKey{{"Appearance", "Value"}: "appearance:dark"}}
+	result, err = mapFigma(cfg, nil, &figmaDocument{Modes: []figmaMode{mode}}, explicit)
+	require.NoError(t, err)
+	assert.Equal(t, config.ModeKey("appearance:dark"), result.Records[0].Mode)
+}
