@@ -767,3 +767,12 @@ func TestRenameCalculatedSourceRetainsRecipe(t *testing.T) {
 	assert.Equal(t, "base-unit", result.After.Tokens.Tokens["step"].Default.Alias)
 	require.NotNil(t, result.After.Tokens.Tokens["step"].Default.Calculate)
 }
+
+func TestRenameRewritesShadowPropertyAliases(t *testing.T) {
+	p := load(t, os.DirFS("../../testdata/shadow-references"))
+	result, err := Plan(p, "ink", "foreground", "")
+	require.NoError(t, err)
+	assert.Contains(t, string(result.Files["ds/a.tokens.json"]), `"{foreground}"`)
+	assert.NotContains(t, string(result.Files["ds/a.tokens.json"]), `"{ink}"`)
+	assert.Equal(t, "foreground", result.After.Tokens.Tokens["lift"].Default.Refs()[0].Target())
+}
