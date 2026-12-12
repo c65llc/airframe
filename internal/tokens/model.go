@@ -52,7 +52,6 @@ type Duration struct {
 	Unit string
 }
 
-// Shadow is one layer of a shadow literal.
 // ShadowRef is a typed property alias in one shadow layer. Key is color,
 // offsetX, offsetY, blur or spread; V is the property's alias Value.
 type ShadowRef struct {
@@ -61,6 +60,7 @@ type ShadowRef struct {
 	V     *Value
 }
 
+// Shadow is one layer of a shadow literal.
 type Shadow struct {
 	Color                          color.OKLCH
 	OffsetX, OffsetY, Blur, Spread Dim
