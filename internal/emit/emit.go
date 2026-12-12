@@ -30,7 +30,7 @@ type Emitter func(p *project.Project, pl config.Platform) (map[string][]byte, er
 
 // Emitters maps each emit format to its emitter.
 // Every format config.Formats accepts has one.
-var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "json": JSON, "kotlin": Kotlin, "swift": Swift, "xaml": XAML}
+var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "json": JSON, "kotlin": Kotlin, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
 
 // defaultOut is where a format is written, under the content directory,
 // when its platform sets no out.
@@ -43,6 +43,9 @@ var defaultOut = map[string]string{
 	"xaml":   "generated/windows/DesignTokens.xaml",
 	// colorsets is a catalog folder, not a file.
 	"colorsets": "generated/apple/Assets.xcassets/Tokens",
+	// tokens-studio is a folder of token sets, or with options.singleFile
+	// the file tokens.json in it.
+	"tokens-studio": "generated/tokens-studio",
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
@@ -111,6 +114,9 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				continue
 			}
 			ds = append(ds, unsupportedWarnings(p, pl, format)...)
+			if format == "tokens-studio" {
+				ds = append(ds, unappliedWarnings(p, pl)...)
+			}
 		}
 	}
 	if lock := Lock(p); lock != nil && len(filter) == 0 {
@@ -165,11 +171,11 @@ func header(p *project.Project) string {
 // emitted lists the tokens that go to format on platform pl, sorted by
 // name: those whose emit list is empty or names the format, that pl's
 // tokens filter (names and tiers) allows, and whose type the format can
-// write (see unsupportedTypes).
+// write (see unsupported).
 func emitted(p *project.Project, pl config.Platform, format string) []*tokens.Token {
 	var out []*tokens.Token
 	for _, t := range selected(p, pl, format) {
-		if _, no := unsupportedTypes[format][t.Type]; !no {
+		if _, no := unsupported(pl, format, t.Type); !no {
 			out = append(out, t)
 		}
 	}
@@ -196,6 +202,32 @@ var unsupportedTypes = map[string]map[string]string{
 	"swift":  {"border": "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens"},
 	"kotlin": {"border": "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens"},
 	"xaml":   {"border": "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens"},
+	"tokens-studio": {
+		"duration":    "Tokens Studio has no duration type",
+		"cubicBezier": "Tokens Studio has no cubicBezier type",
+		"strokeStyle": "Tokens Studio has no strokeStyle type; a border writes its style inline",
+	},
+}
+
+// penpotUnsupported are the types the tokens-studio format's penpot profile
+// leaves out besides unsupportedTypes["tokens-studio"]: Penpot reads the
+// Tokens Studio format but has no token type for them.
+var penpotUnsupported = map[string]string{
+	"duration":    "Penpot has no duration token",
+	"cubicBezier": "Penpot has no cubicBezier token",
+	"strokeStyle": "Penpot has no strokeStyle token",
+	"border":      "Penpot has no border token; read its parts' colour and dimension tokens",
+}
+
+// unsupported is why format, as platform pl configures it, cannot write a
+// token of type typ; no is false when it can.
+func unsupported(pl config.Platform, format, typ string) (why string, no bool) {
+	if format == "tokens-studio" && tsProfile(pl) == ProfilePenpot {
+		why, no = penpotUnsupported[typ]
+		return why, no
+	}
+	why, no = unsupportedTypes[format][typ]
+	return why, no
 }
 
 // unsupportedWarnings reports each token platform pl sends to format that
@@ -205,7 +237,7 @@ var unsupportedTypes = map[string]map[string]string{
 func unsupportedWarnings(p *project.Project, pl config.Platform, format string) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, t := range selected(p, pl, format) {
-		why, no := unsupportedTypes[format][t.Type]
+		why, no := unsupported(pl, format, t.Type)
 		if !no {
 			continue
 		}

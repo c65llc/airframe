@@ -1,0 +1,72 @@
+{
+  "button": {
+    "h": {
+      "$type": "dimension",
+      "$value": "{control-h}",
+      "$description": "A regular button's height."
+    },
+    "h-small": {
+      "$type": "dimension",
+      "$value": "{control-h-sm}",
+      "$description": "A small button's height."
+    }
+  },
+  "control-h": {
+    "$type": "dimension",
+    "$value": "{dim.36}",
+    "$description": "A regular control's height; 36px under a coarse pointer."
+  },
+  "control-h-sm": {
+    "$type": "dimension",
+    "$value": "{dim.28}",
+    "$description": "A small control's height; 28px under a coarse pointer."
+  },
+  "row-h": {
+    "$type": "dimension",
+    "$value": "{dim.36}",
+    "$description": "A source-list or table row; 36px under a coarse pointer."
+  },
+  "search-field": {
+    "h": {
+      "$type": "dimension",
+      "$value": "{control-h}",
+      "$description": "The search field's height."
+    }
+  },
+  "segmented-control": {
+    "h": {
+      "$type": "dimension",
+      "$value": "32px",
+      "$description": "A segment's height inside the 2px track (the control is 28px)."
+    },
+    "h-small": {
+      "$type": "dimension",
+      "$value": "24px",
+      "$description": "A small segment's height (the control is 24px)."
+    }
+  },
+  "select": {
+    "h": {
+      "$type": "dimension",
+      "$value": "{control-h}",
+      "$description": "A regular select's height."
+    },
+    "h-small": {
+      "$type": "dimension",
+      "$value": "{control-h-sm}",
+      "$description": "A small select's height."
+    }
+  },
+  "source-list-row": {
+    "h": {
+      "$type": "dimension",
+      "$value": "{row-h}",
+      "$description": "A one-line row."
+    },
+    "h-two-line": {
+      "$type": "dimension",
+      "$value": "52px",
+      "$description": "A two-line row (title and caption)."
+    }
+  }
+}

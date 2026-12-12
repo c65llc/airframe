@@ -1,0 +1,7 @@
+{
+  "traffic-inset": {
+    "$type": "dimension",
+    "$value": "{dim.72}",
+    "$description": "Room reserved for the macOS traffic lights; 72px only with the overlay title bar."
+  }
+}

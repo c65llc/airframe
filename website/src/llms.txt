@@ -1,6 +1,6 @@
 # Airframe
 
-> Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes; components that name the ruling they answer to; invariants such as contrast floors; a linter that enforces them on the tokens and on the app code that reads them; and generated outputs for CSS, JSON, Swift and asset catalogs, Kotlin/Compose and WinUI XAML. It serves the project to coding agents over MCP. It is one Go binary, `airframe`, licensed AGPL-3.0, in the UI Jig family with Starboard and Gantry.
+> Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes; components that name the ruling they answer to; invariants such as contrast floors; a linter that enforces them on the tokens and on the app code that reads them; and generated outputs for CSS, JSON, Swift and asset catalogs, Kotlin/Compose, WinUI XAML and a Tokens Studio folder that Penpot imports too. It serves the project to coding agents over MCP. It is one Go binary, `airframe`, licensed AGPL-3.0, in the UI Jig family with Starboard and Gantry.
 
 This file describes Airframe {{release}}. Every command and MCP tool below is checked against the `airframe` binary the site is built with.
 
@@ -84,6 +84,7 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 - [Widgets](https://airframe.uijig.com/guides/widgets/): declaring a widget's style picks as tokens
 - [Extending a base project](https://airframe.uijig.com/guides/extends/)
 - [Apple](https://airframe.uijig.com/guides/apple/), [Android](https://airframe.uijig.com/guides/android/) and [Windows](https://airframe.uijig.com/guides/windows/) outputs
+- [Tokens Studio and Penpot](https://airframe.uijig.com/guides/tokens-studio/): a token folder designers sync from git
 - [Lint rules](https://airframe.uijig.com/rules/): one page per rule ID
 - [JSON Schemas](https://airframe.uijig.com/schemas/): every file kind and JSON output
 

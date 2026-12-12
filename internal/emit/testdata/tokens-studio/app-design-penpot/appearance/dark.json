@@ -1,0 +1,127 @@
+{
+  "accent": {
+    "$type": "color",
+    "$value": "{gray.232}",
+    "$description": "The neutral accent: the primary button, a checked box, the menu highlight and canvas selection. No hue."
+  },
+  "accent-hover": {
+    "$type": "color",
+    "$value": "{gray.255}",
+    "$description": "The neutral accent under the pointer."
+  },
+  "bg-canvas": {
+    "$type": "color",
+    "$value": "{gray.21}",
+    "$description": "Behind the user's wireframes, maps and frames."
+  },
+  "bg-control": {
+    "$type": "color",
+    "$value": "{gray.58}",
+    "$description": "A bordered control at rest: button, field, select, selected segment."
+  },
+  "bg-control-hover": {
+    "$type": "color",
+    "$value": "{gray.68}",
+    "$description": "A bordered control under the pointer."
+  },
+  "bg-sidebar": {
+    "$type": "color",
+    "$value": "{gray.38}",
+    "$description": "The full-height sidebar (source list) and table group headers."
+  },
+  "bg-toolbar": {
+    "$type": "color",
+    "$value": "{gray.35}",
+    "$description": "The unified toolbar, with a separator below."
+  },
+  "bg-window": {
+    "$type": "color",
+    "$value": "{gray.30}",
+    "$description": "Content and panes: the window's own background."
+  },
+  "border-control": {
+    "$type": "color",
+    "$value": "{white.a130}",
+    "$description": "The 0.5px border of a bordered control."
+  },
+  "fill-hover": {
+    "$type": "color",
+    "$value": "{white.a070}",
+    "$description": "A row or toolbar button under the pointer."
+  },
+  "fill-quiet": {
+    "$type": "color",
+    "$value": "{white.a070}",
+    "$description": "A recessed track: the segmented control and the search field."
+  },
+  "fill-selected": {
+    "$type": "color",
+    "$value": "{white.a130}",
+    "$description": "A selected row, pressed toolbar button or selected table row. Selection is grey, never a hue."
+  },
+  "focus-ring": {
+    "$type": "color",
+    "$value": "{white.a500}",
+    "$description": "The :focus-visible outline."
+  },
+  "label-primary": {
+    "$type": "color",
+    "$value": "{white.a880}",
+    "$description": "Body text and titles."
+  },
+  "label-secondary": {
+    "$type": "color",
+    "$value": "{white.a580}",
+    "$description": "Captions, form labels, counts and toolbar icons; at least 4.5:1 on window and sidebar."
+  },
+  "label-tertiary": {
+    "$type": "color",
+    "$value": "{white.a520}",
+    "$description": "Placeholders, n/a and disabled text only."
+  },
+  "on-accent": {
+    "$type": "color",
+    "$value": "{gray.26}",
+    "$description": "Text and glyphs on the neutral accent."
+  },
+  "separator": {
+    "$type": "color",
+    "$value": "{white.a100}",
+    "$description": "1px hairlines between regions and rows. No card shadows."
+  },
+  "shadow-control": {
+    "$type": "boxShadow",
+    "$value": "{elevation.hairline-dark}",
+    "$description": "The drop under a bordered control."
+  },
+  "shadow-popover": {
+    "$type": "boxShadow",
+    "$value": "{elevation.float-dark}",
+    "$description": "A popover or menu."
+  },
+  "status-error": {
+    "$type": "color",
+    "$value": "{red.400}",
+    "$description": "An error glyph or dot beside text. Never a filled pill."
+  },
+  "status-error-text": {
+    "$type": "color",
+    "$value": "{red.300}",
+    "$description": "Error text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-error is for glyphs only."
+  },
+  "status-ok": {
+    "$type": "color",
+    "$value": "{white.a580}",
+    "$description": "An OK glyph or dot: grey, not green."
+  },
+  "status-warn": {
+    "$type": "color",
+    "$value": "{amber.400}",
+    "$description": "A warning glyph or dot beside text. Never a filled pill."
+  },
+  "status-warn-text": {
+    "$type": "color",
+    "$value": "{amber.400}",
+    "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only."
+  }
+}

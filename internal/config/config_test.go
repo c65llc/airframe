@@ -653,6 +653,33 @@ func TestXAMLOptions(t *testing.T) {
 	assert.Equal(t, "platforms.web.options.highContrast", d.Path)
 }
 
+// TestTokensStudioOptions: tokens-studio reads profile (tokens-studio or
+// penpot) and singleFile (a bool); its out is a folder, or with singleFile
+// a file, and never the root.
+func TestTokensStudioOptions(t *testing.T) {
+	pre := "version: 1\nplatforms:\n  studio:\n    emit: [tokens-studio]\n"
+	const base = "platforms.studio."
+	for _, tc := range []struct{ label, rest, path, msg string }{
+		{"bogus profile", "    options: { profile: figma }\n", base + "options.profile", "profile figma is not one of tokens-studio, penpot"},
+		{"number profile", "    options: { profile: 3 }\n", base + "options.profile", "is not one of"},
+		{"string singleFile", "    options: { singleFile: yes-please }\n", base + "options.singleFile", "singleFile must be true or false"},
+		{"unknown key", "    options: { gamut: clip }\n", base + "options.gamut", "unknown option gamut; known: profile, singleFile"},
+		{"single file to a folder", "    out: ts/\n    options: { singleFile: true }\n", base + "out", "must name a file"},
+		{"the root", "    out: ./\n", base + "out", "under the root"},
+	} {
+		d := loadErr(t, pre+tc.rest)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Contains(t, d.Message, tc.msg, tc.label)
+	}
+	c := mustLoad(t, pre+"    out: design/tokens-studio/\n    options: { profile: penpot, singleFile: false }\n")
+	assert.Equal(t, "design/tokens-studio/", c.Platforms[0].Out["tokens-studio"], "a folder out keeps its slash")
+	c = mustLoad(t, pre+"    out: design/tokens-studio\n")
+	assert.Equal(t, "design/tokens-studio", c.Platforms[0].Out["tokens-studio"], "a folder needs no slash")
+	c = mustLoad(t, pre+"    out: design/tokens.json\n    options: { singleFile: true }\n")
+	v, _ := c.Platforms[0].Option("singleFile")
+	assert.Equal(t, "true", v)
+}
+
 // TestCSSDeclarations: the css declarations option maps base or a mode
 // key, in any pair order, to plain declarations kept in file order; a key
 // that is not a mode key, names a base value or repeats a block, a custom
@@ -701,12 +728,12 @@ func TestOptionsByEmittedFormat(t *testing.T) {
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
 			"platforms.apple.options.gamut",
-			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml take options",
+			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml, tokens-studio take options",
 		},
 		{
 			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
 			"platforms.bare.options.gamut",
-			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml take options",
+			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml, tokens-studio take options",
 		},
 		{
 			// colorsets options are checked whatever the platform is called.

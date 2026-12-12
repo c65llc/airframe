@@ -29,9 +29,9 @@ type ColorWrite struct {
 }
 
 // ColorWrites is, for each platform of cfg in order and each of its
-// formats that writes a colour's value (css, colorsets, kotlin, xaml; swift
-// names the colorsets and json writes the DTCG object unchanged), what that
-// format writes for c.
+// formats that writes a colour's value (css, colorsets, kotlin, xaml,
+// tokens-studio; swift names the colorsets and json writes the DTCG object
+// unchanged), what that format writes for c.
 func ColorWrites(cfg *config.Config, c color.OKLCH) []ColorWrite {
 	out := []ColorWrite{}
 	for _, pl := range cfg.Platforms {
@@ -79,6 +79,10 @@ func colorWrite(pl config.Platform, format string, c color.OKLCH) (ColorWrite, b
 			return mapped(w, c, !color.InP3(c, HalfP3), color.FromP3(round4(r), round4(gr), round4(b), c.Alpha)), true
 		}
 		r, gr, b := c.ToSRGB(g)
+		return mapped(w, c, !color.InSRGB(c, Half8), color.FromSRGB(eight(r), eight(gr), eight(b), c.Alpha)), true
+	case "tokens-studio":
+		w := ColorWrite{Gamut: "css-color-4", Written: tsColor(c)}
+		r, gr, b := c.ToSRGB(color.CSSColor4)
 		return mapped(w, c, !color.InSRGB(c, Half8), color.FromSRGB(eight(r), eight(gr), eight(b), c.Alpha)), true
 	case "xaml":
 		g, name := color.CSSColor4, "css-color-4"
