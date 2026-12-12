@@ -11,10 +11,10 @@
 | Out-of-order imported reports and outdated evidence after failed recomparison | Passed regression tests |
 | Full `go test ./...`, `go vet ./...`, `make wasm-vet` | Passed |
 | `CI=1 make web-test` | Passed, 518 tests and all lint/builds |
-| Review downloads and desktop Git comparisons, Chromium/WebKit/Firefox | Passed, 18 browser tests; review axe 0 and CSP 0 |
+| Review downloads and desktop Git comparisons via bridge stand-ins, Chromium/WebKit/Firefox | Passed, 18 browser tests; review axe 0 and CSP 0 |
 | `make site` | Passed, 125 browser tests and static/unit checks |
 
-Not verified: a real signed-in local agent, its filesystem/Git actions, or GitHub
-publication. The UI prepares an editable request; it does not publish a PR or
+Not verified: native WebView download dialogs, a real signed-in local agent,
+its filesystem/Git actions, or GitHub publication. The UI prepares an editable request; it does not publish a PR or
 send a message automatically. API-provider agents are not offered the Git handoff.
 No native Rust code, dependencies, lockfiles or visual baselines changed.
