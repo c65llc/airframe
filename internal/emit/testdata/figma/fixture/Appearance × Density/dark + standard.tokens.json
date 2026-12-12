@@ -1,0 +1,26 @@
+{
+  "gap": {
+    "$type": "dimension",
+    "$value": {
+      "value": 8,
+      "unit": "px"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "space/base",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "GAP"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--gap)",
+        "iOS": "DesignTokens.gap"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "dark + standard"
+  }
+}

@@ -1,0 +1,619 @@
+{
+  "accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.1725,
+        0.1725,
+        0.1725
+      ],
+      "alpha": 1,
+      "hex": "#2c2c2c"
+    },
+    "$description": "The neutral accent: the primary button, a checked box, the menu highlight and canvas selection. No hue.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/44",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--accent)"
+      }
+    }
+  },
+  "accent-hover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.0666,
+        0.0666,
+        0.0666
+      ],
+      "alpha": 1,
+      "hex": "#111111"
+    },
+    "$description": "The neutral accent under the pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/17",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--accent-hover)"
+      }
+    }
+  },
+  "bg-canvas": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9216,
+        0.9216,
+        0.9216
+      ],
+      "alpha": 1,
+      "hex": "#ebebeb"
+    },
+    "$description": "Behind the user's wireframes, maps and frames.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/235",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-canvas)"
+      }
+    }
+  },
+  "bg-control": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "alpha": 1,
+      "hex": "#ffffff"
+    },
+    "$description": "A bordered control at rest: button, field, select, selected segment.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/255",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-control)"
+      }
+    }
+  },
+  "bg-control-hover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9608,
+        0.9608,
+        0.9608
+      ],
+      "alpha": 1,
+      "hex": "#f5f5f5"
+    },
+    "$description": "A bordered control under the pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/245",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-control-hover)"
+      }
+    }
+  },
+  "bg-sidebar": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.9569,
+        0.9569,
+        0.9569
+      ],
+      "alpha": 1,
+      "hex": "#f4f4f4"
+    },
+    "$description": "The full-height sidebar (source list) and table group headers.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/244",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-sidebar)"
+      }
+    }
+  },
+  "bg-toolbar": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "alpha": 1,
+      "hex": "#ffffff"
+    },
+    "$description": "The unified toolbar, with a separator below.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/255",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-toolbar)"
+      }
+    }
+  },
+  "bg-window": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "alpha": 1,
+      "hex": "#ffffff"
+    },
+    "$description": "Content and panes: the window's own background.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/255",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--bg-window)"
+      }
+    }
+  },
+  "border-control": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.17,
+      "hex": "#000000"
+    },
+    "$description": "The 0.5px border of a bordered control.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a170",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--border-control)"
+      }
+    }
+  },
+  "fill-hover": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.05,
+      "hex": "#000000"
+    },
+    "$description": "A row or toolbar button under the pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a050",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--fill-hover)"
+      }
+    }
+  },
+  "fill-quiet": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.055,
+      "hex": "#000000"
+    },
+    "$description": "A recessed track: the segmented control and the search field.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a055",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--fill-quiet)"
+      }
+    }
+  },
+  "fill-selected": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.09,
+      "hex": "#000000"
+    },
+    "$description": "A selected row, pressed toolbar button or selected table row. Selection is grey, never a hue.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a090",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--fill-selected)"
+      }
+    }
+  },
+  "focus-ring": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.38,
+      "hex": "#000000"
+    },
+    "$description": "The :focus-visible outline.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a380",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--focus-ring)"
+      }
+    }
+  },
+  "label-primary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.88,
+      "hex": "#000000"
+    },
+    "$description": "Body text and titles.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a880",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "TEXT_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--label-primary)"
+      }
+    }
+  },
+  "label-secondary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.56,
+      "hex": "#000000"
+    },
+    "$description": "Captions, form labels, counts and toolbar icons; at least 4.5:1 on window and sidebar.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a560",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "TEXT_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--label-secondary)"
+      }
+    }
+  },
+  "label-tertiary": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.55,
+      "hex": "#000000"
+    },
+    "$description": "Placeholders, n/a and disabled text only.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a550",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "TEXT_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--label-tertiary)"
+      }
+    }
+  },
+  "on-accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        1,
+        1,
+        1
+      ],
+      "alpha": 1,
+      "hex": "#ffffff"
+    },
+    "$description": "Text and glyphs on the neutral accent.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/255",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--on-accent)"
+      }
+    }
+  },
+  "separator": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.11,
+      "hex": "#000000"
+    },
+    "$description": "1px hairlines between regions and rows. No card shadows.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a110",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--separator)"
+      }
+    }
+  },
+  "status-error": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.8196,
+        0.161,
+        0.1059
+      ],
+      "alpha": 1,
+      "hex": "#d1291b"
+    },
+    "$description": "An error glyph or dot beside text. Never a filled pill.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "red/600",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--status-error)"
+      }
+    }
+  },
+  "status-error-text": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.7661,
+        0.1154,
+        0.0657
+      ],
+      "alpha": 1,
+      "hex": "#c31d11"
+    },
+    "$description": "Error text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-error is for glyphs only.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "red/700",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "TEXT_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--status-error-text)"
+      }
+    }
+  },
+  "status-ok": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        0
+      ],
+      "alpha": 0.56,
+      "hex": "#000000"
+    },
+    "$description": "An OK glyph or dot: grey, not green.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "black/a560",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--status-ok)"
+      }
+    }
+  },
+  "status-warn": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.6981,
+        0.3647,
+        0
+      ],
+      "alpha": 1,
+      "hex": "#b25d00"
+    },
+    "$description": "A warning glyph or dot beside text. Never a filled pill.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "orange/600",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--status-warn)"
+      }
+    }
+  },
+  "status-warn-text": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.6027,
+        0.3119,
+        0.002
+      ],
+      "alpha": 1,
+      "hex": "#9a5001"
+    },
+    "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "orange/700",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "TEXT_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--status-warn-text)"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "light"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "blue": {
+    "500": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0.4,
+          0.8
+        ],
+        "alpha": 1,
+        "hex": "#0066cc"
+      },
+      "$description": "tier: primitive",
+      "$extensions": {
+        "com.figma.scopes": [],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--blue-500)",
+          "iOS": "DesignTokens.blue500"
+        },
+        "com.figma.hiddenFromPublishing": true
+      }
+    }
+  },
+  "surface": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.98,
+        0.98,
+        0.98
+      ],
+      "alpha": 1,
+      "hex": "#fafafa"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "gray/50",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FRAME_FILL",
+        "SHAPE_FILL"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--surface)",
+        "iOS": "DesignTokens.surface"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "light"
+  }
+}

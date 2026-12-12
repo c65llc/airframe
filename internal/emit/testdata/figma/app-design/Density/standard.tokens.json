@@ -1,0 +1,117 @@
+{
+  "control-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 28,
+      "unit": "px"
+    },
+    "$description": "A regular control's height; 36px under a coarse pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "dim/28",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--control-h)"
+      }
+    }
+  },
+  "control-h-sm": {
+    "$type": "dimension",
+    "$value": {
+      "value": 22,
+      "unit": "px"
+    },
+    "$description": "A small control's height; 28px under a coarse pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "dim/22",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--control-h-sm)"
+      }
+    }
+  },
+  "row-h": {
+    "$type": "dimension",
+    "$value": {
+      "value": 28,
+      "unit": "px"
+    },
+    "$description": "A source-list or table row; 36px under a coarse pointer.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "dim/28",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--row-h)"
+      }
+    }
+  },
+  "segmented-control": {
+    "h": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$description": "A segment's height inside the 2px track (the control is 28px).\n\ntier: component · owner: segmented-control",
+      "$extensions": {
+        "com.figma.scopes": [
+          "WIDTH_HEIGHT"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--segmented-control-h)"
+        }
+      }
+    },
+    "h-small": {
+      "$type": "dimension",
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      },
+      "$description": "A small segment's height (the control is 24px).\n\ntier: component · owner: segmented-control",
+      "$extensions": {
+        "com.figma.scopes": [
+          "WIDTH_HEIGHT"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--segmented-control-h-small)"
+        }
+      }
+    }
+  },
+  "source-list-row": {
+    "h-two-line": {
+      "$type": "dimension",
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      },
+      "$description": "A two-line row (title and caption).\n\ntier: component · owner: source-list-row",
+      "$extensions": {
+        "com.figma.scopes": [
+          "WIDTH_HEIGHT"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--source-list-row-h-two-line)"
+        }
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "standard"
+  }
+}

@@ -680,6 +680,34 @@ func TestTokensStudioOptions(t *testing.T) {
 	assert.Equal(t, "true", v)
 }
 
+// TestFigmaOptions: figma reads modeLimit (a whole number of at least 1),
+// remBase (a number above 0), publishPrimitives (a bool) and fonts (token
+// names to family names); its out is a folder, never the root.
+func TestFigmaOptions(t *testing.T) {
+	pre := "version: 1\nplatforms:\n  design:\n    emit: [figma]\n"
+	const base = "platforms.design."
+	for _, tc := range []struct{ label, rest, path, msg string }{
+		{"zero modeLimit", "    options: { modeLimit: 0 }\n", base + "options.modeLimit", "modeLimit must be a whole number of at least 1"},
+		{"string modeLimit", "    options: { modeLimit: ten }\n", base + "options.modeLimit", "modeLimit must be a whole number"},
+		{"fractional modeLimit", "    options: { modeLimit: 2.5 }\n", base + "options.modeLimit", "modeLimit must be a whole number"},
+		{"negative remBase", "    options: { remBase: -16 }\n", base + "options.remBase", "remBase must be a number above 0"},
+		{"string publishPrimitives", "    options: { publishPrimitives: maybe }\n", base + "options.publishPrimitives", "publishPrimitives must be true or false"},
+		{"fonts list", "    options: { fonts: [Inter] }\n", base + "options.fonts", "fonts must map token names to font families"},
+		{"fonts number", "    options: { fonts: { font-ui: 3 } }\n", base + "options.fonts.font-ui", "fonts.font-ui must be a font family name"},
+		{"unknown key", "    options: { gamut: clip }\n", base + "options.gamut", "unknown option gamut; known: modeLimit, remBase, publishPrimitives, fonts"},
+		{"the root", "    out: ./\n", base + "out", "under the root"},
+	} {
+		d := loadErr(t, pre+tc.rest)
+		assert.Equal(t, tc.path, d.Path, tc.label)
+		assert.Contains(t, d.Message, tc.msg, tc.label)
+	}
+	c := mustLoad(t, pre+"    out: design/figma/\n    options: { modeLimit: 4, remBase: 10, publishPrimitives: true, fonts: { font-ui: SF Pro Text } }\n")
+	assert.Equal(t, "design/figma/", c.Platforms[0].Out["figma"])
+	v, _ := c.Platforms[0].Option("modeLimit")
+	assert.Equal(t, "4", v)
+	assert.Equal(t, map[string]any{"font-ui": "SF Pro Text"}, c.Platforms[0].Options["fonts"])
+}
+
 // TestCSSDeclarations: the css declarations option maps base or a mode
 // key, in any pair order, to plain declarations kept in file order; a key
 // that is not a mode key, names a base value or repeats a block, a custom
@@ -728,12 +756,12 @@ func TestOptionsByEmittedFormat(t *testing.T) {
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
 			"platforms.apple.options.gamut",
-			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml, tokens-studio take options",
+			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml, tokens-studio, figma take options",
 		},
 		{
 			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
 			"platforms.bare.options.gamut",
-			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml, tokens-studio take options",
+			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml, tokens-studio, figma take options",
 		},
 		{
 			// colorsets options are checked whatever the platform is called.

@@ -1,0 +1,22 @@
+{
+  "pad": {
+    "$type": "dimension",
+    "$value": {
+      "value": 16,
+      "unit": "px"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.scopes": [
+        "GAP"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--pad)",
+        "iOS": "DesignTokens.pad"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "touch"
+  }
+}
