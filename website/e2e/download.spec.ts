@@ -15,12 +15,6 @@ const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
 };
 
-const PLATFORMS = {
-  macos: { legacy: "MacIntel", hint: "macOS" },
-  windows: { legacy: "Win32", hint: "Windows" },
-  linux: { legacy: "Linux x86_64", hint: "Linux" },
-};
-
 const order = (page: import("@playwright/test").Page) =>
   page.locator(".download-card").evaluateAll((cards) => cards.map((c) => (c as HTMLElement).dataset["os"]));
 
@@ -28,11 +22,11 @@ for (const os of ["macos", "windows", "linux"] as const) {
   test.describe(`on ${os}`, () => {
     test.use({ userAgent: UA[os] });
     test.beforeEach(async ({ page }) => {
-      // A user-agent override alone leaves the host Mac's platform intact (#191).
-      await page.addInitScript(({ legacy, hint }) => {
-        Object.defineProperty(navigator, "platform", { value: legacy });
-        Object.defineProperty(navigator, "userAgentData", { value: { platform: hint, mobile: false } });
-      }, PLATFORMS[os]);
+      // A mocked user agent also needs matching platform hints on macOS runners.
+      await page.addInitScript(platform => {
+        Object.defineProperty(navigator, 'platform', { value: platform });
+        Object.defineProperty(navigator, 'userAgentData', { value: { platform, mobile: false } });
+      }, { macos: 'MacIntel', windows: 'Win32', linux: 'Linux x86_64' }[os]);
     });
     test(`puts the ${os} download first and marks it`, async ({ page }) => {
       await page.goto("/#download");
