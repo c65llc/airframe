@@ -140,7 +140,7 @@ export const USAGE_REF: Fields<UsageRef> = {
   shared: false,
 };
 
-export const USAGE_ALIAS: Fields<UsageAlias> = { name: true, key: true, file: true, line: true };
+export const USAGE_ALIAS: Fields<UsageAlias> = { name: true, key: true, part: false, file: true, line: true };
 
 export const CAN_READ: Fields<CanReadResult> = { allowed: true, why: true };
 

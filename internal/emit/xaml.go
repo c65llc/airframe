@@ -141,7 +141,8 @@ func (x *xamler) themeList() []xamlTheme {
 // xamlItem is one resource: Part of token T in runtime context Ctx (the
 // plain key's is empty, so every runtime axis takes its base). Layer is a
 // shadow's layer (from 0), -1 otherwise; Part is "" for the token's value
-// or a layer's brush, or OffsetX, OffsetY, Blur or Spread.
+// or a layer's brush, or OffsetX, OffsetY, Blur or Spread, or for a
+// typography one of typographyParts.
 type xamlItem struct {
 	Key    string
 	T      *tokens.Token
@@ -163,7 +164,11 @@ func (it xamlItem) inThemes() bool { return it.brush() || it.Themed }
 var xamlKeyRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // xamlTypes are the token types XAML has a resource for.
-var xamlTypes = []string{"color", "cubicBezier", "dimension", "duration", "fontFamily", "fontWeight", "number", "shadow"}
+var xamlTypes = []string{"color", "cubicBezier", "dimension", "duration", "fontFamily", "fontWeight", "number", "shadow", "strokeStyle", "typography"}
+
+// typographyParts are a typography token's resources, named for the
+// TextBlock properties they set.
+var typographyParts = []string{"FontFamily", "FontSize", "FontWeight", "CharacterSpacing", "LineHeight"}
 
 // shadowParts are a shadow layer's geometry resources.
 var shadowParts = []string{"OffsetX", "OffsetY", "Blur", "Spread"}
@@ -295,6 +300,15 @@ func (x *xamler) plan(perFile bool) ([]xamlItem, error) {
 						if err := add(it); err != nil {
 							return nil, err
 						}
+					}
+				}
+			}
+		case "typography":
+			for _, c := range ctxs(geomAxes) {
+				for _, part := range typographyParts {
+					it := xamlItem{Key: key + part + suffix(geomAxes, c), T: t, Ctx: c, Layer: -1, Part: part, Themed: themed}
+					if err := add(it); err != nil {
+						return nil, err
 					}
 				}
 			}
@@ -579,8 +593,79 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 			return "", fmt.Errorf("token %q: %w", t.Name, err)
 		}
 		return double(s), nil
+	case "strokeStyle":
+		st, ok := v.Lit.(tokens.StrokeStyle)
+		if !ok {
+			return bad()
+		}
+		return fmt.Sprintf("<x:String x:Key=\"%s\">%s</x:String>", it.Key, st), nil
+	case "typography":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "typography" {
+			return bad()
+		}
+		return x.typographyPart(it, t, c, full)
 	}
 	return "", fmt.Errorf("token %q: a %s token has no XAML resource", t.Name, t.Type)
+}
+
+// typographyPart is resource it, one part of typography c, as WinUI's
+// TextBlock takes it: FontFamily a fallback list, FontSize and LineHeight
+// (lineHeight × fontSize) doubles in effective pixels, FontWeight a double
+// as a fontWeight token is, and CharacterSpacing letterSpacing in
+// thousandths of an em (÷ fontSize), rounded.
+func (x *xamler) typographyPart(it xamlItem, t *tokens.Token, c tokens.Composite, full config.Context) (string, error) {
+	double := func(s string) string {
+		return fmt.Sprintf("<x:Double x:Key=\"%s\">%s</x:Double>", it.Key, s)
+	}
+	size, ok := c.Part("fontSize").Lit.(tokens.Dim)
+	if !ok {
+		return "", fmt.Errorf("token %q%s: fontSize resolves to %T", t.Name, inContext(full), c.Part("fontSize").Lit)
+	}
+	px, err := xamlEpx(size)
+	if err != nil {
+		return "", fmt.Errorf("token %q: fontSize: %w", t.Name, err)
+	}
+	sizePx := size.V
+	if size.Unit == "rem" {
+		sizePx *= 16
+	}
+	switch it.Part {
+	case "FontFamily":
+		fam, _ := c.Part("fontFamily").Lit.([]string)
+		for _, f := range fam {
+			if strings.Contains(f, ",") {
+				return "", fmt.Errorf("token %q: font family %q holds a comma, which a XAML FontFamily reads as a fallback list", t.Name, f)
+			}
+		}
+		return fmt.Sprintf("<FontFamily x:Key=\"%s\">%s</FontFamily>", it.Key, xmlEscape(strings.Join(fam, ", "))), nil
+	case "FontSize":
+		return double(px), nil
+	case "FontWeight":
+		w, _ := c.Part("fontWeight").Lit.(float64)
+		r := math.Floor(w + 0.5)
+		if r < 1 || r > 999 {
+			return "", fmt.Errorf("token %q%s: font weight %s is outside 1..999, the weights WinUI's FontWeight takes", t.Name, inContext(full), num(w))
+		}
+		return double(num(r)), nil
+	case "CharacterSpacing":
+		ls, ok := c.Part("letterSpacing").Lit.(tokens.Dim)
+		if !ok {
+			return "", fmt.Errorf("token %q%s: letterSpacing resolves to %T", t.Name, inContext(full), c.Part("letterSpacing").Lit)
+		}
+		if sizePx == 0 {
+			return "", fmt.Errorf("token %q%s: fontSize is 0, so letterSpacing has no CharacterSpacing", t.Name, inContext(full))
+		}
+		lsPx := ls.V
+		if ls.Unit == "rem" {
+			lsPx *= 16
+		}
+		return fmt.Sprintf("<x:Int32 x:Key=\"%s\">%d</x:Int32>", it.Key, int(math.Round(lsPx/sizePx*1000))), nil
+	case "LineHeight":
+		lh, _ := c.Part("lineHeight").Lit.(float64)
+		return double(num(lh * sizePx)), nil
+	}
+	return "", fmt.Errorf("token %q: typography has no XAML part %q", t.Name, it.Part)
 }
 
 // xamlDimElements are the elements a dimension token's xaml field names.

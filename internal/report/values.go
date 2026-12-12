@@ -293,13 +293,16 @@ func dtcg(s *tokens.Set, v *tokens.Value) any {
 	if v.Derive != nil {
 		return emit.DerivedDTCG(v.Derive, v.Alias)
 	}
+	ref := func(name string) string {
+		if target := s.Tokens[name]; target != nil && len(target.Path) > 0 {
+			return "{" + strings.Join(target.Path, ".") + "}"
+		}
+		return "{" + name + "}"
+	}
 	if v.Alias == "" {
-		return emit.DTCGValue(v.Lit)
+		return emit.DTCGValueRefs(v.Lit, ref)
 	}
-	if target := s.Tokens[v.Alias]; target != nil && len(target.Path) > 0 {
-		return "{" + strings.Join(target.Path, ".") + "}"
-	}
-	return "{" + v.Alias + "}"
+	return ref(v.Alias)
 }
 
 // An inherited axis has no local YAML node. Give authoring the complete

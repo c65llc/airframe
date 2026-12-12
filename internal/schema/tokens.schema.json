@@ -54,7 +54,7 @@
       "additionalProperties": false
     },
     "type": {
-      "enum": ["color", "dimension", "number", "fontFamily", "fontWeight", "duration", "cubicBezier", "shadow"]
+      "enum": ["color", "dimension", "number", "fontFamily", "fontWeight", "duration", "cubicBezier", "shadow", "strokeStyle", "typography", "border"]
     },
     "token": {
       "type": "object",
@@ -87,6 +87,12 @@
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/cubicBezier" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "shadow" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/shadow" }] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "strokeStyle" } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/strokeStyle" }] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "typography" } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/typography" }] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "border" } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/border" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "not": { "const": "dimension" } } } },
           "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } }
       ]
@@ -162,7 +168,10 @@
         { "$ref": "#/$defs/fontWeight" },
         { "$ref": "#/$defs/duration" },
         { "$ref": "#/$defs/cubicBezier" },
-        { "$ref": "#/$defs/shadow" }
+        { "$ref": "#/$defs/shadow" },
+        { "$ref": "#/$defs/strokeStyle" },
+        { "$ref": "#/$defs/typography" },
+        { "$ref": "#/$defs/border" }
       ]
     },
     "alias": { "type": "string", "pattern": "^\\{[^{}.]+(\\.[^{}.]+)*\\}$" },
@@ -285,6 +294,34 @@
         { "$ref": "#/$defs/shadowLayer" },
         { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/shadowLayer" } }
       ]
+    },
+    "strokeStyle": {
+      "description": "A DTCG strokeStyle keyword. The object form (dashArray, lineCap) is not supported.",
+      "enum": ["solid", "dashed", "dotted", "double", "groove", "ridge", "outset", "inset"]
+    },
+    "typography": {
+      "description": "A DTCG typography composite. Each part is an alias to a token of the part's type or a literal of it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight"],
+      "properties": {
+        "fontFamily": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/fontFamily" }] },
+        "fontSize": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "fontWeight": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/fontWeight" }] },
+        "letterSpacing": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "lineHeight": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "type": "number" }] }
+      }
+    },
+    "border": {
+      "description": "A DTCG border composite. Each part is an alias to a token of the part's type or a literal of it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["color", "width", "style"],
+      "properties": {
+        "color": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }] },
+        "width": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
+        "style": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/strokeStyle" }] }
+      }
     }
   }
 }

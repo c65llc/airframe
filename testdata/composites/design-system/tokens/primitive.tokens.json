@@ -1,0 +1,199 @@
+{
+  "font": {
+    "sans": {
+      "$type": "fontFamily",
+      "$value": [
+        "Inter",
+        "system-ui",
+        "sans-serif"
+      ],
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "size": {
+      "$type": "dimension",
+      "body": {
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "density": {
+              "compact": 0.875
+            },
+            "tier": "primitive"
+          }
+        }
+      },
+      "title": {
+        "$value": {
+          "value": 1.75,
+          "unit": "rem"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": {
+        "$value": 400,
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      },
+      "bold": {
+        "$value": "bold",
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    },
+    "tracking": {
+      "$type": "dimension",
+      "tight": {
+        "$value": {
+          "value": -0.02,
+          "unit": "rem"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      },
+      "none": {
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    },
+    "leading": {
+      "$type": "number",
+      "body": {
+        "$value": 1.5,
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      },
+      "tight": {
+        "$value": 1.2,
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    }
+  },
+  "gray": {
+    "$type": "color",
+    "300": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.87,
+          0.01,
+          260
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "700": {
+      "$value": {
+        "colorSpace": "oklch",
+        "components": [
+          0.37,
+          0.02,
+          260
+        ]
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  },
+  "stroke": {
+    "thin": {
+      "$type": "dimension",
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "solid": {
+      "$type": "strokeStyle",
+      "$value": "solid",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    },
+    "dashed": {
+      "$type": "strokeStyle",
+      "$value": "dashed",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "display": {
+      "$value": {
+        "fontFamily": [
+          "Georgia",
+          "serif"
+        ],
+        "fontSize": {
+          "value": 2.5,
+          "unit": "rem"
+        },
+        "fontWeight": 700,
+        "letterSpacing": {
+          "value": -0.5,
+          "unit": "px"
+        },
+        "lineHeight": 1.1
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "text": {
+    "$type": "typography",
+    "body": {
+      "$value": {
+        "fontFamily": "{font.sans}",
+        "fontSize": "{font.size.body}",
+        "fontWeight": "{font.weight.regular}",
+        "letterSpacing": "{font.tracking.none}",
+        "lineHeight": "{font.leading.body}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
+    },
+    "title": {
+      "$value": {
+        "fontFamily": "{font.sans}",
+        "fontSize": "{font.size.title}",
+        "fontWeight": "{font.weight.bold}",
+        "letterSpacing": "{font.tracking.tight}",
+        "lineHeight": "{font.leading.tight}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
+    },
+    "display": {
+      "$value": "{type.display}",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
+    }
+  },
+  "border": {
+    "$type": "border",
+    "subtle": {
+      "$value": {
+        "color": "{gray.300}",
+        "width": "{stroke.thin}",
+        "style": "{stroke.solid}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "modes": {
+            "appearance:dark": {
+              "color": "{gray.700}",
+              "width": "{stroke.thin}",
+              "style": "{stroke.solid}"
+            }
+          },
+          "tier": "semantic"
+        }
+      }
+    },
+    "focus": {
+      "$value": {
+        "color": "{gray.700}",
+        "width": "{stroke.thin}",
+        "style": "{stroke.dashed}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
+    }
+  }
+}

@@ -227,3 +227,24 @@ func TestOKLCHIsTheCSSSpelling(t *testing.T) {
 	assert.Contains(t, svg, ">oklch(98% 0.004 250)<", "gray-50 as the CSS emitter writes it")
 	assert.NotContains(t, svg, "oklch(0.98 ")
 }
+
+// TestSpecimenTypography: the type sheet sets a typography token's sample
+// in all its parts at once, letter spacing included, and labels them.
+func TestSpecimenTypography(t *testing.T) {
+	p, ds, err := project.Load(os.DirFS("../../testdata/composites"))
+	require.NoError(t, err)
+	require.NotNil(t, p, "%v", ds)
+	sheets, err := Render(p)
+	require.NoError(t, err)
+	got := sheets["type.svg"]
+	require.NotNil(t, got, "sheets: %v", slices.Sorted(maps.Keys(sheets)))
+	path := filepath.Join("testdata", "type-composites.svg")
+	if *update {
+		require.NoError(t, os.WriteFile(path, got, 0o644))
+	}
+	want, err := os.ReadFile(path)
+	require.NoError(t, err, "run go test ./internal/specimen -update")
+	assert.Equal(t, string(want), string(got))
+	assert.Contains(t, string(got), `700 2.5rem = 40px / 1.1 · -0.5px · Georgia, serif`)
+	assert.Contains(t, string(got), `font-family="&apos;Georgia&apos;, serif, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.5"`)
+}

@@ -158,42 +158,52 @@ func ruleTierViolation(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 		}
 		k.add(t)
 		for _, kv := range valuesOf(t) {
-			if kv.v.Alias == "" {
-				continue
-			}
-			target := p.Tokens.Tokens[kv.v.Alias]
-			if target == nil || (t.Tier != tierPrimitive && target.Tier == "") {
-				continue // alias-unresolved or token-unclassified reports it
-			}
-			why := readable(t, target)
-			verb := "aliases"
-			if kv.v.Derive != nil {
-				verb = "derives from"
-				if t.Tier == tierPrimitive {
-					// A derived colour is a new colour, not a second
-					// name for one: a palette's steps derive from its
-					// seed, primitives from primitives.
-					why = ""
-					if target.Tier != tierPrimitive {
-						why = "a primitive may derive a colour only from another primitive"
+			for _, r := range kv.v.Refs() {
+				target := p.Tokens.Tokens[r.Target()]
+				if target == nil || (t.Tier != tierPrimitive && target.Tier == "") {
+					continue // alias-unresolved or token-unclassified reports it
+				}
+				why := readable(t, target)
+				verb := "aliases"
+				if r.Part != "" {
+					verb = r.Part + " aliases"
+					if t.Tier == tierPrimitive {
+						// A primitive composite is built from primitives: its
+						// parts name the scale steps it is made of.
+						why = ""
+						if target.Tier != tierPrimitive {
+							why = "a primitive composite's parts may alias only other primitives"
+						}
 					}
 				}
+				if r.V.Derive != nil {
+					verb = "derives from"
+					if t.Tier == tierPrimitive {
+						// A derived colour is a new colour, not a second
+						// name for one: a palette's steps derive from its
+						// seed, primitives from primitives.
+						why = ""
+						if target.Tier != tierPrimitive {
+							why = "a primitive may derive a colour only from another primitive"
+						}
+					}
+				}
+				if why == "" {
+					continue
+				}
+				var msg string
+				switch t.Tier {
+				case tierPrimitive:
+					msg = fmt.Sprintf("primitive token %q %s %q%s; %s", t.Name, verb, target.Name, inMode(kv.key), why)
+				case tierComponent:
+					msg = fmt.Sprintf("component token %q (%s) %s %q (%s)%s; %s",
+						t.Name, t.Component, verb, target.Name, describe(target), inMode(kv.key), why)
+				default:
+					msg = fmt.Sprintf("%s token %q %s %q (%s)%s; %s",
+						t.Tier, t.Name, verb, target.Name, describe(target), inMode(kv.key), why)
+				}
+				out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(r.Owner), r.V.Line, msg))
 			}
-			if why == "" {
-				continue
-			}
-			var msg string
-			switch t.Tier {
-			case tierPrimitive:
-				msg = fmt.Sprintf("primitive token %q %s %q%s; %s", t.Name, verb, target.Name, inMode(kv.key), why)
-			case tierComponent:
-				msg = fmt.Sprintf("component token %q (%s) %s %q (%s)%s; %s",
-					t.Name, t.Component, verb, target.Name, describe(target), inMode(kv.key), why)
-			default:
-				msg = fmt.Sprintf("%s token %q %s %q (%s)%s; %s",
-					t.Tier, t.Name, verb, target.Name, describe(target), inMode(kv.key), why)
-			}
-			out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
 		}
 	})
 	return out, k.tally()
@@ -210,6 +220,18 @@ func ruleLiteralInSemantic(p *project.Project, c *Context) ([]diag.Diagnostic, d
 		k.add(t)
 		for _, kv := range valuesOf(t) {
 			if kv.v.Alias != "" {
+				continue
+			}
+			if comp, ok := kv.v.Lit.(tokens.Composite); ok {
+				// A composite is checked part by part: each part
+				// should alias a primitive.
+				for _, part := range comp.Parts {
+					if part.V.Alias != "" {
+						continue
+					}
+					msg := fmt.Sprintf("semantic token %q has a literal %s%s; alias a primitive instead", t.Name, part.Key, inMode(kv.key))
+					out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), part.V.Line, msg))
+				}
 				continue
 			}
 			msg := fmt.Sprintf("semantic token %q is a literal%s; alias a primitive instead", t.Name, inMode(kv.key))

@@ -37,6 +37,7 @@
         "properties": {
           "name": { "type": "string" },
           "key": { "type": "string", "description": "default, or the mode key whose value aliases the token" },
+          "part": { "type": "string", "minLength": 1, "description": "present only when a composite's part (fontSize, color …) aliases the token, not the whole value" },
           "file": { "type": "string" },
           "line": { "type": "integer", "minimum": 0 }
         }

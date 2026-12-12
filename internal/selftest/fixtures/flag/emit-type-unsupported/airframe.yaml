@@ -1,0 +1,4 @@
+version: 1
+content: design-system
+platforms:
+  apple: {emit: [swift, colorsets]}

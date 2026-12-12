@@ -189,6 +189,8 @@ export interface UsageRef {
 export interface UsageAlias {
   name: string;
   key: string;
+  /** The composite part (fontSize, color …) that aliases it; absent when the whole value does. */
+  part?: string;
   file: string;
   line: number;
 }

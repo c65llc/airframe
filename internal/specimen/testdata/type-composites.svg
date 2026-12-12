@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1498" height="637" viewBox="0 0 1498 637">
+<title>design-system · type</title>
+<rect width="1498" height="637" fill="#ffffff"/>
+<text x="24" y="52" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif" font-size="20" font-weight="700" fill="#1a1a1a">design-system · type</text>
+<line x1="24" y1="80" x2="1474" y2="80" stroke="#d9d9d9"/>
+<text x="24" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">font-sans</text>
+<text x="24" y="120" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">Inter, system-ui, sans-serif</text>
+<text x="504" y="108" font-family="&apos;Inter&apos;, system-ui, sans-serif, sans-serif" font-size="16" font-weight="400" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="136" x2="1474" y2="136" stroke="#d9d9d9"/>
+<text x="24" y="158" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">font-size-body</text>
+<text x="24" y="176" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">1rem = 16px</text>
+<text x="504" y="164" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif" font-size="16" font-weight="400" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="192" x2="1474" y2="192" stroke="#d9d9d9"/>
+<text x="24" y="214" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">font-size-title</text>
+<text x="24" y="232" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">1.75rem = 28px</text>
+<text x="504" y="232" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif" font-size="28" font-weight="400" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="251" x2="1474" y2="251" stroke="#d9d9d9"/>
+<text x="24" y="273" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">font-weight-regular</text>
+<text x="24" y="291" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">400</text>
+<text x="504" y="279" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif" font-size="16" font-weight="400" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="307" x2="1474" y2="307" stroke="#d9d9d9"/>
+<text x="24" y="329" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">font-weight-bold</text>
+<text x="24" y="347" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">700</text>
+<text x="504" y="335" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif" font-size="16" font-weight="700" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="363" x2="1474" y2="363" stroke="#d9d9d9"/>
+<text x="24" y="385" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">type-display</text>
+<text x="24" y="403" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">700 2.5rem = 40px / 1.1 · -0.5px · Georgia, serif</text>
+<text x="504" y="410" font-family="&apos;Georgia&apos;, serif, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.5" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="431" x2="1474" y2="431" stroke="#d9d9d9"/>
+<text x="24" y="453" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">text-body</text>
+<text x="24" y="471" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">400 1rem = 16px / 1.5 · 0px · Inter, system-ui, sans-serif</text>
+<text x="504" y="462" font-family="&apos;Inter&apos;, system-ui, sans-serif, sans-serif" font-size="16" font-weight="400" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="487" x2="1474" y2="487" stroke="#d9d9d9"/>
+<text x="24" y="509" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">text-title</text>
+<text x="24" y="527" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">700 1.75rem = 28px / 1.2 · -0.02rem = -0.32px · Inter, system-ui, sans-serif</text>
+<text x="504" y="526" font-family="&apos;Inter&apos;, system-ui, sans-serif, sans-serif" font-size="28" font-weight="700" letter-spacing="-0.32" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+<line x1="24" y1="545" x2="1474" y2="545" stroke="#d9d9d9"/>
+<text x="24" y="567" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="400" fill="#1a1a1a">text-display</text>
+<text x="24" y="585" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="400" fill="#6b6b6b">700 2.5rem = 40px / 1.1 · -0.5px · Georgia, serif</text>
+<text x="504" y="592" font-family="&apos;Georgia&apos;, serif, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.5" fill="#1a1a1a">The quick brown fox jumps over the lazy dog</text>
+</svg>

@@ -339,6 +339,15 @@ still build.
 - **No inset shadows.** WinUI has no inset shadow, so a shadow with an
   inset layer fails (`token "well": shadow layer 1 is inset, and WinUI has
   no inset shadow`).
+- **Typography is five resources.** A `typography` token writes
+  `<Key>FontFamily`, `<Key>FontSize`, `<Key>FontWeight`,
+  `<Key>CharacterSpacing` (letter spacing in thousandths of an em, an
+  `x:Int32`) and `<Key>LineHeight` (line height × font size, in effective
+  pixels), the TextBlock properties they set.
+- **No border resource.** A `border` token is left out with an
+  [`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning; give it an
+  `emit` list without `xaml` and read its parts' tokens. A `strokeStyle`
+  is an `x:String`.
 - **A shadow's layer count must match across apps** (and across themes),
   because every app's dictionary holds the same keys.
 - **Two appearances.** WinUI's themes are Light and Dark; an `appearance`

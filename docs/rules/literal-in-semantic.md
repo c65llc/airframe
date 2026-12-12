@@ -5,7 +5,7 @@ since: v0.1.0
 
 # literal-in-semantic
 
-A semantic token, or one of its mode values, is a literal instead of an alias to a primitive.
+A semantic token, or one of its mode values, is a literal instead of an alias to a primitive. A composite (`typography`, `border`) is checked part by part: each part that is a literal is a finding.
 
 ## Why
 
@@ -13,7 +13,7 @@ Tier 2 names roles and tier 1 holds values. A literal in a semantic token is a s
 
 ## Fix
 
-Alias a primitive. If no primitive has the value, add one to the primitive tier and alias it.
+Alias a primitive. If no primitive has the value, add one to the primitive tier and alias it. For a composite, alias each part, or alias a whole primitive composite.
 
 ## Example
 
@@ -23,4 +23,13 @@ Alias a primitive. If no primitive has the value, add one to the primitive tier 
   "$value": "{gray.900}",
   "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } }
 }
+```
+
+A semantic typography aliases each part:
+
+```jsonc
+"text-body": { "$type": "typography", "$value": {
+  "fontFamily": "{font.sans}", "fontWeight": "{font.weight.regular}",
+  "fontSize": { "value": 1, "unit": "rem" },   // literal-in-semantic
+  "letterSpacing": "{font.tracking.none}", "lineHeight": "{font.leading.body}" } }
 ```

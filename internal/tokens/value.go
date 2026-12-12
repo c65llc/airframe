@@ -100,6 +100,10 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 		lit, err = parseBezier(n, path)
 	case "shadow":
 		lit, err = parseShadow(n, path, &hexes)
+	case "strokeStyle":
+		lit, err = parseStrokeStyle(n, path)
+	case "typography", "border":
+		lit, err = parseComposite(n, typ, path, &hexes)
 	}
 	if err != nil {
 		return nil, err
@@ -361,4 +365,86 @@ func parseShadow(n *ojson.Node, path string, hexes *[]HexNote) ([]Shadow, *shape
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// strokeStyles are the DTCG strokeStyle keywords.
+var strokeStyles = []string{"solid", "dashed", "dotted", "double", "groove", "ridge", "outset", "inset"}
+
+func parseStrokeStyle(n *ojson.Node, path string) (StrokeStyle, *shapeErr) {
+	if n.Kind == ojson.Object {
+		return "", bad(n, path, "a strokeStyle object (dashArray, lineCap) is not supported; give a keyword: %s", strings.Join(strokeStyles, ", "))
+	}
+	if n.Kind != ojson.String || !slices.Contains(strokeStyles, n.Str) {
+		return "", bad(n, path, "strokeStyle must be one of %s", strings.Join(strokeStyles, ", "))
+	}
+	return StrokeStyle(n.Str), nil
+}
+
+// parseComposite reads n, a typography or border literal: an object with
+// every part of the type (CompositeParts), each an alias to a token of the
+// part's type or a literal of it. A colour part may not be relative.
+func parseComposite(n *ojson.Node, typ, path string, hexes *[]HexNote) (Composite, *shapeErr) {
+	specs := compositeParts[typ]
+	names := make([]string, len(specs))
+	for i, sp := range specs {
+		names[i] = sp.Key
+	}
+	if n.Kind != ojson.Object {
+		return Composite{}, bad(n, path, "a %s must be an alias or an object with %s", typ, strings.Join(names, ", "))
+	}
+	if e := keys(n, path, names...); e != nil {
+		return Composite{}, e
+	}
+	c := Composite{Type: typ, Parts: make([]Part, 0, len(specs))}
+	for _, sp := range specs {
+		f, ok := n.Fields[sp.Key]
+		if !ok {
+			return Composite{}, bad(n, path, "a %s needs %s", typ, sp.Key)
+		}
+		at := path + "." + sp.Key
+		var v *Value
+		var err *shapeErr
+		if sp.Type == "color" && (f.Kind != ojson.String || !aliasRE.MatchString(f.Str)) {
+			var hs []HexNote
+			var col color.OKLCH
+			if col, err = parseColor(f, at, &hs); err == nil {
+				v = &Value{Lit: col, Hexes: hs, Line: f.Line}
+			}
+		} else {
+			v, err = parseValue(f, sp.Type, "", at)
+		}
+		if err != nil {
+			return Composite{}, err
+		}
+		if hexes != nil {
+			*hexes = append(*hexes, v.Hexes...)
+		}
+		c.Parts = append(c.Parts, Part{Key: sp.Key, Type: sp.Type, V: v})
+	}
+	return c, nil
+}
+
+// litIs reports whether lit is a literal of $type typ.
+func litIs(typ string, lit any) bool {
+	switch lit.(type) {
+	case color.OKLCH:
+		return typ == "color"
+	case Dim:
+		return typ == "dimension"
+	case Duration:
+		return typ == "duration"
+	case float64:
+		return typ == "number" || typ == "fontWeight"
+	case []string:
+		return typ == "fontFamily"
+	case [4]float64:
+		return typ == "cubicBezier"
+	case []Shadow:
+		return typ == "shadow"
+	case StrokeStyle:
+		return typ == "strokeStyle"
+	case Composite:
+		return typ == lit.(Composite).Type
+	}
+	return false
 }

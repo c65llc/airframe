@@ -987,6 +987,10 @@ func writeShown(w io.Writer, s report.Token) {
 	for _, v := range s.Values {
 		fmt.Fprintf(&b, "  %s: %s\n", v.Key, orNone(v.Value))
 		if len(v.Chain) < 2 && v.Problem == "" {
+			if v.Resolved != "" && v.Resolved != v.Value {
+				// A composite whose parts alias: its literal parts.
+				fmt.Fprintf(&b, "    resolved: %s\n", v.Resolved)
+			}
 			continue
 		}
 		end := v.Resolved

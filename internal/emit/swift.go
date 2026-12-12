@@ -86,7 +86,7 @@ func buildSwift(p *project.Project, pl config.Platform) (map[string][]byte, *swi
 // swiftReserved are the type names the generated file uses; a nested
 // type of the same name would shadow them.
 var swiftReserved = []string{"Bezier", "Bool", "CGFloat", "CaseIterable", "Color", "Double", "Equatable",
-	"Font", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval"}
+	"Font", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval", "Typography"}
 
 // swiftIdentRE is an identifier Swift accepts without backticks. Airframe
 // keeps to ASCII, which every Swift toolchain and code review reads alike.
@@ -364,6 +364,9 @@ func (sw *swifter) file(o Output) ([]byte, error) {
 		b.WriteString("    }\n\n")
 	}
 	b.WriteString(swiftSupport)
+	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "typography" }) {
+		b.WriteString(swiftTypography)
+	}
 	if len(sw.params) > 0 {
 		var args []string
 		for _, a := range sw.params {
@@ -432,6 +435,28 @@ const swiftSupport = `    /// A cubic Bézier timing curve's control points.
 
 `
 
+// swiftTypography declares Typography, only in a file with a typography
+// member, so a project with none writes what it always has.
+const swiftTypography = `    /// A text style: font family names, size and letter spacing in points,
+    /// weight, and line height as a multiple of the size.
+    public struct Typography: Sendable, Equatable {
+        public let fontFamily: [String]
+        public let fontSize: CGFloat
+        public let fontWeight: Font.Weight
+        public let letterSpacing: CGFloat
+        public let lineHeight: Double
+
+        public init(fontFamily: [String], fontSize: CGFloat, fontWeight: Font.Weight, letterSpacing: CGFloat, lineHeight: Double) {
+            self.fontFamily = fontFamily
+            self.fontSize = fontSize
+            self.fontWeight = fontWeight
+            self.letterSpacing = letterSpacing
+            self.lineHeight = lineHeight
+        }
+    }
+
+`
+
 // member writes m's declaration for output o.
 func (sw *swifter) member(b *strings.Builder, m swiftMember, o Output) error {
 	typ, ok := swiftTypes[m.t.Type]
@@ -485,6 +510,7 @@ func (sw *swifter) member(b *strings.Builder, m swiftMember, o Output) error {
 var swiftTypes = map[string]string{
 	"color": "Color", "dimension": "CGFloat", "number": "Double", "duration": "TimeInterval",
 	"cubicBezier": "Bezier", "fontFamily": "[String]", "fontWeight": "Font.Weight", "shadow": "[Shadow]",
+	"strokeStyle": "String", "typography": "Typography",
 }
 
 // expr is m's value as a Swift expression in switch context ctx of output
@@ -580,6 +606,39 @@ func (sw *swifter) expr(m swiftMember, ctx config.Context, o Output) (string, er
 				swiftString(name), dims[0], dims[1], dims[2], dims[3], l.Inset)
 		}
 		return "[" + strings.Join(parts, ", ") + "]", nil
+	case "strokeStyle":
+		st, ok := v.Lit.(tokens.StrokeStyle)
+		if !ok {
+			return bad()
+		}
+		return swiftString(string(st)), nil
+	case "typography":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "typography" {
+			return bad()
+		}
+		fam, _ := c.Part("fontFamily").Lit.([]string)
+		size, ok1 := c.Part("fontSize").Lit.(tokens.Dim)
+		weight, ok2 := c.Part("fontWeight").Lit.(float64)
+		spacing, ok3 := c.Part("letterSpacing").Lit.(tokens.Dim)
+		lh, ok4 := c.Part("lineHeight").Lit.(float64)
+		if len(fam) == 0 || !ok1 || !ok2 || !ok3 || !ok4 {
+			return bad()
+		}
+		q := make([]string, len(fam))
+		for i, f := range fam {
+			q[i] = swiftString(f)
+		}
+		sz, err := swiftPoints(size)
+		if err != nil {
+			return "", fmt.Errorf("token %q: fontSize: %w", m.t.Name, err)
+		}
+		sp, err := swiftPoints(spacing)
+		if err != nil {
+			return "", fmt.Errorf("token %q: letterSpacing: %w", m.t.Name, err)
+		}
+		return fmt.Sprintf("Typography(fontFamily: [%s], fontSize: %s, fontWeight: %s, letterSpacing: %s, lineHeight: %s)",
+			strings.Join(q, ", "), sz, swiftWeight(weight), sp, swiftFloat(lh)), nil
 	}
 	return "", fmt.Errorf("token %q: a %s token has no Swift type", m.t.Name, m.t.Type)
 }

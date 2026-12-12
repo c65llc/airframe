@@ -412,7 +412,7 @@ func isTypeDim(t *tokens.Token) bool {
 
 func typeSheet(p *project.Project, c context, title string) []byte {
 	toks := ordered(p, func(t *tokens.Token) bool {
-		return t.Type == "fontFamily" || t.Type == "fontWeight" || isTypeDim(t)
+		return t.Type == "fontFamily" || t.Type == "fontWeight" || t.Type == "typography" || isTypeDim(t)
 	})
 	type row struct {
 		tok    *tokens.Token
@@ -421,6 +421,7 @@ func typeSheet(p *project.Project, c context, title string) []byte {
 		weight string
 		size   float64
 		lineH  float64
+		track  float64 // letter-spacing in px, from a typography token
 		h      int
 	}
 	rows := make([]row, 0, len(toks))
@@ -449,6 +450,19 @@ func typeSheet(p *project.Project, c context, title string) []byte {
 				r.lineH = math.Max(0, px(lit))
 				r.size = rootSize
 			}
+		case tokens.Composite:
+			// A typography token sets every part of the sample at once.
+			fam, _ := lit.Part("fontFamily").Lit.([]string)
+			size, _ := lit.Part("fontSize").Lit.(tokens.Dim)
+			w, _ := lit.Part("fontWeight").Lit.(float64)
+			track, _ := lit.Part("letterSpacing").Lit.(tokens.Dim)
+			lh, _ := lit.Part("lineHeight").Lit.(float64)
+			r.family = fontList(fam)
+			r.weight = strconv.Itoa(int(math.Round(math.Min(1000, math.Max(1, w)))))
+			r.size = math.Min(typeMaxPx, math.Max(1, px(size)))
+			r.lineH = math.Max(0, lh*r.size)
+			r.track = px(track) * r.size / math.Max(1, px(size))
+			r.label = fmt.Sprintf("%s %s / %s · %s · %s", num(w), dimText(size), num(lh), dimText(track), strings.Join(fam, ", "))
 		default:
 			r.label = "unresolved"
 		}
@@ -483,8 +497,12 @@ func typeSheet(p *project.Project, c context, title string) []byte {
 			lh = math.Round(r.size * 1.25)
 		}
 		base := y + 12 + int(math.Round(lh*0.8))
-		d.f("<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"%s\" font-weight=\"%s\" fill=\"%s\">%s</text>\n",
-			margin+nameW, base, esc(r.family), num(r.size), r.weight, ink, esc(sample))
+		track := ""
+		if r.track != 0 {
+			track = fmt.Sprintf(" letter-spacing=\"%s\"", num(r.track))
+		}
+		d.f("<text x=\"%d\" y=\"%d\" font-family=\"%s\" font-size=\"%s\" font-weight=\"%s\"%s fill=\"%s\">%s</text>\n",
+			margin+nameW, base, esc(r.family), num(r.size), r.weight, track, ink, esc(sample))
 		y += r.h
 	}
 	return d.close()
