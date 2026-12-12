@@ -51,3 +51,34 @@ func TestStudioReaderPreservesTheSyntaxCause(t *testing.T) {
 	assert.True(t, errors.Is(err, problem.Cause))
 	assert.Contains(t, err.Error(), "fix the export and retry")
 }
+
+func TestStudioReaderKeepsDTCGChildrenNamedValue(t *testing.T) {
+	doc, err := readStudio(project.MemFS{"tokens.json": `{"global":{"value":{"$type":"number","$value":3},"button":{"value":{"$type":"number","$value":1},"label":{"$type":"number","$value":2}},"nested":{"value":{"$type":"number","child":{"$value":4}}},"legacy":{"type":"dimension","value":{"value":5,"unit":"px"}}}}`}, "tokens.json")
+	require.NoError(t, err)
+	assert.Len(t, doc.sets["global"], 5)
+	assert.Equal(t, float64(1), doc.sets["global"]["button.value"].Value)
+	assert.Equal(t, float64(2), doc.sets["global"]["button.label"].Value)
+	assert.Equal(t, float64(3), doc.sets["global"]["value"].Value)
+	assert.Equal(t, float64(4), doc.sets["global"]["nested.value.child"].Value)
+	assert.Equal(t, map[string]any{"value": float64(5), "unit": "px"}, doc.sets["global"]["legacy"].Value)
+}
+
+func TestStudioReaderSortsRelativeFolderPathsBeforeMetadataOrder(t *testing.T) {
+	files := project.MemFS{"export/a.json": `{"x":{"type":"number","value":1}}`, "export/a/b.json": `{"x":{"type":"number","value":2}}`, "export/z.json": `{"x":{"type":"number","value":3}}`}
+	doc, err := readStudio(files, "export")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "a/b", "z"}, doc.order)
+	files["export/$metadata.json"] = `{"tokenSetOrder":["z"]}`
+	doc, err = readStudio(files, "export")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"z", "a", "a/b"}, doc.order)
+}
+
+func TestStudioReaderKeepsEmptyValueGroupsBesideTokens(t *testing.T) {
+	for _, group := range []string{`{}`, `{"$description":"empty group"}`} {
+		doc, err := readStudio(project.MemFS{"tokens.json": `{"global":{"value":` + group + `,"label":{"$type":"number","$value":2}}}`}, "tokens.json")
+		require.NoError(t, err)
+		require.Len(t, doc.sets["global"], 1)
+		assert.Contains(t, doc.sets["global"], "label")
+	}
+}
