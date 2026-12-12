@@ -109,7 +109,9 @@ what goes into the folder, as on any platform.
 - **Collections by axis.** A token goes in the collection of the axes its
   own values vary on, compared one alias step deep. A token that is the
   same alias in every mode goes in `Tokens`, and Figma resolves it through
-  its target's collection. A `build`-bound or deferred axis makes no modes.
+  its target's collection. A derived colour or an alias whose target is
+  excluded is written resolved and follows its sources' varying axes, so
+  flattening cannot lose a mode. A `build`-bound or deferred axis makes no modes.
 - **Aliases.** An alias to a variable in the same collection stays a
   reference, `"{gray.50}"`. An alias across collections is written as the
   value it resolves to, with `com.figma.aliasData` naming the target, as
