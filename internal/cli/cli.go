@@ -545,7 +545,7 @@ func (inv *invocation) rootDir() (string, error) {
 }
 
 // load finds the project root and loads the project there. For every
-// command but lint, which reports them in its output, the load warnings
+// command but lint and JSON build, which report them in their output, the load warnings
 // (loadWarnings) are written to stderr, once per run, and left out of
 // the diagnostics returned, so a command that prints those on failure
 // does not print them twice.
@@ -558,7 +558,7 @@ func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, erro
 	if err != nil {
 		return "", nil, nil, err
 	}
-	if inv.cmd.Name != "lint" {
+	if inv.cmd.Name != "lint" && !inv.isJSONBuild() {
 		var warns []diag.Diagnostic
 		ds = slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
 			if slices.Contains(loadWarnings, d.Rule) && d.Severity == diag.Warn {
@@ -863,6 +863,9 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 	if p == nil || hasErrors(ds) {
 		output.findings(ds)
 		return ExitFindings
+	}
+	if output.isJSON {
+		output.findings(ds)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {

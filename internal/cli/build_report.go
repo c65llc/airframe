@@ -34,7 +34,7 @@ type buildOutput struct {
 
 func newBuildOutput(inv *invocation, check bool) *buildOutput {
 	// init and extends also call build, without defining a json flag.
-	isJSON := inv.bools["json"] != nil && *inv.bools["json"]
+	isJSON := inv.isJSONBuild()
 	return &buildOutput{inv: inv, isJSON: isJSON, report: buildReport{
 		Version: 1, Check: check, Written: []string{}, Removed: []string{}, Stale: []string{},
 		Errors: []diag.Diagnostic{}, Warnings: []diag.Diagnostic{}, Failures: []string{},
@@ -101,4 +101,10 @@ func (output *buildOutput) finish(code int) int {
 		return output.inv.fail(fmt.Errorf("write build JSON report: %w; check the output stream, then retry", err))
 	}
 	return code
+}
+
+// isJSONBuild keeps load warnings in the build report while other
+// commands retain their existing warning and output contracts.
+func (inv *invocation) isJSONBuild() bool {
+	return inv.cmd.Name == "build" && inv.bools["json"] != nil && *inv.bools["json"]
 }

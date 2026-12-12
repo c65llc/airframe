@@ -9,3 +9,5 @@ The full CLI suite checks existing init/extends/build text behavior. Exact commi
 An app-design copy with a Figma platform was checked without writes and then built: the JSON reports nine output files and nine skipped shadow tokens; the emitted mode files contain 194 variables and 224 variable/mode records. The site contract initially caught the missing --json spelling in the hand-maintained llms.txt command list; its source template was updated before rerunning the site gate.
 
 The full Go gate also exposed a skills-reference test that used build --json as its invalid example. That now-valid command was moved into the accepted examples; the invalid example uses find’s --retired flag on build instead. The reference validator implementation was not changed.
+
+Automated review exposed load warnings that were emitted before the JSON reporter existed. A failing regression reproduced both extends-local and override-unused on stderr. JSON builds now retain those diagnostics and include them in the report on successful and failed loads; text builds still print them once on stderr.

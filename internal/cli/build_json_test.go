@@ -159,3 +159,35 @@ func TestBuildJSONFailedReportWriteExitsWithIOError(t *testing.T) {
 	assert.Equal(t, ExitUsage, code)
 	assert.Contains(t, stderr.String(), "closed output")
 }
+
+func TestBuildJSONPreservesProjectLoadWarnings(t *testing.T) {
+	fixture := newExtendsFixture(t)
+	t.Setenv("AIRFRAME_EXTENDS_DIR", localBase(t))
+	writeApp(t, fixture.dir, map[string]string{
+		"design-system/tokens/app.tokens.json": `{"chart-1":{"$type":"color","$value":{"colorSpace":"srgb","components":[0.2,0.3,0.4]},"$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`,
+	})
+	code, stdout, stderr := run("--root", fixture.dir, "build", "--json")
+	require.Equal(t, ExitOK, code, stdout+stderr)
+	require.Empty(t, stderr, "load warnings belong to the structured report")
+	result := readBuildJSON(t, stdout)
+	for _, rule := range []string{"extends-local", "override-unused"} {
+		count := 0
+		for _, warning := range result.Warnings {
+			if warning.Rule == rule {
+				count++
+			}
+		}
+		assert.Equal(t, 1, count, rule)
+	}
+	code, _, stderr = run("--root", fixture.dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Equal(t, 1, strings.Count(stderr, "extends-local"))
+	assert.Equal(t, 1, strings.Count(stderr, "override-unused"))
+	writeApp(t, fixture.dir, map[string]string{"design-system/tokens/app.tokens.json": "{"})
+	code, stdout, stderr = run("--root", fixture.dir, "build", "--json")
+	require.Equal(t, ExitFindings, code, stdout+stderr)
+	require.Empty(t, stderr)
+	result = readBuildJSON(t, stdout)
+	assert.NotEmpty(t, result.Errors)
+	assert.Contains(t, stdout, `"rule": "extends-local"`)
+}
