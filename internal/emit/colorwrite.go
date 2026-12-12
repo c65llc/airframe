@@ -30,7 +30,7 @@ type ColorWrite struct {
 
 // ColorWrites is, for each platform of cfg in order and each of its
 // formats that writes a colour's value (css, colorsets, kotlin, xaml,
-// tokens-studio; swift names the colorsets and json writes the DTCG object
+// tokens-studio, figma; swift names the colorsets and json writes the DTCG object
 // unchanged), what that format writes for c.
 func ColorWrites(cfg *config.Config, c color.OKLCH) []ColorWrite {
 	out := []ColorWrite{}
@@ -84,6 +84,13 @@ func colorWrite(pl config.Platform, format string, c color.OKLCH) (ColorWrite, b
 		w := ColorWrite{Gamut: "css-color-4", Written: tsColor(c)}
 		r, gr, b := c.ToSRGB(color.CSSColor4)
 		return mapped(w, c, !color.InSRGB(c, Half8), color.FromSRGB(eight(r), eight(gr), eight(b), c.Alpha)), true
+	case "figma":
+		// Figma keeps float channels, but its UI and the hex beside them
+		// are 8-bit, so a colour counts as mapped past half an 8-bit step.
+		r, gr, b := c.ToSRGB(color.CSSColor4)
+		w := ColorWrite{Gamut: "css-color-4", Written: fmt.Sprintf("srgb %s %s %s alpha %s",
+			figmaChannel(r), figmaChannel(gr), figmaChannel(b), figmaChannel(c.Alpha))}
+		return mapped(w, c, !color.InSRGB(c, Half8), color.FromSRGB(r, gr, b, c.Alpha)), true
 	case "xaml":
 		g, name := color.CSSColor4, "css-color-4"
 		if v, ok := pl.Option("gamut"); ok && v == "clip-srgb" {

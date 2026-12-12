@@ -1,0 +1,211 @@
+# Figma: variables for Figma's own import
+
+The `figma` format writes your tokens as **Figma variables**, in the
+folder Figma's native variables import reads: one collection per folder,
+one `<mode>.tokens.json` file per mode, in the W3C DTCG token format with
+Figma's own `com.figma.*` extensions. Import it into a Figma file and
+designers get your colours, dimensions, durations, numbers and font
+families as variables, with their modes, aliases, scopes and code syntax.
+No step needs the network or a Figma token: Airframe writes files, and a
+person drags them into Figma.
+
+This guide is for teams that keep Airframe's token files as the source of
+truth and want a Figma file to match them. Output is byte-stable, so
+`airframe build --check` and the `emitted-stale` rule guard it in CI like
+any other output. The mapping it follows, checked against a real Figma
+file and Figma's own export, is in
+[the Figma integration spec](../specs/2026-12-12-figma.md).
+
+## 1. Configure the platform
+
+Add a platform that emits `figma` to `airframe.yaml`. This small project
+has one mode axis, `appearance`, and a CSS platform alongside, which gives
+each variable its CSS name as code syntax:
+
+```yaml
+# airframe.yaml
+version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}
+platforms:
+  web:
+    emit: [css]
+    out: web/tokens.css
+  design:
+    emit: [figma]
+    out: design/figma/
+```
+
+**`design-system/tokens/primitive.tokens.json`**
+
+```json
+{
+  "gray": {
+    "$type": "color",
+    "50": { "$value": { "colorSpace": "srgb", "components": [0.98, 0.98, 0.98] }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+    "900": { "$value": { "colorSpace": "srgb", "components": [0.1, 0.1, 0.1] }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "md": { "$value": { "value": 0.375, "unit": "rem" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } }
+  }
+}
+```
+
+**`design-system/tokens/semantic.tokens.json`**
+
+```json
+{
+  "surface": {
+    "$type": "color",
+    "$value": "{gray.50}",
+    "$description": "Window background.",
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "appearance:dark": "{gray.900}" } } }
+  },
+  "label": {
+    "$type": "color",
+    "$value": "{gray.900}",
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "appearance:dark": "{gray.50}" } } }
+  },
+  "control-radius": {
+    "$type": "dimension",
+    "$value": "{radius.md}",
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } }
+  }
+}
+```
+
+`out` is a folder (with or without the trailing `/`). Omitted, it is
+`<content>/generated/figma/`. Run `airframe build`, and commit the folder.
+
+### Options
+
+| Option | Values | What it does |
+|---|---|---|
+| `modeLimit` | a whole number, default `10` | The most modes a collection may have: 10 on a Professional team (checked), more on Organization and Enterprise. A collection with more fails the format, naming the tokens that need it. |
+| `remBase` | a number, default `16` | Pixels to the rem. Figma takes dimensions in px only. |
+| `publishPrimitives` | `true`, `false` (default) | Primitives are hidden from publishing unless this is set. Set it in a base project whose primitives other files alias. |
+| `fonts` | token name → family | The family Figma gets for a `fontFamily` token, in place of the first family of its list that is not a CSS keyword (`Segoe UI Variable Text` is no use on a Mac). A token named here drops its alias. |
+
+The platform's `tokens` filter (`include`, `exclude`, `tiers`) chooses
+what goes into the folder, as on any platform.
+
+## 2. What the folder holds
+
+| Collection | Holds | Modes |
+|---|---|---|
+| `Primitives` | Primitive tokens whose values do not vary | `Value` |
+| `Appearance` | Tokens whose own values vary on `appearance` | One per value, base first: `light`, `dark` |
+| `Appearance × Density` | Tokens whose own values vary on both axes | One per combination: `light + standard`, … |
+| `Tokens` | Every other token | `Value` |
+
+- **Collections by axis.** A token goes in the collection of the axes its
+  own values vary on, compared one alias step deep. A token that is the
+  same alias in every mode goes in `Tokens`, and Figma resolves it through
+  its target's collection. A `build`-bound or deferred axis makes no modes.
+- **Aliases.** An alias to a variable in the same collection stays a
+  reference, `"{gray.50}"`. An alias across collections is written as the
+  value it resolves to, with `com.figma.aliasData` naming the target, as
+  Figma's own export writes it; the import turns it back into an alias. An
+  alias to a token this platform does not write, or a derived colour, is
+  written resolved.
+- **Values.** Colours are gamut-mapped into sRGB (CSS Color 4) and written
+  as channels with a hex. Dimensions are px, durations seconds, font
+  weights numbers. Retired tokens are not written.
+- **Scopes** come from a whole `-`-separated segment of the token's name:
+  `surface`, `bg` and `fill` are fills, `label` and `text` text fills,
+  `border` and `stroke` strokes, `radius` corner radius, `gap` and
+  `padding` gaps. A name with no role takes its alias target's; failing
+  that, a colour is offered for fills and strokes, a dimension for gaps,
+  sizes and radii, and a number or duration everywhere. Primitives have no
+  scopes, so they stay out of the pickers.
+- **Descriptions** carry the token's own, with its tier, owner or widget
+  on the last line.
+- **Code syntax.** `WEB`, `iOS` and `ANDROID` hold the names the project's
+  `css`, `swift` and `kotlin` platforms give the token, for those it has.
+
+For the project above, `airframe build` writes:
+
+```text
+$ airframe build
+wrote design/figma/Appearance/dark.tokens.json
+wrote design/figma/Appearance/light.tokens.json
+wrote design/figma/IMPORT.md
+wrote design/figma/Primitives/Value.tokens.json
+wrote design/figma/Tokens/Value.tokens.json
+wrote web/tokens.css
+```
+
+`surface` and `label` change with appearance, so they are in
+`Appearance`; `control-radius` is the same alias in every mode, so it is
+in `Tokens`. Its value is `radius.md` in px, with the alias kept:
+
+**Written: `design/figma/Tokens/Value.tokens.json`**
+
+```json
+{
+  "control-radius": {
+    "$type": "dimension",
+    "$value": {
+      "value": 6,
+      "unit": "px"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "radius/md",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "CORNER_RADIUS"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--control-radius)"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "Value"
+  }
+}
+```
+
+## 3. Import it into Figma
+
+Figma's variables import needs a Professional plan or above. The folder's
+`IMPORT.md` lists the collections in the order to import them, so every
+alias points at a variable that already exists:
+
+**Written: `design/figma/IMPORT.md`**
+
+```markdown
+<!-- GENERATED by airframe from design-system/ — do not edit. Regenerate with `airframe build`. -->
+
+# Import into Figma
+
+Figma's variables import needs a Professional plan or above. Import the collections in this order, so every alias points at a variable that already exists. For each one, create a collection with exactly the name given (aliases between collections find their target by it), then drag in its files. Each file becomes a mode; rename the first mode if Figma does not take its name from the file.
+
+1. **Primitives** (3 variables): `Primitives/Value.tokens.json`
+2. **Appearance** (2 variables): `Appearance/light.tokens.json`, `Appearance/dark.tokens.json`
+3. **Tokens** (1 variable): `Tokens/Value.tokens.json`
+```
+
+In the Figma file, open the Variables panel. For each collection in turn,
+create a collection with exactly the name given (an alias across
+collections finds its target by it), choose **Import modes**, and drag in
+its files. Each file becomes a mode.
+
+When the tokens change, run `airframe build` and import the changed
+collections again. How Figma's import treats variables that already
+exist has not been checked yet; until it is, import into a fresh file
+and compare.
+
+## 4. What it leaves out
+
+A Figma variable is one colour, number, string or boolean, so `shadow`,
+`typography`, `border`, `strokeStyle` and `cubicBezier` tokens are left
+out with an [`emit-type-unsupported`](../rules/emit-type-unsupported.md)
+warning naming each one; `--json` reports the same. An `emit` list on the
+token without `figma`, or the platform's `tokens: {exclude: [...]}`,
+keeps them off it. Styles for them are planned, through the Figma plugin.

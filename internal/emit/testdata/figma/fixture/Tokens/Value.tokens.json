@@ -1,0 +1,108 @@
+{
+  "accent": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0.4,
+        0.8
+      ],
+      "alpha": 1,
+      "hex": "#0066cc"
+    },
+    "$description": "The brand colour.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "blue/500",
+        "targetVariableSetName": "Appearance"
+      },
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--accent)",
+        "iOS": "DesignTokens.accent"
+      }
+    }
+  },
+  "focus-ring": {
+    "$type": "color",
+    "$value": "{accent}",
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--focus-ring)",
+        "iOS": "DesignTokens.focusRing"
+      }
+    }
+  },
+  "font-body": {
+    "$type": "fontFamily",
+    "$value": "Inter",
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "family/ui",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "FONT_FAMILY"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--font-body)",
+        "iOS": "DesignTokens.fontBody"
+      }
+    }
+  },
+  "legacy": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0,
+        0,
+        1
+      ],
+      "alpha": 1,
+      "hex": "#0000ff"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.scopes": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--legacy)",
+        "iOS": "DesignTokens.legacy"
+      }
+    }
+  },
+  "motion": {
+    "$type": "duration",
+    "$value": {
+      "value": 0.15,
+      "unit": "s"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "duration/fast",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.codeSyntax": {
+        "WEB": "var(--motion)",
+        "iOS": "DesignTokens.motion"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "Value"
+  }
+}
