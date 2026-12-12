@@ -224,8 +224,13 @@ func flattenStudio(obj map[string]any, parts []string, inherited, set string, ou
 		return nil
 	}
 	for _, key := range slices.Sorted(maps.Keys(obj)) {
-		if strings.HasPrefix(key, "$") || key == "type" || key == "description" {
+		if strings.HasPrefix(key, "$") {
 			continue
+		}
+		if key == "type" || key == "description" {
+			if _, metadata := obj[key].(string); metadata {
+				continue
+			}
 		}
 		child, ok := obj[key].(map[string]any)
 		if !ok {

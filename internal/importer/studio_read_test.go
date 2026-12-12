@@ -34,3 +34,10 @@ func TestStudioReaderMultiFileThemesAndSourceFailures(t *testing.T) {
 	_, err = readStudio(project.MemFS{"tokens.json": strings.Repeat(" ", 16<<20) + "{}"}, "tokens.json")
 	require.ErrorContains(t, err, "16 MiB")
 }
+
+func TestStudioReaderKeepsLegacyMetadataNamesUsedAsGroups(t *testing.T) {
+	doc, err := readStudio(project.MemFS{"tokens.json": `{"global":{"type":{"body":{"type":"fontSizes","value":"16px"}},"description":{"muted":{"type":"color","value":"#000"}}}}`}, "tokens.json")
+	require.NoError(t, err)
+	assert.Contains(t, doc.sets["global"], "type.body")
+	assert.Contains(t, doc.sets["global"], "description.muted")
+}
