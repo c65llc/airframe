@@ -194,6 +194,9 @@ func normalizeStudioValue(typ, sourceType string, value any) (any, error) {
 			if kind, has := obj["type"]; has {
 				switch kind {
 				case "innerShadow":
+					if _, explicit := obj["inset"]; explicit && !inset {
+						return nil, fmt.Errorf("shadow type and inset disagree")
+					}
 					inset = true
 				case "dropShadow":
 					if inset {
