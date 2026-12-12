@@ -202,6 +202,21 @@ export interface Usages {
   component: string;
   references: UsageRef[];
   aliasedBy: UsageAlias[];
+  /** Present when requested: active downstream dependencies by effective context. */
+  impact?: UsageImpact[];
+}
+
+/** One context's downstream dependencies; values may change when the selected token changes. */
+export interface UsageImpact {
+  context: string;
+  tokens: {
+    name: string;
+    tier: string;
+    component: string;
+    /** One deterministic shortest chain, starting at the selected token. */
+    chain: string[];
+    references: UsageRef[];
+  }[];
 }
 
 /** canRead: whether a consumer file may read a token, and why. */
