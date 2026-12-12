@@ -8,4 +8,4 @@ Coverage: converter100% scoped statements; whole importer96.9% on the targeted r
 
 Not verified or implemented: automatic type inference, existing-token type/unit selection, export-projection comparison, preserving unchanged authored colors/derived expressions/font fallback stacks, graph type/cycle proof, source-preserving canonical file edits, lock persistence, native write/update, CLI/app/MCP entry points. The whole proposed project must pass proof before a later layer offers writes.
 
-Full Go/vet/build/WASM and full race gate pending. The inherited schema differential race timeout is tracked separately in #217; it must not be reported as a converter pass.
+Normal full Go/vet/build/WASM gates passed on the scalar implementation; later test additions pass importer race too. Full repository race gate is pending. Independent native designer fixture records convert 8/12px into0.5/0.75rem and retain their mapped alias edge. The inherited schema differential race timeout is tracked separately in #217; it must not be reported as a converter pass.
