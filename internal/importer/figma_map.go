@@ -89,7 +89,7 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 					return fail("locked token " + locked + " no longer exists; fix the selected Figma lock mapping")
 				}
 				name, match = locked, "lock"
-			} else if web := variable.Metadata.CodeSyntax["WEB"]; strings.HasPrefix(web, "var(--") && strings.HasSuffix(web, ")") && known[strings.TrimSuffix(strings.TrimPrefix(web, "var(--"), ")")] != nil {
+			} else if web := variable.Metadata.CodeSyntax["WEB"]; strings.HasPrefix(web, "var(--") && strings.HasSuffix(web, ")") {
 				name, match = strings.TrimSuffix(strings.TrimPrefix(web, "var(--"), ")"), "WEB"
 			} else if explicit, ok := options.Names[reference]; ok {
 				name, match = explicit, "explicit"

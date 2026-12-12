@@ -7,3 +7,7 @@ The app-design exporter fixture maps all 224 source records to existing tokens, 
 No native UI import/write, canonical value normalization, token file planning, lock-file decoding/serialization, contextual alias-cycle proof, or app/MCP/CLI entry point is delivered by these mapping records. Contextual proof must succeed before a later caller offers writes. The selected file’s ID index is a caller-owned input and must not mix IDs from different Figma files.
 
 Automated review found that Appearance/Value was rejected before reaching the documented single-mode neutral fallback. A regression reproduced that failure before the fix. Neutral Value mapping is now independent of collection naming; explicit mode mappings retain precedence.
+
+A fresh-project regression reproduced WEB names being ignored when the token did not already exist. Exact `var(--token-name)` metadata now names new tokens too, and aliases bind to that selected name. Invalid selected names still fail validation.
+
+Independent native evidence: `internal/importer/testdata/figma-designer/Appearance` was authored directly in a blank Figma file, without Airframe input, then exported using Export modes. Its four records retain IDs, descriptions, WEB syntax, light/dark numeric values and aliases. The mapper maps fresh WEB name spacing and binds space/action to spacing in both contexts. See the fixture README for provenance and remaining limits.

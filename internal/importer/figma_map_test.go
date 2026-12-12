@@ -50,6 +50,19 @@ func TestFigmaMappingIdentityAndAliasPriority(t *testing.T) {
 	assert.Equal(t, "WEB", mapping.Records[1].Match)
 	assert.Equal(t, "renamed/in/figma", doc.Modes[0].Variables[2].Name)
 }
+func TestFigmaMappingUsesWebNameForNewTokens(t *testing.T) {
+	variable := figmaSourceVariable("color/brand")
+	variable.Metadata.CodeSyntax = map[string]string{"WEB": "var(--brand)"}
+	alias := figmaSourceVariable("color/action")
+	alias.Alias = &figmaAlias{Collection: "Palette", Name: variable.Name}
+	document := &figmaDocument{Modes: []figmaMode{{Collection: "Palette", Name: "Value", Variables: []figmaVariable{variable, alias}}}}
+	mapping, err := mapFigma(figmaMappingConfig(t), nil, document, figmaMappingOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, "brand", mapping.Records[0].Token)
+	assert.Equal(t, "WEB", mapping.Records[0].Match)
+	assert.Equal(t, "brand", mapping.Records[1].Alias)
+}
+
 func TestFigmaMappingModesAndTiers(t *testing.T) {
 	cfg := figmaMappingConfig(t)
 	literal := figmaSourceVariable("space/large")
@@ -211,4 +224,27 @@ func TestFigmaMappingSingleValueModeIsNeutralWhenCollectionNamesAnAxis(t *testin
 	result, err = mapFigma(cfg, nil, &figmaDocument{Modes: []figmaMode{mode}}, explicit)
 	require.NoError(t, err)
 	assert.Equal(t, config.ModeKey("appearance:dark"), result.Records[0].Mode)
+}
+
+func TestFigmaMappingNativeDesignerExport(t *testing.T) {
+	document, err := readFigma(os.DirFS("testdata/figma-designer"), "Appearance")
+	require.NoError(t, err)
+	mapping, err := mapFigma(figmaMappingConfig(t), nil, document, figmaMappingOptions{})
+	require.NoError(t, err)
+	require.Len(t, mapping.Records, 4)
+	values := map[config.ModeKey]string{"": "8", "appearance:dark": "12"}
+	for _, record := range mapping.Records {
+		require.Equal(t, "Appearance", record.Collection)
+		require.NotEmpty(t, record.Source.Metadata.VariableID)
+		if record.Token == "spacing" {
+			assert.JSONEq(t, values[record.Mode], string(record.Source.Value))
+			assert.Equal(t, "WEB", record.Match)
+			assert.Equal(t, "Designer-authored spacing baseline.", record.Source.Description)
+			assert.Equal(t, "primitive", record.Tier)
+		} else {
+			assert.Equal(t, "space-action", record.Token)
+			assert.Equal(t, "spacing", record.Alias)
+			assert.Equal(t, "semantic", record.Tier)
+		}
+	}
 }
