@@ -4,4 +4,8 @@ Part of #144. The parser and emitter tests were written first and failed on the 
 
 The new readFigmaScopes and figmaNativeScopes functions and the emitter scope selection have 100% statement coverage in the package test run. The full token/emitter packages remain below that figure; no whole-package coverage claim is made. Full gate commands and exact commit evidence belong in the PR.
 
-Native import previously verified STROKE and FONT_STYLE, documented in the PR #185 native verification record. This slice tests that explicit overrides use the same wire encoding. A new live Figma import of every API scope, plugin/REST scope behavior, and native hiding of empty scopes have not been verified. Native empty lists are a documented limitation, not a promise to hide local picker entries.
+## Native verification
+
+A separate [Figma scratch file](https://www.figma.com/design/NrMtxgQvet9DnmeMkb9Vel/Airframe-scope-override-verification?view=variables) imported all 27 probe variables through native Import variables, then exported the collection with Export modes. All 27 scope arrays matched the emitted input, including native STROKE/FONT_STYLE and FONT_VARIATIONS. All 27 scalar/color values (float tolerance 1e-6), descriptions and hidden-from-publishing flags matched too. The compact recorded fixture and provenance are in internal/emit/testdata/figma-native-scopes.json and its adjacent Markdown file; a regression exercises those observed scopes through the parser and emitter.
+
+This fixture was generated for testing, not independently authored by a designer. It does not test every multi-scope combination or actual property bindings. Empty native scope lists still widen to all supported properties, as verified for PR185; no local-picker hiding is promised. Plugin/REST scope behavior remains unverified.
