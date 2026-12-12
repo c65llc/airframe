@@ -6,9 +6,9 @@
 // against a fake of the app's CliSetup: shown until the CLI is installed,
 // gone once Rust says it is, and Not now hides it until the app next opens.
 
-import { h, render } from "preact";
+import { h, render, options } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CliPrompt, resetCliPrompt } from "../../src/components/CliPrompt.tsx";
 import type { CliSetup } from "../../src/components/CliPrompt.tsx";
@@ -47,11 +47,24 @@ const card = () => document.querySelector(".cli-prompt");
 const button = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
 
+const outsidePaint = vi.fn();
+let originalFrame = options.requestAnimationFrame;
+beforeEach(() => {
+  originalFrame = options.requestAnimationFrame;
+  outsidePaint.mockClear();
+  options.requestAnimationFrame = outsidePaint;
+});
+
 // Unmount inside act so that effects still queued for the next paint run
 // (and clean up) now, not on a timer after jsdom's globals are gone.
 afterEach(async () => {
-  await act(() => render(null, document.body));
-  resetCliPrompt();
+  try {
+    await act(() => render(null, document.body));
+    expect(outsidePaint).not.toHaveBeenCalled();
+  } finally {
+    options.requestAnimationFrame = originalFrame;
+    resetCliPrompt();
+  }
 });
 
 describe("the start screen's offer of the command line tools", () => {
@@ -97,7 +110,7 @@ describe("the start screen's offer of the command line tools", () => {
     await act(() => button("Not now")?.click());
     expect(card()).toBeNull();
     // Back on the start screen later, in the same run of the app.
-    render(null, document.body);
+    await act(() => render(null, document.body));
     await act(() => render(h(CliPrompt, { setup: fake.setup }), document.body));
     await settle();
     expect(card()).toBeNull();
