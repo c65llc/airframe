@@ -31,6 +31,28 @@ func TestUsagesText(t *testing.T) {
 	golden(t, "usages.text.golden", stdout)
 }
 
+func TestUsagesTransitive(t *testing.T) {
+	dir := usagesProject(t)
+	code, stdout, stderr := run("--root", dir, "usages", "gray-900", "--transitive", "--context", "appearance:light", "--platform", "web", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &doc))
+	assert.Empty(t, schema.Validate("usages", doc))
+	impact, ok := doc["impact"].([]any)
+	require.True(t, ok)
+	require.Len(t, impact, 1)
+	assert.Contains(t, stdout, `"chain": [`)
+	assert.Contains(t, stdout, "web/src/")
+	assert.NotContains(t, stdout, "android/src/")
+	code, stdout, stderr = run("--root", dir, "usages", "gray-900", "--transitive", "--context", "appearance:light")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "downstream impact")
+	assert.Contains(t, stdout, "gray-900 → ink")
+	code, _, stderr = run("--root", dir, "usages", "gray-900", "--context", "appearance:light")
+	assert.Equal(t, ExitUsage, code)
+	assert.Contains(t, stderr, "--context requires --transitive")
+}
+
 func TestUsagesJSON(t *testing.T) {
 	code, stdout, stderr := run("--root", usagesProject(t), "usages", "button-bg", "--json")
 	require.Equal(t, ExitOK, code, stderr)

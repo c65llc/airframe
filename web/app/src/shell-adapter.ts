@@ -16,7 +16,7 @@ import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
 import type { ShellHost } from "./shell-host.ts";
 import { subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { app, cliSetup, desktop, desktopRecents, exportForFigma, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -32,7 +32,7 @@ export function subtitleFor(r: Route, readonly: boolean): string {
 /**
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
- * project, each writing only the files it changes. The editor's panel in
+ * project, each writing only the files it changes, and Export for Figma. The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -41,6 +41,8 @@ export function airframeCommands(): MenuCommand[] {
   return [
     { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
+    // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
+    { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
   ];
 }
 

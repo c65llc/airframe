@@ -173,8 +173,9 @@ as each platform expects:
 - **Project**: what the command line does to a project. **Format Files**
   is `airframe fmt` and **Build Outputs** is `airframe build`; each writes
   only the files it changes and says how many. Build Outputs writes
-  nothing while the build has errors. The toolbar's project menu has them
-  too, in the browser as well.
+  nothing while the build has errors. **Export for Figma** writes the
+  folder Figma's variables import reads ([Figma](figma.md)). The toolbar's
+  project menu has them too, in the browser as well.
 - **Window**: Minimize and Zoom (macOS and Windows).
 - **Help**: Airframe Help, Release Notes, Report an Issue and Source
   Code, which open in your browser. On Windows and Linux it also has

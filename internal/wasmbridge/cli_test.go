@@ -193,6 +193,13 @@ func TestBridgeMatchesCLI(t *testing.T) {
 		}
 	})
 
+	t.Run("transitive usages", func(t *testing.T) {
+		args := map[string]any{"files": files, "token": "gray-900", "transitive": true, "context": "appearance:dark", "platform": "web"}
+		got := mustCall(t, "usages", args, nil)
+		want := runCLI(t, dir, "usages", "gray-900", "--transitive", "--context=appearance:dark", "--platform=web", "--json")
+		assert.JSONEq(t, want, string(got))
+	})
+
 	t.Run("canRead", func(t *testing.T) {
 		// The CLI's answer is find --file's: a token it may not read is
 		// dropped there, and one it may is listed with the same why.
