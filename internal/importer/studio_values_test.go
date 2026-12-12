@@ -49,3 +49,14 @@ func TestStudioNormalizationRefusesSemanticLoss(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+func TestStudioRejectsContradictoryShadowInsetSettings(t *testing.T) {
+	for _, inset := range []any{false, "false"} {
+		_, err := normalizeStudioValue("shadow", "boxShadow", map[string]any{"color": "#000", "type": "innerShadow", "inset": inset})
+		require.ErrorContains(t, err, "disagree")
+	}
+	for _, inset := range []any{true, "true"} {
+		_, err := normalizeStudioValue("shadow", "boxShadow", map[string]any{"color": "#000", "type": "innerShadow", "inset": inset})
+		require.NoError(t, err)
+	}
+}
