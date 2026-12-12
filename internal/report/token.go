@@ -68,7 +68,7 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 			}
 			v = next
 		}
-		if _, composite := v.Lit.(tokens.Composite); v != nil && composite {
+		if _, composite := lit(v).(tokens.Composite); composite {
 			// A composite's parts may alias too: resolve them all.
 			derived = true
 		}
@@ -100,4 +100,12 @@ func LookupToken(set *tokens.Set, name string) *tokens.Token {
 		return t
 	}
 	return set.Tokens[strings.ReplaceAll(name, ".", "-")]
+}
+
+// lit is v's literal, or nil when there is no value.
+func lit(v *tokens.Value) any {
+	if v == nil {
+		return nil
+	}
+	return v.Lit
 }
