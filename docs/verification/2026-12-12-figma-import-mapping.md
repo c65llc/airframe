@@ -11,3 +11,5 @@ Automated review found that Appearance/Value was rejected before reaching the do
 A fresh-project regression reproduced WEB names being ignored when the token did not already exist. Exact `var(--token-name)` metadata now names new tokens too, and aliases bind to that selected name. Invalid selected names still fail validation.
 
 Independent native evidence: `internal/importer/testdata/figma-designer/Appearance` was authored directly in a blank Figma file, without Airframe input, then exported using Export modes. Its four records retain IDs, descriptions, WEB syntax, light/dark numeric values and aliases. The mapper maps fresh WEB name spacing and binds space/action to spacing in both contexts. See the fixture README for provenance and remaining limits.
+
+A boundary regression confirmed that arbitrary code syntax and CSS fallback expressions must not claim a canonical WEB token name. Only exact var(--canonical-name) is recognized; other code syntax leaves explicit/name fallback usable.

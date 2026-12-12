@@ -248,3 +248,17 @@ func TestFigmaMappingNativeDesignerExport(t *testing.T) {
 		}
 	}
 }
+
+func TestFigmaMappingNoncanonicalWebSyntaxUsesNameMapping(t *testing.T) {
+	for _, web := range []string{"var(--brand, red)", "var(--Brand)", "var(--)", "var(--brand))"} {
+		t.Run(web, func(t *testing.T) {
+			source := figmaSourceVariable("color/base")
+			source.Metadata.CodeSyntax = map[string]string{"WEB": web}
+			document := &figmaDocument{Modes: []figmaMode{{Collection: "Core", Name: "Value", Variables: []figmaVariable{source}}}}
+			mapping, err := mapFigma(figmaMappingConfig(t), nil, document, figmaMappingOptions{Names: map[figmaReference]string{{"Core", source.Name}: "brand"}})
+			require.NoError(t, err)
+			assert.Equal(t, "brand", mapping.Records[0].Token)
+			assert.Equal(t, "explicit", mapping.Records[0].Match)
+		})
+	}
+}

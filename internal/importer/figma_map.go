@@ -89,8 +89,8 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 					return fail("locked token " + locked + " no longer exists; fix the selected Figma lock mapping")
 				}
 				name, match = locked, "lock"
-			} else if web := variable.Metadata.CodeSyntax["WEB"]; strings.HasPrefix(web, "var(--") && strings.HasSuffix(web, ")") {
-				name, match = strings.TrimSuffix(strings.TrimPrefix(web, "var(--"), ")"), "WEB"
+			} else if web := figmaWebName(variable.Metadata.CodeSyntax["WEB"]); web != "" {
+				name, match = web, "WEB"
 			} else if explicit, ok := options.Names[reference]; ok {
 				name, match = explicit, "explicit"
 			} else {
@@ -225,4 +225,16 @@ func figmaSelector(cfg *config.Config, key config.ModeKey) config.ModeKey {
 	// Preserve the canonical ordering without parsing a second time.
 	slices.Sort(pairs)
 	return config.ModeKey(strings.Join(pairs, "+"))
+}
+
+// figmaWebName accepts only the canonical name expression; arbitrary Dev
+// Mode code and CSS fallback expressions leave explicit/name mapping usable.
+func figmaWebName(syntax string) string {
+	if strings.HasPrefix(syntax, "var(--") && strings.HasSuffix(syntax, ")") {
+		name := strings.TrimSuffix(strings.TrimPrefix(syntax, "var(--"), ")")
+		if tokens.ValidName(name) {
+			return name
+		}
+	}
+	return ""
 }
