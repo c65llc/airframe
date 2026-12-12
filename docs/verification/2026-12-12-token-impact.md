@@ -27,3 +27,9 @@ Chromium, WebKit and Firefox (3/3). The test checks mode-specific chains,
 downstream consumer locations, empty contexts, opt-out behavior, zero axe
 violations and zero CSP reports. The same page is embedded by the desktop and
 VS Code hosts; their native-shell integration was not rerun locally.
+
+Follow-up: the site build, static consistency/link/CSP checks and all 125 site
+browser tests now pass locally. CI caught the missing `/llms.txt` usage flags;
+these were updated. Running the full site suite also exposed an existing
+macOS test-fixture problem: overriding userAgent did not override the host's
+navigator.platform. The OS-selection tests now mock those signals consistently.
