@@ -66,6 +66,8 @@ var cssFamilyKeywords = map[string]bool{
 //     per combination. A token varies on an axis only when its own values
 //     differ between the axis's values, compared one alias step deep, so a
 //     component token whose every value is the same alias goes in Tokens.
+//     A value written resolved (a derived colour, an alias to a token the
+//     platform leaves out) varies wherever its sources do.
 //     A deferred axis has no loaded values and makes no modes.
 //   - Any other token goes in Primitives (primitives) or Tokens.
 //   - An alias to a token in the same collection stays a reference
@@ -246,15 +248,12 @@ func axisValues(a config.Axis) []string {
 // axesOf lists, in airframe.yaml's order, the loaded axes t's own values
 // vary on (see Figma).
 func (b *figmaBuilder) axesOf(t *tokens.Token) ([]string, error) {
-	mentioned := map[string]bool{}
-	for k := range t.Modes {
-		for _, pr := range pairsOf(k) {
-			mentioned[pr[0]] = true
-		}
-	}
+	// Every axis is a candidate, not only those t's own mode keys name:
+	// a value written resolved (a derived colour, an alias to a token
+	// this platform leaves out) varies wherever its sources do.
 	var cand []string
 	for _, a := range b.p.Config.Axes {
-		if mentioned[a.Name] && !a.Deferred() && len(a.Values) > 1 {
+		if !a.Deferred() && len(a.Values) > 1 {
 			cand = append(cand, a.Name)
 		}
 	}
@@ -295,12 +294,22 @@ func (b *figmaBuilder) variesOn(t *tokens.Token, axes []string, axis string) (bo
 	return false, nil
 }
 
+// keptAlias is the token v aliases when Figma gets the alias itself: a
+// plain alias (not a derived colour, whose Alias is its source) to a
+// token this platform writes. Otherwise "", and v is written resolved.
+func (b *figmaBuilder) keptAlias(v *tokens.Value) string {
+	if v == nil || v.Alias == "" || v.Derive != nil || b.written[v.Alias] == nil {
+		return ""
+	}
+	return v.Alias
+}
+
 // rawKey identifies t's own value in ctx, one alias step deep: the alias
-// it names, or the literal it resolves to.
+// Figma keeps, or else the literal it resolves to.
 func (b *figmaBuilder) rawKey(t *tokens.Token, ctx config.Context) (string, error) {
 	v, _ := b.p.Tokens.ValueFor(t.Name, ctx)
-	if v != nil && v.Alias != "" {
-		return "alias:" + v.Alias, nil
+	if a := b.keptAlias(v); a != "" {
+		return "alias:" + a, nil
 	}
 	r, err := b.p.Tokens.Resolve(t.Name, ctx)
 	if err != nil {
@@ -397,8 +406,8 @@ func (b *figmaBuilder) entry(cname string, t *tokens.Token, ctx config.Context) 
 	ext := &object{}
 	raw, _ := b.p.Tokens.ValueFor(t.Name, ctx)
 	var alias string
-	if raw != nil && raw.Alias != "" && b.placed[raw.Alias] != "" {
-		alias = raw.Alias
+	if a := b.keptAlias(raw); a != "" && b.placed[a] != "" {
+		alias = a
 	}
 	// options.fonts names the family Figma gets for a fontFamily token; a
 	// token it names drops its alias, and a cross-collection alias to one

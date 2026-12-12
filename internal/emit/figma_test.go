@@ -122,6 +122,7 @@ platforms:
 }`,
 		"ds/tokens/semantic.tokens.json": `{
   "accent": { "$type": "color", "$value": "{blue.500}", "$description": "The brand colour.", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "accent-soft": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{blue.500}", "components": ["l", "c", "h"], "alpha": 0.5 }, "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "focus-ring": { "$type": "color", "$value": "{accent}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "surface": { "$type": "color", "$value": "{gray.50}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "appearance:dark": "{gray.900}" } } } },
   "gap": { "$type": "dimension", "$value": "{space.base}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "density": { "touch": { "value": 12, "unit": "px" } }, "modes": { "appearance:dark+density:touch": { "value": 14, "unit": "px" } } } } },
@@ -190,6 +191,10 @@ func TestFigmaMapping(t *testing.T) {
 	assert.Equal(t, map[string]any{"targetVariableName": "gray/900", "targetVariableSetName": "Primitives"},
 		figmaExt(t, dark, "surface")["com.figma.aliasData"], "an alias across collections names its target")
 	assert.Equal(t, []any{"FRAME_FILL", "SHAPE_FILL"}, figmaExt(t, dark, "surface")["com.figma.scopes"])
+	soft := figmaVar(t, dark, "accent-soft")
+	assert.Equal(t, "#3399ff", soft["$value"].(map[string]any)["hex"], "a derived colour is resolved, in the modes its source varies in")
+	assert.Equal(t, 0.5, soft["$value"].(map[string]any)["alpha"])
+	assert.NotContains(t, figmaExt(t, dark, "accent-soft"), "com.figma.aliasData", "a derived colour is not an alias to its source")
 
 	both := figmaJSON(t, out, dir+"Appearance × Density/dark + touch.tokens.json")
 	assert.Equal(t, map[string]any{"value": 14.0, "unit": "px"}, figmaVar(t, both, "gap")["$value"], "a token on two axes is in their combined collection")
@@ -236,6 +241,13 @@ func TestFigmaFilterAndOptions(t *testing.T) {
 	dark := figmaJSON(t, out, dir+"Appearance/dark.tokens.json")
 	assert.Equal(t, "#1a1a1a", figmaVar(t, dark, "surface")["$value"].(map[string]any)["hex"], "an alias to a token left out is resolved")
 	assert.NotContains(t, figmaExt(t, dark, "surface"), "com.figma.aliasData")
+
+	out, _ = buildTS(t, figmaFixture(`figma: {emit: [figma], tokens: {exclude: [blue-*, elevation]}}`), "figma")
+	dark = figmaJSON(t, out, dir+"Appearance/dark.tokens.json")
+	assert.Equal(t, "#3399ff", figmaVar(t, dark, "accent")["$value"].(map[string]any)["hex"],
+		"an alias to a token left out varies where its target does, so no mode is lost")
+	assert.NotContains(t, figmaExt(t, dark, "accent"), "com.figma.aliasData")
+	assert.NotContains(t, figmaJSON(t, out, dir+"Tokens/Value.tokens.json"), "accent")
 
 	out, _ = buildTS(t, figmaFixture(`figma: {emit: [figma], options: {fonts: {font-body: Helvetica}}}`), "figma")
 	tok = figmaJSON(t, out, dir+"Tokens/Value.tokens.json")
