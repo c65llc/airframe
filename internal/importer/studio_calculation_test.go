@@ -39,7 +39,7 @@ func TestStudioImportsSingleSourceArithmeticAcrossThemes(t *testing.T) {
 }
 
 func TestStudioRefusesUnsupportedArithmeticWithoutFiles(t *testing.T) {
-	for _, expression := range []string{"{space.unit} + {gray.100}", "{space.unit} / 0", "{broken * 2", "{space.unit} + 2", "{space.unit} * process(2)", "{space.unit} + {space.unit} }"} {
+	for _, expression := range []string{"{space.unit} + {gray.100}", "{space.unit} / 0", "{space.unit} + value", "min({space.unit}, value)", "{broken * 2", "{space.unit} + 2", "{space.unit} * process(2)", "{space.unit} + {space.unit} }"} {
 		source := strings.Replace(studioExample, `"value":"{space.unit}"`, `"value":"`+expression+`"`, 1)
 		result, err := ImportTokensStudio(project.MemFS{"tokens.json": source}, "tokens.json", nil, StudioOptions{})
 		require.Error(t, err, expression)
@@ -72,4 +72,20 @@ func TestStudioCalculationsKeepRepeatedSourcesAndDurationUnits(t *testing.T) {
 	fast, err := p.Tokens.Resolve("fast", nil)
 	require.NoError(t, err)
 	assert.Equal(t, tokens.Duration{V: 0.2, Unit: "s"}, fast.Lit)
+}
+
+func TestStudioImportsArithmeticFromATokenNamedValue(t *testing.T) {
+	source := `{"global":{"value":{"$type":"number","$value":2},"result":{"$type":"number","$value":"max({value} * 2, 1)"}}}`
+	imported, err := ImportTokensStudio(project.MemFS{"tokens.json": source}, "tokens.json", nil, StudioOptions{})
+	require.NoError(t, err)
+	files := project.MemFS{}
+	for name, data := range imported.Files {
+		files[name] = string(data)
+	}
+	p, findings, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	result, err := p.Tokens.Resolve("result", nil)
+	require.NoError(t, err)
+	assert.Equal(t, float64(4), result.Lit)
 }

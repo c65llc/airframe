@@ -17,6 +17,7 @@ import (
 )
 
 var studioMathReferences = regexp.MustCompile(`\{[^{}]+\}`)
+var studioMathNames = regexp.MustCompile(`[A-Za-z_][A-Za-z_0-9]*`)
 
 var studioTypes = map[string]string{
 	"color": "color", "dimension": "dimension", "spacing": "dimension", "sizing": "dimension", "borderRadius": "dimension", "borderWidth": "dimension", "fontSizes": "dimension", "fontSize": "dimension", "letterSpacing": "dimension",
@@ -59,6 +60,11 @@ func normalizeStudioValue(typ, sourceType string, value any) (any, error) {
 		for _, reference := range references {
 			if reference != source {
 				return nil, fmt.Errorf("arithmetic has multiple sources; export a resolved value or split it into single-source recipes")
+			}
+		}
+		for _, name := range studioMathNames.FindAllString(strings.ReplaceAll(text, source, "0"), -1) {
+			if !slices.Contains([]string{"min", "max", "clamp", "calc"}, name) {
+				return nil, fmt.Errorf("unsupported arithmetic name %q; reference a token with {token.path} or export a resolved value", name)
 			}
 		}
 		expression := strings.ReplaceAll(text, source, "value")
