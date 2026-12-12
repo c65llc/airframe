@@ -30,6 +30,9 @@
 //      and the landing page's footer navigation), and the release history
 //      (/releases/), whose notes are the GitHub releases' own text.
 //
+// /llms.txt, last, is held to the binary by scripts/llms-check.mjs: its
+// install command, every command and flag, every MCP tool and its links.
+//
 // Usage, from the repository root after `make build` and the site build:
 //   node website/scripts/site-check.mjs [--dist <dir>] [--bin <airframe>]
 
@@ -39,6 +42,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { splitFrontMatter } from './prepare-docs.mjs';
+import { checkLlms } from './llms-check.mjs';
 import { siteVersion } from './version.mjs';
 
 const SITE = 'https://airframe.uijig.com';
@@ -282,6 +286,7 @@ function main() {
   checkApp(dist);
   checkVersion(dist);
   checkHeaders(dist);
+  checkLlms({ dist, bin, tool: 'airframe', title: 'Airframe', rootFlag: '--root', repoRoot, version: siteVersion().version, fail });
   checkNames(dist);
   for (const n of notes) console.log(`site-check: note: ${n}`);
   if (failures.length > 0) {

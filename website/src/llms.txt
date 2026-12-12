@@ -1,0 +1,110 @@
+# Airframe
+
+> Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes; components that name the ruling they answer to; invariants such as contrast floors; a linter that enforces them on the tokens and on the app code that reads them; and generated outputs for CSS, JSON, Swift and asset catalogs, Kotlin/Compose and WinUI XAML. It serves the project to coding agents over MCP. It is one Go binary, `airframe`, licensed AGPL-3.0, in the UI Jig family with Starboard and Gantry.
+
+This file describes Airframe {{release}}. Every command and MCP tool below is checked against the `airframe` binary the site is built with.
+
+## Install
+
+- With Go 1.27 or later: `go install github.com/c65llc/airframe/cmd/airframe@{{goRef}}` (for a few hours after a release Go's checksum database may not know the version yet; build that commit from source rather than turning checksum checks off)
+- From a release archive (macOS, Linux and Windows, amd64 and arm64, with checksums.txt): https://github.com/c65llc/airframe/releases
+- With the desktop app, which carries the CLI (Install Command Line Tools…): https://airframe.uijig.com/#download
+- In CI, the GitHub Action (`uses: c65llc/airframe@v0`): https://airframe.uijig.com/start/
+- Check it runs: `airframe version`, then `airframe init` in an empty folder
+
+## Command line
+
+Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (default: the nearest directory up from here holding airframe.yaml). Exit status: 0 clean, 1 findings or drift, 2 usage or I/O error.
+
+- `airframe init [--profile P]`: Write a starter project here (or in --root) and build it; never overwrites airframe.yaml.
+- `airframe fmt [--check]`: Rewrite the config, token, invariants and component files in canonical form, listing each one; hint at build when the outputs are then out of date.
+- `airframe lint [--json] [--format F] [--strict]`: Check the project, report its findings, and tally what each rule scanned.
+- `airframe build [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
+- `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
+- `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
+- `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.
+- `airframe usages [--json] [--platform P] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.
+- `airframe diff [--format F] [--exit-code] <ref-a> [<ref-b>]`: Show how the tokens changed from git ref A to ref B, or to the working tree; reads git, checks nothing out. A ref with no airframe.yaml counts as no tokens; symlinked files are skipped at a ref but followed in the working tree.
+- `airframe rename [--path a.b.c] [--dry-run] [--allow-manual] [--base] <old> <new>`: Rename a token in its token files, airframe.yaml, components, invariants and every platform's consumer files, then rebuild; refuses a rename that would not load, build or rewrite every reference.
+- `airframe retire [--dry-run] [<token>] [--treatment ID --spelling A=RE…]`: Mark a token retired and list what lint will then report; or, with --treatment, record a retired treatment and its spellings in retired.yaml.
+- `airframe widget declare <id> [--from-starboard DIR] [--dry-run]`: Declare a Starboard widget as tokens: one semantic token per style pick of its regions, <id>-<region>-<role>, aliasing the token picked and marked with the widget, written to <content>/widgets/<id>.tokens.json (a component token, listed in its component, when the pick is a component's token).
+- `airframe extends <fetch|status|vendor|diff|update> …`: Manage the pinned base airframe.yaml extends: fetch it into the cache, show its status, vendor a copy of it into .airframe/base/<name>/ for the web, desktop and VS Code apps (which have no git), diff the base alone between the pin (or <from>) and <to> with the app impact, or update the pin to --to (default: the remote's HEAD) and, with --path, move the base to another folder of its repository.
+- `airframe specimen [--out D]`: Write colour, type and spacing sheets as SVG (one set per fan-out value) to <content>/generated/specimen/; build does not write them.
+- `airframe contrast [--json]`: Print the contrast matrix: each contrast invariant's fg over bg (a stack of layers composited, when bg lists several) in every context it applies to, with the ratio, the minimum and pass or fail; exit 1 when a pair fails.
+- `airframe extract [--json] <board>`: List the patterns an HTML design comp repeats, with the properties and tokens each reads and whether a component models it.
+- `airframe explain <rule-id|token>`: Print a rule's documentation, or show a token and which tiers may read it.
+- `airframe rules [--json]`: List every rule ID: its default severity and summary.
+- `airframe schema <kind>`: Print a JSON Schema: config (airframe.yaml), tokens, invariants, component, retired, lock (airframe.lock.json), or the output of find --json, usages --json, diff --format json (diff) or extends diff --format json (extends-diff).
+- `airframe mcp [--read-only]`: Serve the project to coding agents over MCP on stdin and stdout, reading it afresh on every call; exits 0 when stdin closes.
+- `airframe skills install [--agent A]... [--dry-run]`: Install the skills for each agent the project uses, or each --agent; an edited file is kept and the new version staged under .airframe/pending/.
+- `airframe skills list`: List the skills this release carries.
+- `airframe skills hooks <agent|pre-commit>`: Print configuration that runs fmt and lint after edits; edits nothing.
+- `airframe skills mcp [--read-only] <agent>`: Print MCP client configuration that starts airframe mcp; edits nothing.
+- `airframe version`: Print airframe's version.
+
+## MCP server
+
+`airframe mcp` serves the project over the Model Context Protocol on stdio (JSON-RPC, one message per line), reading it afresh on every call, and exits 0 when stdin closes. It implements `initialize`, `ping`, `tools/list` and `tools/call` for protocol versions 2025-11-25, 2025-06-18 and 2024-11-05, and offers tools only. Results fence what was read from the project as untrusted data. `--read-only` starts the server without its write tools; CI and unattended agents must use it. Write tools take `preview: true` (and `format: "diff"`) to show every file they would write, take `baseVersion` (a read's `recordVersion`) to refuse a conflicting edit, refuse (writing nothing) an edit that would leave the project unable to load or build, and return the lint report; a token write also regenerates the outputs `airframe build` writes.
+
+Configure a client with `airframe skills mcp [--read-only] <agent>`, where agent is claude-code, cursor, copilot, codex or gemini; it prints the configuration and edits nothing. For Claude Code, `.mcp.json`:
+
+```json
+{"mcpServers": {"airframe": {"type": "stdio", "command": "airframe", "args": ["mcp"]}}}
+```
+
+Read tools (always served):
+
+- `airframe_find(file?, limit?, query, retired?, type?)`: Rank the tokens that match a free-text query by their names, descriptions and components, as airframe find --json does: an array of {name, tier, type, value, description, score, why}, best first, empty when nothing matches.
+- `airframe_show(component?, name)`: One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its noun, description, rulings, tokens, variants, owners, implementations, hosts and consumer files.
+- `airframe_usages(platform?, token)`: Every consumer read of a token, direct or through a wrapper (platform, file, line, col, the text read, and for a component token whether the file is one of its owners), and the tokens whose values alias it, as airframe usages --json prints them.
+- `airframe_can_read(file, token)`: Whether a consumer file may read a token under the project's tier and owner rules, and why: {"allowed": true|false, "why": "…"}.
+- `airframe_lint()`: Check the project as airframe lint --json does and return its report: {"version":1,"errors":[…],"warnings":[…]}, each finding with rule, severity, file, line, message and docs.
+- `airframe_diff(base, head?)`: How the tokens changed from git ref base to ref head, or to the working tree when head is left out, as airframe diff --format json prints it: {version, from, to, added, removed, renamed, changed}.
+- `airframe_specimen(sheet, variant?)`: One of the colour, type and spacing sheets airframe specimen writes, as SVG text, the same bytes.
+- `airframe_contrast()`: The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context "" when it has none), in file order; empty when none is declared.
+- `airframe_rules()`: Every rule ID as airframe rules --json lists it: {"version":1,"rules":[…]}, each with its kind (check, load or build), default severity, summary and documentation page.
+
+Write tools (left out by `--read-only`):
+
+- `airframe_token_set(baseVersion?, create?, file?, format?, name, path?, preview?, set)`: Set or remove fields of one token, or create one.
+- `airframe_component_set(baseVersion?, create?, format?, id, preview?, set)`: Set or remove fields of one component file, <content>/components/<id>.yaml, or create one.
+
+Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `airframe-add-token`, `airframe-component` and `airframe-adopt` for claude-code, cursor, copilot, codex, gemini or aider (detecting which the project uses; a file you edited is kept and the new version staged under .airframe/pending/). `airframe skills hooks <agent|pre-commit>` prints configuration that runs `fmt` and `lint` after every edit. Before styling anything, an agent should find the role token with `airframe_find` and check the file may read it with `airframe_can_read`.
+
+## Docs
+
+- [Start](https://airframe.uijig.com/start/): install, quick start and the GitHub Action
+- [The project format](https://airframe.uijig.com/guides/project-format/): airframe.yaml, token files, tiers, modes, invariants and components
+- [Components and retired treatments](https://airframe.uijig.com/guides/components/): `ruling: "@ruling:<id>"`, owners and implementations
+- [Consumers](https://airframe.uijig.com/guides/consumers/): checking where app code reads tokens
+- [The reference commands](https://airframe.uijig.com/guides/reference/): find, usages, diff, rename, retire and specimen
+- [Working with coding agents](https://airframe.uijig.com/guides/agents/): skills, hooks and every MCP tool with examples
+- [Importing existing CSS](https://airframe.uijig.com/guides/importing/)
+- [Colours](https://airframe.uijig.com/guides/colors/): hex input and relative colours
+- [Widgets](https://airframe.uijig.com/guides/widgets/): declaring a widget's style picks as tokens
+- [Extending a base project](https://airframe.uijig.com/guides/extends/)
+- [Apple](https://airframe.uijig.com/guides/apple/), [Android](https://airframe.uijig.com/guides/android/) and [Windows](https://airframe.uijig.com/guides/windows/) outputs
+- [Lint rules](https://airframe.uijig.com/rules/): one page per rule ID
+- [JSON Schemas](https://airframe.uijig.com/schemas/): every file kind and JSON output
+
+## The UI Jig family
+
+Starboard, Gantry and Airframe are three Go CLIs from C65 LLC (AGPL-3.0), published together as UI Jig (https://uijig.com/). Each keeps one part of a product's design as plain text in its Git repository, lints it in CI, and serves it to coding agents over MCP. They link to each other with typed references, and each checks the others' references only when that tool's config file is in the same repository:
+
+- Airframe (airframe.yaml) holds design tokens and components: what things are built from. `@token:<name>` names a token (its DTCG group path joined with `-`: `{"tabbar": {"h": …}}` is `@token:tabbar-h`); `@component:<id>` names `<content>/components/<id>.yaml`.
+- Starboard (starboard.yaml) holds screens, regions, widgets and flows: where things appear. `@screen:<id>` or `@screen:<id>#<region>` names a screen in screens.yaml, `@widget:<id>[#<region>]` a widget. Inside Starboard's own flow files a step cites a screen without the kind, as `@<id>` or `@<id>#<region>` (for example `@trip.inbox#invitations`).
+- Gantry (gantry.yaml) holds rulings, defects, passes, primers and screenshot evidence: what was decided and the proof it held. `@ruling:<id>` names `rulings/<id>.md`; Gantry records also cite `@defect:<id>`, `@pass:<id>` and `@evidence:<id>`.
+
+Who resolves what: `gantry lint` resolves `@screen`/`@widget` against Starboard's screens.yaml and `@token`/`@component` against Airframe's files (`ref-unresolved` when one is missing, the `sibling-unchecked` info when the sibling's config is absent). `airframe lint` requires every component to carry `ruling: "@ruling:<id>"` and, with a gantry.yaml present, checks that the ruling exists and is `ruled` (`component-unruled`). Starboard draws its wireframes in the tokens of a linked Airframe project (`design.path` in starboard.yaml; it reads Airframe's built JSON and never runs Airframe). `airframe widget declare --from-starboard` turns a Starboard widget's style picks into tokens, and `starboard widget link` points the widget at them. `starboard capture` records screenshots as Gantry evidence frames, and `gantry fidelity` scores those captures against Starboard's comps.
+
+- [UI Jig](https://uijig.com/llms.txt): the family overview, the reference map and every install command
+- [Starboard](https://starboard.uijig.com/llms.txt): screens, regions, widgets and flows
+- [Gantry](https://gantry.uijig.com/llms.txt): rulings, defects, passes and evidence
+- [Airframe](https://airframe.uijig.com/llms.txt): design tokens and components
+
+## Optional
+
+- [Source code](https://github.com/c65llc/airframe)
+- [Releases](https://airframe.uijig.com/releases/) and their [RSS feed](https://airframe.uijig.com/releases/rss.xml)
+- [Blog](https://airframe.uijig.com/blog/)
+- [Web app](https://airframe.uijig.com/app/): the tokens in the browser, local-first
