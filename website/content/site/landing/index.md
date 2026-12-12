@@ -1,10 +1,10 @@
 ---
 title: Airframe — Design tokens with structure
-description: Airframe is a Go CLI for defining, checking, and building design tokens from a typed source.
+description: Shape palettes, tune contrast and build reusable components in the app. One typed design system, ready for every platform.
 hero:
   heading: Design tokens
-  continuation: with
-  emphasis: structure.
+  continuation: built to
+  emphasis: connect.
   diagramAlt: Airframe’s three token tiers. Component tokens reference semantic tokens, which reference primitives.
 features:
   heading: A single source for
