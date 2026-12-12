@@ -1,6 +1,6 @@
 # Studio calculation import plan
 
-- **Status:** Implementing
+- **Status:** Implemented (draft PR stack)
 - **Date:** 2026-12-12
 - **Related:** #156, #198
 

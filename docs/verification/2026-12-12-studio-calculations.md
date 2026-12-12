@@ -14,7 +14,7 @@
 | `CI=1 make web-test` | Passed, 505 tests |
 | `make site` | Passed, 125 browser tests and static/unit checks |
 
-WASM gate is recorded after completion.
+`make wasm-vet` passed on b83d643.
 
 Not verified: all sd-transforms arithmetic, multi-source formulas, unit conversion,
 color modifiers, or live Figma/Penpot rendering/sync. Those unsupported values

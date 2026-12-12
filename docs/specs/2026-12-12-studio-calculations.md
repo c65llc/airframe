@@ -1,6 +1,6 @@
 # Import compatible Tokens Studio arithmetic
 
-- **Status:** Implementing
+- **Status:** Implemented (draft PR stack)
 - **Date:** 2026-12-12
 - **Related:** #156, #198
 
