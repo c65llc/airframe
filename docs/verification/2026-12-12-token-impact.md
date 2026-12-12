@@ -21,3 +21,9 @@ Not verified locally: Windows native builds, desktop bundles, VS Code Electron
 integration, and the complete site/e2e suites. No designer-tool interoperability
 is claimed by this change. Newly failing invariants are still reported by the
 existing edit-preview lint delta, not predicted from a dependency alone.
+
+The dependent visual explorer passed its production-browser acceptance test in
+Chromium, WebKit and Firefox (3/3). The test checks mode-specific chains,
+downstream consumer locations, empty contexts, opt-out behavior, zero axe
+violations and zero CSP reports. The same page is embedded by the desktop and
+VS Code hosts; their native-shell integration was not rerun locally.
