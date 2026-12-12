@@ -13,7 +13,7 @@ import { ReadonlyHost } from "./host/readonly.ts";
 import type { Route } from "./router.ts";
 import type { ShellHost } from "./shell-host.ts";
 import { subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { app, cliSetup, desktop, desktopRecents, exportForFigma, openDesktopFolder, openDesktopRecent } from "./store.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -59,7 +59,8 @@ export const shellHost: ShellHost = {
   subtitle: subtitleFor,
   problems: { to: { name: "lint" }, isView: true },
   menuFirst: () => [],
-  menuAfterRecent: () => [],
+  // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
+  menuAfterRecent: () => ["separator", { label: "Export for Figma", run: () => void exportForFigma() }],
 
   // ExternalLink knows the desktop app itself (plain text there), so the shell's externalLinks is not needed.
   ExternalLink: ({ href, children }) => ExternalLink({ href, children }),

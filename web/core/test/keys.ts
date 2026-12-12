@@ -127,7 +127,7 @@ export const HIT: Fields<Hit> = {
   why: false,
 };
 
-export const USAGES: Fields<Usages> = { name: true, tier: true, component: true, references: true, aliasedBy: true };
+export const USAGES: Fields<Usages> = { name: true, tier: true, component: true, references: true, aliasedBy: true, impact: false };
 
 export const USAGE_REF: Fields<UsageRef> = {
   platform: true,
