@@ -30,6 +30,7 @@ var (
 var supported = map[string]bool{
 	"color": true, "dimension": true, "number": true, "fontFamily": true,
 	"fontWeight": true, "duration": true, "cubicBezier": true, "shadow": true,
+	"strokeStyle": true, "typography": true, "border": true,
 }
 
 // ValidName reports whether name passes the token-name rule: lowercase

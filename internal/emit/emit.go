@@ -106,6 +106,12 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 		if native {
 			ds = append(ds, PlanNative(p.Config, pl).FixedWarnings(p)...)
 		}
+		for _, format := range pl.Emit {
+			if len(filter) > 0 && !slices.Contains(filter, pl.Name) && !slices.Contains(filter, format) {
+				continue
+			}
+			ds = append(ds, unsupportedWarnings(p, pl, format)...)
+		}
 	}
 	if lock := Lock(p); lock != nil && len(filter) == 0 {
 		if prev, dup := written[LockFile]; dup {
@@ -157,14 +163,58 @@ func header(p *project.Project) string {
 }
 
 // emitted lists the tokens that go to format on platform pl, sorted by
-// name: those whose emit list is empty or names the format, and that pl's
-// tokens filter (names and tiers) allows.
+// name: those whose emit list is empty or names the format, that pl's
+// tokens filter (names and tiers) allows, and whose type the format can
+// write (see unsupportedTypes).
 func emitted(p *project.Project, pl config.Platform, format string) []*tokens.Token {
+	var out []*tokens.Token
+	for _, t := range selected(p, pl, format) {
+		if _, no := unsupportedTypes[format][t.Type]; !no {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// selected lists the tokens pl's tokens filter and their emit lists send
+// to format, whether or not the format can write them.
+func selected(p *project.Project, pl config.Platform, format string) []*tokens.Token {
 	var out []*tokens.Token
 	for _, t := range inFormat(p, format) {
 		if pl.Tokens.Allows(t.Name, t.Tier) {
 			out = append(out, t)
 		}
+	}
+	return out
+}
+
+// unsupportedTypes are, per format, the token types it has no type or
+// resource for, with why. Such a token is left out of the format, and
+// Build reports it (emit-type-unsupported, a warning) unless its emit list
+// names the formats it goes to.
+var unsupportedTypes = map[string]map[string]string{
+	"swift":  {"border": "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens"},
+	"kotlin": {"border": "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens"},
+	"xaml":   {"border": "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens"},
+}
+
+// unsupportedWarnings reports each token platform pl sends to format that
+// the format cannot write (emit-type-unsupported, a warning). A token whose
+// own emit list names format asked for it explicitly, and is reported
+// too; one whose emit list leaves format out is never selected.
+func unsupportedWarnings(p *project.Project, pl config.Platform, format string) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, t := range selected(p, pl, format) {
+		why, no := unsupportedTypes[format][t.Type]
+		if !no {
+			continue
+		}
+		out = append(out, diag.Diagnostic{
+			Rule: "emit-type-unsupported", Severity: diag.Warn, File: t.File, Path: strings.Join(t.Path, "."), Line: t.Line,
+			Message: fmt.Sprintf("platform %s: %s leaves out %s token %q: %s; or set its emit list to the formats that write it",
+				pl.Name, format, t.Type, t.Name, why),
+			Docs: diag.DocsURL("emit-type-unsupported"),
+		})
 	}
 	return out
 }
@@ -183,7 +233,7 @@ func inFormat(p *project.Project, format string) []*tokens.Token {
 }
 
 // modeKeys lists the keys that can change t's value: every mode key of a
-// token reachable from t through aliases, closed under compatible unions,
+// token reachable from t through aliases (a composite's parts' too), closed under compatible unions,
 // sorted by (pair count, key).
 func modeKeys(s *tokens.Set, t *tokens.Token) []config.ModeKey {
 	keys := map[config.ModeKey]bool{}
@@ -199,9 +249,11 @@ func modeKeys(s *tokens.Set, t *tokens.Token) []config.ModeKey {
 			vals = append(vals, v)
 		}
 		for _, v := range vals {
-			if v != nil && v.Alias != "" && !seen[v.Alias] {
-				seen[v.Alias] = true
-				queue = append(queue, v.Alias)
+			for _, r := range v.Refs() {
+				if a := r.Target(); !seen[a] {
+					seen[a] = true
+					queue = append(queue, a)
+				}
 			}
 		}
 	}

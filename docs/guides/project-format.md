@@ -272,7 +272,8 @@ group. A token's name is its path joined with `-`: `gray.500` is
 
 - **`$type`** is the token's type, set on the token or on a group for
   every token under it: `color`, `dimension`, `number`, `fontFamily`,
-  `fontWeight`, `duration`, `cubicBezier` or `shadow`.
+  `fontWeight`, `duration`, `cubicBezier`, `shadow`, `strokeStyle`, or
+  one of the composites `typography` and `border`.
 - **`$value`** is a literal of that type, or an alias.
 - **`$description`** says what the token is for. `airframe find`, `show`
   and the apps show it.
@@ -322,7 +323,9 @@ The primitives give a literal of every type:
     "quick": {"$type": "duration", "$value": {"value": 120, "unit": "ms"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
     "ease": {"$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
   },
-  "lift": {"$type": "shadow", "$value": {"color": {"colorSpace": "oklch", "components": [0, 0, 0], "alpha": 0.2}, "offsetX": {"value": 0, "unit": "px"}, "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 3, "unit": "px"}, "spread": {"value": 0, "unit": "px"}}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
+  "lift": {"$type": "shadow", "$value": {"color": {"colorSpace": "oklch", "components": [0, 0, 0], "alpha": 0.2}, "offsetX": {"value": 0, "unit": "px"}, "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 3, "unit": "px"}, "spread": {"value": 0, "unit": "px"}}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+  "body": {"$type": "typography", "$value": {"fontFamily": "{font.sans}", "fontSize": {"value": 1, "unit": "rem"}, "fontWeight": 400, "letterSpacing": {"value": 0, "unit": "px"}, "lineHeight": "{font.leading}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+  "hairline": {"$type": "border", "$value": {"color": "{gray.500}", "width": {"value": 1, "unit": "px"}, "style": "solid"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "emit": ["css"]}}}
 }
 ```
 
@@ -336,6 +339,59 @@ The primitives give a literal of every type:
 | `duration` | `{"value": <number>, "unit": "ms" \| "s"}` |
 | `cubicBezier` | `[x1, y1, x2, y2]`, with x1 and x2 from 0 to 1. |
 | `shadow` | A layer `{color, offsetX, offsetY, blur, spread, inset?}`, the offsets dimensions, or a list of layers. |
+| `strokeStyle` | A keyword: `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `outset` or `inset`. The DTCG object form (`dashArray`, `lineCap`) is not supported. |
+| `typography` | `{fontFamily, fontSize, fontWeight, letterSpacing, lineHeight}`, every part given: a `fontFamily`, a `dimension`, a `fontWeight`, a `dimension` and a `number` (a multiple of the size). |
+| `border` | `{color, width, style}`, every part given: a `color`, a `dimension` and a `strokeStyle`. |
+
+### Composite types: typography and border
+
+`typography` and `border` are composites: one token holds a whole text
+style or border, as a design tool's text style or stroke does. Each part
+is a literal of its type or an alias to a token of that type, so a
+composite is usually built from the scale it belongs to:
+
+**From `design-system/tokens/primitive.tokens.json`**
+
+```json
+  "body": {"$type": "typography", "$value": {"fontFamily": "{font.sans}", "fontSize": {"value": 1, "unit": "rem"}, "fontWeight": 400, "letterSpacing": {"value": 0, "unit": "px"}, "lineHeight": "{font.leading}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+```
+
+A whole composite may alias another of its type, too (`"$value":
+"{body}"`). What lint checks:
+
+- [`alias-type-mismatch`](../rules/alias-type-mismatch.md) checks each
+  part's alias against the part's type: `fontSize` must name a
+  `dimension`.
+- Tiers apply to the composite: a semantic or component composite's
+  parts read what the token may read
+  ([`tier-violation`](../rules/tier-violation.md)), and a primitive
+  composite's parts may alias other primitives, the scale steps it is
+  made of.
+- [`literal-in-semantic`](../rules/literal-in-semantic.md) applies to
+  each part: a semantic typography aliases every part, or aliases a
+  whole composite.
+
+The outputs:
+
+- **CSS** writes a custom property per part, `--body-font-family`,
+  `--body-font-size`, `--body-font-weight`, `--body-letter-spacing` and
+  `--body-line-height` (`--hairline-color`, `--hairline-width`,
+  `--hairline-style` for a border), and the token's own property as the
+  `font` or `border` shorthand over them. `font` has no letter spacing,
+  so set `letter-spacing: var(--body-letter-spacing)` beside
+  `font: var(--body)`. A part property that another token already is
+  fails the build.
+- **JSON** writes the composite with every part resolved.
+- **Swift** and **Kotlin** write a `Typography` value (`fontFamily`,
+  `fontSize` and `letterSpacing` in points or dp, `fontWeight`,
+  `lineHeight`); **XAML** writes `FontFamily`, `FontSize`, `FontWeight`,
+  `CharacterSpacing` and `LineHeight` resources, the TextBlock
+  properties they set. A `strokeStyle` is a string on all three.
+- No native platform has a border type: Swift, Kotlin and XAML leave a
+  border out with an
+  [`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning. Give the
+  border an `emit` list (`hairline` above is `["css"]`) and read its
+  parts' tokens on those platforms.
 
 ### Colours
 
@@ -761,6 +817,12 @@ that no longer matches its sources
   --accent-veil: oklch(54.615% 0.2152 262.8809 / 0.16);
   --blue-300: oklch(74.615% 0.1291 262.8809);
   --blue-500: oklch(54.615% 0.2152 262.8809);
+  --body-font-family: var(--font-sans);
+  --body-font-size: 1rem;
+  --body-font-weight: 400;
+  --body-letter-spacing: 0px;
+  --body-line-height: var(--font-leading);
+  --body: var(--body-font-weight) var(--body-font-size)/var(--body-line-height) var(--body-font-family);
   --button-bg: var(--accent);
   --button-h: 36px;
   --button-ink: var(--surface);
@@ -772,6 +834,10 @@ that no longer matches its sources
   --gray-50: oklch(98% 0.004 250);
   --gray-500: oklch(55% 0.01 250);
   --gray-900: oklch(20% 0.01 250);
+  --hairline-color: var(--gray-500);
+  --hairline-width: 1px;
+  --hairline-style: solid;
+  --hairline: var(--hairline-width) var(--hairline-style) var(--hairline-color);
   --ink: var(--gray-900);
   --ink-muted: var(--gray-500);
   --legacy-ink: var(--gray-900);

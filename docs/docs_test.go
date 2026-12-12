@@ -54,6 +54,8 @@ var laterRules = map[string]string{
 	"color-hex-mismatch": "v0.21.0",
 	// Vendored bases, for the apps with no git.
 	"extends-vendor-stale": "v0.21.0",
+	// The composite types: a border a native format has no type for.
+	"emit-type-unsupported": "v0.23.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

@@ -97,12 +97,13 @@ export function Usages({ route }: { route: Route }) {
             ) : (
               <ul class="inventory__list">
                 {u.aliasedBy.map((a) => (
-                  <li key={`${a.name}:${a.key}`}>
+                  <li key={`${a.name}:${a.key}:${a.part ?? ""}`}>
                     <a href={hrefFor({ name: "usages", token: a.name })}>
                       <code>{a.name}</code>
                     </a>{" "}
                     <span class="inventory__sub">
-                      {a.key} · {a.file}:{a.line}
+                      {a.key}
+                      {a.part ? ` · ${a.part}` : ""} · {a.file}:{a.line}
                     </span>
                   </li>
                 ))}

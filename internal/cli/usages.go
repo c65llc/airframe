@@ -47,7 +47,11 @@ func writeUsages(w io.Writer, u report.Usages) {
 		b.WriteString("aliased by:\n")
 	}
 	for _, a := range u.AliasedBy {
-		fmt.Fprintf(&b, "  %s  %s  %s:%d\n", a.Name, a.Key, a.File, a.Line)
+		key := a.Key
+		if a.Part != "" {
+			key += " " + a.Part
+		}
+		fmt.Fprintf(&b, "  %s  %s  %s:%d\n", a.Name, key, a.File, a.Line)
 	}
 	_, _ = io.WriteString(w, b.String())
 }

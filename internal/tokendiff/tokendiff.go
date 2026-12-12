@@ -294,8 +294,21 @@ func Resolve(s *tokens.Set, name string, ctx config.Context) Value {
 		return Value{Error: err.Error()}
 	}
 	out := Value{Value: emit.CSSValue(v)}
-	if c, ok := v.Lit.(color.OKLCH); ok {
-		out.Hex = hex(c)
+	switch l := v.Lit.(type) {
+	case color.OKLCH:
+		out.Hex = hex(l)
+	case tokens.Composite:
+		// The font shorthand has no letter-spacing, so a typography's is
+		// written after it: a change to it is still a change. A border
+		// shows its colour's hex, as a colour does.
+		if ls := l.Part("letterSpacing"); ls != nil {
+			out.Value += "; letter-spacing: " + emit.CSSValue(ls)
+		}
+		if cv := l.Part("color"); cv != nil {
+			if c, ok := cv.Lit.(color.OKLCH); ok {
+				out.Hex = hex(c)
+			}
+		}
 	}
 	return out
 }

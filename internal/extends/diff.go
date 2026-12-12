@@ -221,8 +221,10 @@ func readers(app *project.Project, removed []tokendiff.Token) (map[string][]stri
 	for _, name := range app.Tokens.Order {
 		_, vals := app.Tokens.Tokens[name].Values()
 		for _, v := range vals {
-			if file := app.Tokens.FileOf(v); gone[v.Alias] && !app.IsBase(file) {
-				add(v.Alias, file, v.Line)
+			for _, r := range v.Refs() {
+				if file := app.Tokens.FileOf(v); gone[r.Target()] && !app.IsBase(file) {
+					add(r.Target(), file, r.V.Line)
+				}
 			}
 		}
 	}

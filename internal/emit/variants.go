@@ -10,6 +10,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // Variant is what one emitted name stands for: Token's name ("" for a
@@ -23,6 +24,7 @@ import (
 //     by "+" (density=compact+contrast=high);
 //   - layer1, layer1.offsetX: a shadow layer's colour, and one of its
 //     geometry parts (offsetX, offsetY, blur, spread);
+//   - fontSize, color …: a composite token's part (CSS --heading-font-size);
 //   - slot: a Kotlin colour slot, followed by its layer and suffix parts
 //     (slot:density=compact, slot:layer1:density=compact);
 //   - for a symbol: values:<appearance> (a ColorValues val), scheme:<kind>
@@ -48,6 +50,9 @@ func ReferenceVariants(p *project.Project, pl config.Platform, format string) (m
 		}
 		for _, t := range toks {
 			r.token(cssProperty(t), Variant{t.Name, ""})
+			for _, sp := range tokens.CompositeParts(t.Type) {
+				r.token(CSSPartProperty(t.Name, sp.Key), Variant{t.Name, sp.Key})
+			}
 		}
 	case "swift":
 		_, sw, err := buildSwift(p, pl)
@@ -168,7 +173,11 @@ func layerKey(layer int, part string) string {
 }
 
 func (r vrefs) xamlKey(it xamlItem) string {
-	return joinKey(layerKey(it.Layer, it.Part), r.ctxKey(it.Ctx))
+	part := layerKey(it.Layer, it.Part)
+	if it.Layer < 0 && it.Part != "" {
+		part = strings.ToLower(it.Part[:1]) + it.Part[1:] // a typography part: fontSize
+	}
+	return joinKey(part, r.ctxKey(it.Ctx))
 }
 
 func (r vrefs) swift(sw *swifter) {
@@ -176,6 +185,9 @@ func (r vrefs) swift(sw *swifter) {
 		r.ident(m.name, Variant{m.t.Name, ""})
 	}
 	r.symbol(sw.typ, "Bezier", "Shadow", "init")
+	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "typography" }) {
+		r.symbol("Typography")
+	}
 	for _, a := range sw.params {
 		r.symbolIdent(swiftEnum(a), swiftProp(a))
 	}
@@ -209,6 +221,9 @@ func (r vrefs) kotlin(k *kotliner) {
 	}
 	if slices.ContainsFunc(k.members, func(m kotlinMember) bool { return m.t.Type == "shadow" }) {
 		r.symbol("Shadow")
+	}
+	if slices.ContainsFunc(k.members, func(m kotlinMember) bool { return m.t.Type == "typography" }) {
+		r.symbol("Typography")
 	}
 	for _, a := range k.params {
 		r.symbolIdent(kotlinEnum(a), kotlinProp(a))

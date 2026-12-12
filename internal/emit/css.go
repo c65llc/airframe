@@ -73,7 +73,9 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			vals = append(vals, v)
 		}
 		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
-			return v != nil && (v.Derive != nil || v.Alias != "" && !inCSS[v.Alias] && inFormatCSS[v.Alias])
+			return v != nil && (v.Derive != nil || slices.ContainsFunc(v.Refs(), func(r tokens.Ref) bool {
+				return !inCSS[r.Target()] && inFormatCSS[r.Target()]
+			}))
 		}) {
 			own := map[config.ModeKey]bool{"": true}
 			for _, k := range modeKeys(p.Tokens, t) {
@@ -91,6 +93,9 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 	for k := range pl.CSSDeclarations {
 		keys[k] = true
 	}
+	if err := cssPartCollisions(toks); err != nil {
+		return nil, nil, err
+	}
 	var b strings.Builder
 	b.WriteString("/* " + header(p) + " */\n")
 	for _, key := range slices.SortedFunc(maps.Keys(keys), compareKeys) {
@@ -106,6 +111,14 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 				v, err := resolvedValue(p.Tokens, t.Name, key)
 				if err != nil {
 					return nil, nil, fmt.Errorf("--%s: %v", t.Name, err)
+				}
+				if tokens.IsComposite(t.Type) {
+					ds, err := compositeDecls(t, v, inCSS, key)
+					if err != nil {
+						return nil, nil, err
+					}
+					decls = append(decls, ds...)
+					continue
 				}
 				val := CSSValue(v)
 				if val == "" {
@@ -123,6 +136,14 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			}
 			if v.Alias != "" && !inCSS[v.Alias] {
 				return nil, nil, fmt.Errorf("--%s aliases %s, which is not emitted to css%s", t.Name, v.Alias, inMode(key))
+			}
+			if tokens.IsComposite(t.Type) {
+				ds, err := compositeDecls(t, v, inCSS, key)
+				if err != nil {
+					return nil, nil, err
+				}
+				decls = append(decls, ds...)
+				continue
 			}
 			val := CSSValue(v)
 			if val == "" {
@@ -143,6 +164,78 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 		}
 	}
 	return map[string][]byte{outPath(p, pl, "css"): []byte(b.String())}, toks, nil
+}
+
+// cssPartSuffix is the suffix a composite part's custom property adds to
+// its token's: --heading-font-size, --card-border-color.
+var cssPartSuffix = map[string]string{
+	"fontFamily": "-font-family", "fontSize": "-font-size", "fontWeight": "-font-weight",
+	"letterSpacing": "-letter-spacing", "lineHeight": "-line-height",
+	"color": "-color", "width": "-width", "style": "-style",
+}
+
+// CSSPartProperty is the custom property the CSS emitter writes a
+// composite token's part as: --<name>-font-size for fontSize.
+func CSSPartProperty(name, part string) string { return "--" + name + cssPartSuffix[part] }
+
+// cssShorthand is the value of a composite token's own custom property:
+// the CSS shorthand (font, border) built from its part properties, so a
+// mode that changes one part changes it. letterSpacing has no place in
+// font, so a typography token's letter-spacing is only its part property.
+func cssShorthand(t *tokens.Token) string {
+	part := func(k string) string { return "var(" + CSSPartProperty(t.Name, k) + ")" }
+	switch t.Type {
+	case "typography":
+		return part("fontWeight") + " " + part("fontSize") + "/" + part("lineHeight") + " " + part("fontFamily")
+	case "border":
+		return part("width") + " " + part("style") + " " + part("color")
+	}
+	return ""
+}
+
+// compositeDecls writes v, a value of composite token t, as one custom
+// property per part (an aliased part as var(--target)) and then t's own
+// property, the shorthand over them. A whole-value alias to another
+// composite reads that token's part properties.
+func compositeDecls(t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key config.ModeKey) ([]string, error) {
+	var out []string
+	for _, sp := range tokens.CompositeParts(t.Type) {
+		prop := CSSPartProperty(t.Name, sp.Key)
+		var val string
+		switch c, ok := v.Lit.(tokens.Composite); {
+		case v.Alias != "":
+			val = "var(" + CSSPartProperty(v.Alias, sp.Key) + ")"
+		case ok:
+			pv := c.Part(sp.Key)
+			if pv.Alias != "" && !inCSS[pv.Alias] {
+				return nil, fmt.Errorf("%s aliases %s, which is not emitted to css%s", prop, pv.Alias, inMode(key))
+			}
+			val = CSSValue(pv)
+		}
+		if val == "" {
+			return nil, fmt.Errorf("%s: cannot write its value as CSS%s", prop, inMode(key))
+		}
+		out = append(out, prop+": "+val+";")
+	}
+	return append(out, cssProperty(t)+": "+cssShorthand(t)+";"), nil
+}
+
+// cssPartCollisions reports a composite part's property that another
+// emitted token's property already is: --heading-font-size for both
+// heading's fontSize and a token named heading-font-size.
+func cssPartCollisions(toks []*tokens.Token) error {
+	own := map[string]string{}
+	for _, t := range toks {
+		own[cssProperty(t)] = t.Name
+	}
+	for _, t := range toks {
+		for _, sp := range tokens.CompositeParts(t.Type) {
+			if other, ok := own[CSSPartProperty(t.Name, sp.Key)]; ok {
+				return fmt.Errorf("%s is both token %s and %s token %s's %s; rename one", CSSPartProperty(t.Name, sp.Key), other, t.Type, t.Name, sp.Key)
+			}
+		}
+	}
+	return nil
 }
 
 // inMode is " (mode <key>)" for an override and "" for $value.
@@ -349,7 +442,9 @@ func isQuotedGeneric(name string) bool {
 
 // CSSValue is v as a CSS value: var(--target) for an alias, CSS relative
 // colour syntax reading var(--source) for a derived colour, else the
-// literal. It is "" when the value cannot be written (CSS reports that).
+// literal. A composite is its CSS shorthand (font, border) over its
+// parts, each written so; a typography's letterSpacing has no place in
+// font and is left out. It is "" when the value cannot be written (CSS reports that).
 // The CSS emitter writes a derived colour resolved, never so; show and
 // the other readers spell a token's own value with it.
 func CSSValue(v *tokens.Value) string {
@@ -380,6 +475,22 @@ func CSSValue(v *tokens.Value) string {
 		return strings.Join(names, ", ")
 	case [4]float64:
 		return fmt.Sprintf("cubic-bezier(%s, %s, %s, %s)", num(l[0]), num(l[1]), num(l[2]), num(l[3]))
+	case tokens.StrokeStyle:
+		return string(l)
+	case tokens.Composite:
+		part := func(k string) string {
+			if pv := l.Part(k); pv != nil {
+				return CSSValue(pv)
+			}
+			return ""
+		}
+		switch l.Type {
+		case "typography":
+			return part("fontWeight") + " " + part("fontSize") + "/" + part("lineHeight") + " " + part("fontFamily")
+		case "border":
+			return part("width") + " " + part("style") + " " + part("color")
+		}
+		return ""
 	case []tokens.Shadow:
 		layers := make([]string, len(l))
 		for i, s := range l {

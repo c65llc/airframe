@@ -18,8 +18,8 @@ const Namespace = "com.c65llc.airframe"
 // Value is one token value as written: either an alias to another token
 // (Alias holds the target's joined name) or a literal. Lit is a
 // color.OKLCH, Dim, float64 (number, fontWeight), []string (fontFamily),
-// Duration, [4]float64 (cubicBezier) or []Shadow. Line is where the value
-// starts in its file.
+// Duration, [4]float64 (cubicBezier), []Shadow, StrokeStyle or Composite
+// (typography, border). Line is where the value starts in its file.
 //
 // A derived colour (a relative colour, "from") has Alias set to its source
 // and Derive to the channel arithmetic applied to the source's resolved
@@ -54,6 +54,89 @@ type Shadow struct {
 	Color                          color.OKLCH
 	OffsetX, OffsetY, Blur, Spread Dim
 	Inset                          bool
+}
+
+// StrokeStyle is a strokeStyle literal: one of the DTCG keywords (solid,
+// dashed, dotted, double, groove, ridge, outset, inset).
+type StrokeStyle string
+
+// Composite is a typography or border literal (DTCG composite types). Its
+// Parts are in the type's fixed order (CompositeParts), every part
+// present; each part is its own Value, either an alias to a token of the
+// part's type or a literal of that type (never a derived colour). A
+// resolved composite (Resolve) has every part literal.
+type Composite struct {
+	Type  string
+	Parts []Part
+}
+
+// Part is one sub-value of a Composite: Key as DTCG spells it (fontSize),
+// Type the $type its value has, V the value.
+type Part struct {
+	Key, Type string
+	V         *Value
+}
+
+// Part is the composite's part with the given key, or nil.
+func (c Composite) Part(key string) *Value {
+	for _, p := range c.Parts {
+		if p.Key == key {
+			return p.V
+		}
+	}
+	return nil
+}
+
+// PartSpec is one part a composite type has: its key and its $type.
+type PartSpec struct{ Key, Type string }
+
+// compositeParts lists each composite type's parts, in DTCG order.
+var compositeParts = map[string][]PartSpec{
+	"typography": {
+		{"fontFamily", "fontFamily"}, {"fontSize", "dimension"}, {"fontWeight", "fontWeight"},
+		{"letterSpacing", "dimension"}, {"lineHeight", "number"},
+	},
+	"border": {{"color", "color"}, {"width", "dimension"}, {"style", "strokeStyle"}},
+}
+
+// CompositeParts lists the parts of a composite $type (typography,
+// border) in DTCG order, or nil for any other type.
+func CompositeParts(typ string) []PartSpec { return compositeParts[typ] }
+
+// IsComposite reports whether typ is a composite $type whose parts may be
+// aliases: typography or border.
+func IsComposite(typ string) bool { return compositeParts[typ] != nil }
+
+// Ref is one alias edge of a value: the value's own alias (Part "") or a
+// composite part's (Part its key, Type the part's $type). V holds the
+// alias (V.Alias names the target); Owner is the token value it is in,
+// for its file (Set.FileOf) and as the value an edit replaces.
+type Ref struct {
+	Part, Type string
+	V, Owner   *Value
+}
+
+// Target is the token the edge points at.
+func (r Ref) Target() string { return r.V.Alias }
+
+// Refs lists v's alias edges: its own alias, if it has one, then each
+// composite part that is an alias, in part order. A nil v has none.
+func (v *Value) Refs() []Ref {
+	if v == nil {
+		return nil
+	}
+	var out []Ref
+	if v.Alias != "" {
+		out = append(out, Ref{V: v, Owner: v})
+	}
+	if c, ok := v.Lit.(Composite); ok {
+		for _, p := range c.Parts {
+			if p.V != nil && p.V.Alias != "" {
+				out = append(out, Ref{Part: p.Key, Type: p.Type, V: p.V, Owner: v})
+			}
+		}
+	}
+	return out
 }
 
 // Token is one design token. Name is the DTCG path joined with "-". Default

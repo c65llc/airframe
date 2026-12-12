@@ -401,18 +401,23 @@ func retiredAliases(p *project.Project, c *Context, t *tokens.Token) []diag.Diag
 	seen := map[string]bool{}
 	var out []diag.Diagnostic
 	for _, tv := range tokenValues(t) {
-		x := p.Tokens.Tokens[tv.v.Alias]
-		if tv.v.Alias == "" || x == nil || !x.Retired || seen[x.Name] {
-			continue
+		for _, r := range tv.v.Refs() {
+			x := p.Tokens.Tokens[r.Target()]
+			if x == nil || !x.Retired || seen[x.Name] {
+				continue
+			}
+			seen[x.Name] = true
+			where := ""
+			if tv.key != "" {
+				where = " (" + string(tv.key) + ")"
+			}
+			if r.Part != "" {
+				where += " " + r.Part
+			}
+			out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(tv.v), r.V.Line, fmt.Sprintf(
+				"token %s%s aliases retired token %s; a retired token is kept only while code migrates off it, so alias what replaced it",
+				t.Name, where, x.Name)))
 		}
-		seen[x.Name] = true
-		where := ""
-		if tv.key != "" {
-			where = " (" + string(tv.key) + ")"
-		}
-		out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(tv.v), tv.v.Line, fmt.Sprintf(
-			"token %s%s aliases retired token %s; a retired token is kept only while code migrates off it, so alias what replaced it",
-			t.Name, where, x.Name)))
 	}
 	return out
 }

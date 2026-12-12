@@ -554,12 +554,13 @@ func (m kotlinMember) static() bool { return len(m.axes) == 0 && !isColorish(m.t
 // kotlinReserved are the type names the shared file uses or declares; a
 // nested enum of the same name would shadow them.
 var kotlinReserved = []string{"Boolean", "Color", "Companion", "CubicBezierEasing", "Dp", "Duration",
-	"Float", "FontWeight", "List", "Shadow", "String"}
+	"Float", "FontWeight", "List", "Shadow", "String", "Typography"}
 
 // kotlinTypes are the Kotlin types of the token types.
 var kotlinTypes = map[string]string{
 	"color": "Color", "dimension": "Dp", "number": "Float", "duration": "Duration",
 	"cubicBezier": "CubicBezierEasing", "fontFamily": "List<String>", "fontWeight": "FontWeight", "shadow": "List<Shadow>",
+	"strokeStyle": "String", "typography": "Typography",
 }
 
 // kotlinImports are the imports each Kotlin type's declarations and
@@ -571,6 +572,7 @@ var kotlinImports = map[string][]string{
 	"CubicBezierEasing": {"androidx.compose.animation.core.CubicBezierEasing"},
 	"FontWeight":        {"androidx.compose.ui.text.font.FontWeight"},
 	"List<Shadow>":      {kotlinColorImport, "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
+	"Typography":        {"androidx.compose.ui.text.font.FontWeight", "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
 }
 
 // sharedDecls are the shared file's declarations: the <Type> class, then
@@ -707,7 +709,7 @@ func (k *kotliner) axesOf(t *tokens.Token) (kotlinMember, error) {
 // tokensDecl declares the <Type> class: its constructor takes colors (with
 // any colour slot) and one parameter per runtime axis a member switches
 // on, defaulting to the axis's base; then come the axes' enums, Shadow
-// when a shadow uses it, the companion object of static members, and the
+// when a shadow uses it, Typography when a typography does, the companion object of static members, and the
 // instance members, each static one forwarding to its companion val.
 func (k *kotliner) tokensDecl(slots []kotlinSlot) (kotlinDecl, error) {
 	members, params, err := k.prepare(slots)
@@ -738,6 +740,9 @@ func (k *kotliner) tokensDecl(slots []kotlinSlot) (kotlinDecl, error) {
 	}
 	if slices.ContainsFunc(members, func(m kotlinMember) bool { return m.t.Type == "shadow" }) {
 		sections = append(sections, kotlinShadowDecl)
+	}
+	if slices.ContainsFunc(members, func(m kotlinMember) bool { return m.t.Type == "typography" }) {
+		sections = append(sections, kotlinTypographyDecl)
 	}
 
 	var statics, instance strings.Builder
@@ -801,6 +806,17 @@ const kotlinShadowDecl = `    public data class Shadow(
         public val blur: Dp,
         public val spread: Dp,
         public val inset: Boolean,
+    )
+`
+
+// kotlinTypographyDecl declares Typography: font family names, size and
+// letter spacing in dp, weight, and line height as a multiple of the size.
+const kotlinTypographyDecl = `    public data class Typography(
+        public val fontFamily: List<String>,
+        public val fontSize: Dp,
+        public val fontWeight: FontWeight,
+        public val letterSpacing: Dp,
+        public val lineHeight: Float,
     )
 `
 
@@ -945,6 +961,43 @@ func (k *kotliner) expr(m kotlinMember, ctx config.Context, slotOf map[string]st
 				c, dims[0], dims[1], dims[2], dims[3], l.Inset)
 		}
 		return "listOf(" + strings.Join(parts, ", ") + ")", nil
+	case "strokeStyle":
+		st, ok := v.Lit.(tokens.StrokeStyle)
+		if !ok {
+			return bad()
+		}
+		return kotlinString(string(st)), nil
+	case "typography":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "typography" {
+			return bad()
+		}
+		fam, _ := c.Part("fontFamily").Lit.([]string)
+		size, ok1 := c.Part("fontSize").Lit.(tokens.Dim)
+		weight, ok2 := c.Part("fontWeight").Lit.(float64)
+		spacing, ok3 := c.Part("letterSpacing").Lit.(tokens.Dim)
+		lh, ok4 := c.Part("lineHeight").Lit.(float64)
+		if len(fam) == 0 || !ok1 || !ok2 || !ok3 || !ok4 {
+			return bad()
+		}
+		q := make([]string, len(fam))
+		for i, f := range fam {
+			q[i] = kotlinString(f)
+		}
+		sz, err := kotlinDp(size)
+		if err != nil {
+			return "", fmt.Errorf("token %q: fontSize: %w", t.Name, err)
+		}
+		sp, err := kotlinDp(spacing)
+		if err != nil {
+			return "", fmt.Errorf("token %q: letterSpacing: %w", t.Name, err)
+		}
+		r := math.Floor(weight + 0.5)
+		if r < 1 || r > 1000 {
+			return "", fmt.Errorf("token %q%s: font weight %s is outside 1..1000, the weights FontWeight takes", t.Name, inContext(ctx), num(weight))
+		}
+		return fmt.Sprintf("Typography(fontFamily = listOf(%s), fontSize = %s, fontWeight = FontWeight(%d), letterSpacing = %s, lineHeight = %s)",
+			strings.Join(q, ", "), sz, int(r), sp, kotlinFloat(lh)), nil
 	}
 	return "", fmt.Errorf("token %q: a %s token has no Kotlin type", t.Name, t.Type)
 }

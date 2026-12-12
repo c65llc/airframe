@@ -74,7 +74,7 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 ## Docs
 
 - [Start](https://airframe.uijig.com/start/): install, quick start and the GitHub Action
-- [The project format](https://airframe.uijig.com/guides/project-format/): airframe.yaml, token files, tiers, modes, invariants and components
+- [The project format](https://airframe.uijig.com/guides/project-format/): airframe.yaml, token files and their types (typography and border composites included), tiers, modes, invariants and components
 - [Components and retired treatments](https://airframe.uijig.com/guides/components/): `ruling: "@ruling:<id>"`, owners and implementations
 - [Consumers](https://airframe.uijig.com/guides/consumers/): checking where app code reads tokens
 - [The reference commands](https://airframe.uijig.com/guides/reference/): find, usages, diff, rename, retire and specimen

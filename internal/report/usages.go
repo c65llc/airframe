@@ -33,6 +33,9 @@ type UsageRef struct {
 type UsageAlias struct {
 	Name string `json:"name"`
 	Key  string `json:"key"`
+	// Part is the composite part that aliases the token (fontSize), or
+	// "" when the whole value does.
+	Part string `json:"part,omitempty"`
 	File string `json:"file"`
 	Line int    `json:"line"`
 }
@@ -76,18 +79,20 @@ func DescribeUsages(p *project.Project, t *tokens.Token, platform string) (Usage
 		o := p.Tokens.Tokens[name]
 		keys, vals := o.Values()
 		for i, v := range vals {
-			if v.Alias != t.Name {
-				continue
+			for _, r := range v.Refs() {
+				if r.Target() != t.Name {
+					continue
+				}
+				key := "default"
+				if keys[i] != "" {
+					key = string(keys[i])
+				}
+				u.AliasedBy = append(u.AliasedBy, UsageAlias{Name: o.Name, Key: key, Part: r.Part, File: p.Tokens.FileOf(v), Line: r.V.Line})
 			}
-			key := "default"
-			if keys[i] != "" {
-				key = string(keys[i])
-			}
-			u.AliasedBy = append(u.AliasedBy, UsageAlias{Name: o.Name, Key: key, File: p.Tokens.FileOf(v), Line: v.Line})
 		}
 	}
 	slices.SortFunc(u.AliasedBy, func(a, b UsageAlias) int {
-		return strings.Compare(a.Name+"\x00"+a.Key, b.Name+"\x00"+b.Key)
+		return strings.Compare(a.Name+"\x00"+a.Key+"\x00"+a.Part, b.Name+"\x00"+b.Key+"\x00"+b.Part)
 	})
 	return u, nil
 }

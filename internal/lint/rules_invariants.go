@@ -131,9 +131,11 @@ func (c *Context) varies(p *project.Project, name string) map[string]bool {
 				axis, _, _ := strings.Cut(pr, ":")
 				out[axis] = true
 			}
-			if a := kv.v.Alias; a != "" && !seen[a] {
-				seen[a] = true
-				queue = append(queue, a)
+			for _, r := range kv.v.Refs() {
+				if a := r.Target(); !seen[a] {
+					seen[a] = true
+					queue = append(queue, a)
+				}
 			}
 		}
 	}

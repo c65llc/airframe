@@ -6,6 +6,9 @@ that names every token as a typed member (colours, spacing, durations,
 curves, fonts, shadows) and takes the runtime axes as parameters, and, for
 each app, a **`DesignColorValues`** object holding that app's colours for
 light and dark, and optionally a Material 3 colour scheme per appearance.
+A `typography` token is a `Typography` value; a `border` has no Kotlin
+type and is left out with an
+[`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning.
 
 Android has no asset catalog, so colours are data: `DesignColors` is a data
 class with one `Color` per colour, and each app's `DesignColorValues`

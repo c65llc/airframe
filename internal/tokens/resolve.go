@@ -56,6 +56,50 @@ func (s *Set) ResolveDeclared(name string, ctx config.Context) (*Value, error) {
 }
 
 func (s *Set) resolve(name string, ctx config.Context) (*Value, error) {
+	v, err := s.follow(name, ctx)
+	if err != nil {
+		return nil, err
+	}
+	if c, ok := v.Lit.(Composite); ok {
+		return s.resolveParts(name, v, c, ctx)
+	}
+	return v, nil
+}
+
+// resolveParts resolves each aliased part of c, the composite literal v
+// that name resolved to, in ctx, and returns a composite with every part
+// literal: v itself when none is an alias, else a new Value, the same
+// pointer each time the same values produce it. A part's alias is
+// followed to a literal of the part's type; a part does not reach into
+// another composite's parts.
+func (s *Set) resolveParts(name string, v *Value, c Composite, ctx config.Context) (*Value, error) {
+	if !slices.ContainsFunc(c.Parts, func(p Part) bool { return p.V.Alias != "" }) {
+		return v, nil
+	}
+	var key strings.Builder
+	fmt.Fprintf(&key, "parts:%p", v)
+	out := Composite{Type: c.Type, Parts: make([]Part, len(c.Parts))}
+	for i, p := range c.Parts {
+		pv := p.V
+		if pv.Alias != "" {
+			r, err := s.follow(pv.Alias, ctx)
+			if err != nil {
+				return nil, fmt.Errorf("token %q: %s: %v", name, p.Key, err)
+			}
+			if !litIs(p.Type, r.Lit) {
+				return nil, fmt.Errorf("token %q: %s aliases %q, which resolves to no %s", name, p.Key, pv.Alias, p.Type)
+			}
+			pv = r
+		}
+		fmt.Fprintf(&key, ",%p", pv)
+		out.Parts[i] = Part{Key: p.Key, Type: p.Type, V: pv}
+	}
+	return s.memo.store(key.String(), &Value{Lit: out, Line: v.Line}), nil
+}
+
+// follow is resolve without resolving a composite's parts: the alias chain
+// followed to a literal (a derived colour applied).
+func (s *Set) follow(name string, ctx config.Context) (*Value, error) {
 	var chain []string
 	var path []*Value // the values followed, for a derivation's memo key
 	derived := false
@@ -182,23 +226,27 @@ func (s *Set) Check() []diag.Diagnostic {
 	for _, name := range s.Order {
 		t := s.Tokens[name]
 		keys, vals := t.values()
-		for i, v := range vals {
-			if v.Alias == "" {
-				continue
-			}
-			target := s.Tokens[v.Alias]
-			verb := "aliases"
-			if v.Derive != nil {
-				verb = "derives from"
-			}
-			switch {
-			case target == nil:
-				out = append(out, finding("alias-unresolved", s.FileOf(v), name, v.Line,
-					"token %q %s %q, which is not defined%s", name, verb, v.Alias, inMode(keys[i])))
-			case target.Type != t.Type:
-				out = append(out, finding("alias-type-mismatch", s.FileOf(v), name, v.Line,
-					"token %q (%s) %s %q (%s, %s:%d)%s", name, t.Type, verb, target.Name, target.Type,
-					target.File, target.Line, inMode(keys[i])))
+		for i, val := range vals {
+			for _, r := range val.Refs() {
+				v := r.V
+				target := s.Tokens[v.Alias]
+				verb := "aliases"
+				if v.Derive != nil {
+					verb = "derives from"
+				}
+				who, want := fmt.Sprintf("token %q", name), t.Type
+				if r.Part != "" {
+					who, want = fmt.Sprintf("token %q %s", name, r.Part), r.Type
+				}
+				switch {
+				case target == nil:
+					out = append(out, finding("alias-unresolved", s.FileOf(r.Owner), name, v.Line,
+						"%s %s %q, which is not defined%s", who, verb, v.Alias, inMode(keys[i])))
+				case target.Type != want:
+					out = append(out, finding("alias-type-mismatch", s.FileOf(r.Owner), name, v.Line,
+						"%s (%s) %s %q (%s, %s:%d)%s", who, want, verb, target.Name, target.Type,
+						target.File, target.Line, inMode(keys[i])))
+				}
 			}
 		}
 	}
@@ -286,9 +334,11 @@ func (s *Set) reach(name string) []string {
 		}
 		_, vals := t.values()
 		for _, v := range vals {
-			if v.Alias != "" && !seen[v.Alias] {
-				seen[v.Alias] = true
-				queue = append(queue, v.Alias)
+			for _, r := range v.Refs() {
+				if a := r.Target(); !seen[a] {
+					seen[a] = true
+					queue = append(queue, a)
+				}
 			}
 		}
 	}
@@ -390,8 +440,29 @@ func sameValue(a, b *Value) bool {
 	if (a.Derive == nil) != (b.Derive == nil) || (a.Derive != nil && a.Derive.String() != b.Derive.String()) {
 		return false
 	}
-	return a.Alias == b.Alias && reflect.DeepEqual(a.Lit, b.Lit)
+	if a.Alias != b.Alias {
+		return false
+	}
+	ca, okA := a.Lit.(Composite)
+	cb, okB := b.Lit.(Composite)
+	if !okA || !okB {
+		return reflect.DeepEqual(a.Lit, b.Lit)
+	}
+	if ca.Type != cb.Type || len(ca.Parts) != len(cb.Parts) {
+		return false
+	}
+	for i := range ca.Parts {
+		if ca.Parts[i].Key != cb.Parts[i].Key || !sameValue(ca.Parts[i].V, cb.Parts[i].V) {
+			return false
+		}
+	}
+	return true
 }
+
+// SameValue reports whether a and b are the same value as written: the
+// same alias or derivation, or equal literals (a composite's parts
+// compared the same way, wherever they were written).
+func SameValue(a, b *Value) bool { return sameValue(a, b) }
 
 // ambiguities reports each pair of t's mode keys that tie with different
 // values in some context. Only pairs that can match together are

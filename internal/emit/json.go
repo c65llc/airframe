@@ -138,8 +138,13 @@ func resolvedValue(s *tokens.Set, name string, key config.ModeKey) (*tokens.Valu
 }
 
 // DTCGValue is a literal in its DTCG JSON form, the encoding the json
-// emitter writes and the importer reuses for token files.
-func DTCGValue(lit any) any {
+// emitter writes and the importer reuses for token files. An aliased
+// composite part is written "{name}"; DTCGValueRefs spells it otherwise.
+func DTCGValue(lit any) any { return DTCGValueRefs(lit, nil) }
+
+// DTCGValueRefs is DTCGValue with ref spelling an aliased composite
+// part's target as a token file writes it ("{dotted.path}").
+func DTCGValueRefs(lit any, ref func(name string) string) any {
 	switch l := lit.(type) {
 	case color.OKLCH:
 		c := &object{}
@@ -159,6 +164,21 @@ func DTCGValue(lit any) any {
 		return l
 	case [4]float64:
 		return []float64{zero(l[0]), zero(l[1]), zero(l[2]), zero(l[3])}
+	case tokens.StrokeStyle:
+		return string(l)
+	case tokens.Composite:
+		o := &object{}
+		for _, part := range l.Parts {
+			switch {
+			case part.V.Alias != "" && ref != nil:
+				o.set(part.Key, ref(part.V.Alias))
+			case part.V.Alias != "":
+				o.set(part.Key, "{"+part.V.Alias+"}")
+			default:
+				o.set(part.Key, DTCGValue(part.V.Lit))
+			}
+		}
+		return o
 	case []tokens.Shadow:
 		out := make([]any, len(l))
 		for i, s := range l {

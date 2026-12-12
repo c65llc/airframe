@@ -6,7 +6,9 @@ light and dark variants) and a **Swift file** that names every token as a
 typed `DesignTokens` member. Colours stay in the catalog, where the system
 resolves appearance and the Xcode editor can see them; the Swift file reads
 them by name and adds the non-colour tokens (spacing, durations, curves,
-fonts, shadows) and the runtime axes.
+fonts, shadows, typography as a `Typography` value) and the runtime axes.
+A `border` has no Swift type and is left out with an
+[`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning.
 
 This guide is for teams with an iOS or macOS app (or several apps sharing
 one design system) who want colours and values generated from the token

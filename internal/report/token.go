@@ -68,6 +68,10 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 			}
 			v = next
 		}
+		if _, composite := v.Lit.(tokens.Composite); v != nil && composite {
+			// A composite's parts may alias too: resolve them all.
+			derived = true
+		}
 		if v != nil && derived {
 			// The chain ends at the source's literal; the token's own
 			// colour is that with the derivations applied.
