@@ -23,7 +23,7 @@ Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (
 - `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
 - `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
 - `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.
-- `airframe usages [--json] [--platform P] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.
+- `airframe usages [--json] [--platform P] [--transitive] [--context M] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.
 - `airframe diff [--format F] [--exit-code] <ref-a> [<ref-b>]`: Show how the tokens changed from git ref A to ref B, or to the working tree; reads git, checks nothing out. A ref with no airframe.yaml counts as no tokens; symlinked files are skipped at a ref but followed in the working tree.
 - `airframe rename [--path a.b.c] [--dry-run] [--allow-manual] [--base] <old> <new>`: Rename a token in its token files, airframe.yaml, components, invariants and every platform's consumer files, then rebuild; refuses a rename that would not load, build or rewrite every reference.
 - `airframe retire [--dry-run] [<token>] [--treatment ID --spelling A=RE…]`: Mark a token retired and list what lint will then report; or, with --treatment, record a retired treatment and its spellings in retired.yaml.
