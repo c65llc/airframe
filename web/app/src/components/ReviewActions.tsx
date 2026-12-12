@@ -8,6 +8,7 @@ import { getCore } from "../core.ts";
 import { reviewNotes, reviewRequest } from "../diff/review.ts";
 import type { ReviewSource } from "../diff/review.ts";
 import { app } from "../store.ts";
+import { paneOpen } from "../shell.ts";
 
 function downloadNotes(text: string): void {
   const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
@@ -52,6 +53,7 @@ export function ReviewActions({ report, source, disabled }: { report: DiffReport
           return;
         }
         agentDraft.request(host, reviewRequest(evidence));
+        paneOpen.value = true;
         agentOpen.value = true;
         app.notice.value = "Review request added to the agent draft. Check it, then Send.";
       } else {

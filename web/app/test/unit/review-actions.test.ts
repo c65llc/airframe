@@ -11,6 +11,10 @@ import { createMemoryHost } from "../../src/host/memory.ts";
 const mocks = vi.hoisted(() => ({ lint: vi.fn(), local: vi.fn(), request: vi.fn(), diff: vi.fn(), folder: vi.fn() }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({ lint: mocks.lint, diff: mocks.diff }) }));
 vi.mock("../../src/host/readonly.ts", () => ({ fromDirectoryInput: mocks.folder }));
+vi.mock("../../src/shell.ts", async () => {
+  const { signal } = await import("@preact/signals");
+  return { paneOpen: signal(false) };
+});
 vi.mock("../../src/store.ts", async () => {
   const { signal } = await import("@preact/signals");
   return { app: { host: signal<Host | null>(null), files: signal({}), notice: signal<string | null>(null) } };
@@ -20,6 +24,7 @@ vi.mock("../../src/agent/store.ts", async () => {
   return { usingLocal: mocks.local, agentDraft: { request: mocks.request }, agentOpen: signal(false) };
 });
 import { app } from "../../src/store.ts";
+import { paneOpen } from "../../src/shell.ts";
 import { agentOpen } from "../../src/agent/store.ts";
 import { ReviewActions } from "../../src/components/ReviewActions.tsx";
 
@@ -31,7 +36,7 @@ const button = (text: string) => [...document.querySelectorAll("button")].find((
 
 beforeEach(() => {
   vi.useFakeTimers(); mocks.lint.mockReset().mockResolvedValue(lint); mocks.local.mockReturnValue(false); mocks.request.mockClear(); mocks.diff.mockReset(); mocks.folder.mockReset();
-  app.host.value = createMemoryHost({}, { name: "Example" }); app.files.value = {}; agentOpen.value = false;
+  app.host.value = createMemoryHost({}, { name: "Example" }); app.files.value = {}; agentOpen.value = false; paneOpen.value = false;
   URL.createObjectURL = vi.fn(() => "blob:review"); URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 });
@@ -60,6 +65,7 @@ it("opens an unsent project-bound request only for a selected desktop local agen
   await act(draw); await act(async () => { button("Prepare PR request").click(); });
   expect(mocks.request).toHaveBeenCalledWith(app.host.value, expect.stringContaining("actual repository status"));
   expect(agentOpen.value).toBe(true);
+  expect(paneOpen.value).toBe(true);
 });
 
 it("preserves the lint failure cause and gives a retry action", async () => {
