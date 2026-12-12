@@ -182,9 +182,13 @@ func evaluateQuantity(e *expr, source quantity) (out quantity, err error) {
 			if err != nil {
 				return out, err
 			}
+			// Retain nonzero unit evidence when the first argument is a polymorphic zero.
+			if a.value == 0 && a.power == 0 {
+				a = b
+			}
 			values = append(values, b.value)
 		}
-		out = a
+		out = quantity{value: values[0], power: a.power}
 		switch e.fn {
 		case "min":
 			for _, v := range values[1:] {
