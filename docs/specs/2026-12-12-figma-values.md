@@ -1,6 +1,6 @@
 # Native Figma scalar value conversion
 
-- **Status:** Proposed implementation slice of #145 after reader and mapping records.
+- **Status:** Implemented private conversion slice of #145 after reader/mapping; writable import remains a follow-up.
 - **Date:** 2026-12-12.
 - **Related:** #145, native import and mapping specs.
 
