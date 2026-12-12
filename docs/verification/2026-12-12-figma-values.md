@@ -1,0 +1,11 @@
+# Native Figma scalar conversion verification
+
+Part of #145, after mapping records in PR212. This is a private pure converter, not a user-facing import operation.
+
+Tests were written first and failed on the missing converter. Unit and importer race tests then passed. A later failing regression caught needless conversion of unchanged rem units; identical source/target units now retain their numeric value without arithmetic or requiring remBase. Another failing regression caught an array accepted under native string type; native string now requires one family name.
+
+Coverage: converter100% scoped statements; whole importer96.9% on the targeted race/coverage run. Tests cover unitless FLOAT dimensions/durations/font weights; native DTCG unit objects; mapped aliases; number/color/family values; compatible source types; finite positive remBase when needed; overflow, malformed JSON, unknown/missing object fields and units, invalid weight bounds and empty/mixed family lists. Source records remain unchanged; parser/color causes are retained in source-located errors.
+
+Not verified or implemented: automatic type inference, existing-token type/unit selection, export-projection comparison, preserving unchanged authored colors/derived expressions/font fallback stacks, graph type/cycle proof, source-preserving canonical file edits, lock persistence, native write/update, CLI/app/MCP entry points. The whole proposed project must pass proof before a later layer offers writes.
+
+Full Go/vet/build/WASM and full race gate pending. The inherited schema differential race timeout is tracked separately in #217; it must not be reported as a converter pass.
