@@ -73,3 +73,12 @@ func TestStudioReaderSortsRelativeFolderPathsBeforeMetadataOrder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"z", "a", "a/b"}, doc.order)
 }
+
+func TestStudioReaderKeepsEmptyValueGroupsBesideTokens(t *testing.T) {
+	for _, group := range []string{`{}`, `{"$description":"empty group"}`} {
+		doc, err := readStudio(project.MemFS{"tokens.json": `{"global":{"value":` + group + `,"label":{"$type":"number","$value":2}}}`}, "tokens.json")
+		require.NoError(t, err)
+		require.Len(t, doc.sets["global"], 1)
+		assert.Contains(t, doc.sets["global"], "label")
+	}
+}

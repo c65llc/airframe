@@ -289,11 +289,13 @@ func studioDTCGChild(value any) bool {
 	if !ok {
 		return false
 	}
-	if _, ok := object["$value"]; ok {
+	if len(object) == 0 {
 		return true
 	}
-	if _, ok := object["$type"]; ok {
-		return true
+	for key := range object {
+		if strings.HasPrefix(key, "$") {
+			return true
+		}
 	}
 	for key, child := range object {
 		if !strings.HasPrefix(key, "$") && studioDTCGChild(child) {
