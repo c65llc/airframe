@@ -115,6 +115,7 @@ func readStudio(fsys fs.FS, input string) (*studioDocument, error) {
 		return nil
 	}
 	if info.IsDir() {
+		var names []string
 		err = fs.WalkDir(fsys, input, func(name string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
@@ -125,35 +126,43 @@ func readStudio(fsys fs.FS, input string) (*studioDocument, error) {
 			if entry.Type()&fs.ModeSymlink != 0 {
 				return &StudioError{File: name, Problem: "symlink inputs are not imported; export regular JSON files"}
 			}
-			if !strings.HasSuffix(name, ".json") {
-				return nil
+			if strings.HasSuffix(name, ".json") {
+				names = append(names, name)
 			}
-			if path.Base(name) == "$themes.json" {
-				data, err := readStudioBytes(fsys, name)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		slices.Sort(names)
+		for _, name := range names {
+			err := func() error {
+				if path.Base(name) == "$themes.json" {
+					data, err := readStudioBytes(fsys, name)
+					if err != nil {
+						return err
+					}
+					if err := json.Unmarshal(data, &d.themes); err != nil {
+						return &StudioError{File: name, Problem: err.Error()}
+					}
+					return nil
+				}
+				value, _, err := read(name)
 				if err != nil {
 					return err
 				}
-				if err := json.Unmarshal(data, &d.themes); err != nil {
-					return &StudioError{File: name, Problem: err.Error()}
+				if path.Base(name) == "$metadata.json" {
+					return metadata(value)
 				}
-				return nil
-			}
-			value, _, err := read(name)
+				rel := strings.TrimPrefix(name, strings.TrimSuffix(input, "/")+"/")
+				if input == "." {
+					rel = name
+				}
+				return add(strings.TrimSuffix(rel, ".json"), value)
+			}()
 			if err != nil {
-				return err
+				return nil, err
 			}
-			if path.Base(name) == "$metadata.json" {
-				return metadata(value)
-			}
-			rel := strings.TrimPrefix(name, strings.TrimSuffix(input, "/")+"/")
-			if input == "." {
-				rel = name
-			}
-			return add(strings.TrimSuffix(rel, ".json"), value)
-		})
-		// $themes.json is an array, so read it separately from object set files.
-		if err != nil {
-			return nil, err
 		}
 	} else {
 		value, keys, err := read(input)
@@ -207,6 +216,9 @@ func flattenStudio(obj map[string]any, parts []string, inherited, set string, ou
 	}
 	value, has := obj["$value"]
 	legacy, hasLegacy := obj["value"]
+	if hasLegacy && studioDTCGChild(legacy) {
+		hasLegacy = false
+	}
 	if has && hasLegacy {
 		return &StudioError{File: file, Token: strings.Join(parts, "."), Problem: "both value and $value are present"}
 	}
@@ -268,4 +280,25 @@ func readStudioBytes(fsys fs.FS, name string) ([]byte, error) {
 		return nil, &StudioError{File: name, Problem: "file exceeds 16 MiB; split the export into sets"}
 	}
 	return data, nil
+}
+
+// studioDTCGChild distinguishes a group/token named value from a legacy
+// literal object, whose color/dimension/composite properties carry no DTCG keys.
+func studioDTCGChild(value any) bool {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return false
+	}
+	if _, ok := object["$value"]; ok {
+		return true
+	}
+	if _, ok := object["$type"]; ok {
+		return true
+	}
+	for key, child := range object {
+		if !strings.HasPrefix(key, "$") && studioDTCGChild(child) {
+			return true
+		}
+	}
+	return false
 }
