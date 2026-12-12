@@ -466,7 +466,7 @@ func TestTokenNamesBadValue(t *testing.T) {
 	for name, tc := range map[string]struct{ names, path, msg string }{
 		"empty":   {`{ "swift": "" }`, at + ".swift", "names.swift must be a non-empty string"},
 		"number":  {`{ "swift": 3 }`, at + ".swift", "names.swift must be a non-empty string"},
-		"unknown": {`{ "swfit": "x" }`, at + ".swfit", `names key "swfit" is not an emit format; known: css, json, swift, colorsets, kotlin, xaml`},
+		"unknown": {`{ "swfit": "x" }`, at + ".swfit", `names key "swfit" is not an emit format; known: css, json, swift, colorsets, kotlin, xaml, tokens-studio`},
 		"notobj":  {`["swift"]`, at, "names must be an object"},
 	} {
 		t.Run(name, func(t *testing.T) {

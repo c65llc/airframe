@@ -199,12 +199,14 @@ func (p Platform) Option(key string) (string, bool) {
 var defaultNaming = map[string]string{
 	"css": "--{name}", "json": "{name}", "colorsets": "{Pascal}",
 	"swift": "DesignTokens.{camel}", "kotlin": "DesignTokens.{camel}", "xaml": "Design{Pascal}",
+	// tokens-studio writes each token at its own path in nested groups.
+	"tokens-studio": "{name}",
 }
 
 // FixedNaming lists the formats whose emitters do not read naming or a
 // token's names yet: each accepts only its default spelling, so a custom
 // one is rejected rather than silently ignored.
-var FixedNaming = []string{"css", "json", "colorsets"}
+var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio"}
 
 // FixedNamingError is the problem with spelling got for format, or "" when
 // format reads custom naming or got is want, its default spelling. accepted
@@ -665,14 +667,24 @@ func underRoot(key, v, at string, line int) (string, *buildError) {
 }
 
 // outUnderRoot is underRoot for format's out on p. Every format but
-// colorsets (a catalog folder) writes one file, so its out may not end in
-// "/", and the only placeholder it may hold is p's fanOut axis.
+// colorsets (a catalog folder) and tokens-studio (a folder of token sets,
+// unless options.singleFile makes it one file) writes one file, so its
+// out may not end in "/", and the only placeholder it may hold is p's
+// fanOut axis.
 func outUnderRoot(p Platform, format, v, at string, line int) (string, *buildError) {
 	clean, err := underRoot("out", v, at, line)
 	if err != nil {
 		return "", err
 	}
-	if format != "colorsets" && strings.HasSuffix(clean, "/") {
+	if format == "tokens-studio" {
+		single, _ := p.Option("singleFile")
+		if clean == "." {
+			return "", &buildError{msg: fmt.Sprintf("out %q must name a folder or file under the root; tokens-studio does not write the root itself", v), path: at, line: line}
+		}
+		if single == "true" && strings.HasSuffix(clean, "/") {
+			return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; tokens-studio with singleFile writes one file", v), path: at, line: line}
+		}
+	} else if format != "colorsets" && strings.HasSuffix(clean, "/") {
 		return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; %s writes one file", v, format), path: at, line: line}
 	}
 	if err := outPlaceholders(p, format, clean, at, line); err != nil {
@@ -713,10 +725,10 @@ func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
 	return &buildError{msg: fmt.Sprintf("platform %s: %s out %s: %s is not a placeholder; %s", p.Name, format, out, bad, why), path: at, line: line}
 }
 
-// Formats are the emit formats airframe.yaml may name: css, json, swift,
-// colorsets and kotlin are built now; xaml is accepted so a config can
-// declare it, and is reported as not yet built until its emitter lands.
-var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml"}
+// Formats are the emit formats airframe.yaml may name, each built by an
+// emitter: css, json, swift, colorsets, kotlin, xaml and tokens-studio
+// (a Tokens Studio folder, which Penpot reads too).
+var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio"}
 
 func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}
@@ -893,6 +905,8 @@ var formatOptions = map[string][]string{
 	"colorsets": {"gamut", "accentColor"},
 	"kotlin":    {"package", "sharedOut", "colorSpace", "gamut", "material3Scheme"},
 	"xaml":      {"gamut", "highContrast"},
+	// tokens-studio: profile tokens-studio or penpot, and singleFile.
+	"tokens-studio": {"profile", "singleFile"},
 }
 
 // checkOptions validates p's options by the formats p emits, not by its
@@ -947,6 +961,38 @@ func checkOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 	if slices.Contains(p.Emit, "xaml") {
 		if err := checkXAMLOptions(*p, o); err != nil {
 			return err
+		}
+	}
+	if slices.Contains(p.Emit, "tokens-studio") {
+		if err := checkTokensStudioOptions(*p, o); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TokensStudioProfiles are the values of the tokens-studio format's
+// profile option: what Tokens Studio reads, the default, or what Penpot,
+// which reads the same files, accepts.
+var TokensStudioProfiles = []string{"tokens-studio", "penpot"}
+
+// checkTokensStudioOptions validates the tokens-studio options of a
+// platform that emits it; checkOptions has already refused unknown keys.
+func checkTokensStudioOptions(p Platform, o *yaml.Node) *buildError {
+	base := "platforms." + p.Name + ".options."
+	ks, vs := mapping(o)
+	for i, k := range ks {
+		v := vs[i]
+		switch k.Value {
+		case "profile":
+			if v.Kind != yaml.ScalarNode || v.ShortTag() != "!!str" || !slices.Contains(TokensStudioProfiles, v.Value) {
+				return &buildError{msg: fmt.Sprintf("platform %s: profile %s is not one of %s", p.Name, v.Value, strings.Join(TokensStudioProfiles, ", ")),
+					path: base + "profile", line: v.Line}
+			}
+		case "singleFile":
+			if v.Kind != yaml.ScalarNode || v.ShortTag() != "!!bool" {
+				return &buildError{msg: fmt.Sprintf("platform %s: singleFile must be true or false", p.Name), path: base + "singleFile", line: v.Line}
+			}
 		}
 	}
 	return nil
