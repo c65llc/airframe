@@ -64,6 +64,14 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 			return &Value{Alias: strings.Join(segs, "-"), Line: n.Line}, nil
 		}
 	}
+	if n.Kind == ojson.Object && n.Fields["from"] != nil && slices.Contains([]string{"number", "dimension", "duration"}, typ) {
+		calculation, err := parseCalculation(n, typ, path)
+		if err != nil {
+			return nil, err
+		}
+		alias := strings.TrimSuffix(strings.TrimPrefix(calculation.From, "{"), "}")
+		return &Value{Alias: strings.ReplaceAll(alias, ".", "-"), Calculate: calculation, Line: n.Line}, nil
+	}
 	var lit any
 	var err *shapeErr
 	var hexes []HexNote
@@ -415,6 +423,9 @@ func parseComposite(n *ojson.Node, typ, path string, hexes *[]HexNote) (Composit
 		}
 		if err != nil {
 			return Composite{}, err
+		}
+		if v.Calculate != nil {
+			return Composite{}, bad(f, at, "composite parts must be literals or aliases; alias a calculated token instead")
 		}
 		if hexes != nil {
 			*hexes = append(*hexes, v.Hexes...)

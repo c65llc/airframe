@@ -73,7 +73,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 			vals = append(vals, v)
 		}
 		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
-			return v != nil && (v.Derive != nil || slices.ContainsFunc(v.Refs(), func(r tokens.Ref) bool {
+			return v != nil && (v.Derive != nil || v.Calculate != nil || slices.ContainsFunc(v.Refs(), func(r tokens.Ref) bool {
 				return !inCSS[r.Target()] && inFormatCSS[r.Target()]
 			}))
 		}) {
@@ -448,6 +448,10 @@ func isQuotedGeneric(name string) bool {
 // The CSS emitter writes a derived colour resolved, never so; show and
 // the other readers spell a token's own value with it.
 func CSSValue(v *tokens.Value) string {
+	if v.Calculate != nil {
+		return "calc(" + strings.ReplaceAll(v.Calculate.Expression(), "value", "var(--"+v.Alias+")") + ")"
+	}
+
 	if v.Derive != nil {
 		return v.Derive.CSS("var(--" + v.Alias + ")")
 	}

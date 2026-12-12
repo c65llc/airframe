@@ -593,6 +593,25 @@ Every key `$extensions["com.c65llc.airframe"]` takes on a token:
 At a token file's root, the extension takes `mode` (a theme file, above)
 and `widget`.
 
+### Scalar calculations
+
+A `number`, `dimension` or `duration` token can calculate from another token
+of the same type with an Airframe recipe (this is not DTCG syntax):
+
+`{"$type":"dimension","$value":{"from":"{space.unit}","expression":"value * 2"}}`
+
+`value` is the source in the effective mode. Use arithmetic operators,
+parentheses, unary signs, `min`, `max`, `clamp` and `calc`. Dimensions and
+durations retain their unit; coefficients are unitless. Addition and function
+arguments need matching units, with unitless zero allowed. Invalid unit powers,
+division by zero and nonfinite intermediates fail validation. Expressions are
+limited to 1024 characters, 64 nested parentheses and 4096 reachable mode
+contexts. Composite properties can alias a calculated token.
+
+Source inspection and editing preserve the recipe. Outputs contain resolved
+literals for each mode; the source stays an alias edge for rename and usages.
+Tier rules remain in force: semantic recipes should reference primitives.
+
 ## Component files
 
 Each `<content>/components/<id>.yaml` is one component of the inventory:

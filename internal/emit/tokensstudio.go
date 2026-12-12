@@ -242,7 +242,7 @@ func (b *tsBuilder) inlined(t *tokens.Token) bool {
 		if v == nil {
 			continue
 		}
-		if v.Derive != nil {
+		if v.Derive != nil || v.Calculate != nil {
 			return true
 		}
 		for _, r := range v.Refs() {
@@ -321,7 +321,7 @@ func (b *tsBuilder) value(t *tokens.Token, v *tokens.Value) (any, error) {
 	if v.Alias != "" {
 		return b.ref(v.Alias), nil
 	}
-	if v.Derive != nil {
+	if v.Derive != nil || v.Calculate != nil {
 		return nil, fmt.Errorf("derived colour reached the writer unresolved")
 	}
 	return b.literal(v.Lit)

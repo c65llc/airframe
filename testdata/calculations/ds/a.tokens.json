@@ -1,0 +1,84 @@
+{
+  "unit": {
+    "$type": "dimension",
+    "$value": {
+      "value": 2,
+      "unit": "px"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "modes": {
+          "appearance:dark": {
+            "value": 4,
+            "unit": "px"
+          }
+        }
+      }
+    }
+  },
+  "step": {
+    "$type": "dimension",
+    "$value": {
+      "from": "{unit}",
+      "expression": "value * 2"
+    }
+  },
+  "large": {
+    "$type": "dimension",
+    "$value": {
+      "from": "{step}",
+      "expression": "value * 3"
+    }
+  },
+  "alias": {
+    "$type": "dimension",
+    "$value": "{large}"
+  },
+  "delay": {
+    "$type": "duration",
+    "$value": {
+      "value": 200,
+      "unit": "ms"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "emit": [
+          "css",
+          "json",
+          "swift",
+          "kotlin",
+          "xaml"
+        ]
+      }
+    }
+  },
+  "fast": {
+    "$type": "duration",
+    "$value": {
+      "from": "{delay}",
+      "expression": "value / 2"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "emit": [
+          "css",
+          "json",
+          "swift",
+          "kotlin",
+          "xaml"
+        ]
+      }
+    }
+  },
+  "ratio": {
+    "$type": "number",
+    "$value": 0.5
+  },
+  "full": {
+    "$type": "number",
+    "$value": {
+      "from": "{ratio}",
+      "expression": "min(1, value * 2)"
+    }
+  }
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -754,4 +755,15 @@ func TestRenameInvariantBGStack(t *testing.T) {
 	assert.Contains(t, pl.Edits, Edit{File: "design-system/invariants.yaml", Line: 4, Col: 8, Old: "color-surface", New: "color-base"})
 	require.Len(t, pl.After.Invariants, 1)
 	assert.Equal(t, []string{"color-base", "color-accent"}, pl.After.Invariants[0].BG)
+}
+
+func TestRenameCalculatedSourceRetainsRecipe(t *testing.T) {
+	p, ds, err := project.Load(os.DirFS("../../testdata/calculations"))
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	result, err := Plan(p, "unit", "base-unit", "")
+	require.NoError(t, err)
+	assert.Contains(t, string(result.Files["ds/a.tokens.json"]), `"from": "{base.unit}"`)
+	assert.Equal(t, "base-unit", result.After.Tokens.Tokens["step"].Default.Alias)
+	require.NotNil(t, result.After.Tokens.Tokens["step"].Default.Calculate)
 }

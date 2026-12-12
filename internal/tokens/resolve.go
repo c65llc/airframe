@@ -113,7 +113,7 @@ func (s *Set) follow(name string, ctx config.Context) (*Value, error) {
 				return nil, fmt.Errorf("unknown token %q", name)
 			}
 			prev := path[len(path)-1]
-			if prev.Derive != nil {
+			if prev.Derive != nil || prev.Calculate != nil {
 				return nil, fmt.Errorf("token %q derives from %q, which is not defined", chain[len(chain)-1], name)
 			}
 			return nil, fmt.Errorf("token %q aliases %q, which is not defined", chain[len(chain)-1], name)
@@ -124,7 +124,7 @@ func (s *Set) follow(name string, ctx config.Context) (*Value, error) {
 			return nil, fmt.Errorf("token %q has no value for this context", name)
 		}
 		path = append(path, v)
-		derived = derived || v.Derive != nil
+		derived = derived || v.Derive != nil || v.Calculate != nil
 		if v.Alias == "" {
 			if !derived {
 				return v, nil
@@ -146,28 +146,29 @@ func (s *Set) derive(chain []string, path []*Value) (*Value, error) {
 	if v := s.memo.load(key.String()); v != nil {
 		return v, nil
 	}
-	lit := path[len(path)-1]
-	c, ok := lit.Lit.(color.OKLCH)
-	if !ok {
-		for i, v := range path {
-			if v.Derive != nil {
-				return nil, fmt.Errorf("token %q derives a colour from %q, which resolves to no colour", chain[i], chain[i+1])
-			}
-		}
-	}
+	result := path[len(path)-1].Lit
 	top := 0
 	for i := len(path) - 2; i >= 0; i-- {
-		d := path[i].Derive
-		if d == nil {
+		value := path[i]
+		if value.Derive == nil && value.Calculate == nil {
 			continue
 		}
 		var err error
-		if c, err = d.Apply(c); err != nil {
-			return nil, fmt.Errorf("token %q: %v", chain[i], err)
+		if value.Derive != nil {
+			source, ok := result.(color.OKLCH)
+			if !ok {
+				return nil, fmt.Errorf("token %q derives a colour from %q, which resolves to no colour", chain[i], chain[i+1])
+			}
+			result, err = value.Derive.Apply(source)
+		} else {
+			result, err = value.Calculate.Apply(result)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("token %q: %w", chain[i], err)
 		}
 		top = i
 	}
-	return s.memo.store(key.String(), &Value{Lit: c, Line: path[top].Line}), nil
+	return s.memo.store(key.String(), &Value{Lit: result, Line: path[top].Line}), nil
 }
 
 // memo holds derived colours by the values that produce them, safe for
@@ -231,7 +232,7 @@ func (s *Set) Check() []diag.Diagnostic {
 				v := r.V
 				target := s.Tokens[v.Alias]
 				verb := "aliases"
-				if v.Derive != nil {
+				if v.Derive != nil || v.Calculate != nil {
 					verb = "derives from"
 				}
 				who, want := fmt.Sprintf("token %q", name), t.Type
@@ -254,7 +255,7 @@ func (s *Set) Check() []diag.Diagnostic {
 	for _, name := range s.Order {
 		out = append(out, s.ambiguities(s.Tokens[name])...)
 	}
-	return out
+	return append(out, s.calculationProblems()...)
 }
 
 // union merges mode keys; ok is false when two of them set one axis to
@@ -437,6 +438,10 @@ func (s *Set) cycles() []diag.Diagnostic {
 }
 
 func sameValue(a, b *Value) bool {
+	if (a.Calculate == nil) != (b.Calculate == nil) || (a.Calculate != nil && a.Calculate.Expression() != b.Calculate.Expression()) {
+		return false
+	}
+
 	if (a.Derive == nil) != (b.Derive == nil) || (a.Derive != nil && a.Derive.String() != b.Derive.String()) {
 		return false
 	}

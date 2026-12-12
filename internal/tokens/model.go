@@ -32,9 +32,11 @@ const Namespace = "com.c65llc.airframe"
 type Value struct {
 	Alias  string
 	Derive *Derive
-	Lit    any
-	Hexes  []HexNote
-	Line   int
+	// Calculate holds a scalar recipe; Alias remains its source dependency.
+	Calculate *Calculation
+	Lit       any
+	Hexes     []HexNote
+	Line      int
 }
 
 // Dim is a dimension literal; Unit is "px" or "rem".
