@@ -152,6 +152,35 @@ menu on macOS, Help on Windows and Linux) shows the version, the
 copyright, the license and the website: the window itself shows no
 version.
 
+## Menus
+
+The menu bar is laid out the same way in Airframe, Starboard and Gantry,
+as each platform expects:
+
+- **Airframe** (macOS only): About Airframe (the version), Check for
+  Updates…, Settings… (Cmd+,; the agent's settings), Install Command Line
+  Tools…, Hide and Quit.
+- **File**: Open Folder… (Cmd/Ctrl+O), Open Recent (the same recent
+  projects as the start screen), Close Window and Close Project
+  (Shift+Cmd/Ctrl+W), which goes back to the start screen, as **Close
+  Project** in the toolbar's project menu does. On Windows and Linux,
+  Settings… and Quit are here too.
+- **Edit**: the standard Undo, Redo, Cut, Copy, Paste and Select All.
+- **View**: Tokens, Modes, Contrast, Components, Diff and Specimen
+  (Cmd/Ctrl+1 to 6), then the sidebar (Ctrl+Cmd+S on macOS, Ctrl+B
+  elsewhere), the inspector (Alt+Cmd/Ctrl+I), the agent (Alt+Cmd/Ctrl+A)
+  and the problems (Shift+Cmd/Ctrl+M); macOS adds Enter Full Screen.
+- **Project**: what the command line does to a project. **Format Files**
+  is `airframe fmt` and **Build Outputs** is `airframe build`; each writes
+  only the files it changes and says how many. Build Outputs writes
+  nothing while the build has errors. The toolbar's project menu has them
+  too, in the browser as well.
+- **Window**: Minimize and Zoom (macOS and Windows).
+- **Help**: Airframe Help, Release Notes, Report an Issue and Source
+  Code, which open in your browser. On Windows and Linux it also has
+  Check for Updates…, Install Command Line Tools… and About Airframe (the
+  version).
+
 The app reads what the web app reads ([What the app
 reads](app.md#what-the-app-reads)): what the core says the project
 reaches, and never `.git` or `node_modules`.

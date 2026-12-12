@@ -677,3 +677,33 @@ describe("applyRecordEdit", () => {
     expect(await state.applyRecordEdit(base, () => Promise.resolve({ [source]: "x\n" }))).toBe("refused");
   });
 });
+
+describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => {
+  it("writes only the files make changes, as one save, and says how many", async () => {
+    const log: string[] = [];
+    const host = spy(createMemoryHost(project, { name: "p" }), log);
+    const state = createState(fakeCore());
+    await state.open(host);
+    log.length = 0;
+    const make = () => Promise.resolve({ "airframe.yaml": "version: 1\n", "docs/flows/flows/a.md": "# A\n\nformatted\n" });
+    expect(await state.applyTidy("formatted", make)).toBe("saved");
+    expect(log.filter((l) => l.startsWith("write"))).toEqual(["write docs/flows/flows/a.md"]);
+    expect(state.notice.value).toBe("Formatted 1 file.");
+  });
+
+  it("says when there is nothing to change", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "p" }));
+    expect(await state.applyTidy("built", () => Promise.resolve({ ...project }))).toBe("saved");
+    expect(state.notice.value).toBe("Nothing to change: already built.");
+  });
+
+  it("writes nothing when make refuses, and says why", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await state.applyTidy("formatted", () => Promise.reject(new Error("a.yaml did not parse.")))).toBe("failed");
+    expect(state.notice.value).toBe("Not formatted: a.yaml did not parse.");
+    expect(await host.readAll()).toEqual(project);
+  });
+});

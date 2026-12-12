@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { hrefFor } from "../../src/router.ts";
 import { shellHost, subtitleFor } from "../../src/shell-adapter.ts";
 import { subtitle } from "../../src/shell.ts";
+import { createMemoryHost } from "../../src/host/memory.ts";
+import { app } from "../../src/store.ts";
 
 afterEach(() => {
   subtitle.value = "";
@@ -19,12 +21,12 @@ afterEach(() => {
 });
 
 describe("Airframe's shell host", () => {
-  it("names Airframe and its links, with no Open Folder… shortcut", () => {
+  it("names Airframe and its links, and the menu's Open Folder… shortcut", () => {
     expect(shellHost.name).toBe("Airframe");
     expect(shellHost.projectFile).toBe("airframe.yaml");
     expect(shellHost.docs).toBe("https://airframe.uijig.com/guides/app/");
     expect(shellHost.source).toBe("https://github.com/c65llc/airframe");
-    expect(shellHost.openFolderKbd).toBeUndefined();
+    expect(shellHost.openFolderKbd).toBe("⌘O");
   });
 
   it("switches between its six views, and Problems is the Lint view", () => {
@@ -48,9 +50,19 @@ describe("Airframe's shell host", () => {
     expect(subtitleFor({ name: "tokens", token: "color.bg" }, true)).toBe("View only · color.bg");
   });
 
-  it("adds no project menu commands, and a recent row says only how it lints", () => {
-    expect(shellHost.menuFirst()).toEqual([]);
-    expect(shellHost.menuAfterRecent()).toEqual([]);
+  it("offers Format Files and Build Outputs on an open project, not in VS Code, and a recent row says only how it lints", () => {
+    expect(shellHost.commands()).toEqual([]);
+    // The host alone, not opened: opening lints, through a worker jsdom lacks.
+    const host = createMemoryHost({ "airframe.yaml": "version: 1\n" }, { name: "p" });
+    app.host.value = host;
+    expect(shellHost.commands().map((c) => [c.id, c.label, c.menu])).toEqual([
+      ["format", "Format Files", "project"],
+      ["build", "Build Outputs", "project"],
+    ]);
+    app.host.value = Object.assign(host, { kind: "vscode" as const });
+    expect(shellHost.commands()).toEqual([]);
+    app.host.value = null;
+    expect(shellHost.nativeMenu).toBeNull();
     expect(shellHost.recentCounts({ errors: 1, warnings: 0 } as Parameters<typeof shellHost.recentCounts>[0])).toBeNull();
   });
 

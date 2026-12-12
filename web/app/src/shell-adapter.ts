@@ -9,11 +9,14 @@
 import { signal } from "@preact/signals";
 
 import { ExternalLink } from "./components/ExternalLink.tsx";
+import { getCore } from "./core.ts";
 import { ReadonlyHost } from "./host/readonly.ts";
 import type { Route } from "./router.ts";
+import type { MenuCommand } from "./menu-commands.ts";
+import { built, formatted } from "./project-commands.ts";
 import type { ShellHost } from "./shell-host.ts";
 import { subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { app, cliSetup, desktop, desktopRecents, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -24,6 +27,21 @@ export function subtitleFor(r: Route, readonly: boolean): string {
   const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : "Saved";
   const what = r.name === "tokens" && r.token ? r.token : subtitle.value;
   return what ? `${state} · ${what}` : state;
+}
+
+/**
+ * airframeCommands is Airframe's own commands for both menus: in Project,
+ * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
+ * project, each writing only the files it changes. The editor's panel in
+ * VS Code leaves them to the extension's own core.
+ */
+export function airframeCommands(): MenuCommand[] {
+  const host = app.host.value;
+  if (!host || host.kind === "vscode") return [];
+  return [
+    { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
+    { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
+  ];
 }
 
 /**
@@ -58,8 +76,8 @@ export const shellHost: ShellHost = {
   ],
   subtitle: subtitleFor,
   problems: { to: { name: "lint" }, isView: true },
-  menuFirst: () => [],
-  menuAfterRecent: () => [],
+  commands: airframeCommands,
+  nativeMenu,
 
   // ExternalLink knows the desktop app itself (plain text there), so the shell's externalLinks is not needed.
   ExternalLink: ({ href, children }) => ExternalLink({ href, children }),
@@ -69,8 +87,8 @@ export const shellHost: ShellHost = {
   // Arrows, not the functions themselves: the shell and the store import each other, so read them when called.
   openDesktopFolder: () => afterOpen(openDesktopFolder()),
   openDesktopRecent: (path) => afterOpen(openDesktopRecent(path)),
-  // The desktop app's File menu has no Open Folder… shortcut.
-  openFolderKbd: undefined,
+  // The desktop app's File menu opens a folder with ⌘O (src-tauri/src/menu.rs).
+  openFolderKbd: "⌘O",
   cliSetup: () => cliSetup,
 
   // A recent folder's row says only how it lints.
