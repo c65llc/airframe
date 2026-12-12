@@ -19,7 +19,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--accent)"
@@ -46,7 +46,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--accent-hover)"
@@ -234,7 +234,7 @@
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--border-control)"
@@ -342,7 +342,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--focus-ring)"
@@ -447,7 +447,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--on-accent)"
@@ -473,7 +473,7 @@
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--separator)"
@@ -500,7 +500,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--status-error)"
@@ -553,7 +553,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--status-ok)"
@@ -580,7 +580,7 @@
       },
       "com.figma.scopes": [
         "ALL_FILLS",
-        "STROKE_COLOR"
+        "STROKE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--status-warn)"

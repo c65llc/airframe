@@ -73,7 +73,7 @@
           "targetVariableSetName": "Appearance"
         },
         "com.figma.scopes": [
-          "STROKE_COLOR"
+          "STROKE"
         ],
         "com.figma.codeSyntax": {
           "WEB": "var(--button-border)"
@@ -100,7 +100,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--button-face-border)"
@@ -530,7 +530,7 @@
           "targetVariableSetName": "Appearance"
         },
         "com.figma.scopes": [
-          "STROKE_COLOR"
+          "STROKE"
         ],
         "com.figma.codeSyntax": {
           "WEB": "var(--group-box-border)"
@@ -557,7 +557,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--group-box-frame-border)"
@@ -669,7 +669,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--inspector-form-form-border)"
@@ -903,7 +903,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--right-pane-column-border)"
@@ -1261,7 +1261,7 @@
           "targetVariableSetName": "Appearance"
         },
         "com.figma.scopes": [
-          "STROKE_COLOR"
+          "STROKE"
         ],
         "com.figma.codeSyntax": {
           "WEB": "var(--select-border)"
@@ -1399,7 +1399,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--sidebar-column-border)"
@@ -2105,7 +2105,7 @@
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
-        "FONT_WEIGHT"
+        "FONT_STYLE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--weight-medium)"
@@ -2122,7 +2122,7 @@
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
-        "FONT_WEIGHT"
+        "FONT_STYLE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--weight-regular)"
@@ -2139,7 +2139,7 @@
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
-        "FONT_WEIGHT"
+        "FONT_STYLE"
       ],
       "com.figma.codeSyntax": {
         "WEB": "var(--weight-semibold)"
@@ -2167,7 +2167,7 @@
             "targetVariableSetName": "Appearance"
           },
           "com.figma.scopes": [
-            "STROKE_COLOR"
+            "STROKE"
           ],
           "com.figma.codeSyntax": {
             "WEB": "var(--window-toolbar-bar-border)"

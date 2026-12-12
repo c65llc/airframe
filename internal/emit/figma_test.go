@@ -280,3 +280,28 @@ func TestFigmaColorWrite(t *testing.T) {
 	assert.True(t, w.Clipped)
 	assert.NotNil(t, w.DeltaE)
 }
+
+// TestFigmaNativeScopeNames guards the spellings Figma's native import
+// accepts; Plugin API scope names silently widen or drop these scopes.
+func TestFigmaNativeScopeNames(t *testing.T) {
+	files := figmaFixture("figma: {emit: [figma], out: fg/}")
+	var semantic map[string]any
+	require.NoError(t, json.Unmarshal([]byte(files["ds/tokens/semantic.tokens.json"]), &semantic))
+	for name, definition := range map[string]struct{ typ, alias string }{
+		"border-control": {"color", "gray.900"},
+		"weight-body":    {"fontWeight", "weight.bold"},
+	} {
+		semantic[name] = map[string]any{
+			"$type": definition.typ, "$value": "{" + definition.alias + "}",
+			"$extensions": map[string]any{"com.c65llc.airframe": map[string]any{"tier": "semantic"}},
+		}
+	}
+	data, err := json.Marshal(semantic)
+	require.NoError(t, err)
+	files["ds/tokens/semantic.tokens.json"] = string(data)
+	out, _ := buildTS(t, files, "figma")
+	doc := figmaJSON(t, out, "fg/Tokens/Value.tokens.json")
+	assert.Equal(t, []any{"STROKE"}, figmaExt(t, doc, "border-control")["com.figma.scopes"])
+	assert.Equal(t, []any{"FONT_STYLE"}, figmaExt(t, doc, "weight-body")["com.figma.scopes"])
+	assert.Equal(t, []any{"ALL_FILLS", "STROKE"}, figmaExt(t, doc, "accent")["com.figma.scopes"])
+}

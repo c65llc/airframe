@@ -537,7 +537,7 @@ var figmaRoles = []struct {
 }{
 	{"color", []string{"bg", "surface", "fill"}, []string{"FRAME_FILL", "SHAPE_FILL"}},
 	{"color", []string{"label", "text", "ink"}, []string{"TEXT_FILL"}},
-	{"color", []string{"border", "separator", "stroke"}, []string{"STROKE_COLOR"}},
+	{"color", []string{"border", "separator", "stroke"}, []string{"STROKE"}},
 	{"dimension", []string{"radius"}, []string{"CORNER_RADIUS"}},
 	{"dimension", []string{"gap", "padding", "space", "inset"}, []string{"GAP"}},
 	{"dimension", []string{"h", "w", "height", "width"}, []string{"WIDTH_HEIGHT"}},
@@ -545,16 +545,20 @@ var figmaRoles = []struct {
 	{"number", []string{"opacity"}, []string{"OPACITY"}},
 }
 
+// Native DTCG uses STROKE and FONT_STYLE; the Plugin API spellings
+// STROKE_COLOR and FONT_WEIGHT are ignored by Figma's native import.
+//
 // figmaFallback are the scopes of a token whose name, and whose alias
 // targets' names, say nothing of its role.
 var figmaFallback = map[string][]string{
-	"color":      {"ALL_FILLS", "STROKE_COLOR"},
+	"color":      {"ALL_FILLS", "STROKE"},
 	"dimension":  {"GAP", "WIDTH_HEIGHT", "CORNER_RADIUS"},
 	"fontFamily": {"FONT_FAMILY"},
-	"fontWeight": {"FONT_WEIGHT"},
+	"fontWeight": {"FONT_STYLE"},
 	// number and duration have none: with no scopes key Figma offers the
-	// variable everywhere, where an empty list would hide it from every
-	// picker, as it does for primitives.
+	// variable everywhere. An empty list cannot hide it from a native
+	// picker. Native import treats primitives' empty list as ALL_SCOPES too;
+	// their hidden-from-publishing flag still keeps them out of libraries.
 }
 
 // scopes is t's com.figma.scopes: none for a primitive, else by the role

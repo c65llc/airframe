@@ -124,8 +124,11 @@ what goes into the folder, as on any platform.
   `border` and `stroke` strokes, `radius` corner radius, `gap` and
   `padding` gaps. A name with no role takes its alias target's; failing
   that, a colour is offered for fills and strokes, a dimension for gaps,
-  sizes and radii, and a number or duration everywhere. Primitives have no
-  scopes, so they stay out of the pickers.
+  sizes and radii, and a number or duration everywhere. The native file
+  uses `STROKE` for stroke colours and `FONT_STYLE` for font weights; these differ from the
+  Plugin API names. Figma imports an empty scope list as all supported
+  properties, so primitives remain available in local pickers. They are
+  still hidden from library publishing by default.
 - **Descriptions** carry the token's own, with its tier, owner or widget
   on the last line.
 - **Code syntax.** `WEB`, `iOS` and `ANDROID` hold the names the project's
@@ -199,13 +202,18 @@ Figma's variables import needs a Professional plan or above. Import the collecti
 
 In the Figma file, open the Variables panel. For each collection in turn,
 create a collection with exactly the name given (an alias across
-collections finds its target by it), choose **Import modes**, and drag in
-its files. Each file becomes a mode.
+collections finds its target by it), click **Import** in the empty
+collection, and select its mode files together, base first. Each file
+becomes a mode; its `com.figma.modeName` supplies the mode name.
 
-When the tokens change, run `airframe build` and import the changed
-collections again. How Figma's import treats variables that already
-exist has not been checked yet; until it is, import into a fresh file
-and compare.
+When the tokens change, run `airframe build`. In each existing collection,
+right-click the mode column header and choose **Import mode**, then select
+the matching file. This updates matching variables in that mode without
+adding a mode or duplicating variables. Checked on 2026-12-12: changing a
+value and importing it again preserved all 101 variable IDs in `Tokens`,
+including aliases. Renames, removals and type changes were not checked;
+compare those in a scratch file before updating a shared library. See
+[the native import verification](../verification/2026-12-12-figma-native-import.md).
 
 ## 4. What it leaves out
 
