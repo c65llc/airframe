@@ -18,31 +18,10 @@ func (s *Set) calculationProblems() []diag.Diagnostic {
 		if !slices.ContainsFunc(values, func(v *Value) bool { return v.Calculate != nil }) {
 			continue
 		}
-		axes := map[string]bool{}
-		for _, reached := range s.reach(name) {
-			if target := s.Tokens[reached]; target != nil {
-				for axis := range axesOf(target) {
-					axes[axis] = true
-				}
-			}
-		}
-		count := 1
-		for _, axis := range s.axes {
-			if axes[axis.Name] && len(axis.Values) > 0 {
-				if count > 4096/len(axis.Values) {
-					count = 4097
-					break
-				}
-				count *= len(axis.Values)
-			}
-		}
-		if count > 4096 {
+		contexts, bounded := s.calculationContexts(name)
+		if !bounded {
 			out = append(out, finding("schema-invalid", token.File, name, token.Line, "calculation reaches more than 4096 mode contexts; reduce the affected axes and retry"))
 			continue
-		}
-		contexts := []config.Context{nil}
-		if len(axes) > 0 {
-			contexts = append(contexts, s.extend(nil, axes)...)
 		}
 		for _, ctx := range contexts {
 			_, err := s.resolve(name, ctx)
@@ -53,4 +32,37 @@ func (s *Set) calculationProblems() []diag.Diagnostic {
 		}
 	}
 	return out
+}
+
+// calculationContexts includes the shared fallback and every compatible union
+// of reachable mode keys, including partial contexts used by exporters.
+func (s *Set) calculationContexts(name string) ([]config.Context, bool) {
+	contexts := map[config.ModeKey]config.Context{"": nil}
+	for _, reached := range s.reach(name) {
+		token := s.Tokens[reached]
+		if token == nil {
+			continue
+		}
+		for _, mode := range sortedKeys(token.Modes) {
+			for _, existing := range sortedKeys(contexts) {
+				context, compatible := union(mode, existing)
+				if !compatible {
+					continue
+				}
+				key := keyOf(context)
+				if _, present := contexts[key]; present {
+					continue
+				}
+				if len(contexts) == 4096 {
+					return nil, false
+				}
+				contexts[key] = context
+			}
+		}
+	}
+	out := make([]config.Context, 0, len(contexts))
+	for _, key := range sortedKeys(contexts) {
+		out = append(out, contexts[key])
+	}
+	return out, true
 }
