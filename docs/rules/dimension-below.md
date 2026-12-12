@@ -5,7 +5,7 @@ since: v0.1.0
 
 # dimension-below
 
-A dimension that a `min-dimension` invariant matches resolves below its minimum in some context. The contexts include the base one, the render with no attribute set, where the token is its `$value`.
+A dimension that a `min-dimension` invariant matches resolves below its minimum in some context. The contexts include the base one, the render with no attribute set, where the token is its `$value`. An invariant with `densities` (a list of the `density` axis's values, or one value) is checked only in those densities' contexts; `all`, or no `densities`, is every context. A listed value the `density` axis does not have is reported here too.
 
 ## Why
 
@@ -25,4 +25,14 @@ Raise the token's value (or its compact density value) to at least the minimum. 
   match: "*-target*"
   min: 44
   densities: all
+```
+
+A floor that only touch layouts must keep, so a compact desktop control may be smaller:
+
+```yaml
+- id: touch-floor
+  kind: min-dimension
+  match: "*-target"
+  min: 44
+  densities: [touch]
 ```

@@ -3,12 +3,14 @@
 
 // The docs collection: Starlight's pages, synced from the repository by
 // scripts/sync-content.sh. A rule page also carries its severity, the
-// release it came in and, once retired, the release that retired it.
+// release it came in and, once retired, the release that retired it; a blog
+// post (website/blog/, synced to docs/blog/) starlight-blog's front matter.
 
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 import { docsLoader } from "@astrojs/starlight/loaders";
 import { docsSchema } from "@astrojs/starlight/schema";
+import { blogSchema } from "starlight-blog/schema";
 
 import { landingLocation, landingSchema } from "../sagegrouse.config";
 
@@ -30,11 +32,12 @@ export const collections = {
   docs: defineCollection({
     loader: docsLoader(),
     schema: docsSchema({
-      extend: z.object({
-        severity: z.enum(["error", "warn"]).optional(),
-        since: release.optional(),
-        retired: release.optional(),
-      }),
+      extend: (context) =>
+        blogSchema(context).extend({
+          severity: z.enum(["error", "warn"]).optional(),
+          since: release.optional(),
+          retired: release.optional(),
+        }),
     }),
   }),
 };

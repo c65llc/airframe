@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "airframe.lock.json",
-  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the digest of its files, and the name, type and tier of every base token, sorted by name, with no values. Tools that read Airframe's files directly read it to know the base's tokens.",
+  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the digest of its files, the name, type and tier of every base token, sorted by name, with no values, and the ID of every base component. Tools that read Airframe's files directly read it to know the base's tokens and components.",
   "type": "object",
   "additionalProperties": false,
   "required": ["generated", "version", "extends", "tokens"],
@@ -34,6 +34,11 @@
           "retired": { "const": true, "description": "present only when the token is retired" }
         }
       }
+    },
+    "components": {
+      "type": "array",
+      "description": "the ID of every component the base declares, sorted; present only when the base has any, so tools that read rulings can resolve a base component an app names",
+      "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
     }
   }
 }

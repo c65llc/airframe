@@ -27,7 +27,11 @@
 //   6. no page names Starboard unless the repository page it is built from
 //      does (the spec names its sibling products), apart from the link to
 //      starboard.uijig.com that the footers carry (src/components/Siblings.astro
-//      and the landing page's footer navigation).
+//      and the landing page's footer navigation), and the release history
+//      (/releases/), whose notes are the GitHub releases' own text.
+//
+// /llms.txt, last, is held to the binary by scripts/llms-check.mjs: its
+// install command, every command and flag, every MCP tool and its links.
 //
 // Usage, from the repository root after `make build` and the site build:
 //   node website/scripts/site-check.mjs [--dist <dir>] [--bin <airframe>]
@@ -38,6 +42,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { splitFrontMatter } from './prepare-docs.mjs';
+import { checkLlms } from './llms-check.mjs';
 import { siteVersion } from './version.mjs';
 
 const SITE = 'https://airframe.uijig.com';
@@ -231,10 +236,17 @@ function checkHeaders(dist) {
   if (!(rules.get('/app/*') ?? []).includes('! Content-Security-Policy')) fail("/app/* does not detach the site's CSP (! Content-Security-Policy), which blocks the Agent panel's providers");
   const appConnect = app ? (/connect-src [^;]*/.exec(app)?.[0] ?? '') : '';
   for (const origin of agentOrigins) if (app && !appConnect.includes(origin)) fail(`/app/* CSP lacks ${origin} in connect-src, which the Agent panel calls`);
+  // Live demos: uijig.com frames the app and the app reads its example
+  // projects from there (web/app/src/demo.ts); nothing else may frame it.
+  const demoOrigin = 'https://uijig.com';
+  const appFrame = app ? (/frame-ancestors [^;]*/.exec(app)?.[0] ?? '') : '';
+  if (app && !appConnect.includes(demoOrigin)) fail(`/app/* CSP lacks ${demoOrigin} in connect-src, where ?demo= reads its example`);
+  if (app && appFrame !== `frame-ancestors 'self' ${demoOrigin}`) fail(`/app/* CSP must have frame-ancestors 'self' ${demoOrigin}, so only the walkthroughs embed it; has: ${appFrame}`);
+  if (!(rules.get('/app/*') ?? []).includes('! X-Frame-Options')) fail('/app/* does not detach X-Frame-Options, which stops uijig.com embedding the app');
   for (const l of [site, app].filter(Boolean)) {
     const extra = l.match(/https?:\/\/[^\s;]+/g) ?? [];
     for (const origin of extra) {
-      if (l === app ? !(agentOrigins.has(origin) && appConnect.includes(origin)) : !/^https:\/\/(static\.)?cloudflareinsights\.com$/.test(origin)) {
+      if (l === app ? !((agentOrigins.has(origin) && appConnect.includes(origin)) || origin === demoOrigin) : !/^https:\/\/(static\.)?cloudflareinsights\.com$/.test(origin)) {
         fail(`CSP allows ${origin}: ${l === app ? "the app allows only the Agent panel's providers, in connect-src" : 'the site allows only Cloudflare Web Analytics'}`);
       }
     }
@@ -254,7 +266,8 @@ function checkNames(dist) {
   const siblingLink = /<a\b[^>]*\bhref="https:\/\/starboard\.uijig\.com\/"[^>]*>\s*Starboard\s*<\/a>/g;
   const content = join(websiteDir, 'src', 'content', 'docs');
   for (const file of walkFiles(dist)) {
-    if (!file.endsWith('.html') || relative(dist, file).split(sep)[0] === 'app') continue;
+    const top = relative(dist, file).split(sep)[0];
+    if (!file.endsWith('.html') || top === 'app' || top === 'releases') continue;
     if (!/starboard/i.test(readFileSync(file, 'utf8').replace(siblingLink, ''))) continue;
     const slug = relative(dist, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '');
     const source = join(content, `${slug}.md`);
@@ -273,6 +286,7 @@ function main() {
   checkApp(dist);
   checkVersion(dist);
   checkHeaders(dist);
+  checkLlms({ dist, bin, tool: 'airframe', title: 'Airframe', rootFlag: '--root', repoRoot, version: siteVersion().version, fail });
   checkNames(dist);
   for (const n of notes) console.log(`site-check: note: ${n}`);
   if (failures.length > 0) {

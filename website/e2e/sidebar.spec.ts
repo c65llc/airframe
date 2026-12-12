@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// The docs sidebar: Start, Guides, Rules, Reference and Project, in that
-// order. Guides lists every docs/guides page, Rules opens with the rule
+// The docs sidebar: Start, Guides, Rules, Reference, Blog and Project, in
+// that order. Guides lists every docs/guides page, Rules opens with the rule
 // index and lists every rule page, the retired one with its badge, and every
 // synced page's "Edit page" link opens its source in the repository.
 
@@ -22,13 +22,13 @@ async function groupLinks(page: Page, label: string): Promise<string[]> {
   return group.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
 }
 
-test("the sidebar's groups are Start, Guides, Rules, Reference and Project", async ({ page }) => {
+test("the sidebar's groups are Start, Guides, Rules, Reference, Blog and Project", async ({ page }) => {
   await page.goto("/start/");
   const labels = await page.locator("#starlight__sidebar details > summary").allInnerTexts();
-  expect(labels.map((l) => l.trim())).toEqual(["Start", "Guides", "Rules", "Reference", "Project"]);
+  expect(labels.map((l) => l.trim())).toEqual(["Start", "Guides", "Rules", "Reference", "Blog", "Project"]);
   expect(await groupLinks(page, "Start")).toEqual(["/start/"]);
   expect(await groupLinks(page, "Reference")).toEqual(["/spec/", "/schemas/"]);
-  expect(await groupLinks(page, "Project")).toEqual(["/app/", "/releasing/", "/license/"]);
+  expect(await groupLinks(page, "Project")).toEqual(["/releases/", "/app/", "/releasing/", "/license/"]);
 });
 
 test("Guides lists every guide in docs/guides", async ({ page }) => {

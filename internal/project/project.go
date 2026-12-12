@@ -221,6 +221,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	var baseComps map[string]*component.Component
 	if base != nil {
 		baseComps = base.components
+		p.Base.Components = slices.Sorted(maps.Keys(base.components))
 	}
 	cds, err := p.loadComponents(baseComps)
 	if err != nil {

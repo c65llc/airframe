@@ -13,7 +13,7 @@
 #      pages, the schemas, the PWA, the brand and the license in; Astro
 #      builds; csp-postbuild.mjs renders the hash-based CSP into _headers;
 #   3. the post-build step's, the link checker's and live-tree.sh's own
-#      tests, and pnpm test:unit (prepare-docs.mjs's);
+#      tests, and pnpm test:unit (prepare-docs.mjs, blog-sidebar.mjs and releases.mjs);
 #   4. site-check.mjs: the schemas are byte-equal to the embedded ones, every
 #      `airframe rules --json` ID's docs URL is a built page showing its
 #      severity, the /rules/<id>/ pages are exactly docs/rules/*.md (the
@@ -110,13 +110,16 @@ jobs:
         working-directory: website
         env:
           AIRFRAME_VERSION: ${{ inputs.version }}
+          # The release history (/releases/) reads the GitHub releases API
+          # with this read-only token (website/scripts/releases.mjs).
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Test the CSP post-build step
         run: bash website/scripts/test-csp-postbuild.sh
       - name: Test the link checker
         run: bash website/scripts/test-check-links.sh
       - name: Test the live tree
         run: bash website/scripts/test-live-tree.sh
-      - name: Unit tests (prepare-docs)
+      - name: Unit tests (prepare-docs, blog-sidebar, releases)
         run: pnpm test:unit
         working-directory: website
       - name: The site matches the binary and the repository

@@ -28,6 +28,9 @@ type lockDoc struct {
 	Version   int         `json:"version"`
 	Extends   lockExtends `json:"extends"`
 	Tokens    []lockToken `json:"tokens"`
+	// Components is left out when the base has none, so a lock written
+	// before it was added reads the same.
+	Components []string `json:"components,omitempty"`
 }
 
 type lockExtends struct {
@@ -53,17 +56,19 @@ type lockToken struct {
 // the base's files (project.BaseDigest), which a vendored copy of the base
 // (airframe extends vendor) is checked against, and lists every
 // base token by name, sorted, with its type and tier and the flags
-// overridable and retired when true. It holds no values: it is a
+// overridable and retired when true, then the ID of every base
+// component, sorted, when the base has any. It holds no values: it is a
 // lock, not a copy. An app override keeps a base token in the list.
 func Lock(p *project.Project) []byte {
 	if p == nil || p.Base == nil || p.Tokens == nil {
 		return nil
 	}
 	doc := lockDoc{
-		Generated: lockGenerated,
-		Version:   1,
-		Extends:   lockExtends{Name: p.Base.Name, Repo: p.Base.Repo, Commit: lockCommit(p.Base), Path: p.Base.Path, Digest: p.Base.Digest},
-		Tokens:    []lockToken{},
+		Generated:  lockGenerated,
+		Version:    1,
+		Extends:    lockExtends{Name: p.Base.Name, Repo: p.Base.Repo, Commit: lockCommit(p.Base), Path: p.Base.Path, Digest: p.Base.Digest},
+		Tokens:     []lockToken{},
+		Components: p.Base.Components,
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Tokens.Tokens)) {
 		t := p.Tokens.Tokens[name]
