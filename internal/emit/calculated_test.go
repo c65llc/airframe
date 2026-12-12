@@ -5,7 +5,9 @@ package emit
 
 import (
 	"encoding/json"
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
@@ -60,4 +62,35 @@ func TestCalculatedValuesEmitAsModeAwareLiterals(t *testing.T) {
 	for _, format := range []string{"css", "swift", "kotlin", "xaml", "tokens-studio", "json"} {
 		assert.True(t, formats[format], format)
 	}
+}
+
+func TestCalculatedShadowPropertiesResolveAcrossModesAndFilters(t *testing.T) {
+	files := project.MemFS{}
+	for _, name := range []string{"airframe.yaml", "ds/a.tokens.json"} {
+		data, err := os.ReadFile("../../testdata/shadow-references/" + name)
+		require.NoError(t, err)
+		files[name] = string(data)
+	}
+	var source map[string]any
+	require.NoError(t, json.Unmarshal([]byte(files["ds/a.tokens.json"]), &source))
+	source["unit"] = map[string]any{"$type": "dimension", "$value": map[string]any{"value": 1, "unit": "px"}, "$extensions": map[string]any{tokens.Namespace: map[string]any{"modes": map[string]any{"appearance:dark": map[string]any{"value": 3, "unit": "px"}}}}}
+	source["distance"] = map[string]any{"$type": "dimension", "$value": map[string]any{"from": "{unit}", "expression": "value * 2"}}
+	data, err := json.Marshal(source)
+	require.NoError(t, err)
+	files["ds/a.tokens.json"] = string(data)
+	p, ds, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	value, err := p.Tokens.Resolve("lift", config.Context{"appearance": "dark"})
+	require.NoError(t, err)
+	assert.Equal(t, tokens.Dim{V: 6, Unit: "px"}, value.Lit.([]tokens.Shadow)[0].Blur)
+	output, ds := Build(p, nil)
+	require.Empty(t, ds)
+	assert.Contains(t, string(output["generated/tokens.css"]), "--distance: 6px;")
+	assert.Contains(t, string(output["export/semantic.json"]), `"x": "{distance}"`)
+	p.Config.Platforms[0].Tokens.Include = []string{"lift"}
+	output, ds = Build(p, nil)
+	require.Empty(t, ds)
+	assert.Contains(t, string(output["generated/tokens.css"]), "--lift: 6px 6px 6px 6px oklch(80% 0 0);")
+	assert.NotContains(t, string(output["export/semantic.json"]), "{distance}")
 }
