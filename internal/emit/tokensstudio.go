@@ -204,7 +204,7 @@ func keySet(k config.ModeKey) string {
 func (b *tsBuilder) add(t *tokens.Token) error {
 	if b.inlined(t) {
 		for _, k := range slices.Concat([]config.ModeKey{""}, modeKeys(b.p.Tokens, t)) {
-			v, err := resolvedValue(b.p.Tokens, t.Name, k)
+			v, err := declaredValue(b.p.Tokens, t.Name, k)
 			if err != nil {
 				return fmt.Errorf("token %q: %w", t.Name, err)
 			}
@@ -350,7 +350,7 @@ func (b *tsBuilder) literal(lit any) (any, error) {
 				continue
 			case part.V.Alias != "":
 				// inlined has checked the target never changes.
-				rv, err := resolvedValue(b.p.Tokens, part.V.Alias, "")
+				rv, err := declaredValue(b.p.Tokens, part.V.Alias, "")
 				if err != nil {
 					return nil, err
 				}
@@ -536,6 +536,22 @@ func unappliedWarnings(p *project.Project, pl config.Platform) []diag.Diagnostic
 		})
 	}
 	return out
+}
+
+// declaredValue is the named token's literal under exactly the pairs of
+// key, with no axis filled in at its base, as the json emitter resolves:
+// the base set holds the unconstrained fallback, and an override of an
+// axis's base value stays in that value's set rather than replacing it.
+func declaredValue(s *tokens.Set, name string, key config.ModeKey) (*tokens.Value, error) {
+	ctx := config.Context{}
+	for _, pr := range pairsOf(key) {
+		ctx[pr[0]] = pr[1]
+	}
+	v, err := s.ResolveDeclared(name, ctx)
+	if err != nil && key != "" {
+		return nil, fmt.Errorf("%v (mode %s)", err, key)
+	}
+	return v, err
 }
 
 // encodeTS writes v as indented JSON with a final newline, unescaped.

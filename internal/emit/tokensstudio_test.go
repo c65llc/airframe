@@ -118,7 +118,8 @@ platforms:
   },
   "space": { "$type": "dimension",
     "base": { "$value": { "value": 0.5, "unit": "rem" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
-    "hidden": { "$value": { "value": 3, "unit": "px" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } }
+    "hidden": { "$value": { "value": 3, "unit": "px" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+    "pinned": { "$value": { "value": 8, "unit": "px" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "modes": { "appearance:light": { "value": 12, "unit": "px" } } } } }
   },
   "ratio": { "$type": "number", "$value": 1.5, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } }
 }`,
@@ -126,6 +127,7 @@ platforms:
   "accent": { "$type": "color", "$value": "{blue.500}", "$description": "The brand colour.", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "accent-soft": { "$type": "color", "$value": { "colorSpace": "oklch", "from": "{blue.500}", "components": ["l", "c", "h"], "alpha": 0.5 }, "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "gap": { "$type": "dimension", "$value": "{space.base}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "density": { "touch": { "value": 12, "unit": "px" } }, "modes": { "appearance:dark+density:touch": { "value": 14, "unit": "px" } } } } },
+  "pad": { "$type": "dimension", "$value": "{space.pinned}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "inset": { "$type": "dimension", "$value": "{space.hidden}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
   "legacy": { "$type": "color", "$value": "{blue.old}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } }
 }`,
@@ -155,12 +157,12 @@ func leaf(t *testing.T, set map[string]any, path string) map[string]any {
 }
 
 func TestTokensStudioMapping(t *testing.T) {
-	fsys := tsFixture("studio: {emit: [tokens-studio], tokens: {exclude: [space-hidden]}}")
+	fsys := tsFixture("studio: {emit: [tokens-studio], tokens: {exclude: [space-hidden, space-pinned]}}")
 	out, ds := buildTS(t, fsys, "studio")
 	const dir = "ds/generated/tokens-studio/"
 	assert.Equal(t, []string{
 		dir + "$metadata.json", dir + "$themes.json",
-		dir + "appearance/dark+density/touch.json", dir + "appearance/dark.json", dir + "density/touch.json",
+		dir + "appearance/dark+density/touch.json", dir + "appearance/dark.json", dir + "appearance/light.json", dir + "density/touch.json",
 		dir + "primitive.json", dir + "semantic.json",
 	}, slices.Sorted(maps.Keys(out)))
 
@@ -176,6 +178,9 @@ func TestTokensStudioMapping(t *testing.T) {
 	assert.Equal(t, "{space.base}", leaf(t, sem, "gap")["$value"], "an alias stays a reference")
 	assert.Equal(t, "3px", leaf(t, sem, "inset")["$value"], "an alias to a token left out is inlined")
 	assert.Equal(t, "#0000ff", leaf(t, sem, "legacy")["$value"], "an alias to a retired token is inlined")
+	assert.Equal(t, "8px", leaf(t, sem, "pad")["$value"], "an inlined value keeps the unconstrained fallback, not the base value's override")
+	light := tsJSON(t, out, dir+"appearance/light.json")
+	assert.Equal(t, "12px", leaf(t, light, "pad")["$value"], "the base value's override stays in its own set")
 	assert.Equal(t, "#0066cc80", leaf(t, sem, "accent-soft")["$value"], "a derived colour is resolved")
 
 	dark := tsJSON(t, out, dir+"appearance/dark.json")
@@ -188,7 +193,7 @@ func TestTokensStudioMapping(t *testing.T) {
 	assert.Equal(t, "14px", leaf(t, both, "gap")["$value"])
 
 	meta := tsJSON(t, out, dir+"$metadata.json")
-	assert.Equal(t, []any{"primitive", "semantic", "appearance/dark", "density/touch", "appearance/dark+density/touch"}, meta["tokenSetOrder"])
+	assert.Equal(t, []any{"primitive", "semantic", "appearance/light", "appearance/dark", "density/touch", "appearance/dark+density/touch"}, meta["tokenSetOrder"])
 
 	var themes []map[string]any
 	require.NoError(t, json.Unmarshal(out[dir+"$themes.json"], &themes))
@@ -198,7 +203,7 @@ func TestTokensStudioMapping(t *testing.T) {
 		names = append(names, th["group"].(string)+"/"+th["name"].(string))
 	}
 	assert.Equal(t, []string{"appearance/light", "appearance/dark", "density/standard", "density/touch"}, names)
-	assert.Equal(t, map[string]any{"primitive": "source", "semantic": "enabled"}, themes[0]["selectedTokenSets"])
+	assert.Equal(t, map[string]any{"primitive": "source", "semantic": "enabled", "appearance/light": "enabled"}, themes[0]["selectedTokenSets"])
 	assert.Equal(t, map[string]any{"primitive": "source", "semantic": "enabled", "appearance/dark": "enabled"}, themes[1]["selectedTokenSets"])
 	assert.Equal(t, themeID("appearance", "dark"), themes[1]["id"])
 	assert.Len(t, themes[1]["id"], 40)
@@ -223,7 +228,7 @@ func TestTokensStudioSingleFile(t *testing.T) {
 	require.Equal(t, []string{"ds/generated/tokens-studio/tokens.json"}, slices.Sorted(maps.Keys(out)))
 	doc := tsJSON(t, out, "ds/generated/tokens-studio/tokens.json")
 	assert.Contains(t, doc, "$themes")
-	assert.Equal(t, []any{"primitive", "semantic", "appearance/dark", "density/touch", "appearance/dark+density/touch"},
+	assert.Equal(t, []any{"primitive", "semantic", "appearance/light", "appearance/dark", "density/touch", "appearance/dark+density/touch"},
 		doc["$metadata"].(map[string]any)["tokenSetOrder"])
 	assert.Equal(t, "#0066cc", leaf(t, doc, "primitive.blue.500")["$value"])
 }
