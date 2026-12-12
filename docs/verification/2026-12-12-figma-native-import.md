@@ -88,6 +88,16 @@ The failure notice retains the original cause and supplies a retry step. The Go 
 lint/build/unit suites are run for the final PR head; the PR evidence table
 records that commit and its results.
 
+## Built app menu replay
+
+Opened the built Airframe app in Chrome, chose **Open Example Project**,
+then the project menu’s **Export for Figma**. The action reported seven
+files at `design-system/generated/figma`, with `IMPORT.md` instructions
+and the suggestion to configure a platform for future builds. This replay
+used the example’s in-memory host; it does not claim a native-folder save.
+
+![Built app Figma export action](figma-native-import/app-export.jpg)
+
 ## Not verified
 
 Renaming/removing variables, changing their type, cyclic collection
