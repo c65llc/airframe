@@ -261,7 +261,7 @@ function checkHeaders(dist) {
 }
 
 function checkNames(dist) {
-  // A page may name Starboard only when the Markdown it is built from does.
+  // A page may name Starboard only when its source does (the home toolkit is an Astro component).
   // The footers' link to Starboard's site is the one exception.
   const siblingLink = /<a\b[^>]*\bhref="https:\/\/starboard\.uijig\.com\/"[^>]*>\s*Starboard\s*<\/a>/g;
   const content = join(websiteDir, 'src', 'content', 'docs');
@@ -270,6 +270,8 @@ function checkNames(dist) {
     if (!file.endsWith('.html') || top === 'app' || top === 'releases') continue;
     if (!/starboard/i.test(readFileSync(file, 'utf8').replace(siblingLink, ''))) continue;
     const slug = relative(dist, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '');
+    const homeToolkit = join(websiteDir, 'src', 'components', 'RelatedTools.astro');
+    if (slug === '' && isFile(homeToolkit) && /starboard/i.test(readFileSync(homeToolkit, 'utf8'))) continue;
     const source = join(content, `${slug}.md`);
     const indexSource = join(content, slug, 'index.md');
     const md = isFile(source) ? source : isFile(indexSource) ? indexSource : undefined;
