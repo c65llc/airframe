@@ -343,6 +343,11 @@ func collectCorpus(t *testing.T) []corpusDoc {
 			case ".git", "node_modules", "web", "website", "site", "bin", "dist":
 				return filepath.SkipDir
 			}
+			// The figma goldens are Figma's import files, also named
+			// *.tokens.json, and no more Airframe token files than dist's.
+			if filepath.ToSlash(rel) == "internal/emit/testdata/figma" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if strings.HasSuffix(path, ".txtar") {

@@ -48,9 +48,9 @@ describe("Airframe's shell host", () => {
     expect(subtitleFor({ name: "tokens", token: "color.bg" }, true)).toBe("View only · color.bg");
   });
 
-  it("adds no project menu commands, and a recent row says only how it lints", () => {
+  it("adds Export for Figma to the project menu, and a recent row says only how it lints", () => {
     expect(shellHost.menuFirst()).toEqual([]);
-    expect(shellHost.menuAfterRecent()).toEqual([]);
+    expect(shellHost.menuAfterRecent()).toMatchObject(["separator", { label: "Export for Figma" }]);
     expect(shellHost.recentCounts({ errors: 1, warnings: 0 } as Parameters<typeof shellHost.recentCounts>[0])).toBeNull();
   });
 
