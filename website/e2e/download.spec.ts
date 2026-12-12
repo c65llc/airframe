@@ -22,6 +22,11 @@ for (const os of ["macos", "windows", "linux"] as const) {
   test.describe(`on ${os}`, () => {
     test.use({ userAgent: UA[os] });
     test(`puts the ${os} download first and marks it`, async ({ page }) => {
+      // A userAgent override leaves the host's navigator.platform intact on macOS.
+      await page.addInitScript((platform) => {
+        Object.defineProperty(navigator, "platform", { get: () => platform });
+        Object.defineProperty(navigator, "userAgentData", { get: () => undefined });
+      }, os === "macos" ? "MacIntel" : os === "windows" ? "Win32" : "Linux x86_64");
       await page.goto("/#download");
       await expect(page.locator(".download-card").first()).toHaveAttribute("data-os", os);
       await expect(page.locator(".download-card-detected")).toHaveCount(1);

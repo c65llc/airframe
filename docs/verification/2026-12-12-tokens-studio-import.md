@@ -25,3 +25,8 @@ remote designer edits/reconciliation, DTCG resolver-module interchange, or
 lossless handling of unsupported token types and transforms. The normalized
 source equivalence check does not claim those behaviors. Arithmetic and color
 modifiers are currently refused with named errors, rather than silently lost.
+
+The complete site gate (`make site`) passed for the CLI layer, including
+command/llms consistency, schema/link/CSP checks, site unit tests and all 125
+browser tests. The shared OS-simulation test correction from the impact stack
+is included so that the site suite is portable on macOS.
