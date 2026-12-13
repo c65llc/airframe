@@ -21,8 +21,9 @@ empty. No dependencies or CI configuration changed.
 
 Needs a release (v0.23.1) from a machine that can push tags.
 
-Review follow-up: the Figma importer takes a collection's name from its
-folder, so it now reads `Appearance x Density/` back as
-`Appearance × Density` and its modes map to the axes
+Review follow-up: the Figma importer keeps a folder's name as the
+collection's identity (a native collection named with " x " is unchanged),
+matches axes on " × " or on the export's " x ", and resolves an alias that
+names `Appearance × Density` to the `Appearance x Density/` folder
 (`TestFigmaReadsASCIICombinedFolders`, red before, green after).
 `go test ./internal/importer ./internal/emit` pass.
