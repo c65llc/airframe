@@ -5,6 +5,7 @@ package importer
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"testing"
@@ -236,4 +237,17 @@ func TestFigmaProjectionRetainsIncomingMetadataForIndependentPlanning(t *testing
 	assert.True(t, records[0].IsValueUnchanged)
 	assert.Equal(t, "Edited in Figma", records[0].Source.Description)
 	assert.NotEqual(t, "Edited in Figma", baseline.records[0].Source.Description)
+}
+
+func TestFigmaProjectionBoundsActualExporterProbeWork(t *testing.T) {
+	p := figmaProjectionProject(t)
+	values := []string{"light", "dark"}
+	for index := 0; index < 999; index++ {
+		values = append(values, fmt.Sprintf("v-%d", index))
+	}
+	p.Config.Axes[0].Values = values
+	projection, err := projectFigmaValues(p, config.Platform{Name: "figma"})
+	require.Error(t, err)
+	assert.Nil(t, projection)
+	assert.Contains(t, err.Error(), "1000000 estimated comparisons")
 }

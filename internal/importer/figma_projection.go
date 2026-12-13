@@ -41,6 +41,9 @@ func projectFigmaValues(p *project.Project, platform config.Platform) (*figmaPro
 	} else if _, isPresent := platform.Options["remBase"]; isPresent {
 		return nil, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be a numeric scalar; correct options.remBase"}
 	}
+	if err := checkFigmaProjectionWork(p); err != nil {
+		return nil, err
+	}
 	files, err := emit.Figma(p, platform)
 	if err != nil {
 		return nil, &FigmaError{File: config.File, Problem: "cannot project the current system; fix its Figma platform options or token values", Cause: err}
@@ -174,4 +177,29 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 		other, isOtherFamily := actual.Value.Lit.([]string)
 		return isFamily && isOtherFamily && slices.Equal(families, other)
 	}
+}
+
+// The real emitter currently probes every loaded axis before discovering which
+// ones affect each token. Bound that work before its Cartesian allocation.
+func checkFigmaProjectionWork(p *project.Project) error {
+	fail := func(problem string) error {
+		return &FigmaError{File: config.File, Problem: problem + "; defer unused axes or split the project before importing"}
+	}
+	if len(p.Tokens.Tokens) == 0 {
+		return nil
+	}
+	count, cost := 1, 1
+	for _, axis := range p.Config.Axes {
+		if !axis.Deferred() && len(axis.Values) > 1 {
+			if count > 4096/len(axis.Values) {
+				return fail("Figma projection exceeds 4096 loaded contexts")
+			}
+			count *= len(axis.Values)
+			cost += 1 + len(axis.Values)
+		}
+	}
+	if len(p.Tokens.Tokens) > 1000000/(count*cost) {
+		return fail("Figma projection exceeds 1000000 estimated comparisons")
+	}
+	return nil
 }

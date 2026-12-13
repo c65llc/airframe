@@ -60,6 +60,18 @@ func CheckFigmaValues(before, after *project.Project, platform config.Platform, 
 			}
 		}
 	}
+	for name, next := range after.Tokens.Tokens {
+		var want *tokens.Value
+		if old := before.Tokens.Tokens[name]; old != nil {
+			want = old.Default
+		}
+		if planned, exists := draft.defaults[name]; exists {
+			want = planned
+		}
+		if !sameFigmaAuthoredValue(next.Default, want) {
+			return fail(name, "shared fallback differs from the planned authored definition")
+		}
+	}
 	for name := range groups {
 		if after.Tokens.Tokens[name] == nil {
 			return fail(name, "selected token is missing from the proposed project")
