@@ -1,0 +1,25 @@
+{
+  "traffic-inset": {
+    "$type": "dimension",
+    "$value": {
+      "value": 72,
+      "unit": "px"
+    },
+    "$description": "Room reserved for the macOS traffic lights; 72px only with the overlay title bar.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "dim/72",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "GAP"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--traffic-inset)"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "mac-overlay"
+  }
+}

@@ -332,6 +332,8 @@ export class TokenPanel implements vscode.Disposable {
 
   /** drop clears the held edit, and makes any core call or write in flight settle into nothing. */
   private drop(): void {
+    // The replacement page reads afresh; old notifications must not reload it.
+    clearTimeout(this.reloadTimer);
     this.generation++;
     this.held.clear();
   }

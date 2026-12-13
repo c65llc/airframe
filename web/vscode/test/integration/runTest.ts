@@ -15,6 +15,7 @@ import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
 import type { TestOptions } from "@vscode/test-electron";
 
 import { buildFixtures } from "../fixtures/fixtures.ts";
+import { createTestProfile } from "./profiles.ts";
 
 const VERSION = "1.105.0";
 
@@ -23,7 +24,7 @@ const extension = resolve(__dirname, "..");
 const testdata = resolve(extension, "../../testdata");
 // make build writes bin/airframe.exe on Windows.
 const cli = resolve(extension, `../../bin/airframe${process.platform === "win32" ? ".exe" : ""}`);
-// Each suite's VS Code profile, logs included, kept for CI to upload when a run fails.
+// Complete diagnostic profiles are retained here; native runs use short temp paths (#235).
 const results = join(extension, "test-results");
 
 async function main(): Promise<void> {
@@ -48,37 +49,42 @@ async function main(): Promise<void> {
       const only = process.env["AIRFRAME_SUITES"]?.split(",");
       if (only && !only.includes(suite)) continue;
       console.log(`suite ${suite}: ${workspace}`);
-      const profile = join(results, suite);
-      // Restricted Mode: trust stays on, and the folder, never trusted
-      // before, opens untrusted with no prompt to ask.
-      mkdirSync(join(profile, "User"), { recursive: true });
-      writeFileSync(
-        join(profile, "User", "settings.json"),
-        JSON.stringify({
-          "security.workspace.trust.startupPrompt": "never",
-          "security.workspace.trust.banner": "never",
-          "workbench.startupEditor": "none",
-        }),
-      );
-      await (trusted ? runTests : runUntrusted)({
-        version: VERSION,
-        extensionDevelopmentPath: extension,
-        extensionTestsPath: join(extension, "dist-test", "suite", "index.js"),
-        // AIRFRAME_CLI is bin/airframe (make build), which the suites
-        // compare with. AIRFRAME_PANEL_TEST turns on the token panel's
-        // test-only messages (panel.ts); it is set here and nowhere else.
-        extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace, AIRFRAME_CLI: cli, AIRFRAME_PANEL_TEST: "1" },
-        launchArgs: [
-          workspace,
-          "--disable-extensions",
-          "--skip-welcome",
-          "--skip-release-notes",
-          `--user-data-dir=${profile}`,
-          // Ubuntu 24.04 restricts unprivileged user namespaces through
-          // AppArmor, which kills Electron's sandbox on CI's Linux runners.
-          ...(process.platform === "linux" ? ["--no-sandbox"] : []),
-        ],
-      });
+      const nativeProfile = createTestProfile(join(results, suite));
+      const profile = nativeProfile.userDataDir;
+      try {
+        // Restricted Mode: trust stays on, and the folder, never trusted
+        // before, opens untrusted with no prompt to ask.
+        mkdirSync(join(profile, "User"), { recursive: true });
+        writeFileSync(
+          join(profile, "User", "settings.json"),
+          JSON.stringify({
+            "security.workspace.trust.startupPrompt": "never",
+            "security.workspace.trust.banner": "never",
+            "workbench.startupEditor": "none",
+          }),
+        );
+        await (trusted ? runTests : runUntrusted)({
+          version: VERSION,
+          extensionDevelopmentPath: extension,
+          extensionTestsPath: join(extension, "dist-test", "suite", "index.js"),
+          // AIRFRAME_CLI is bin/airframe (make build), which the suites
+          // compare with. AIRFRAME_PANEL_TEST turns on the token panel's
+          // test-only messages (panel.ts); it is set here and nowhere else.
+          extensionTestsEnv: { AIRFRAME_SUITE: suite, AIRFRAME_WORKSPACE: workspace, AIRFRAME_CLI: cli, AIRFRAME_PANEL_TEST: "1" },
+          launchArgs: [
+            workspace,
+            "--disable-extensions",
+            "--skip-welcome",
+            "--skip-release-notes",
+            `--user-data-dir=${profile}`,
+            // Ubuntu 24.04 restricts unprivileged user namespaces through
+            // AppArmor, which kills Electron's sandbox on CI's Linux runners.
+            ...(process.platform === "linux" ? ["--no-sandbox"] : []),
+          ],
+        });
+      } finally {
+        nativeProfile.collect();
+      }
     }
   } finally {
     rmSync(out, { recursive: true, force: true });

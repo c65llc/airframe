@@ -677,3 +677,74 @@ describe("applyRecordEdit", () => {
     expect(await state.applyRecordEdit(base, () => Promise.resolve({ [source]: "x\n" }))).toBe("refused");
   });
 });
+
+describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => {
+  it("writes only the files make changes, as one save, and says how many", async () => {
+    const log: string[] = [];
+    const host = spy(createMemoryHost(project, { name: "p" }), log);
+    const state = createState(fakeCore());
+    await state.open(host);
+    log.length = 0;
+    const make = () => Promise.resolve({ "airframe.yaml": "version: 1\n", "docs/flows/flows/a.md": "# A\n\nformatted\n" });
+    expect(await state.applyTidy("formatted", make)).toBe("saved");
+    expect(log.filter((l) => l.startsWith("write"))).toEqual(["write docs/flows/flows/a.md"]);
+    expect(state.notice.value).toBe("Formatted 1 file.");
+  });
+
+  it("says when there is nothing to change", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "p" }));
+    expect(await state.applyTidy("built", () => Promise.resolve({ ...project }))).toBe("saved");
+    expect(state.notice.value).toBe("Nothing to change: already built.");
+  });
+
+  it("writes nothing when make refuses, and says why", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await state.applyTidy("formatted", () => Promise.reject(new Error("a.yaml did not parse.")))).toBe("failed");
+    expect(state.notice.value).toBe("Not formatted: a.yaml did not parse.");
+    expect(await host.readAll()).toEqual(project);
+  });
+
+  it("drops its notice when the project closes while the save relints", async () => {
+    let holdLint = false;
+    let lintStarted: () => void = () => {};
+    let finishLint: () => void = () => {};
+    const linting = new Promise<void>((resolve) => (lintStarted = resolve));
+    const core: StateCore = {
+      lint(files: Files): Promise<LintReport> {
+        if (!holdLint) return fakeCore().lint(files);
+        lintStarted();
+        return new Promise((resolve) => (finishLint = () => resolve({ version: 1, errors: [], warnings: [] })));
+      },
+    };
+    const state = createState(core);
+    await state.open(createMemoryHost(project, { name: "p" }));
+    holdLint = true;
+    const running = state.applyTidy("formatted", () => Promise.resolve({ "docs/flows/flows/a.md": "# A\n\nformatted\n" }));
+    await linting;
+    state.close();
+    finishLint();
+    expect(await running).toBe("discarded");
+    expect(state.notice.value).toBeNull();
+  });
+
+  it("drops a refusal that arrives after another project opened", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "p" }));
+    let refuse: (err: Error) => void = () => {};
+    let started: () => void = () => {};
+    const making = new Promise<void>((resolve) => (started = resolve));
+    const running = state.applyTidy("built", () => {
+      started();
+      return new Promise((_, reject) => (refuse = reject));
+    });
+    await making;
+    await state.open(createMemoryHost(project, { name: "q" }));
+    const noticeNow = state.notice.value;
+    refuse(new Error("the old project's build broke."));
+    expect(await running).toBe("discarded");
+    expect(state.notice.value).toBe(noticeNow);
+  });
+});
