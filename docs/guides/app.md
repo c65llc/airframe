@@ -257,3 +257,12 @@ Inherited mode axes open with their complete effective definition in Modes. Edit
 only the web selector spelling creates a valid local override while preserving the
 inherited values, base, binding and group. Save/reopen retains the override and does
 not write into the vendored base.
+
+### Downstream token impact
+
+On a token's Usages page, select **Show downstream impact** to see the tokens
+that depend on it, the chain to each dependent and the consumer locations that
+read that dependent. Results are grouped by effective mode context, including
+composite-property references and relative colors. A dependency means a value
+may change; the edit preview's lint delta reports actual invariant regressions.
+Turn the option off to return to direct reads and aliases.
