@@ -299,6 +299,9 @@ func dtcg(s *tokens.Set, v *tokens.Value) any {
 		}
 		return "{" + name + "}"
 	}
+	if len(v.ShadowRefs) > 0 {
+		return emit.ShadowValueDTCG(v, ref)
+	}
 	if v.Alias == "" {
 		return emit.DTCGValueRefs(v.Lit, ref)
 	}
