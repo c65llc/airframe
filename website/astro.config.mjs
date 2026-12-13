@@ -10,10 +10,14 @@
 import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
 
-import starlight from '@astrojs/starlight';
+import starlight from '@sagegrouse/docs';
+import { socialCardHead } from '@uijig/site-kit/head';
+import { agentMarkdown } from '@sagegrouse/astro/agent-markdown';
 import starlightBlog from 'starlight-blog';
 
 import { blogSidebar } from './scripts/blog-sidebar.mjs';
+import { releases, releasesMarkdown } from './scripts/releases.mjs';
+import { landingMarkdown, readLanding } from './scripts/landing-markdown.mjs';
 import { keyboardCodeBlocks } from './scripts/keyboard-code.mjs';
 import docsSidebar from './src/generated/docs-sidebar.json' with { type: 'json' };
 
@@ -62,6 +66,10 @@ export default defineConfig({
       customCss: [
         '@fontsource-variable/inter/wght.css',
         '@fontsource-variable/jetbrains-mono/wght.css',
+        // The shared uijig docs theme reads the site tokens, which
+        // website/airframe.yaml builds with Airframe's ember accent.
+        './src/styles/generated/tokens.css',
+        '@uijig/site-kit/styles/docs-theme.css',
         './src/styles/starlight.css',
       ],
       sidebar: [
@@ -79,8 +87,28 @@ export default defineConfig({
         },
       ],
       head: [
+        // The social card (ruling site-social-card); sync-content.sh copies it from the site kit.
+        ...socialCardHead(site, 'Airframe'),
         { tag: 'link', attrs: { rel: 'alternate', type: 'application/rss+xml', title: 'Airframe releases', href: `${site}/releases/rss.xml` } },
       ],
+    }),
+    // Every page is also written as markdown for agents, beside its HTML
+    // (page/index.md). The site is a Pages project serving the built tree
+    // as it is, so an agent reads page/index.md directly; answering a
+    // page's own URL with markdown when the request prefers text/markdown
+    // needs a Pages Function in the live tree (a follow-up). The docs come from
+    // their markdown source; the landing page and the release history
+    // are generated from the data they render. The build fails if a page has none
+    // (ruling site-agent-markdown, from ui-jig's site-design).
+    agentMarkdown({
+      collections: [{ base: 'src/content/docs', layout: 'files', route: (slug) => (slug ? `/${slug}/` : '/') }],
+      generate: async () => [
+        { route: '/', markdown: landingMarkdown(readLanding(fileURLToPath(new URL('./content/site/landing/index.md', import.meta.url)))) },
+        { route: '/releases/', markdown: releasesMarkdown(await releases()) },
+      ],
+      // The PWA, and the blog's listing pages, which only list posts that
+      // each have their own markdown.
+      exclude: ['/404', /^\/app(\/|$)/, /^\/blog(\/(tags|authors)\/.*|\/\d+)?$/],
     }),
   ],
 });

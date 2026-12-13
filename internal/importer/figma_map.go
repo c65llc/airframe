@@ -12,7 +12,10 @@ import (
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
-type figmaReference struct{ Collection, Name string }
+// FigmaReference identifies a variable or mode by its native collection and name.
+type FigmaReference struct{ Collection, Name string }
+
+type figmaReference = FigmaReference
 type figmaMappingOptions struct {
 	// Identities is the selected Figma file's variable ID to token index.
 	// Lock decoding and file selection belong to the caller; IDs from

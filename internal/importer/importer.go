@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// Package importer turns hand-written CSS custom properties into DTCG token
-// files for an existing Airframe project. Each CSS block is mapped back to
+// Package importer plans CSS and native Figma imports for an existing
+// Airframe project. Native Figma values produce source-editor drafts that
+// require final project proof before writes. Each CSS block is mapped back to
 // a mode key by inverting the emitter's own scope expansion, so the config's
 // axes and web spellings are the only mapping: the importer never invents
 // an axis.
