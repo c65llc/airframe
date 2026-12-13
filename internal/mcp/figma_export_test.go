@@ -39,6 +39,7 @@ func TestFigmaExportAgentReturnsNativeFilesAndSkipReasonsWithoutWrites(t *testin
 		Version     int
 		Files       map[string]string
 		Diagnostics []diag.Diagnostic
+		Projections []emit.FigmaProjection
 	}
 	// Read the wire report through the existing fence helper as a caller does.
 	payload := unfence(t, structResult(t, result), "json")
@@ -50,6 +51,8 @@ func TestFigmaExportAgentReturnsNativeFilesAndSkipReasonsWithoutWrites(t *testin
 	require.Len(t, report.Diagnostics, 1)
 	assert.Equal(t, "ease", report.Diagnostics[0].Path)
 	assert.Equal(t, "emit-type-unsupported", report.Diagnostics[0].Rule)
+	require.NotNil(t, report.Projections)
+	assert.Empty(t, report.Projections)
 }
 
 func structResult(t *testing.T, r AgentResult) result {

@@ -200,3 +200,36 @@ func TestFigmaExportCommandReportsSameProjectionsAsJSONAndText(t *testing.T) {
 	assert.Contains(t, stderr, `"value":8`)
 	assert.Contains(t, stderr, `"unit":"px"`)
 }
+
+func TestFigmaExportProjectionWireKeepsBuildJSONUnchanged(t *testing.T) {
+	dir := figmaBuildProject(t)
+	code, stdout, stderr := run("--root", dir, "export", "figma", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var exported map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(stdout), &exported))
+	assert.JSONEq(t, `[]`, string(exported["projections"]))
+	code, stdout, stderr = run("--root", dir, "build", "--platform", "design", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var built map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(stdout), &built))
+	assert.NotContains(t, built, "projections")
+}
+
+func TestFigmaExportProjectionsDoNotAddStrictLintWarnings(t *testing.T) {
+	dir := t.TempDir()
+	writeApp(t, dir, map[string]string{
+		"airframe.yaml":                   "version: 1\ncontent: ds\nplatforms:\n  design: {emit: [figma], out: fg/}\n",
+		"ds/tokens/primitive.tokens.json": `{"space":{"$type":"dimension","$value":{"value":0.5,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`,
+	})
+	code, _, stderr := run("--root", dir, "fmt")
+	require.Equal(t, ExitOK, code, stderr)
+	code, _, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	code, lintOutput, stderr := run("--root", dir, "lint", "--strict")
+	require.Equal(t, ExitOK, code, lintOutput, stderr)
+	code, _, stderr = run("--root", dir, "export", "figma")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, "dimension-unit")
+	code, _, stderr = run("--root", dir, "lint", "--strict")
+	assert.Equal(t, ExitOK, code, stderr)
+}
