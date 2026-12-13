@@ -177,6 +177,24 @@ describe("componentFields", () => {
     ]);
   });
 
+  it("reopens readable runtime contract sections without preparing an unchanged edit", () => {
+    const contract: NonNullable<Component["contract"]> = {
+      properties: { text: { type: "string", default: "Café 漢字 🐟" }, enabled: { type: "boolean", default: true } },
+      states: { disabled: { enabled: false } },
+      events: { commit: ["text"], submit: ["text"] },
+    };
+    const fields = componentFields({ ...button, contract }, ["macos", "android"]);
+    const initial: Record<string, string> = {};
+    for (const [section, expected] of Object.entries(contract)) {
+      const field = fields.find((field) => field.key === `contract.${section}`);
+      if (!field) throw new Error(`Missing runtime contract field: ${section}`);
+      expect(field.initial).toMatch(/^\{\n {2}"/);
+      expect(JSON.parse(field.initial)).toEqual(expected);
+      initial[field.key] = field.initial;
+    }
+    expect(changedSet(fields, initial)).toEqual({ set: {}, problems: [] });
+  });
+
   it("sends owners one per line and an implementation as text", () => {
     const f = componentFields(button, ["web", "apple"]);
     expect(changedSet(f, { owners: "web/src/button/**\n\n web/src/ui/** ", "implementations.apple": "n/a: no button" }).set).toEqual({
