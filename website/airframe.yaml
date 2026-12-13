@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026 C65 LLC
+#
+# The website's design tokens (airframe.uijig.com). They extend the uijig
+# sites' shared design system, site-design in the ui-jig repository, pinned
+# at one commit: midnight, mist and slate, the type, the site button, and
+# the contrast invariants every site holds. Airframe's own part is its
+# accent, ember (rust for light-scheme text), as the four overridable
+# accent roles. Separate from the app's chrome (web/app/airframe.yaml,
+# which extends app-design).
+version: 1
+content: design-system
+extends:
+  name: site-design
+  repo: https://github.com/c65llc/ui-jig.git
+  commit: 25903ff88453c27f63213f9c50c8cebbd48c4e8c
+  path: site-design
+  overrides:
+    - {token: site-accent-low, reason: Airframe's accent is ember.}
+    - {token: site-accent, reason: Airframe's accent is ember.}
+    - {token: site-accent-high, reason: Airframe's accent is ember.}
+    - {token: site-text-accent, reason: Airframe's accent is ember; rust for text in light.}
+    - {token: site-section-accent-text, reason: Airframe's light-section links are rust.}
+# Restated as the base has it: declarations below cannot name an inherited
+# axis otherwise.
+modes:
+  appearance: {values: [dark, light], base: dark, binding: runtime, web: {dark: ":root", light: [":root[data-theme='light']"]}}
+platforms:
+  web:
+    emit: [css]
+    out: {css: src/styles/generated/tokens.css}
+    # Only Airframe's own accent families; the other tools' are left out.
+    tokens: {exclude: [jig-*, lagoon-*, sea-*, signal-*]}
+    consumers: [src/styles/landing.css]
+    options:
+      declarations:
+        base: {color-scheme: dark}
+        "appearance:light": {color-scheme: light}

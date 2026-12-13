@@ -25,8 +25,10 @@ app-chrome-check: build ## Check the app's chrome tokens: lint, and web/app/src/
 
 # app-design/ is also the suite's Gantry base (its chrome rulings) and
 # Starboard base (its shell widgets), each linted as its own project.
-design-check: build app-chrome-check ## Check the website tokens, the shared app chrome (app-design/ and the app's), design rulings and screen flows, and app-design's shared rulings and widgets
-	bin/airframe lint
+design-check: build app-chrome-check ## Check the website's tokens and rulings (ui-jig site-design), the shared app chrome (app-design/ and the app's), design rulings and screen flows, and app-design's shared rulings and widgets
+	bin/airframe --root website lint --strict
+	bin/airframe --root website build --check
+	gantry --dir website lint --strict
 	bin/airframe --root app-design lint
 	gantry lint --strict
 	gantry --dir app-design lint --strict

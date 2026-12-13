@@ -8,24 +8,29 @@
  * Additions: the navigation wraps on a phone, the release label, a darker
  * ember focus ring in the light section, the footer's C65 credit, and no
  * motion when the visitor asks for less.
+ *
+ * The palette reads the site tokens (generated/tokens.css, from
+ * website/airframe.yaml, which extends ui-jig's site-design): the shared
+ * midnight, mist and slate and Airframe's ember accent. The few colours
+ * left as literals are this page's own and have no token yet.
  */
 
 @import "./generated/tokens.css";
 
 :root {
   color-scheme: dark;
-  --midnight: #101e30;
+  --midnight: var(--site-ground);
   --surface: #132337;
-  --mist: #f5f7f8;
-  --soft: #c9d3dc;
+  --mist: var(--site-section);
+  --soft: var(--site-gray-2);
   --ink-muted: #33475b;
-  --ember: #dd8554;
-  --ember-hover: #efa477;
-  --ink-link: #a34c28;
+  --ember: var(--site-accent);
+  --ember-hover: var(--site-text-accent);
+  --ink-link: var(--site-section-accent-text);
   --mint: #68dbc6;
   --dark-rule: #66768a;
   --light-rule: #a7b2bf;
-  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --mono: var(--site-font-mono);
   --gutter: clamp(1.25rem, 3.2vw, 3rem);
   background: var(--midnight);
   color: var(--mist);

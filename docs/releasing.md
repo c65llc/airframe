@@ -139,13 +139,18 @@ release history (`/releases/` and its feed) is read from the GitHub releases
 API when the site is built (`website/scripts/releases.mjs`), so each
 release's publish lists it.
 During `pnpm dev` and `pnpm build`, the website syncs the repository docs and
-Sagegrouse validates the homepage and the generated Starlight content before Astro runs.
+Sagegrouse validates the homepage and the generated docs content before Astro runs.
+The docs render with `@sagegrouse/docs` (Sagegrouse's port of Starlight), and
+every page is also written as markdown for agents beside its HTML.
 
-The website's [token source](../design-system/site.tokens.json),
-[Gantry ruling](design/rulings/site-entry.md), and [Starboard flow](flows/flows/get-started.md)
+The website's [design tokens](../website/airframe.yaml) extend the uijig sites'
+shared design system (`site-design` in the ui-jig repository, pinned at one
+commit) with Airframe's ember accent; the shared footer, related-tools block,
+downloads and docs theme come from `@uijig/site-kit` in the same repository.
+The [Gantry ruling](design/rulings/site-entry.md) and [Starboard flow](flows/flows/get-started.md)
 record the homepage's entry points. Run `make design-check` with Gantry and
 Starboard on your PATH. After editing a source, regenerate its outputs with
-`bin/airframe build`, `gantry generate`, or `starboard generate` from the repository root.
+`bin/airframe --root website build`, `gantry generate`, or `starboard generate` from the repository root.
 
 `live` holds **one orphan commit** whose tree is the built site
 (`website/dist`) at its root, `_headers` and `404.html` included, plus a
