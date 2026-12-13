@@ -1,0 +1,26 @@
+{
+  "pad": {
+    "$type": "dimension",
+    "$value": {
+      "value": 8,
+      "unit": "px"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.aliasData": {
+        "targetVariableName": "space/base",
+        "targetVariableSetName": "Primitives"
+      },
+      "com.figma.scopes": [
+        "GAP"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--pad)",
+        "iOS": "DesignTokens.pad"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "standard"
+  }
+}

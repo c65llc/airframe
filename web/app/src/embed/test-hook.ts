@@ -50,19 +50,36 @@ function status(project: string): TestStatus {
  * preview opens token's edit form, types each of fields (by its key) into
  * its input as a user would, and submits the form, which previews.
  */
-async function preview(token: string, fields: Record<string, string>): Promise<void> {
-  navigate({ name: "tokenEdit", token });
-  for (const [key, value] of Object.entries(fields)) {
-    const input = await until(`the field ${key}`, () =>
-      document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(`field-${key}`)}`),
-    );
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+async function preview(token: string, fields: Record<string, string>, isCurrent: () => boolean): Promise<void> {
+  const host = await until("the project", () => isCurrent() ? app.host.value : false);
+  if (!host) return;
+  const owns = () => isCurrent() && app.host.value === host;
+  try {
+    // Fixture restoration changes editor buffers before the panel's reload message
+    // necessarily arrives. Read those buffers before creating the next draft.
+    await app.reload();
+    if (!owns()) return;
+    navigate({ name: "tokenEdit", token });
+    const form = await until("the edit form", () => {
+      if (!owns()) return false;
+      return [...document.querySelectorAll<HTMLFormElement>("form.edit__form")]
+        .find((candidate) => candidate.getAttribute("aria-label") === `Edit token ${token}`) ?? null;
+    });
+    if (!form) return;
+    for (const [key, value] of Object.entries(fields)) {
+      const input = await until(`the field ${key}`, () => !owns() ? false :
+        form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(`field-${key}`)}`),
+      );
+      if (!input) return;
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    // Let the form render the typed values before it reads them.
+    await new Promise((r) => setTimeout(r, 50));
+    if (owns() && form.isConnected) form.requestSubmit();
+  } catch (err) {
+    if (owns()) throw err;
   }
-  // Let the form render the typed values before it reads them.
-  await new Promise((r) => setTimeout(r, 50));
-  const form = await until("the edit form", () => document.querySelector<HTMLFormElement>("form.edit__form"));
-  form.requestSubmit();
 }
 
 /** apply presses the edit form's Apply once a preview enables it. */
@@ -75,7 +92,7 @@ async function apply(): Promise<void> {
 }
 
 /** startTestHook reports the page's status over channel whenever it changes, and answers test-preview and test-apply. */
-export function startTestHook(channel: Channel, project: ReadonlySignal<string>): void {
+export function startTestHook(channel: Channel, project: ReadonlySignal<string>, projectRevision: ReadonlySignal<number>): void {
   let last = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const report = () => {
@@ -102,7 +119,10 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>)
     app.notice.value = `test hook: ${err instanceof Error ? err.message : String(err)}`;
   };
   channel.on("test-preview", (msg) => {
-    if (msg.type === "test-preview") preview(msg.token, msg.fields).catch(failed);
+    if (msg.type !== "test-preview") return;
+    const revision = projectRevision.value;
+    const isCurrent = () => projectRevision.value === revision;
+    preview(msg.token, msg.fields, isCurrent).catch((err) => { if (isCurrent()) failed(err); });
   });
   channel.on("test-apply", () => {
     apply().catch(failed);
