@@ -49,9 +49,11 @@ type FigmaValueMapping struct {
 // and is not an equivalence proof. Metadata, identity-lock and final project
 // validation must compose with it before a caller offers any import writes.
 type FigmaValueDraft struct {
-	Edits    []FigmaValueEdit
-	Mappings []FigmaValueMapping
-	records  []figmaProjectedRecord
+	Edits     []FigmaValueEdit
+	Mappings  []FigmaValueMapping
+	records   []figmaProjectedRecord
+	defaults  map[string]*tokens.Value
+	modeEdits map[string]map[config.ModeKey]*tokens.Value
 }
 
 // PlanFigmaValues reads native collection files/folders from fsys, using loaded p
@@ -90,7 +92,7 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 	if err != nil {
 		return nil, err
 	}
-	result := &FigmaValueDraft{Edits: []FigmaValueEdit{}, Mappings: []FigmaValueMapping{}, records: records}
+	result := &FigmaValueDraft{Edits: []FigmaValueEdit{}, Mappings: []FigmaValueMapping{}, records: records, defaults: map[string]*tokens.Value{}, modeEdits: map[string]map[config.ModeKey]*tokens.Value{}}
 	for _, record := range normalized {
 		result.Mappings = append(result.Mappings, FigmaValueMapping{File: record.File, Collection: record.Collection, Variable: record.Source.Name, VariableID: record.Source.Metadata.VariableID, Token: record.Token, Type: record.Type, Tier: record.Tier, Match: record.Match, Context: record.Context, IsTypeInferred: record.IsTypeInferred, IsUnitInferred: record.IsUnitInferred, IsTierInferred: record.TierInferred})
 	}
@@ -113,6 +115,9 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 		if err != nil {
 			return nil, err
 		}
+		if len(values.Modes) > 0 {
+			result.modeEdits[name] = maps.Clone(values.Modes)
+		}
 		edit := FigmaValueEdit{Name: name, Create: old == nil, Set: map[string]json.RawMessage{}}
 		add := func(key string, value *tokens.Value) error {
 			data, err := figmaAuthoredJSON(value)
@@ -122,6 +127,7 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 			return err
 		}
 		if values.HasDefault {
+			result.defaults[name] = values.Default
 			if err := add("$value", values.Default); err != nil {
 				return fail("cannot encode the proposed base value; correct its definition", err)
 			}
