@@ -12,7 +12,7 @@
 import { signal } from "@preact/signals";
 import { render } from "preact";
 import type { ComponentType } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 
 import "./generated/chrome.css";
 import "./app.css";
@@ -48,6 +48,20 @@ const tabs: { label: string; to: Route; match: RouteName[] }[] = [
 
 /** The project's name: the host's at the start, then whatever the extension says. */
 const projectName = signal("");
+const projectRevision = signal(0);
+const projectFailure = signal<string | null>(null);
+
+function openProject(name: string): void {
+  const revision = ++projectRevision.value;
+  projectName.value = name;
+  projectFailure.value = null;
+  // A new project owns a fresh form even when its name, route and files match.
+  app.host.value = null;
+  app.open(new VscodeHost(getChannel(), name)).catch((err: unknown) => {
+    if (projectRevision.value !== revision) return;
+    projectFailure.value = `Airframe could not read the project: ${err instanceof Error ? err.message : String(err)}. Reopen the token panel to try again.`;
+  });
+}
 
 /** readConfig is the panel page's JSON script tag, checked, or null when it is not an EmbedConfig. */
 export function readConfig(text: string | null | undefined): EmbedConfig | null {
@@ -95,19 +109,19 @@ function Header() {
   );
 }
 
-function Embed({ failed }: { failed: string | null }) {
+function Embed() {
   const r = route.value;
   const View = app.host.value ? (routeAvailable(r.name) ? views[r.name] : NotFound) : undefined;
   return (
     <>
       <Header />
       {View ? (
-        <ViewBoundary key={r.name === "tokens" ? "tokens" : hrefFor(r)} name={r.name}>
+        <ViewBoundary key={`${projectRevision.value}:${r.name === "tokens" ? "tokens" : hrefFor(r)}`} name={r.name}>
           <View route={r} />
         </ViewBoundary>
       ) : (
         <main id="main" tabIndex={-1} class="view">
-          <p>{failed ?? "Reading the project…"}</p>
+          <p>{projectFailure.value ?? "Reading the project…"}</p>
         </main>
       )}
       <Toasts />
@@ -116,15 +130,12 @@ function Embed({ failed }: { failed: string | null }) {
 }
 
 function Root({ config, ready }: { config: EmbedConfig; ready: () => void }) {
-  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    app.open(new VscodeHost(getChannel(), config.project)).catch((err: unknown) => {
-      setFailed(`Airframe could not read the project: ${err instanceof Error ? err.message : String(err)}`);
-    });
+    openProject(config.project);
     // The message listeners are in place and the view is mounted: the extension may send.
     ready();
   }, []);
-  return <Embed failed={failed} />;
+  return <Embed />;
 }
 
 function start(): void {
@@ -141,18 +152,16 @@ function start(): void {
   followTheme();
   // Under the integration tests alone: the page reports what it shows and
   // lets the extension drive the edit form (embed/test-hook.ts).
-  if (config.test === true) startTestHook(channel, projectName);
+  if (config.test === true) startTestHook(channel, projectName, projectRevision);
   channel.on("reload", () => {
+    const revision = projectRevision.value;
     app.reload().catch((err: unknown) => {
-      app.notice.value = checkFailedNotice(err);
+      if (projectRevision.value === revision) app.notice.value = checkFailedNotice(err);
     });
   });
   channel.on("project", (msg) => {
     if (msg.type !== "project") return;
-    projectName.value = msg.name;
-    app.reload().catch((err: unknown) => {
-      app.notice.value = checkFailedNotice(err);
-    });
+    openProject(msg.name);
   });
   render(<Root config={config} ready={() => channel.post({ type: "ready" })} />, root);
 }

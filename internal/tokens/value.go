@@ -67,6 +67,7 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	var lit any
 	var err *shapeErr
 	var hexes []HexNote
+	var shadowRefs []ShadowRef
 	switch typ {
 	case "color":
 		if _, rel := n.Fields["from"]; rel && n.Kind == ojson.Object {
@@ -99,7 +100,7 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	case "cubicBezier":
 		lit, err = parseBezier(n, path)
 	case "shadow":
-		lit, err = parseShadow(n, path, &hexes)
+		lit, err = parseShadow(n, path, &hexes, &shadowRefs)
 	case "strokeStyle":
 		lit, err = parseStrokeStyle(n, path)
 	case "typography", "border":
@@ -108,7 +109,7 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 	if err != nil {
 		return nil, err
 	}
-	return &Value{Lit: lit, Hexes: hexes, Line: n.Line}, nil
+	return &Value{Lit: lit, Hexes: hexes, ShadowRefs: shadowRefs, Line: n.Line}, nil
 }
 
 func number(n *ojson.Node) (float64, bool) {
@@ -308,7 +309,7 @@ func parseBezier(n *ojson.Node, path string) ([4]float64, *shapeErr) {
 	return out, nil
 }
 
-func parseShadow(n *ojson.Node, path string, hexes *[]HexNote) ([]Shadow, *shapeErr) {
+func parseShadow(n *ojson.Node, path string, hexes *[]HexNote, refs *[]ShadowRef) ([]Shadow, *shapeErr) {
 	layers := []*ojson.Node{n}
 	if n.Kind == ojson.Array {
 		if len(n.Items) == 0 {
@@ -317,7 +318,7 @@ func parseShadow(n *ojson.Node, path string, hexes *[]HexNote) ([]Shadow, *shape
 		layers = n.Items
 	}
 	var out []Shadow
-	for _, l := range layers {
+	for layerIndex, l := range layers {
 		if l.Kind != ojson.Object {
 			return nil, bad(l, path, "a shadow layer must be an object")
 		}
@@ -331,7 +332,16 @@ func parseShadow(n *ojson.Node, path string, hexes *[]HexNote) ([]Shadow, *shape
 				return nil, bad(l, path, "a shadow layer needs %s", k)
 			}
 			if f.Kind == ojson.String && aliasRE.MatchString(f.Str) {
-				return nil, bad(f, path+"."+k, "aliases inside a shadow are not supported; alias the whole shadow")
+				typ := "dimension"
+				if k == "color" {
+					typ = "color"
+				}
+				value, err := parseValue(f, typ, "", fmt.Sprintf("%s[%d].%s", path, layerIndex, k))
+				if err != nil {
+					return nil, err
+				}
+				*refs = append(*refs, ShadowRef{Layer: layerIndex, Key: k, V: value})
+				continue
 			}
 			var err *shapeErr
 			switch k {

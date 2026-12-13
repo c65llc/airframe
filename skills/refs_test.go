@@ -509,7 +509,7 @@ func TestCheckReferencesFindsMadeUpCommandsAndRules(t *testing.T) {
 		"made-up hook":             "Run `airframe hook cursor`.",
 		"argument to lint":         "Run `airframe lint everything`.",
 		"made-up flag":             "Run `airframe lint --quiet`.",
-		"flag of another command":  "Run `airframe build --json`.",
+		"flag of another command":  "Run `airframe build --retired`.",
 		"made-up global flag":      "Run `airframe --dir x lint`.",
 		"no command":               "Run `airframe --root x`.",
 		"argument to fmt":          "Run `airframe fmt design-system`.",
@@ -532,6 +532,7 @@ func TestCheckReferencesFindsMadeUpCommandsAndRules(t *testing.T) {
 
 func TestCheckReferencesAcceptsRealOnesAndOrdinaryWords(t *testing.T) {
 	good := strings.Join([]string{
+		"Run `airframe build --json` for a structured export report.",
 		"Edit `airframe.yaml` and use the `airframe-add-token` skill.",
 		"Run `airframe fmt`, then `airframe lint --json` (`airframe --root app lint --strict`).",
 		"Run `airframe init --profile minimal` and `airframe find muted text --file web/src/app.css`.",
