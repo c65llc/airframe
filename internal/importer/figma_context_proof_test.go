@@ -141,7 +141,7 @@ func TestFigmaValueProofNewTokenOutsideSelectedModeInheritsBase(t *testing.T) {
 	proof, err = importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
 	require.Error(t, err)
 	assert.Nil(t, proof)
-	assert.Contains(t, err.Error(), "unselected")
+	assert.Contains(t, err.Error(), "planned")
 }
 func TestFigmaValueProofRejectsChangedAliasDespiteEqualResolvedValue(t *testing.T) {
 	files, before := draftProject(t, `{}`)
@@ -253,5 +253,48 @@ platforms:
 			assert.Nil(t, proof)
 			assert.Contains(t, err.Error(), "fallback")
 		})
+	}
+}
+
+func TestFigmaValueProofProtectsMaskedPartialModeDeclarations(t *testing.T) {
+	for _, selected := range []bool{false, true} {
+		for _, mutation := range []string{"replace", "remove", "add"} {
+			t.Run(fmt.Sprintf("selected=%t/%s", selected, mutation), func(t *testing.T) {
+				files := project.MemFS{"airframe.yaml": `version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime}
+  density: {values: [standard, touch], base: standard, binding: runtime}
+platforms:
+  contract: {emit: [json]}
+`, "ds/tokens/main.tokens.json": `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"guarded":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","modes":{"appearance:dark":10,"appearance:light+density:standard":50,"appearance:light+density:touch":40,"appearance:dark+density:standard":20,"appearance:dark+density:touch":30}}}}}`}
+				before, ds, err := project.Load(files)
+				require.NoError(t, err)
+				require.Empty(t, ds)
+				extra := ""
+				if selected {
+					extra = `,"guarded":{"$type":"number","$value":4}`
+				}
+				input := project.MemFS{"Tokens/Value.json": `{"x":{"$type":"number","$value":2}` + extra + `,"$extensions":{"com.figma.modeName":"Value"}}`}
+				draft, err := importer.PlanFigmaValues(input, before, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
+				require.NoError(t, err)
+				after := applyValueDraft(t, files, draft)
+				proof, err := importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
+				require.NoError(t, err)
+				require.NotNil(t, proof)
+				switch mutation {
+				case "replace":
+					after.Tokens.Tokens["guarded"].Modes["appearance:dark"] = &tokens.Value{Lit: float64(99)}
+				case "remove":
+					delete(after.Tokens.Tokens["guarded"].Modes, "appearance:dark")
+				case "add":
+					after.Tokens.Tokens["guarded"].Modes["density:touch"] = &tokens.Value{Lit: float64(99)}
+				}
+				proof, err = importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
+				require.Error(t, err)
+				assert.Nil(t, proof)
+				assert.Contains(t, err.Error(), "mode")
+			})
+		}
 	}
 }
