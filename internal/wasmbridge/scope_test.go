@@ -111,6 +111,27 @@ func TestScopeReadsWhatLintNeeds(t *testing.T) {
 	assert.NotContains(t, files, "node_modules/pkg/index.css")
 }
 
+// A component may answer to a ruling of the Gantry base gantry.yaml
+// extends: the host reads the vendored base's config and records too, so
+// the PWA resolves it as the CLI does.
+func TestScopeReadsTheVendoredGantryBase(t *testing.T) {
+	all := scopeProject(t)
+	all["gantry.yaml"] = "version: 1\nextends: {name: site-design}\ncontent: docs/design\n"
+	all[".gantry/base/site-design/gantry.yaml"] = "version: 1\nbase: true\ncontent: records\n"
+	all[".gantry/base/site-design/records/rulings/site-button.md"] = "---\nid: site-button\nstatus: ruled\n---\n"
+	all[".gantry/base/site-design/records/notes.txt"] = "not a ruling\n"
+	all["design-system/components/button.yaml"] = strings.Replace(all["design-system/components/button.yaml"], "@ruling:tab-strip", "@ruling:site-button", 1)
+	files, full := hostSelect(t, all)
+
+	want := mustCall(t, "lint", map[string]any{"files": withoutNodeModules(all)}, nil)
+	got := mustCall(t, "lint", map[string]any{"files": files}, nil)
+	assert.JSONEq(t, string(want), string(got))
+	assert.NotContains(t, string(got), "component-unruled")
+	assert.Contains(t, full, ".gantry/base/site-design/gantry.yaml")
+	assert.Contains(t, full, ".gantry/base/site-design/records/rulings/site-button.md")
+	assert.NotContains(t, full, ".gantry/base/site-design/records/notes.txt")
+}
+
 func withoutNodeModules(all map[string]string) map[string]string {
 	out := map[string]string{}
 	for p, t := range all {

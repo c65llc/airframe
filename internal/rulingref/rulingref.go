@@ -128,8 +128,10 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 	// Its own records win: they are read first and never overwritten. A
 	// base that is not vendored, or whose gantry.yaml does not load, adds
 	// nothing here; Gantry's own lint reports that.
-	if name := extendsName(data); name != "" {
-		baseFile := path.Join(path.Dir(file), ".gantry", "base", name, DefaultFile)
+	if baseFile := BaseFile(file, data); baseFile != "" {
+		if l, err := symlinkIn(fsys, baseFile); err != nil || l != "" {
+			return ix, append(ds, linkProblem(baseFile, l, err))
+		}
 		if b, err := fs.ReadFile(fsys, baseFile); err == nil {
 			if baseContent, bad := contentRoot(baseFile, b); bad == nil {
 				if more, bad := ix.read(fsys, baseFile, path.Join(baseContent, "rulings")); bad == nil {
@@ -189,6 +191,18 @@ func (ix *Index) read(fsys fs.FS, file, dir string) (ds []diag.Diagnostic, bad *
 		ix.rulings[id] = r
 	}
 	return ds, nil
+}
+
+// BaseFile is the vendored gantry.yaml of the base that the gantry.yaml at
+// file, holding data, extends (.gantry/base/<name>/gantry.yaml beside it),
+// or "" when it extends none. A host that reads only what the project
+// needs (the PWA's) reads it and the rulings directory it gives.
+func BaseFile(file string, data []byte) string {
+	name := extendsName(data)
+	if name == "" {
+		return ""
+	}
+	return path.Join(path.Dir(file), ".gantry", "base", name, DefaultFile)
 }
 
 // extendsName is gantry.yaml's extends.name, or "" when it extends no

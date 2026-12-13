@@ -13,3 +13,10 @@ change. Green: `go test ./internal/rulingref/ ./internal/lint/` and
 the network; a project's own ruling wins over a base ruling with the same
 id; an extends whose copy is missing adds nothing (Gantry's lint reports
 the missing copy). No dependencies, lockfiles or CI configuration changed.
+
+Review follow-ups: a vendored base `gantry.yaml` that is a symlink is
+refused like the project's own (`TestResolveRefusesASymlinkedBaseConfig`),
+and the PWA/desktop host scope names the base's `gantry.yaml` and reads its
+ruling records (`TestScopeReadsTheVendoredGantryBase`: lint of what the
+host reads equals lint of the whole folder, with no `component-unruled`).
+Both tests failed before the change; `go test ./...` passes.
