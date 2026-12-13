@@ -62,3 +62,14 @@ no proposal writes, and accepted a legitimate generated-output preview. Node
 `de4f5dfa78ef1640f3cb3205e3ce64771aee46fd9089f6717e50df4857b269b2`.
 These overlay measurements establish the combined boundary behavior and size;
 they do not replace full gates on the final propagated branch heads.
+
+
+## Final corrective gate
+
+Exact source `5ace4ad72a7a84c4f6bf7b68588110f3535e9cc0` passed complete
+`go test -race -p 2 ./...`, `go vet ./...`, and `make build wasm-vet`.
+Both newly proposed and original canonical paths are protected, with native/WASM
+normalization and all regression cases present. The source and checkout remained
+clean and unchanged throughout verification. This follow-up records evidence
+only. Downstream adapters have received the correction and scoped MCP/wasm-vet
+checks, but require their own final complete gates before publication.
