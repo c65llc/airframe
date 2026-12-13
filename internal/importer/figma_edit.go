@@ -5,7 +5,6 @@ package importer
 
 import (
 	"maps"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -25,7 +24,7 @@ func sameFigmaAuthoredValue(a, b *tokens.Value) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Alias == b.Alias && reflect.DeepEqual(a.Derive, b.Derive) && reflect.DeepEqual(a.Lit, b.Lit)
+	return tokens.SameValue(a, b)
 }
 
 // planFigmaValues plans one token's value deltas without changing its source.
@@ -78,9 +77,9 @@ func planFigmaValues(cfg *config.Config, old *tokens.Token, records []figmaProje
 			names = append(names, axis.Name)
 		}
 	}
-	work := len(records) + count
+	work := len(records) + 2*count
 	if old != nil {
-		work += len(old.Modes)
+		work += 3 * len(old.Modes)
 	}
 	if work > 65536/(count+1) {
 		return fail("value planning exceeds 65536 comparisons; split the selected variables or modes")
@@ -154,8 +153,15 @@ func planFigmaValues(cfg *config.Config, old *tokens.Token, records []figmaProje
 			}
 			want = baseValue
 		}
-		have, _ := working.ValueFor(source.Token, ctx)
-		if sameFigmaAuthoredValue(have, want) {
+		have, winner := working.ValueFor(source.Token, ctx)
+		isUnambiguous := true
+		for key, value := range proposed.Modes {
+			if key.Pairs() == winner.Pairs() && key.Matches(ctx) && !sameFigmaAuthoredValue(have, value) {
+				isUnambiguous = false
+				break
+			}
+		}
+		if sameFigmaAuthoredValue(have, want) && isUnambiguous {
 			continue
 		}
 		key := keyOf(ctx)
