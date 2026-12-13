@@ -367,3 +367,37 @@ func TestResolveWithoutTheVendoredBase(t *testing.T) {
 	_, _, ok := ix.Lookup("site-button")
 	assert.False(t, ok)
 }
+
+// A vendored base's gantry.yaml that is a symlink is not followed, as the
+// project's own is not: a link could pick which records count as rulings.
+func TestResolveRefusesASymlinkedBaseConfig(t *testing.T) {
+	fsys := symlinkRepo(t, func(repo, outside string) error {
+		write := func(p, s string) error { return os.WriteFile(p, []byte(s), 0o644) }
+		if err := write(filepath.Join(repo, "gantry.yaml"), "version: 1\nextends: {name: site-design}\ncontent: docs/design\n"); err != nil {
+			return err
+		}
+		base := filepath.Join(repo, ".gantry", "base", "site-design")
+		if err := os.MkdirAll(filepath.Join(base, "docs", "design", "rulings"), 0o755); err != nil {
+			return err
+		}
+		if err := write(filepath.Join(base, "docs", "design", "rulings", "site-button.md"), "---\nid: site-button\nstatus: ruled\n---\n"); err != nil {
+			return err
+		}
+		return os.Symlink(filepath.Join(outside, "gantry.yaml"), filepath.Join(base, "gantry.yaml"))
+	})
+	ix, ds := Resolve(fsys, loadConfig(t, "version: 1\n"))
+	require.NotNil(t, ix)
+	lookup(t, ix, "tab-strip", "ruled", "")
+	_, _, ok := ix.Lookup("site-button")
+	assert.False(t, ok, "no base ruling is read through a symlinked config")
+	require.Len(t, ds, 1)
+	assert.Equal(t, "schema-invalid", ds[0].Rule)
+	assert.Equal(t, ".gantry/base/site-design/gantry.yaml", ds[0].File)
+	assert.Contains(t, ds[0].Message, "symlink")
+}
+
+func TestBaseFile(t *testing.T) {
+	assert.Equal(t, "tools/.gantry/base/site-design/gantry.yaml", BaseFile("tools/gantry.yaml", []byte("extends: {name: site-design}\n")))
+	assert.Equal(t, "", BaseFile("gantry.yaml", []byte("version: 1\n")))
+	assert.Equal(t, "", BaseFile("gantry.yaml", []byte("extends: {name: ../x}\n")))
+}
