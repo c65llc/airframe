@@ -130,6 +130,8 @@ func TestFigmaProjectionLiteralPrecision(t *testing.T) {
 	}{
 		{"dimension units", "dimension", tokens.Dim{V: 1, Unit: "rem"}, tokens.Dim{V: 16, Unit: "px"}, true},
 		{"duration units", "duration", tokens.Duration{V: 500, Unit: "ms"}, tokens.Duration{V: 0.5, Unit: "s"}, true},
+		{"duration does not assume number storage", "duration", tokens.Duration{V: 1.23456789, Unit: "s"}, tokens.Duration{V: float64(float32(1.23456789)), Unit: "s"}, false},
+		{"native fractional number", "number", float64(1.23456789), float64(1.2345678806304932), true},
 		{"float32", "number", float64(10000000.1234), float64(float32(10000000.1234)), true},
 		{"large meaningful edit", "number", float64(10000000.1234), float64(10000001), false},
 		{"float32 overflow must not match", "number", float64(1e40), float64(1e39), false},

@@ -118,11 +118,11 @@ func reconcileFigmaProjection(baseline *figmaProjection, incoming []figmaNormali
 // that would hide meaningful edits to small numbers.
 const figmaNumericNoise = 8 * (1.0 / (1 << 52))
 
-func sameFigmaNumber(expected, actual float64) bool {
+func sameFigmaNumber(expected, actual float64, allowFloat32 bool) bool {
 	near := func(a, b float64) bool {
 		return !math.IsNaN(a) && !math.IsNaN(b) && !math.IsInf(a, 0) && !math.IsInf(b, 0) && math.Abs(a-b) <= figmaNumericNoise*max(math.Abs(a), math.Abs(b))
 	}
-	return near(expected, actual) || near(float64(float32(expected)), actual)
+	return near(expected, actual) || (allowFloat32 && near(float64(float32(expected)), actual))
 }
 
 // Inputs come from scalar normalization; compare in native units and
@@ -137,7 +137,7 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 	switch value := expected.Value.Lit.(type) {
 	case float64:
 		other, isNumber := actual.Value.Lit.(float64)
-		return isNumber && sameFigmaNumber(value, other)
+		return isNumber && sameFigmaNumber(value, other, true)
 	case tokens.Dim:
 		other, isDimension := actual.Value.Lit.(tokens.Dim)
 		pixels := func(d tokens.Dim) float64 {
@@ -146,7 +146,7 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 			}
 			return d.V
 		}
-		return isDimension && sameFigmaNumber(pixels(value), pixels(other))
+		return isDimension && sameFigmaNumber(pixels(value), pixels(other), true)
 	case tokens.Duration:
 		other, isDuration := actual.Value.Lit.(tokens.Duration)
 		seconds := func(d tokens.Duration) float64 {
@@ -155,7 +155,7 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 			}
 			return d.V
 		}
-		return isDuration && sameFigmaNumber(seconds(value), seconds(other))
+		return isDuration && sameFigmaNumber(seconds(value), seconds(other), false)
 	case color.OKLCH:
 		other, isColor := actual.Value.Lit.(color.OKLCH)
 		red, green, blue := value.ToSRGB(color.CSSColor4)
