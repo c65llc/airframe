@@ -218,7 +218,7 @@ export function EditPage({ what, fields, source, run }: Props) {
   useEffect(() => () => { mounted.current = false; }, []);
 
   // Fields remain editable during I/O; a reply must still belong to their draft.
-  function ownership() {
+  function ownership(createdSources: ReadonlySet<string> = new Set()) {
     const id = ++request.current;
     const draft = revision.current;
     const host = app.host.value;
@@ -227,7 +227,9 @@ export function EditPage({ what, fields, source, run }: Props) {
     return {
       active,
       current: () => active() && revision.current === draft && app.host.value === host
-        && context.current.what === record.what && context.current.source === record.source,
+        && context.current.what === record.what
+        && (context.current.source === record.source
+          || (record.source === null && context.current.source !== null && createdSources.has(context.current.source))),
     };
   }
 
@@ -269,13 +271,16 @@ export function EditPage({ what, fields, source, run }: Props) {
 
   async function save() {
     if (!preview || preview.result.refused) return;
-    const owner = ownership();
+    const createdSources = new Set<string>();
+    const owner = ownership(createdSources);
     setBusy(true);
     setStatus(null);
     try {
       const outcome = await app.applyRecordEdit(preview.base, async (f) => {
         const r = await run(f, preview.set);
         if (r.refused) throw new Error(r.refused);
+        // A first inherited edit gains its local source before the host write returns.
+        for (const path of Object.keys(r.files)) if (!Object.hasOwn(f, path)) createdSources.add(path);
         return { ...r.files, ...r.generated };
       });
       if (!owner.current()) return;

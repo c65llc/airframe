@@ -13,3 +13,8 @@ state belongs to the active request and releases even when a draft has changed.
 Keep native fields, existing file-stamp checks and retained-save behavior. The
 tradeoff is discarding obsolete preview results, requiring a new Preview for the
 new draft. No platform-specific behavior or new grammar is introduced.
+
+The first local edit of an inherited component creates its source file. Save must
+accept that null-to-created-source transition for the same record/project/draft,
+using source paths returned by its actual edit operation. Unrelated source moves
+remain fenced. Preview still requires an unchanged source path and snapshot.
