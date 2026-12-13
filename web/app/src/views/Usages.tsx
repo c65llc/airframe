@@ -8,6 +8,7 @@
 // it. An unknown token shows the core's own message.
 
 import { getCore } from "../core.ts";
+import { useState } from "preact/hooks";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
@@ -18,13 +19,17 @@ import "./inventory.css";
 export function Usages({ route }: { route: Route }) {
   const files = app.files.value;
   const token = route.name === "usages" ? route.token : "";
-  const { value: u, error } = useCoreCall(() => getCore().usages(files, token), [files, token]);
+  const [transitive, setTransitive] = useState(false);
+  const { value: u, error } = useCoreCall(() => getCore().usages(files, token, undefined, { transitive }), [files, token, transitive]);
   const groups = u ? byPlatform(u.references) : [];
   return (
     <main id="main" class="view inventory" aria-labelledby="usages-title">
       <h1 id="usages-title">
         Usages of <code>{token}</code>
       </h1>
+      <label class="radio">
+        <input type="checkbox" checked={transitive} onChange={(event) => setTransitive(event.currentTarget.checked)} /> Show downstream impact
+      </label>
       {error ? (
         <p class="alert" role="alert">
           {error}
@@ -110,6 +115,37 @@ export function Usages({ route }: { route: Route }) {
               </ul>
             )}
           </section>
+          {transitive && u.impact ? (
+            <section aria-labelledby="impact-title">
+              <h2 id="impact-title">Downstream impact</h2>
+              <p class="view__note">These tokens depend on {u.name} in each context. Their values may change when it changes.</p>
+              {u.impact.map((context) => (
+                <section key={context.context}>
+                  <h3>{context.context || "Base context"}</h3>
+                  {context.tokens.length === 0 ? <p class="view__note">No downstream tokens in this context.</p> : (
+                    <ul class="inventory__list">
+                      {context.tokens.map((dependent) => (
+                        <li key={dependent.name}>
+                          <a href={hrefFor({ name: "usages", token: dependent.name })}><code>{dependent.chain.join(" → ")}</code></a>
+                          {dependent.component ? <span class="inventory__sub"> · component {dependent.component}</span> : null}
+                          {dependent.references.length === 0 ? <p class="view__note">No direct consumer reads.</p> : (
+                            <ul>
+                              {dependent.references.map((reference) => (
+                                <li key={`${reference.platform}:${reference.file}:${reference.line}:${reference.col}`}>
+                                  <code>{reference.platform} · {reference.file}:{reference.line}:{reference.col}</code>
+                                  {" · "}{viaLabel(reference.via)}{readerLabel(reference) ? ` · ${readerLabel(reference)}` : ""}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </section>
+          ) : null}
         </>
       )}
     </main>
