@@ -91,7 +91,10 @@ web-install: web-node ## Install web/ dependencies from the committed lockfile
 
 # The core tests compare the bundle against the CLI, so they need
 # bin/airframe as well as the bundle.
-web-test: build wasm web-install ## Lint, build and test the web/ workspace
+web-test: ## Lint, build and test the web/ workspace
+	node scripts/browser-gate.mjs -- $(MAKE) browser-web-test
+
+browser-web-test: build wasm web-install
 	cd web && pnpm lint
 	cd web && pnpm build
 	cd web/app && pnpm build:embed
@@ -99,7 +102,10 @@ web-test: build wasm web-install ## Lint, build and test the web/ workspace
 
 # Playwright against `vite preview` of web/app's production build, on
 # Chromium, WebKit and Firefox (a CI job installs them with --with-deps).
-web-e2e: web-test ## Run web/app's Playwright tests
+web-e2e: ## Run web/app's Playwright tests
+	node scripts/browser-gate.mjs -- $(MAKE) browser-web-e2e
+
+browser-web-e2e: web-test
 	cd web/app && pnpm exec playwright install chromium webkit firefox
 	cd web/app && pnpm e2e
 
@@ -110,7 +116,10 @@ web-e2e: web-test ## Run web/app's Playwright tests
 # built fresh from testdata/ (the perf one generated); AIRFRAME_SUITES=a,b
 # runs only those. On Linux CI it runs under xvfb-run; macOS needs no
 # display server.
-vscode-test: build wasm web-install ## Build web/vscode and run its integration tests in VS Code 1.105.0
+vscode-test: ## Build web/vscode and run its integration tests in VS Code 1.105.0
+	node scripts/browser-gate.mjs -- $(MAKE) browser-vscode-test
+
+browser-vscode-test: build wasm web-install
 	cd web/vscode && pnpm run test:integration
 
 # The extension as web/vscode/airframe-vscode-$(VERSION).vsix, with its
@@ -170,7 +179,10 @@ desktop-bundle: desktop-app ## Build one desktop bundle, unsigned: make desktop-
 # checks compare the site with bin/airframe. pnpm runs inside website/, whose
 # node is website/.nvmrc's (the same major as web/'s). The e2e server listens
 # on 4203; AIRFRAME_SITE_E2E_PORT picks another port.
-site: build wasm web-install ## Build airframe.uijig.com into website/dist and run its checks and Playwright tests
+site: ## Build airframe.uijig.com into website/dist and run its checks and Playwright tests
+	node scripts/browser-gate.mjs -- $(MAKE) browser-site
+
+browser-site: build wasm web-install
 	cd web && pnpm build
 	cd website && pnpm install --frozen-lockfile
 	cd website && pnpm exec playwright install chromium
@@ -183,3 +195,5 @@ site: build wasm web-install ## Build airframe.uijig.com into website/dist and r
 	node website/scripts/check-links.mjs
 	bash website/scripts/live-tree.sh --dry-run website/dist
 	cd website && pnpm e2e
+
+.PHONY: browser-web-test browser-web-e2e browser-vscode-test browser-site
