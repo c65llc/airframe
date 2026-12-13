@@ -170,6 +170,9 @@ type Token struct {
 	// Names maps an emit format to this token's spelling in it, which wins
 	// over the config's naming template.
 	Names map[string]string
+	// FigmaScopes overrides role inference with Plugin API scope names.
+	// nil means infer; an explicit empty slice requests no scopes.
+	FigmaScopes []string
 	// XAML is the resource type the XAML emitter writes this dimension
 	// token as: XAMLThickness, XAMLCornerRadius, or "" for x:Double.
 	// WinUI's Padding, Margin, BorderThickness and CornerRadius take no
