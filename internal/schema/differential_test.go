@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/rogpeppe/go-internal/txtar"
@@ -473,9 +474,10 @@ var replacements = func() []*yaml.Node {
 // keyRenames are what each mapping key is renamed to.
 var keyRenames = []string{"", "$x", "$value", "zz", "a b", "a:b", "css", "1"}
 
-// mutations returns the documents derived from one tree, each a fresh clone.
+// mutations visits documents derived from one tree, each a fresh clone.
+// Visiting immediately avoids retaining thousands of large cloned trees at once (#217).
 // sample limits the mutated nodes of a large tree; 0 mutates every node.
-func mutations(doc *yaml.Node, r *rand.Rand, sample int) []*yaml.Node {
+func mutations(doc *yaml.Node, r *rand.Rand, sample int, visit func(*yaml.Node)) {
 	all := sites(doc)
 	picked := make([]int, 0, len(all))
 	for i := 1; i < len(all); i++ { // 0 is the document node itself
@@ -486,11 +488,10 @@ func mutations(doc *yaml.Node, r *rand.Rand, sample int) []*yaml.Node {
 		picked = picked[:sample]
 		sort.Ints(picked)
 	}
-	var out []*yaml.Node
 	mutate := func(i int, f func(s site)) {
 		c := cloneNode(doc)
 		f(sites(c)[i])
-		out = append(out, c)
+		visit(c)
 	}
 	for _, i := range picked {
 		s := all[i]
@@ -533,7 +534,6 @@ func mutations(doc *yaml.Node, r *rand.Rand, sample int) []*yaml.Node {
 			})
 		}
 	}
-	return out
 }
 
 func setLine(n *yaml.Node, line int) {
@@ -567,20 +567,29 @@ func TestDifferential(t *testing.T) {
 	cases, failing := 0, 0
 	var bad []mismatch
 	reached := map[string]int{}
-	compare := func(name, kind string, doc any) {
-		cases++
+	var comparisonMutex sync.Mutex
+	compareCase := func(name, kind string, doc any) {
 		old, got := libValidate(kind, doc), Validate(kind, doc)
+		equal := fmt.Sprint(sortedDiags(old)) == fmt.Sprint(sortedDiags(got))
+		comparisonMutex.Lock()
+		defer comparisonMutex.Unlock()
+		cases++
 		if len(old) > 0 {
 			failing++
 		}
-		for _, d := range got {
-			for _, shape := range messageShapes {
-				if shape.MatchString(d.Message) {
-					reached[shape.String()]++
+		// Reachability needs one witness per shape. Rechecking every
+		// diagnostic after all shapes have witnesses made race runs exceed
+		// the test budget without adding oracle comparisons (#217).
+		if len(reached) < len(messageShapes) {
+			for _, d := range got {
+				for _, shape := range messageShapes {
+					if reached[shape.String()] == 0 && shape.MatchString(d.Message) {
+						reached[shape.String()] = 1
+					}
 				}
 			}
 		}
-		if fmt.Sprint(sortedDiags(old)) == fmt.Sprint(sortedDiags(got)) {
+		if equal {
 			return
 		}
 		rendered := ""
@@ -592,6 +601,28 @@ func TestDifferential(t *testing.T) {
 		}
 		bad = append(bad, mismatch{name, kind, rendered, sortedDiags(old), sortedDiags(got)})
 	}
+
+	// Two workers bound live trees while using otherwise idle CPU. Every
+	// case is still compared; generation and random choices stay serial.
+	// Closing and draining on return also covers a fatal corpus assertion.
+	type comparison struct {
+		name, kind string
+		doc        any
+	}
+	comparisons := make(chan comparison, 2)
+	var workers sync.WaitGroup
+	workers.Add(2)
+	for range 2 {
+		go func() {
+			defer workers.Done()
+			for input := range comparisons {
+				compareCase(input.name, input.kind, input.doc)
+			}
+		}()
+	}
+	finishComparisons := sync.OnceFunc(func() { close(comparisons); workers.Wait() })
+	defer finishComparisons()
+	compare := func(name, kind string, doc any) { comparisons <- comparison{name, kind, doc} }
 
 	for _, d := range docs {
 		root, synErr := DecodeYAML(d.data)
@@ -614,10 +645,19 @@ func TestDifferential(t *testing.T) {
 		if root.Kind == 0 {
 			continue
 		}
-		for i, m := range mutations(&root, r, sample) {
-			compare(d.name+" #"+strconv.Itoa(i), d.kind, m)
-		}
+		index := 0
+		mutations(&root, r, sample, func(m *yaml.Node) {
+			compare(d.name+" #"+strconv.Itoa(index), d.kind, m)
+			index++
+		})
 	}
+	finishComparisons()
+	sort.Slice(bad, func(i, j int) bool {
+		if bad[i].name != bad[j].name {
+			return bad[i].name < bad[j].name
+		}
+		return bad[i].kind < bad[j].kind
+	})
 	t.Logf("%d cases, %d with findings, %d mismatches", cases, failing, len(bad))
 	for i, m := range bad {
 		if i == 10 {
