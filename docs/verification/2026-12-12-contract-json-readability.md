@@ -102,3 +102,13 @@ are unchanged from cd28ce9's complete native gate. The following evidence update
 is documentation only. The child #247 must inherit this fix and pass the unchanged
 Windows cases before their earlier failures are considered resolved. #249 stays
 open for that combined verification. Current-head CI/review remain required.
+
+The full GitHub checks passed at 1c83ad3dfacb3ffec2da05235d85cc79458061c5.
+Main's subsequent #236 Figma importer integration at
+46f1a1654a38528c6a284ec51ef5ecac50cb9a7b preserves the entire tested web/
+and scripts/ trees (git diff is empty). All Go sources/tests plus go.mod/go.sum
+are byte-identical to the d31e1be website integration, whose full Go vet/tests,
+WASM-linked tests and design checks passed. No local browser/native rerun is
+claimed for this unchanged UI integration. The following verification update is
+documentation only; fresh current-head CI and automated review remain required.
+The child Preview reload failure remains open in #247/#249.
