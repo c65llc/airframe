@@ -249,3 +249,17 @@ func TestFigmaMetadataBoundsEditedTokenCount(t *testing.T) {
 	assert.Nil(t, metadata)
 	assert.Contains(t, err.Error(), "4096")
 }
+
+func TestFigmaMetadataPreservesSelectedAliasScopesWhenTargetChanges(t *testing.T) {
+	files, before := draftProject(t, `{"a":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","figma":{"scopes":["GAP"]}}}},"b":{"$type":"number","$value":"{a}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}},"c":{"$type":"number","$value":"{b}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"a":{"$type":"number","$value":1,"$extensions":{"com.figma.scopes":["WIDTH_HEIGHT"]}},"b":{"$type":"number","$value":"{a}","$extensions":{"com.figma.scopes":["GAP"]}},"c":{"$type":"number","$value":"{b}","$extensions":{"com.figma.scopes":["WIDTH_HEIGHT"]}},"$extensions":{"com.figma.modeName":"Value"}}`}
+	platform := config.Platform{Name: "figma"}
+	values, err := importer.PlanFigmaValues(input, before, platform, importer.FigmaValueOptions{}, ".")
+	require.NoError(t, err)
+	metadata, err := importer.PlanFigmaMetadata(before, before, platform, values)
+	require.NoError(t, err)
+	after := applyValueDraft(t, files, &importer.FigmaValueDraft{Edits: metadata.Edits})
+	assert.Equal(t, []string{"WIDTH_HEIGHT"}, after.Tokens.Tokens["a"].FigmaScopes)
+	assert.Equal(t, []string{"GAP"}, after.Tokens.Tokens["b"].FigmaScopes)
+	assert.Equal(t, []string{"WIDTH_HEIGHT"}, after.Tokens.Tokens["c"].FigmaScopes)
+}
