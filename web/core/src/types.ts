@@ -69,6 +69,19 @@ export interface BuildResult {
   diagnostics: LintReport;
 }
 
+/**
+ * exportFigma: the folder Figma's variables import reads, whole: dir is
+ * where it goes from the project root, configured whether a platform of
+ * airframe.yaml emits figma (else the defaults were used). A project that
+ * does not build gives no files, and its findings.
+ */
+export interface ExportFigmaResult {
+  dir: string;
+  configured: boolean;
+  files: Files;
+  diagnostics: LintReport;
+}
+
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;
@@ -202,6 +215,21 @@ export interface Usages {
   component: string;
   references: UsageRef[];
   aliasedBy: UsageAlias[];
+  /** Present when requested: active downstream dependencies by effective context. */
+  impact?: UsageImpact[];
+}
+
+/** One context's downstream dependencies; values may change when the selected token changes. */
+export interface UsageImpact {
+  context: string;
+  tokens: {
+    name: string;
+    tier: string;
+    component: string;
+    /** One deterministic shortest chain, starting at the selected token. */
+    chain: string[];
+    references: UsageRef[];
+  }[];
 }
 
 /** canRead: whether a consumer file may read a token, and why. */

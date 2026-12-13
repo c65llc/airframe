@@ -30,7 +30,7 @@ type Emitter func(p *project.Project, pl config.Platform) (map[string][]byte, er
 
 // Emitters maps each emit format to its emitter.
 // Every format config.Formats accepts has one.
-var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "json": JSON, "kotlin": Kotlin, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
+var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
 
 // defaultOut is where a format is written, under the content directory,
 // when its platform sets no out.
@@ -46,6 +46,8 @@ var defaultOut = map[string]string{
 	// tokens-studio is a folder of token sets, or with options.singleFile
 	// the file tokens.json in it.
 	"tokens-studio": "generated/tokens-studio",
+	// figma is a folder of collections, one file per mode.
+	"figma": config.DefaultFigmaOutput,
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
@@ -92,6 +94,15 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				continue
 			}
 			for _, f := range slices.Sorted(maps.Keys(files)) {
+				if _, isSource := p.Sources[f]; format == "figma" && isSource {
+					ds = append(ds, diag.Diagnostic{
+						Rule: "schema-invalid", Severity: diag.Error, File: config.File,
+						Path:    "platforms." + pl.Name + ".out",
+						Message: fmt.Sprintf("Figma output would overwrite source %s; choose another output folder", f),
+						Docs:    diag.DocsURL("schema-invalid"),
+					})
+					continue
+				}
 				by := pl.Name + "." + format
 				if prev, dup := written[f]; dup {
 					ds = append(ds, diag.Diagnostic{
@@ -202,6 +213,13 @@ var unsupportedTypes = map[string]map[string]string{
 	"swift":  {"border": "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens"},
 	"kotlin": {"border": "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens"},
 	"xaml":   {"border": "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens"},
+	"figma": {
+		"shadow":      "Figma has no shadow variable; shadows are effect styles, which the suite plugin writes",
+		"typography":  "Figma has no typography variable; text styles are the suite plugin's",
+		"border":      "Figma has no border variable or style; read its parts' colour and dimension tokens",
+		"strokeStyle": "Figma has no stroke style variable",
+		"cubicBezier": "Figma's variables import has no easing type",
+	},
 	"tokens-studio": {
 		"duration":    "Tokens Studio has no duration type",
 		"cubicBezier": "Tokens Studio has no cubicBezier type",

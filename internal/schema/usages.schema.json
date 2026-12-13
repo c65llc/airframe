@@ -42,6 +42,58 @@
           "line": { "type": "integer", "minimum": 0 }
         }
       }
+    },
+    "impact": {
+      "type": "array",
+      "description": "Present with --transitive: active downstream dependencies, not guaranteed value changes.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "context",
+          "tokens"
+        ],
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "tier",
+                "component",
+                "chain",
+                "references"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "tier": {
+                  "type": "string"
+                },
+                "component": {
+                  "type": "string"
+                },
+                "chain": {
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "references": {
+                  "$ref": "#/properties/references"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

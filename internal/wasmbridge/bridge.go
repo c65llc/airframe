@@ -58,7 +58,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -236,8 +236,9 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return edited(m, pl, err)
 		})
 	},
-	"scope": filesOnly(func(f Files) (any, error) { return scope(f) }),
-	"gamut": gamut,
+	"scope":       filesOnly(func(f Files) (any, error) { return scope(f) }),
+	"exportFigma": filesOnly(runExportFigma),
+	"gamut":       gamut,
 	// agentTools and agentCall are the app's agent chat panel's tools: the
 	// MCP server's, run on the files the page holds (internal/mcp/agent.go).
 	"agentTools": func(arg []byte) (any, error) {
@@ -439,6 +440,32 @@ func runBuild(f Files) (any, error) {
 		})
 	}
 	return result{Files: files, Diagnostics: lintReport(bds)}, nil
+}
+
+// runExportFigma is the folder Figma's variables import reads, built
+// whether or not airframe.yaml asks for it (emit.ExportFigma): every file
+// of it, changed or not, so the app can write or download it whole. A
+// project that does not build gives no files and its findings.
+func runExportFigma(f Files) (any, error) {
+	m, err := f.fs("files")
+	if err != nil {
+		return nil, err
+	}
+	type result struct {
+		Dir         string            `json:"dir"`
+		Configured  bool              `json:"configured"`
+		Files       map[string]string `json:"files"`
+		Diagnostics json.RawMessage   `json:"diagnostics"`
+	}
+	p, ds, err := project.LoadWith(m, baseSource, "")
+	if err != nil {
+		return nil, err
+	}
+	if p == nil || hasErrors(ds) {
+		return result{Files: map[string]string{}, Diagnostics: lintReport(ds)}, nil
+	}
+	x, bds := emit.ExportFigma(p)
+	return result{Dir: x.Dir, Configured: x.Configured, Files: stringsOf(x.Files), Diagnostics: lintReport(bds)}, nil
 }
 
 // runDiff is diff: how the tokens changed from base to head, as diff

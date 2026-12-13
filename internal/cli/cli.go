@@ -140,6 +140,7 @@ var Commands = []Command{
 		Name:    "build",
 		Summary: "Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.",
 		Flags: []Flag{
+			{Name: "json", Summary: "print a versioned JSON report of changed paths, diagnostics and failures"},
 			{Name: "check", Summary: "list the outputs build would write or remove, change nothing, and exit 1 if any"},
 			{Name: "platform", Arg: "P", Repeat: true, Summary: "build only platform or format P"},
 		},
@@ -181,6 +182,8 @@ var Commands = []Command{
 		Flags: []Flag{
 			{Name: "json", Summary: "print the same as a JSON object"},
 			{Name: "platform", Arg: "P", Summary: "list only the reads in platform P"},
+			{Name: "transitive", Summary: "include downstream tokens and their consumer reads in each effective mode context"},
+			{Name: "context", Arg: "M", Summary: "with --transitive, restrict axes with an axis:value mode key"},
 		},
 	},
 	diffCommand,
@@ -542,7 +545,7 @@ func (inv *invocation) rootDir() (string, error) {
 }
 
 // load finds the project root and loads the project there. For every
-// command but lint, which reports them in its output, the load warnings
+// command but lint and JSON build, which report them in their output, the load warnings
 // (loadWarnings) are written to stderr, once per run, and left out of
 // the diagnostics returned, so a command that prints those on failure
 // does not print them twice.
@@ -555,7 +558,7 @@ func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, erro
 	if err != nil {
 		return "", nil, nil, err
 	}
-	if inv.cmd.Name != "lint" {
+	if inv.cmd.Name != "lint" && !inv.isJSONBuild() {
 		var warns []diag.Diagnostic
 		ds = slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
 			if slices.Contains(loadWarnings, d.Rule) && d.Severity == diag.Warn {
@@ -854,20 +857,25 @@ func runBuild(inv *invocation) int {
 // refuses a project that did not load cleanly: building from what was read
 // would drop the rest. A failing emitter is reported on stderr and fails
 // the run; the other outputs are still written.
-func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnostic, filter []string, check bool) int {
+func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnostic, filter []string, check bool) (code int) {
+	output := newBuildOutput(inv, check)
+	defer func() { code = output.finish(code) }()
 	if p == nil || hasErrors(ds) {
-		diag.WriteText(inv.stderr, ds, nil)
+		output.findings(ds)
 		return ExitFindings
+	}
+	if output.isJSON {
+		output.findings(ds)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return inv.fail(err)
+		return output.fail(err)
 	}
 	defer func() { _ = root.Close() }()
 	gen, bds := emit.Build(p, filter)
-	code := ExitOK
+	code = ExitOK
 	if len(bds) > 0 {
-		diag.WriteText(inv.stderr, bds, nil)
+		output.findings(bds)
 	}
 	// A warning (an emit-axis-fixed axis) is reported but does not fail
 	// the build.
@@ -878,20 +886,20 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		// A missing output is stale; any other read error stops the build.
 		disk, err := fs.ReadFile(p.FS, name)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return inv.fail(err)
+			return output.fail(err)
 		}
 		if err == nil && bytes.Equal(lf(disk), gen[name]) {
 			continue
 		}
 		if check {
-			_, _ = fmt.Fprintln(inv.stdout, name)
+			output.stale(name)
 			code = ExitFindings
 			continue
 		}
 		if err := writeFile(root, name, gen[name]); err != nil {
-			return inv.fail(err)
+			return output.fail(err)
 		}
-		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
+		output.written(name)
 	}
 	// A lock left behind once extends is dropped is stale too. When it is
 	// airframe's own, --check names it and an unfiltered build removes it;
@@ -900,18 +908,18 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 	if len(filter) == 0 {
 		stale, ours, err := emit.StaleLock(p)
 		if err != nil {
-			return inv.fail(err)
+			return output.fail(err)
 		}
 		switch {
 		case stale && ours && check:
-			_, _ = fmt.Fprintln(inv.stdout, emit.LockFile)
+			output.stale(emit.LockFile)
 			code = ExitFindings
 		case stale && ours:
 			if err := root.Remove(emit.LockFile); err != nil {
-				_, _ = fmt.Fprintf(inv.stderr, "airframe %s: remove stale %s: %v; delete it by hand\n", inv.cmd.Name, emit.LockFile, err)
+				output.failure(fmt.Sprintf("remove stale %s: %v; delete it by hand", emit.LockFile, err))
 				code = ExitUsage
 			} else {
-				_, _ = fmt.Fprintln(inv.stdout, "removed", emit.LockFile)
+				output.removed(emit.LockFile)
 			}
 		case stale:
 			warns = append(warns, diag.Diagnostic{
@@ -925,29 +933,29 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 	// did not write, which keeps the folder whole and is warned about.
 	stale, err := emit.StaleColorsets(p.FS, gen)
 	if err != nil {
-		return inv.fail(err)
+		return output.fail(err)
 	}
 	if check {
 		for _, name := range stale {
-			_, _ = fmt.Fprintln(inv.stdout, name)
+			output.stale(name)
 			code = ExitFindings
 		}
 		if len(warns) > 0 {
-			diag.WriteText(inv.stderr, warns, nil)
+			output.findings(warns)
 		}
 		return code
 	}
 	remove, keep, err := planRemovals(p.FS, stale)
 	if err != nil {
-		return inv.fail(err)
+		return output.fail(err)
 	}
 	for _, s := range remove {
 		if err := removeStale(root, s.dir, s.files); err != nil {
-			_, _ = fmt.Fprintf(inv.stderr, "airframe %s: remove stale colorset %s: %v; delete it by hand\n", inv.cmd.Name, s.dir, err)
+			output.failure(fmt.Sprintf("remove stale colorset %s: %v; delete it by hand", s.dir, err))
 			code = ExitUsage
 			continue
 		}
-		_, _ = fmt.Fprintln(inv.stdout, "removed", s.dir)
+		output.removed(s.dir)
 	}
 	for _, s := range keep {
 		warns = append(warns, diag.Diagnostic{
@@ -958,7 +966,7 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		})
 	}
 	if len(warns) > 0 {
-		diag.WriteText(inv.stderr, warns, nil)
+		output.findings(warns)
 	}
 	return code
 }
