@@ -143,6 +143,26 @@ what goes into the folder, as on any platform.
 - **Code syntax.** `WEB`, `iOS` and `ANDROID` hold the names the project's
   `css`, `swift` and `kotlin` platforms give the token, for those it has.
 
+When the name does not describe a variable's intended picker, set an explicit
+list on its first declaration:
+
+```json
+"$extensions": {
+  "com.c65llc.airframe": {
+    "figma": { "scopes": ["TEXT_FILL"] }
+  }
+}
+```
+
+Use [Figma API scope names](https://developers.figma.com/docs/plugins/api/VariableScope/)
+in source, including `STROKE_COLOR` and `FONT_WEIGHT`; the native file uses
+the spellings described above. Scopes must fit the variable's type. An
+explicit list wins over role inference, including a primitive's empty
+default, and an alias without its own role can inherit a target's explicit
+list. `[]` requests no scopes but native import widens it to all supported
+properties. This metadata never changes the publishing flag. A mode or
+app override may change values, but may not replace this list.
+
 For the project above, `airframe build` writes:
 
 ```text

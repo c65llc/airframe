@@ -573,12 +573,18 @@ var figmaFallback = map[string][]string{
 // scopes is t's com.figma.scopes: none for a primitive, else by the role
 // its name gives, else by its alias targets' names, else the fallback.
 func (b *figmaBuilder) scopes(t *tokens.Token) []string {
+	if t.FigmaScopes != nil {
+		return figmaNativeScopes(t.FigmaScopes)
+	}
 	if t.Tier == "primitive" {
 		return []string{}
 	}
 	seen := map[string]bool{}
 	for u := t; u != nil && !seen[u.Name]; {
 		seen[u.Name] = true
+		if u.FigmaScopes != nil {
+			return figmaNativeScopes(u.FigmaScopes)
+		}
 		if s, ok := figmaRole(u.Type, u.Name); ok {
 			return s
 		}
@@ -772,4 +778,20 @@ func ExportFigma(p *project.Project) (FigmaExport, []diag.Diagnostic) {
 		}
 	}
 	return FigmaExport{Dir: dir, Files: files, Configured: configured}, ds
+}
+
+// figmaNativeScopes translates only at the file boundary: Figma's native
+// import drops the API spellings of these two scopes (native verification
+// in docs/verification/2026-12-12-figma-native-import.md).
+func figmaNativeScopes(scopes []string) []string {
+	result := slices.Clone(scopes)
+	for index, scope := range result {
+		switch scope {
+		case "STROKE_COLOR":
+			result[index] = "STROKE"
+		case "FONT_WEIGHT":
+			result[index] = "FONT_STYLE"
+		}
+	}
+	return result
 }
