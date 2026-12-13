@@ -1,0 +1,949 @@
+{
+  "fileKey": "yJ2oS92k8EJRE9vRE4Rphf",
+  "passed": true,
+  "collections": 5,
+  "variables": 194,
+  "modes": 8,
+  "valueCells": 224,
+  "aliasCells": 148,
+  "literalCells": 76,
+  "codeSyntaxCellsMatched": 224,
+  "colorAbsoluteTolerance": 1e-07,
+  "errors": [],
+  "scopeDifferences": [
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "accent",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "accent-hover",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "border-control",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "focus-ring",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "on-accent",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "separator",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "status-error",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "status-ok",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "dark",
+      "name": "status-warn",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "accent",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "accent-hover",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "border-control",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "focus-ring",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "on-accent",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "separator",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "status-error",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "status-ok",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Appearance",
+      "mode": "light",
+      "name": "status-warn",
+      "exported": [
+        "ALL_FILLS",
+        "STROKE"
+      ],
+      "native": [
+        "ALL_FILLS",
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "amber/400",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a050",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a055",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a090",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a110",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a170",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a380",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a550",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a560",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "black/a880",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/0",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/10",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/11",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/12",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/13",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/15",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/16",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/20",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/22",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/236",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/24",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/28",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/3",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/300",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/36",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/4",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/52",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/6",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/72",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "dim/8",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "font/system-mono",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "font/system-ui",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/17",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/21",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/232",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/235",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/244",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/245",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/255",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/26",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/30",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/35",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/38",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/44",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/58",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "gray/68",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "orange/600",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "orange/700",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "ratio/138",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "red/300",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "red/400",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "red/600",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "red/700",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "weight/400",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "weight/500",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "weight/600",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a070",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a100",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a130",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a500",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a520",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a580",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Primitives",
+      "mode": "Value",
+      "name": "white/a880",
+      "exported": [],
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "button/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "button/face/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "group-box/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "group-box/frame/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "inspector-form/form/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "leading-body",
+      "exported": null,
+      "native": [
+        "ALL_SCOPES"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "right-pane/column/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "select/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "sidebar/column/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "weight-medium",
+      "exported": [
+        "FONT_STYLE"
+      ],
+      "native": [
+        "FONT_WEIGHT"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "weight-regular",
+      "exported": [
+        "FONT_STYLE"
+      ],
+      "native": [
+        "FONT_WEIGHT"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "weight-semibold",
+      "exported": [
+        "FONT_STYLE"
+      ],
+      "native": [
+        "FONT_WEIGHT"
+      ]
+    },
+    {
+      "collection": "Tokens",
+      "mode": "Value",
+      "name": "window-toolbar/bar/border",
+      "exported": [
+        "STROKE"
+      ],
+      "native": [
+        "STROKE_COLOR"
+      ]
+    }
+  ]
+}
