@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,4 +27,21 @@ func TestPlanFigmaImportProtectsUnchangedSourcePaths(t *testing.T) {
 			assert.Equal(t, before, files)
 		})
 	}
+}
+
+func TestPlanFigmaImportRetainsLegitimateExistingGeneratedOutput(t *testing.T) {
+	files := formattedFigmaImportFiles(t)
+	before, diagnostics, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, diagnostics)
+	outputs, diagnostics := emit.Build(before, nil)
+	require.False(t, hasErrors(diagnostics))
+	for name, data := range outputs {
+		files[name] = string(data)
+	}
+	native := project.MemFS{"Tokens/Value.json": `{"fresh":{"$type":"number","$value":2},"$extensions":{"com.figma.modeName":"Value"}}`}
+	plan, err := PlanFigmaImport(files, native, FigmaImportOptions{}, ".")
+	require.NoError(t, err)
+	assert.NotEmpty(t, plan.Edit.Outputs["generated.css"])
+	assert.Contains(t, string(plan.Edit.Outputs["generated.css"]), "--fresh: 2")
 }
