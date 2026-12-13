@@ -87,6 +87,27 @@ error at apply still reports the original cause and every completed operation.
 Do not recreate collections merely to change a default mode or variable type;
 refuse unsupported destructive transitions with recovery guidance.
 
+## UI design pass
+
+The source view offers a file/folder picker and a clearly labelled paste field,
+then a read-only collection/mode summary and explicit identity/capacity inputs.
+Validation errors name the input and recovery action beside the relevant field.
+Switching source clears the previous review immediately.
+
+Preview opens a searchable, bounded review table grouped into creates, updates
+and orphans, plus readable warnings for inferred matches, clipping, unsupported
+items and fonts. Show the actual value/metadata changes, not only counts. Keep
+Apply disabled until this exact review is current and the person explicitly
+approves it. Busy actions announce status and reject repeated submission; closing
+or returning to source restores focus and invalidates approval.
+
+The result view names completed objects, partial failures and the next action,
+and offers the portable pull/identity download. Pull is also available as a
+separate read-only action. All controls use visible labels, keyboard focus and
+text error/status announcements; narrow windows scroll their content while the
+current action and cancellation remain reachable. Native plugin UI verification
+must check these states independently from the mocked port tests.
+
 ## Approval, freshness and failure behavior
 
 Choosing different input, mapping, capacity or identity scope invalidates review.
