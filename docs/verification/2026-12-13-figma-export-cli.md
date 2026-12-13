@@ -9,9 +9,17 @@ platform code syntax, platform ambiguity/filtering, offline missing/cached
 base behavior, absolute/relative output directories, load/emitter/output errors,
 retained unrelated files, unchanged reruns and authored-source retention.
 
-The final source adds JSON UseNumber to preserve exact native numeric text.
-The complete Go race/vet/CLI build/WASM gate and complete site lane remain
-pending for that final source. Prior package coverage is baseline-inclusive,
+Source `2029e00c538cfa0f6a22d941e98650817706c6f9` passed the complete
+Go race/vet/CLI build/WASM gate and complete site lane, including 128 browser
+checks and CLI reference parity. It uses JSON UseNumber for custom exports.
+Additional consumer regressions then exposed source collisions (configured,
+explicit and directory aliases) and configured-output byte drift. The fixes
+preflight source identities before staging any writes and limit provenance
+metadata to custom destinations, preserving standard build/check bytes for
+configured output and equivalent explicit paths/aliases. All export consumer
+regressions pass. The superseded final gate at 8466fab was deliberately stopped
+for this proven parity correction, not retried for a test timeout. Complete
+verification of the corrected final source remains pending. Prior package coverage is baseline-inclusive,
 not a claim that whole legacy CLI/project packages meet a new coverage floor.
 
 Not verified here: native desktop import of the new root provenance extension,

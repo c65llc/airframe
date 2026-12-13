@@ -61,30 +61,55 @@ func runExportFigma(inv *invocation) (code int) {
 	if hasErrors(findings) {
 		return ExitFindings
 	}
-	// Native files can be exported beneath content in a folder absent from the
-	// config. An explicit marker prevents the next load from ingesting them.
-	for name, data := range files {
-		if !strings.HasSuffix(name, ".tokens.json") {
-			continue
-		}
-		var document map[string]any
-		decoder := json.NewDecoder(bytes.NewReader(data))
-		decoder.UseNumber()
-		if err := decoder.Decode(&document); err != nil {
-			return fail(fmt.Errorf("read generated mode %s: %w", name, err))
-		}
-		extensions, ok := document["$extensions"].(map[string]any)
-		if !ok {
-			return fail(fmt.Errorf("generated mode %s has no native metadata", name))
-		}
-		extensions[project.FigmaExportMarker] = "v1"
-		encoded, err := json.MarshalIndent(document, "", "  ")
-		if err != nil {
-			return fail(fmt.Errorf("encode generated mode %s: %w", name, err))
-		}
-		files[name] = append(encoded, '\n')
-	}
 	exportDir := platform.FigmaOutputPath(p.Config.Content)
+	customDestination := inv.value("out")
+	needsMarker := customDestination != ""
+	if needsMarker {
+		if !filepath.IsAbs(customDestination) {
+			customDestination = filepath.Join(dir, customDestination)
+		}
+		chosen, err := filepath.Abs(customDestination)
+		if err != nil {
+			return fail(err)
+		}
+		configured, err := filepath.Abs(filepath.Join(dir, filepath.FromSlash(exportDir)))
+		if err != nil {
+			return fail(err)
+		}
+		needsMarker = chosen != configured
+		if needsMarker {
+			chosenInfo, chosenError := os.Stat(chosen)
+			configuredInfo, configuredError := os.Stat(configured)
+			if chosenError == nil && configuredError == nil && os.SameFile(chosenInfo, configuredInfo) {
+				needsMarker = false
+			}
+		}
+	}
+	if needsMarker {
+		// Native files can be exported beneath content in a folder absent from the
+		// config. An explicit marker prevents the next load from ingesting them.
+		for name, data := range files {
+			if !strings.HasSuffix(name, ".tokens.json") {
+				continue
+			}
+			var document map[string]any
+			decoder := json.NewDecoder(bytes.NewReader(data))
+			decoder.UseNumber()
+			if err := decoder.Decode(&document); err != nil {
+				return fail(fmt.Errorf("read generated mode %s: %w", name, err))
+			}
+			extensions, ok := document["$extensions"].(map[string]any)
+			if !ok {
+				return fail(fmt.Errorf("generated mode %s has no native metadata", name))
+			}
+			extensions[project.FigmaExportMarker] = "v1"
+			encoded, err := json.MarshalIndent(document, "", "  ")
+			if err != nil {
+				return fail(fmt.Errorf("encode generated mode %s: %w", name, err))
+			}
+			files[name] = append(encoded, '\n')
+		}
+	}
 	destination := inv.value("out")
 	var root *os.Root
 	if destination == "" {
