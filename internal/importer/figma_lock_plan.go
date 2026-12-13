@@ -109,6 +109,30 @@ func PlanFigmaIdentities(data []byte, fileKey string, updates []FigmaVariableIde
 	if _, err := ReadFigmaIdentities(compact, fileKey); err != nil {
 		return nil, err
 	}
+	// Publish keys enter every file's index. Check all local IDs against that
+	// shared namespace in two linear passes, without reparsing per selection.
+	published := map[string]string{}
+	for _, selected := range slices.Sorted(maps.Keys(files)) {
+		entry := files[selected].(map[string]any)
+		variables, _ := entry["variables"].(map[string]any)
+		for _, token := range slices.Sorted(maps.Keys(variables)) {
+			variable := variables[token].(map[string]any)
+			if key, _ := variable["key"].(string); key != "" {
+				published["VariableID:"+key+"/-1:-1"] = token
+			}
+		}
+	}
+	for _, selected := range slices.Sorted(maps.Keys(files)) {
+		entry := files[selected].(map[string]any)
+		variables, _ := entry["variables"].(map[string]any)
+		for _, token := range slices.Sorted(maps.Keys(variables)) {
+			variable := variables[token].(map[string]any)
+			id, _ := variable["id"].(string)
+			if owner, exists := published[id]; exists && owner != token {
+				return nil, fail(token, "published identity collides with a local ID in file "+selected, nil)
+			}
+		}
+	}
 	if !fitsFigmaLockIndent(compact, 16<<20) {
 		return nil, fail("", "formatted identity plan exceeds16 MiB or64 nesting levels; simplify the mapping", nil)
 	}

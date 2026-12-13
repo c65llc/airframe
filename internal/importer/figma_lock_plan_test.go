@@ -105,3 +105,14 @@ func TestFigmaIdentityPlanRejectsCaseAliasesBeforeEditing(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, planned)
 }
+
+func TestFigmaIdentityPlanRejectsPublishKeyCollisionInForeignFile(t *testing.T) {
+	original := []byte(`{"version":1,"files":{"app":{"variables":{"a":{"id":"local-a"}}},"library":{"variables":{"b":{"id":"VariableID:k/-1:-1"}}}}}`)
+	for _, key := range []string{"app", "library"} {
+		_, err := importer.ReadFigmaIdentities(original, key)
+		require.NoError(t, err)
+	}
+	planned, err := importer.PlanFigmaIdentities(original, "app", []importer.FigmaVariableIdentity{{Token: "a", Key: "k"}})
+	require.Error(t, err)
+	assert.Nil(t, planned)
+}
