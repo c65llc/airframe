@@ -5,6 +5,7 @@ package importer
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
@@ -260,5 +261,36 @@ func TestFigmaMappingNoncanonicalWebSyntaxUsesNameMapping(t *testing.T) {
 			assert.Equal(t, "brand", mapping.Records[0].Token)
 			assert.Equal(t, "explicit", mapping.Records[0].Match)
 		})
+	}
+}
+
+func TestFigmaMappingOmittedAliasTargetUsesLockedIdentity(t *testing.T) {
+	for _, unrelated := range []bool{false, true} {
+		for _, stale := range []bool{false, true} {
+			t.Run(fmt.Sprintf("unrelated=%t/stale=%t", unrelated, stale), func(t *testing.T) {
+				existing := &tokens.Set{Tokens: map[string]*tokens.Token{}}
+				if !stale {
+					existing.Tokens["renamed"] = &tokens.Token{Name: "renamed", Tier: "primitive"}
+				}
+				if unrelated {
+					existing.Tokens["old-name"] = &tokens.Token{Name: "old-name", Tier: "primitive"}
+				}
+				alias := figmaSourceVariable("action")
+				alias.Alias = &figmaAlias{Collection: "Omitted", Name: "old/name"}
+				alias.Metadata.AliasData = &figmaAliasData{VariableID: "target-id"}
+				document := &figmaDocument{Modes: []figmaMode{{Collection: "Core", Name: "Value", Variables: []figmaVariable{alias}}}}
+				options := figmaMappingOptions{Identities: map[string]string{"target-id": "renamed"}, Names: map[figmaReference]string{{"Omitted", "old/name"}: "old-name"}}
+				mapping, err := mapFigma(figmaMappingConfig(t), existing, document, options)
+				if stale {
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), "locked token renamed no longer exists")
+					assert.Nil(t, mapping)
+					return
+				}
+				require.NoError(t, err)
+				require.Len(t, mapping.Records, 1)
+				assert.Equal(t, "renamed", mapping.Records[0].Alias)
+			})
+		}
 	}
 }
