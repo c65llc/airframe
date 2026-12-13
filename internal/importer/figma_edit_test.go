@@ -194,3 +194,23 @@ func TestFigmaContextEditsBoundExistingAndGuardComparisons(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorContains(t, err, "65536")
 }
+
+func TestFigmaContextEditsGuardEqualSpecificityIntersections(t *testing.T) {
+	cfg := figmaEditConfig()
+	old := &tokens.Token{Name: "x", Default: figmaEditNumber(1), Modes: map[config.ModeKey]*tokens.Value{"appearance:dark": figmaEditNumber(2)}}
+	plan, err := planFigmaValues(cfg, old, []figmaProjectedRecord{figmaEditRecord("appearance:light+density:standard", figmaEditNumber(9), false)})
+	require.NoError(t, err)
+	proposed := *old
+	proposed.Default = plan.Default
+	proposed.Modes = map[config.ModeKey]*tokens.Value{}
+	for k, v := range old.Modes {
+		proposed.Modes[k] = v
+	}
+	for k, v := range plan.Modes {
+		proposed.Modes[k] = v
+	}
+	set := &tokens.Set{Tokens: map[string]*tokens.Token{"x": &proposed}, Order: []string{"x"}}
+	assert.Empty(t, set.Check(), "the plan must preserve a valid mode graph")
+	require.Contains(t, plan.Modes, config.ModeKey("appearance:dark+density:touch"))
+	assert.Equal(t, float64(2), plan.Modes["appearance:dark+density:touch"].Lit)
+}
