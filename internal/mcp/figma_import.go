@@ -14,6 +14,7 @@ import (
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/importer"
 	"github.com/c65llc/airframe/internal/project"
+	"golang.org/x/text/unicode/norm"
 )
 
 // FigmaImportOptions selects projection policy and explicit native mappings.
@@ -96,13 +97,13 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 		return nil, failf("the proposed import has lint errors (%s); correct the source or mapping choices and preview again", ruleList(report.Errors))
 	}
 	// Protect every original source, including unchanged files omitted from the
-	// write proposal. Portable previews must also be safe on case-insensitive hosts.
+	// write proposal. macOS also aliases canonically equivalent Unicode spellings.
 	protected := map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(combined.Current)) {
-		protected[strings.ToLower(name)] = name
+		protected[norm.NFD.String(strings.ToLower(name))] = name
 	}
 	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
-		if source, exists := protected[strings.ToLower(name)]; exists {
+		if source, exists := protected[norm.NFD.String(strings.ToLower(name))]; exists {
 			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
 		}
 	}
