@@ -202,3 +202,56 @@ func TestFigmaValueProofRefusesDraftWithRemovedAxis(t *testing.T) {
 	assert.NotNil(t, located.Unwrap())
 	assert.Contains(t, err.Error(), "context")
 }
+
+func TestFigmaValueProofBoundsUnusedExporterAxes(t *testing.T) {
+	files, before := draftProject(t, `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"x":{"$type":"number","$value":2},"$extensions":{"com.figma.modeName":"Value"}}`}
+	draft, err := importer.PlanFigmaValues(input, before, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
+	require.NoError(t, err)
+	after := applyValueDraft(t, files, draft)
+	for index := 0; index < 2; index++ {
+		values := []string{}
+		for value := 0; value < 33; value++ {
+			values = append(values, fmt.Sprintf("v-%02d", value))
+		}
+		axis := config.Axis{Name: fmt.Sprintf("unused-%d", index), Values: values, Base: values[0], Binding: "runtime"}
+		before.Config.Axes = append(before.Config.Axes, axis)
+		after.Config.Axes = append(after.Config.Axes, axis)
+	}
+	proof, err := importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
+	require.Error(t, err)
+	assert.Nil(t, proof)
+	assert.Contains(t, err.Error(), "projection")
+}
+func TestFigmaValueProofPreservesSharedFallbackBehindCompleteOverrides(t *testing.T) {
+	for _, selected := range []bool{false, true} {
+		t.Run(fmt.Sprintf("selected=%t", selected), func(t *testing.T) {
+			files := project.MemFS{"airframe.yaml": `version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime}
+platforms:
+  contract: {emit: [json]}
+`, "ds/tokens/main.tokens.json": `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"guarded":{"$type":"number","$value":10,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","modes":{"appearance:light":20,"appearance:dark":30}}}}}`}
+			before, ds, err := project.Load(files)
+			require.NoError(t, err)
+			require.Empty(t, ds)
+			extra := ""
+			if selected {
+				extra = `,"guarded":{"$type":"number","$value":4}`
+			}
+			input := project.MemFS{"Tokens/Value.json": `{"x":{"$type":"number","$value":2}` + extra + `,"$extensions":{"com.figma.modeName":"Value"}}`}
+			draft, err := importer.PlanFigmaValues(input, before, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
+			require.NoError(t, err)
+			after := applyValueDraft(t, files, draft)
+			proof, err := importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
+			require.NoError(t, err)
+			require.NotNil(t, proof)
+			after.Tokens.Tokens["guarded"].Default = &tokens.Value{Lit: float64(99)}
+			proof, err = importer.CheckFigmaValues(before, after, config.Platform{Name: "figma"}, draft)
+			require.Error(t, err)
+			assert.Nil(t, proof)
+			assert.Contains(t, err.Error(), "fallback")
+		})
+	}
+}
