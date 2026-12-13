@@ -41,3 +41,24 @@ original and proposed canonical paths with the same normalized keys. Complete
 MCP races pass after this repair, including the unchanged-source, new-source,
 Unicode and legitimate-generated-update cases. The finding remains unresolved
 until this correction passes the full gate and is published.
+
+
+## WASM normalization boundary
+
+Directly linking Go NFD tables into the combined MCP feature measured 2,142,559
+Brotli bytes, exceeding the unchanged 2,100,000 budget. The private platform
+boundary retains x/text NFD natively and uses standard host String.normalize
+inside js/wasm. Native MCP races pass (5.485 seconds); the committed normalization
+contract also executes successfully under Go's real Node/WASM runner (0.259
+seconds), covering ASCII, composed/decomposed accents and Hangul. An initial
+platform split failed compilation because of an unused import; that import was
+removed before these passing checks.
+
+A read-only overlay into the actual combined MCP feature, including both source
+indexes and the production JavaScript helper, built successfully. Its actual
+public WASM agent bridge refused Unicode and newly created source aliases with
+no proposal writes, and accepted a legitimate generated-output preview. Node
+24.18.0 measured 11,198,352 raw / 2,098,723 Brotli bytes, SHA-256
+`de4f5dfa78ef1640f3cb3205e3ce64771aee46fd9089f6717e50df4857b269b2`.
+These overlay measurements establish the combined boundary behavior and size;
+they do not replace full gates on the final propagated branch heads.

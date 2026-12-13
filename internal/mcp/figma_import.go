@@ -8,13 +8,11 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/importer"
 	"github.com/c65llc/airframe/internal/project"
-	"golang.org/x/text/unicode/norm"
 )
 
 // FigmaImportOptions selects projection policy and explicit native mappings.
@@ -101,11 +99,11 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	protected := map[string]string{}
 	for _, sources := range []map[string][]byte{combined.Current, combined.Sources} {
 		for _, name := range slices.Sorted(maps.Keys(sources)) {
-			protected[norm.NFD.String(strings.ToLower(name))] = name
+			protected[normalizeFigmaSourcePath(name)] = name
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
-		if source, exists := protected[norm.NFD.String(strings.ToLower(name))]; exists {
+		if source, exists := protected[normalizeFigmaSourcePath(name)]; exists {
 			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
 		}
 	}
