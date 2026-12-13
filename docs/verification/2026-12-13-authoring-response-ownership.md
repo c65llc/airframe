@@ -68,3 +68,10 @@ Focused jsdom checks use one worker and no browser. Full workspace/browser/nativ
 gates still use the shared resource coordinator. The new real embedded browser
 round trip and unchanged native negative cases remain pending; no final macOS,
 Windows or Android runtime result is claimed for this correction yet.
+
+The native cross-project case previously tried pressing Apply on a retained old
+preview. Fresh project lifetimes intentionally remove that action. The test now
+requires no old preview and a loaded replacement form; it still submits the held
+old edit directly and requires PanelRefusal, no dirty files, and the replacement
+project's own bytes. Its timeout and all other native refusal assertions remain.
+This is an updated UI expectation, not a claimed native result before the gate.
