@@ -197,3 +197,7 @@ browser-site: build wasm web-install
 	cd website && pnpm e2e
 
 .PHONY: browser-web-test browser-web-e2e browser-vscode-test browser-site
+
+.PHONY: merge-queue-check
+merge-queue-check: ## Verify merge-group events and routing
+	node --test scripts/merge-queue.test.mjs
