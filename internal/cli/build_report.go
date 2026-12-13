@@ -106,5 +106,5 @@ func (output *buildOutput) finish(code int) int {
 // isJSONBuild keeps load warnings in the build report while other
 // commands retain their existing warning and output contracts.
 func (inv *invocation) isJSONBuild() bool {
-	return inv.cmd.Name == "build" && inv.bools["json"] != nil && *inv.bools["json"]
+	return (inv.cmd.Name == "build" || inv.cmd.Name == "export figma") && inv.bools["json"] != nil && *inv.bools["json"]
 }

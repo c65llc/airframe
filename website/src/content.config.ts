@@ -8,8 +8,8 @@
 
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
-import { docsLoader } from "@astrojs/starlight/loaders";
-import { docsSchema } from "@astrojs/starlight/schema";
+import { docsLoader } from "@sagegrouse/docs/loaders";
+import { docsSchema } from "@sagegrouse/docs/schema";
 import { blogSchema } from "starlight-blog/schema";
 
 import { landingLocation, landingSchema } from "../sagegrouse.config";
