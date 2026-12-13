@@ -6,13 +6,14 @@
 // records Recent's summary and reports a failure the same way.
 
 import { effect, signal } from "@preact/signals";
-import type { Files } from "@c65llc/airframe-core";
+import type { ExportFigmaResult, Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
 import { fetchDemo } from "./demo.ts";
 import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
 import type { CliSetup } from "./components/CliPrompt.tsx";
+import type { NativeMenu } from "./menu-commands.ts";
 import type { Bridge, DesktopHost } from "./host/desktop.ts";
 import { inDesktop } from "./host/desktop-messages.ts";
 import type { RecentCheckout } from "./host/desktop-messages.ts";
@@ -21,6 +22,7 @@ import { createMemoryHost } from "./host/memory.ts";
 import { fromDirectoryInput, fromDrop, ReadonlyHost } from "./host/readonly.ts";
 import { navigate } from "./router.ts";
 import { createState } from "./state.ts";
+import type { EditOutcome } from "./state.ts";
 
 export const app = createState(getCore());
 
@@ -136,6 +138,23 @@ export const cliSetup: CliSetup | null = desktop
     }
   : null;
 
+/**
+ * nativeMenu is the desktop app's menu bar, which shows the page's own
+ * commands (menu-commands.ts; src-tauri/src/menu.rs); null outside it.
+ */
+export const nativeMenu: NativeMenu | null = desktop
+  ? {
+      setCommands: async (commands) => {
+        const m = await desktopHost();
+        return m.desktopNativeMenu(m.tauriBridge()).setCommands(commands);
+      },
+      onCommand: async (handler) => {
+        const m = await desktopHost();
+        return m.desktopNativeMenu(m.tauriBridge()).onCommand(handler);
+      },
+    }
+  : null;
+
 /** desktopRecents is the desktop app's recent checkouts, newest first. */
 export const desktopRecents = async (): Promise<RecentCheckout[]> => {
   const m = await desktopHost();
@@ -170,6 +189,50 @@ export function downloadChanges(): void {
   app.markDownloaded();
   app.notice.value =
     only !== null ? `Downloaded ${name}. Save as ${only} in your project.` : `Downloaded ${name}. Unzip ${name} into ${host.name}.`;
+}
+
+/**
+ * exportForFigma writes the folder Figma's variables import reads into
+ * the project (core.exportFigma): at the out of the platform that emits
+ * figma, or at <content>/generated/figma/ when none does. A view-only
+ * host keeps it for download with any other changes. The notice says
+ * where it went and what to do next.
+ */
+export async function exportForFigma(): Promise<void> {
+  if (!app.host.value) return;
+  let result: ExportFigmaResult | null = null;
+  let error: unknown = null;
+  const outcome = await app.applyEdit(async (files) => {
+    try {
+      result = await getCore().exportFigma(files);
+    } catch (err) {
+      error = err;
+      return {};
+    }
+    return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
+  });
+  // applyEdit discards work from an earlier project, including its notice.
+  if (outcome === "discarded") return;
+  app.notice.value = figmaNotice(outcome, result, error);
+}
+
+/** figmaNotice is what exportForFigma says, given how its write came out. */
+export function figmaNotice(outcome: EditOutcome, result: ExportFigmaResult | null, error: unknown): string | null {
+  if (error) return `Airframe could not export for Figma: ${error instanceof Error ? error.message : String(error)}. Retry Export for Figma; if it keeps failing, reopen the project.`;
+  if (!result) return app.notice.value;
+  const r: ExportFigmaResult = result;
+  const total = Object.keys(r.files).length;
+  if (total === 0) return "The project has errors, so it cannot be exported for Figma. Fix what Problems lists, then export again.";
+  const next = `In Figma, import its collections in the order ${r.dir}/IMPORT.md gives.`;
+  const keep = r.configured ? "" : " To keep it current on every build, add a platform that emits figma to airframe.yaml.";
+  switch (outcome) {
+    case "saved":
+      return `Exported ${total} ${total === 1 ? "file" : "files"} to ${r.dir}. ${next}${keep}`;
+    case "pending":
+      return `The Figma folder (${r.dir}, ${total} ${total === 1 ? "file" : "files"}) is ready to download with your other changes. ${next}`;
+    default:
+      return app.notice.value; // failed, reloaded or refused: the save already said why
+  }
 }
 
 // Recent shows each folder's counts as of its last lint. Most lints leave

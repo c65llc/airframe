@@ -40,6 +40,13 @@ export const CHANGED_NOTICE = "Not written: the record changed on disk; reload, 
  */
 export type EditOutcome = "saved" | "pending" | "reloaded" | "failed" | "discarded" | "refused";
 
+/** changedOnly is the texts of written that differ from what f holds. */
+export function changedOnly(f: Files, written: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(written).filter(([p, text]) => f[p] !== text));
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 function reason(err: unknown): string {
   return err instanceof Error && err.message ? err.message : String(err);
 }
@@ -364,6 +371,35 @@ export function createState(core: StateCore) {
     return applyEdit(() => Promise.resolve(changes));
   }
 
+  /**
+   * tidy writes, as one change, what make gives (the texts a command would
+   * write) where they differ from the files, and says how it went in the
+   * notice: how many files were written, that none needed it, or why
+   * nothing was (what the command refused, as `Not <done>:`). The Project
+   * menu's Format Files and Build Outputs (project-commands.ts) run on it.
+   */
+  async function applyTidy(done: string, make: (f: Files) => Promise<Record<string, string>>): Promise<EditOutcome> {
+    let count = 0;
+    // A command from a project since closed must not speak over the open one.
+    const gen = generation;
+    try {
+      const outcome = await applyEdit(async (f) => {
+        const changes = changedOnly(f, await make(f));
+        count = Object.keys(changes).length;
+        return changes;
+      });
+      if (gen !== generation) return "discarded";
+      if (outcome === "saved" || outcome === "pending") {
+        notice.value = count === 0 ? `Nothing to change: already ${done}.` : `${capital(done)} ${count} ${count === 1 ? "file" : "files"}.`;
+      }
+      return outcome;
+    } catch (err) {
+      if (gen !== generation) return "discarded";
+      notice.value = `Not ${done}: ${reason(err)}`;
+      return "failed";
+    }
+  }
+
   /** retrySave writes the changes a failed save kept. */
   function retrySave(): Promise<EditOutcome> {
     const h = host.value;
@@ -430,6 +466,7 @@ export function createState(core: StateCore) {
     applyEdit,
     applyRecordEdit,
     applyChanges,
+    applyTidy,
     retrySave,
     checkDisk,
     markDownloaded,

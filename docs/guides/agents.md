@@ -318,6 +318,7 @@ makes to the files by hand.
 | `airframe_specimen` | a colour, type or spacing sheet as SVG, as `airframe specimen` draws it |
 | `airframe_contrast` | every declared contrast pair in every context, with its ratio and verdict, as `airframe contrast --json` |
 | `airframe_rules` | every rule, as `airframe rules --json` |
+| `airframe_figma_export` | native Figma mode files and named skip diagnostics; read-only |
 | `airframe_token_set` | creates a token, or sets or removes its fields |
 | `airframe_component_set` | creates a component file, or sets or removes its fields |
 
@@ -658,6 +659,28 @@ first rule at the line holding only `…`, lists every rule:
     },
 …
   ]
+}
+</untrusted-data>
+```
+
+`airframe_figma_export` returns native mode files as text keyed by their output
+paths, plus `diagnostics` naming skipped tokens and configuration warnings.
+Pass `platform` to choose among multiple configured Figma platforms. The tool
+writes nothing and makes no network request. Review the warnings and returned
+import note before importing in Figma. The file contents are omitted here:
+
+<!-- mcp: call -->
+```json
+{"name": "airframe_figma_export", "arguments": {}}
+```
+
+<!-- mcp: result -->
+```text
+<untrusted-data source="airframe-project" kind="json">
+{
+  "version": 1,
+  "files": {
+…
 }
 </untrusted-data>
 ```

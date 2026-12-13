@@ -27,7 +27,8 @@ export type FnName =
   | "gamut"
   | "triggers"
   | "agentTools"
-  | "agentCall";
+  | "agentCall"
+  | "exportFigma";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

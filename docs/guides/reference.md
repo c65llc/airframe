@@ -9,7 +9,12 @@ token files by hand. Three of them read:
   with `--file` keeps only the ones that file may read.
 - **`airframe usages <token>`:** who reads this token? Every consumer
   reference on every platform, direct or through a wrapper, and every
-  token that aliases it.
+  token that aliases it. Add `--transitive` for downstream dependency
+  chains and the consumer files that read each dependent, by effective
+  mode context. `--context appearance:dark` fixes an axis while other
+  relevant axes vary; `--platform web` filters consumer reads only.
+  A dependency means a value may change, not that it necessarily will.
+  Reports over 4096 contexts require a narrower `--context`.
 - **`airframe diff <ref-a> [<ref-b>]`:** what did this change do to the
   tokens? Added, removed, possibly renamed and changed tokens between two
   git refs, or between a ref and the working tree, as text, Markdown for a

@@ -90,6 +90,9 @@ export const agentOpen = signal(false);
 /** An unsent review request belongs to one project. */
 export const agentDraft = createDraftQueue<Host>();
 
+/** The agent panel shows its settings (its Settings button, or the menu's Settings…). */
+export const agentSettingsOpen = signal(false);
+
 export const agent = createSession({
   core: getCore(),
   files: () => app.files.value,

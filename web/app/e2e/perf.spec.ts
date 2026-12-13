@@ -33,7 +33,7 @@ async function longTasks(page: Page): Promise<number[]> {
   return page.evaluate(() => [...(globalThis as unknown as { __longTasks: number[] }).__longTasks]);
 }
 
-test.describe("A large project", () => {
+test.describe("A large project", { tag: "@performance" }, () => {
   test.skip(({ browserName }) => browserName !== "chromium", "the Long Tasks API is Chromium's");
   test.setTimeout(120_000);
 

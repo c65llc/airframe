@@ -1,0 +1,31 @@
+{
+  "space": {
+    "base": {
+      "$type": "number",
+      "$value": 8,
+      "$description": "Designer-authored spacing baseline.",
+      "$extensions": {
+        "com.figma.variableId": "VariableID:1:3",
+        "com.figma.scopes": [
+          "ALL_SCOPES"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--spacing)"
+        }
+      }
+    },
+    "action": {
+      "$type": "number",
+      "$value": "{space.base}",
+      "$extensions": {
+        "com.figma.variableId": "VariableID:1:4",
+        "com.figma.scopes": [
+          "ALL_SCOPES"
+        ]
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "light"
+  }
+}
