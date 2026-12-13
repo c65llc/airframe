@@ -11,7 +11,11 @@ import (
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
-type figmaTypeChoice struct{ Type, Unit string }
+// FigmaTypeChoice selects a supported canonical type and optional px/rem or ms/s unit.
+// Existing tokens retain their type and contextual unit.
+type FigmaTypeChoice struct{ Type, Unit string }
+
+type figmaTypeChoice = FigmaTypeChoice
 type figmaNormalizationOptions struct {
 	Types   map[string]figmaTypeChoice
 	RemBase float64

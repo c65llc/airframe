@@ -119,18 +119,46 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 		return nil, []diag.Diagnostic{*bad}
 	}
 	ix := &Index{file: file, rulings: map[string]ruling{}, unreadable: map[string]bool{}}
-	dir := path.Join(content, "rulings")
+	ds, bad := ix.read(fsys, file, path.Join(content, "rulings"))
+	if bad != nil {
+		return nil, []diag.Diagnostic{*bad}
+	}
+	// A project that extends a Gantry base holds the base's rulings too,
+	// from the copy `gantry extends vendor` keeps in .gantry/base/<name>/.
+	// Its own records win: they are read first and never overwritten. A
+	// base that is not vendored, or whose gantry.yaml does not load, adds
+	// nothing here; Gantry's own lint reports that.
+	if baseFile := BaseFile(file, data); baseFile != "" {
+		if l, err := symlinkIn(fsys, baseFile); err != nil || l != "" {
+			return ix, append(ds, linkProblem(baseFile, l, err))
+		}
+		if b, err := fs.ReadFile(fsys, baseFile); err == nil {
+			if baseContent, bad := contentRoot(baseFile, b); bad == nil {
+				if more, bad := ix.read(fsys, baseFile, path.Join(baseContent, "rulings")); bad == nil {
+					ds = append(ds, more...)
+				}
+			}
+		}
+	}
+	return ix, ds
+}
+
+// read adds the ruling records in dir to ix, skipping an id ix already
+// holds. A missing dir adds nothing; a dir that is a symlink or does not
+// list is the one diagnostic returned as bad.
+func (ix *Index) read(fsys fs.FS, file, dir string) (ds []diag.Diagnostic, bad *diag.Diagnostic) {
 	if l, err := symlinkIn(fsys, dir); err != nil || l != "" {
-		return nil, []diag.Diagnostic{linkProblem(file, l, err)}
+		d := linkProblem(file, l, err)
+		return nil, &d
 	}
 	entries, err := fs.ReadDir(fsys, dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return ix, nil
+		return nil, nil
 	}
 	if err != nil {
-		return nil, []diag.Diagnostic{problem(schema.RuleID, dir, "", 0, "rulings directory cannot be read: %v", err)}
+		d := problem(schema.RuleID, dir, "", 0, "rulings directory cannot be read: %v", err)
+		return nil, &d
 	}
-	var ds []diag.Diagnostic
 	for _, e := range entries { // ReadDir sorts by name
 		name := e.Name()
 		// Every .md file directly in rulings/ is a ruling record, as it is
@@ -140,6 +168,9 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 			continue
 		}
 		id, rf := strings.TrimSuffix(name, ".md"), path.Join(dir, name)
+		if _, own := ix.rulings[id]; own || ix.unreadable[id] {
+			continue
+		}
 		if e.Type()&fs.ModeSymlink != 0 {
 			ix.unreadable[id] = true
 			ds = append(ds, problem(RulingRule, rf, "", 0, "ruling is a symlink, which is not followed"))
@@ -159,7 +190,37 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 		}
 		ix.rulings[id] = r
 	}
-	return ix, ds
+	return ds, nil
+}
+
+// BaseFile is the vendored gantry.yaml of the base that the gantry.yaml at
+// file, holding data, extends (.gantry/base/<name>/gantry.yaml beside it),
+// or "" when it extends none. A host that reads only what the project
+// needs (the PWA's) reads it and the rulings directory it gives.
+func BaseFile(file string, data []byte) string {
+	name := extendsName(data)
+	if name == "" {
+		return ""
+	}
+	return path.Join(path.Dir(file), ".gantry", "base", name, DefaultFile)
+}
+
+// extendsName is gantry.yaml's extends.name, or "" when it extends no
+// base. Only a plain name is taken: it becomes one path segment.
+func extendsName(data []byte) string {
+	var g struct {
+		Extends struct {
+			Name string `yaml:"name"`
+		} `yaml:"extends"`
+	}
+	if yaml.Unmarshal(data, &g) != nil {
+		return ""
+	}
+	n := g.Extends.Name
+	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
+		return ""
+	}
+	return n
 }
 
 // symlinkIn returns the first component of repo-relative p (p itself

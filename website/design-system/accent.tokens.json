@@ -1,0 +1,19 @@
+{
+  "site": {
+    "accent-low": {
+      "$value": "{ember.dark-low}"
+    },
+    "accent": {
+      "$value": "{ember.dark-base}"
+    },
+    "accent-high": {
+      "$value": "{ember.dark-high}"
+    },
+    "text-accent": {
+      "$value": "{ember.dark-text}"
+    },
+    "section-accent-text": {
+      "$value": "{rust.light-base}"
+    }
+  }
+}
