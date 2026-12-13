@@ -60,6 +60,7 @@ Read tools (always served):
 - `airframe_can_read(file, token)`: Whether a consumer file may read a token under the project's tier and owner rules, and why: {"allowed": true|false, "why": "…"}.
 - `airframe_lint()`: Check the project as airframe lint --json does and return its report: {"version":1,"errors":[…],"warnings":[…]}, each finding with rule, severity, file, line, message and docs.
 - `airframe_diff(base, head?)`: How the tokens changed from git ref base to ref head, or to the working tree when head is left out, as airframe diff --format json prints it: {version, from, to, added, removed, renamed, changed}.
+- `airframe_figma_export(platform?)`: Return the native Figma variables export as text files with skipped-token diagnostics. Select one configured Figma platform when several exist; when none exists, use the default Figma projection. Reads the project without writing files.
 - `airframe_specimen(sheet, variant?)`: One of the colour, type and spacing sheets airframe specimen writes, as SVG text, the same bytes.
 - `airframe_contrast()`: The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context "" when it has none), in file order; empty when none is declared.
 - `airframe_rules()`: Every rule ID as airframe rules --json lists it: {"version":1,"rules":[…]}, each with its kind (check, load or build), default severity, summary and documentation page.
