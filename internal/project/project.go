@@ -153,18 +153,24 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 	// A vendored base is the base's, not the app's, even where content:
 	// takes in the whole project (content: .).
 	files = slices.DeleteFunc(files, InVendor)
-	if len(files) == 0 && (base == nil || len(base.tokens) == 0) {
-		return nil, append(all, diagnostic("no-tokens", config.File,
-			fmt.Sprintf("no *.tokens.json under %s/ (content:)", cfg.Content))), nil
-	}
 	tokenData := map[string][]byte{}
+	generatedFigma := map[string]bool{}
 	for _, f := range files {
 		b, err := fs.ReadFile(fsys, f)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", f, err)
 		}
+		if isGeneratedFigmaMode(cfg, f, b) {
+			generatedFigma[f] = true
+			continue
+		}
 		tokenData[f] = b
 		p.Sources[f] = b
+	}
+	files = slices.DeleteFunc(files, func(file string) bool { return generatedFigma[file] })
+	if len(files) == 0 && (base == nil || len(base.tokens) == 0) {
+		return nil, append(all, diagnostic("no-tokens", config.File,
+			fmt.Sprintf("no *.tokens.json under %s/ (content:)", cfg.Content))), nil
 	}
 	var layers tokens.Layers
 	if base != nil {
