@@ -1,7 +1,7 @@
 # Module-safe fixture verification
 
 - **Related:** #261
-- **Status:** Focused checks pass; full local/CI/review pending
+- **Status:** Full local Go/build checks pass; current-head CI/review pending
 
 The new TestFigmaGoldenPathsCanBeDownloadedAsAGoModule first fails through
 Go's real downloader: all four Appearance × Density fixture paths are rejected
@@ -22,3 +22,18 @@ remain required. No browser/native UI behavior is changed or newly verified.
 This source fix does not by itself repair the already-published v0.23.0 module:
 a newer valid release must be approved and cut under docs/releasing.md. Do not
 replace or delete the published tag.
+
+## Completed local gate
+
+At 90a17cf60245a4ebb5823e8a3b47c0029a333cd5, full `go test -race ./...`,
+`go vet ./...`, and `make build wasm-vet design-check merge-queue-check` pass.
+The actual `make wasm` production build also passes. The existing Figma output
+assertions retain their original Unicode paths and exact JSON bytes. The final
+evidence commit changes docs only; production code, module/dependency files,
+CI configuration and all browser/native UI source remain untouched.
+
+This change needs no browser/native UI revalidation because it only changes test
+fixture storage and tests. Windows/macOS/Linux CI must validate the new local
+file-proxy regression. A clean exact-head review and all current checks remain
+required for merge. The release and downstream pinned-command recovery are not
+yet verified.

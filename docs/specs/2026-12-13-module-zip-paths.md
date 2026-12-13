@@ -1,7 +1,7 @@
 # Module-safe Figma fixture paths
 
 - **Related:** #261
-- **Status:** Proposed
+- **Status:** Implemented; CI/review pending
 
 Airframe's committed test fixtures must be downloadable in a Go module ZIP.
 The exporter still emits the original Unicode collection names and paths. Store
