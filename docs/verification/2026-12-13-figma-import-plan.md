@@ -31,3 +31,13 @@ update regression (targeted races 1.209 seconds). Complete MCP races passed; fin
 whole-project verification and propagation through the adapter stack remain
 required before publication/queue admission. Earlier full-gate evidence covers
 the earlier source only, not this new correction.
+
+
+Current-head automated review found that a newly created canonical source was
+absent from the original-source index. The public regression reproduced a
+successful proposal containing canonical `ds/tokens/figma.tokens.json` and CSS
+at `DS/TOKENS/FIGMA.TOKENS.JSON` before the fix. Protection now indexes both
+original and proposed canonical paths with the same normalized keys. Complete
+MCP races pass after this repair, including the unchanged-source, new-source,
+Unicode and legitimate-generated-update cases. The finding remains unresolved
+until this correction passes the full gate and is published.

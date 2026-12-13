@@ -58,3 +58,16 @@ func TestPlanFigmaImportRetainsLegitimateExistingGeneratedOutput(t *testing.T) {
 	assert.NotEmpty(t, plan.Edit.Outputs["generated.css"])
 	assert.Contains(t, string(plan.Edit.Outputs["generated.css"]), "--fresh: 2")
 }
+
+func TestPlanFigmaImportProtectsNewSourcePaths(t *testing.T) {
+	files := formattedFigmaImportFiles(t)
+	files["airframe.yaml"] = strings.ReplaceAll(files["airframe.yaml"], "generated.css", "DS/TOKENS/FIGMA.TOKENS.JSON")
+	before := maps.Clone(files)
+	native := project.MemFS{"Tokens/Value.json": `{"fresh":{"$type":"number","$value":2},"$extensions":{"com.figma.modeName":"Value"}}`}
+	plan, err := PlanFigmaImport(files, native, FigmaImportOptions{}, ".")
+	require.Error(t, err, "generated output must not alias a newly created canonical source")
+	assert.Nil(t, plan)
+	assert.ErrorContains(t, err, "ds/tokens/figma.tokens.json")
+	assert.ErrorContains(t, err, "choose a separate platform output path")
+	assert.Equal(t, before, files)
+}
