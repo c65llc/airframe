@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node ../../scripts/browser-gate.mjs -- pnpm exec vitest run",
-    "e2e": "node ../../scripts/browser-gate.mjs -- pnpm exec playwright test",
+    "e2e": "node ../../scripts/browser-gate.mjs -- pnpm exec playwright test --grep-invert @performance && node ../../scripts/browser-gate.mjs -- pnpm exec playwright test --grep @performance --workers=1",
     "icons": "node scripts/generate-icons.ts"
   },
   "dependencies": {
