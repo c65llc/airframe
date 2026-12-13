@@ -17,3 +17,14 @@ Fresh review of 98fe45f found a second caller still comparing canonical rounded 
 Corrective source `075da815050877efc874d014bb03524a51fa7dbb` passed the complete `go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet` gate with full corpus/default timeout unchanged. This follow-up records evidence only; publication, fresh current-head review and CI are still required before queue admission.
 
 After inheriting PR #228's actual main/type-inference conflict resolution, reconciled source `04519e03043fa6a14c0acb626b50bf8b72bb8967` passed the complete `go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet` gate. The full corpus/default timeout remain unchanged, and the net layer still contains only native comparison/preservation proof and its regressions. This follow-up records evidence only; fresh current-head review and all CI remain mandatory before queue admission.
+
+
+## Accepted-parent integration
+
+Exact reconciled source `973e9d8810e6250775ac292b103ff828395acf91` passed
+complete `go test -race -p 2 ./...`, `go vet ./...`, and `make build wasm-vet`.
+The actual conflict with the merged draft primitive retained its verification
+evidence and every raw-channel/alpha preservation regression. Full corpus, race
+detection and default timeouts were unchanged. This follow-up records evidence
+only; fresh current-head remote CI and completed clean automated review remain
+required before native queue admission. No new live Figma/UI run is claimed.
