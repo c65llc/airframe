@@ -24,3 +24,9 @@ The light and dark 480px screenshots were inspected: the code remains scrollable
 and its existing renderer focus appearance is visible. The following update
 changes only this verification record; production/test sources remain identical.
 Cross-browser and assistive-technology limits above remain unverified.
+
+Main subsequently introduced the shared browser coordinator (#218), changing
+test runners/package scripts but no production website or browser-test sources.
+The merge at 6d438ec7362481a0392af429112b59eabd32b6e0 passed all ten
+coordinator process/ownership tests. The page/code sources remain identical to
+the full 3560b81 site gate; current-head CI still runs the complete site suite.
