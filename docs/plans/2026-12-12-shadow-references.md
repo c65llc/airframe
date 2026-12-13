@@ -1,6 +1,6 @@
 # Shadow reference plan
 
-- **Status:** Implementing
+- **Status:** Implemented in PR stack; merge in progress
 - **Date:** 2026-12-12
 - **Related:** #193
 

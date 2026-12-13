@@ -5,18 +5,18 @@
     ".claude/skills/airframe-add-token/SKILL.md": "87a0e00592b338f9cc838a346c7873d6bf0b359d2af3878bdeee8057ffb290bc",
     ".claude/skills/airframe-adopt/SKILL.md": "f8f39d486750c089688bd8a4d39b81c62782c22bc49efff221bcc2e2e0f0c7a6",
     ".claude/skills/airframe-component/SKILL.md": "82e794fa613460bdd76d2cc0c5eb396547af31db6067e410d704a616e3887d5a",
-    ".claude/skills/airframe/SKILL.md": "cca21d93bd05806100ffb59a246bdbaa2ed8d8d47902f249ee7acadb80cdcb30",
+    ".claude/skills/airframe/SKILL.md": "dc6c511b3cbfc29c8f43f6f4679533d4508556ff91eeff0151a68ee008514965",
     ".cursor/commands/airframe-add-token.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".cursor/commands/airframe-adopt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".cursor/commands/airframe-component.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
-    ".cursor/commands/airframe.md": "a72c19e2957d303f284f30429e63fc036482c7a96cbdcbbe746831be3fb049f0",
+    ".cursor/commands/airframe.md": "6807f8e1700aaedb570ee5f35bfaeff795e299e5b9bf5f445b49fcfecfb0d6b3",
     ".github/prompts/airframe-add-token.prompt.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".github/prompts/airframe-adopt.prompt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".github/prompts/airframe-component.prompt.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
-    ".github/prompts/airframe.prompt.md": "a72c19e2957d303f284f30429e63fc036482c7a96cbdcbbe746831be3fb049f0",
-    "AGENTS.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb",
-    "CONVENTIONS.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb",
-    "GEMINI.md": "86c1e03b6e5045a8010f6f1d15348ade3c276cc3983594245045b1ee5d75beeb"
+    ".github/prompts/airframe.prompt.md": "6807f8e1700aaedb570ee5f35bfaeff795e299e5b9bf5f445b49fcfecfb0d6b3",
+    "AGENTS.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391",
+    "CONVENTIONS.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391",
+    "GEMINI.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391"
   }
 }
 -- .claude/skills/airframe-add-token/SKILL.md --
@@ -284,6 +284,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    - When a `schema-invalid` finding is unclear, run `airframe schema tokens` (or `config`, `invariants`, `component`, `retired`) to see the exact grammar.
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
+
+### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
 
 ## Rules
 
@@ -556,6 +568,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
 
+### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
+
 ## Rules
 
 - Never hard-code a value a token holds: no literal colour, length, font, duration or shadow where a token exists for the role. If none fits, add one with `airframe-add-token` or ask.
@@ -827,6 +851,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
 
+### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
+
 ## Rules
 
 - Never hard-code a value a token holds: no literal colour, length, font, duration or shadow where a token exists for the role. If none fits, add one with `airframe-add-token` or ask.
@@ -913,6 +949,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    - When a `schema-invalid` finding is unclear, run `airframe schema tokens` (or `config`, `invariants`, `component`, `retired`) to see the exact grammar.
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
+
+###### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
 
 ##### Rules
 
@@ -1193,6 +1241,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
 
+###### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
+
 ##### Rules
 
 - Never hard-code a value a token holds: no literal colour, length, font, duration or shadow where a token exists for the role. If none fits, add one with `airframe-add-token` or ask.
@@ -1471,6 +1531,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
    - When a `schema-invalid` finding is unclear, run `airframe schema tokens` (or `config`, `invariants`, `component`, `retired`) to see the exact grammar.
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
+
+###### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
 
 ##### Rules
 

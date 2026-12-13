@@ -133,6 +133,19 @@ test("About, from the project menu, shows the version, the license and the docs 
   await expect(about).toBeHidden();
 });
 
+test("the project menu has the CLI's project commands, Format Files and Build Outputs, and each says what it wrote", async ({ page }) => {
+  await openExample(page);
+  const menu = await projectMenu(page);
+  const names = (await menu.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  for (const name of ["Format Files", "Build Outputs"]) expect(names).toContain(name);
+  expect(names.at(-1)).toMatch(/^Close Project/);
+  await expectNoAxeViolations(page);
+  await menu.getByRole("menuitem", { name: "Format Files" }).click();
+  await expect(page.getByRole("status")).toContainText(/Formatted \d+ files?\.|Nothing to change: already formatted\./);
+  await (await projectMenu(page)).getByRole("menuitem", { name: "Build Outputs" }).click();
+  await expect(page.getByRole("status")).toContainText(/Built \d+ files?\.|Nothing to change: already built\./);
+});
+
 test("Close Project, in the project menu, goes back to the start screen", async ({ page }) => {
   await openExample(page);
   const menu = await projectMenu(page);

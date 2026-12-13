@@ -44,10 +44,9 @@ afterEach(() => {
 });
 
 describe("Export for Figma", () => {
-  it("is in the project menu, after the recent projects", () => {
-    const entries = shellHost.menuAfterRecent();
-    expect(entries[0]).toBe("separator");
-    expect(entries[1]).toMatchObject({ label: "Export for Figma" });
+  it("is in the Project menu, after a separator", async () => {
+    await app.open(createMemoryHost(project, { name: "p" }));
+    expect(shellHost.commands().find((c) => c.id === "export-figma")).toMatchObject({ label: "Export for Figma", menu: "project", separator: true });
   });
 
   it("writes the folder into the project and says how to import it", async () => {

@@ -53,14 +53,19 @@ Gantry's desktop app (`c65llc/gantry`, `web/desktop`), its sibling.
     passing over `.git`, `node_modules` and the paths the app's own write
     just wrote. On Linux it registers folder by folder, so `.git` and
     `node_modules` are never watched at all.
-  - `menu.rs`: the native menu. On macOS, Tauri's standard one with
-    **Check for Updates…** and **Install Command Line Tools…** after About
-    in the Airframe menu, and **Close Project** (Shift+Cmd+W) at the top of
-    File; on Windows and Linux, a menu bar with **File** (Close Project)
-    and **Help** (About, then the same two). Close Project sends the page
-    `menu-close`, which goes back to the start screen. About is the native
-    About panel, with the version, copyright, license and website: the
-    window itself shows no version.
+  - `menu.rs`: the native menu, laid out by the menu module shared from
+    [tarmac](https://github.com/c65llc/tarmac) as in Starboard and Gantry
+    (docs/guides/desktop.md, Menus): on macOS the Airframe menu (About,
+    **Check for Updates…**, Settings…, **Install Command Line Tools…**),
+    File (Open Folder…, Open Recent, Close Project), Edit, View, Project,
+    Window and Help; on Windows and Linux no app menu, with Settings… and
+    Quit in File and the app menu's other entries in Help. View and
+    Project hold the page's own commands (the views, the panes, Format
+    Files, Build Outputs), which the page sends with `menu_commands`; one
+    chosen sends the page `menu-command` with its id. Open Folder… and
+    Open Recent send `menu-open`, and Close Project `menu-close`. About is
+    the native About panel, with the version, copyright, license and
+    website: the window itself shows no version.
   - `main.rs`: on macOS the window has the overlay title bar (the traffic
     lights over the page's toolbar, which is the drag region; the page
     sets `data-chrome="mac-overlay"` to leave room for them).
