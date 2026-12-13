@@ -57,7 +57,9 @@ func TestFigmaGolden(t *testing.T) {
 			if *update {
 				require.NoError(t, os.RemoveAll(dir))
 				for p, b := range out {
-					full := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(p, "fg/")))
+					// Module ZIPs reject × in fixture paths; exported names stay Unicode.
+					stored := strings.ReplaceAll(strings.TrimPrefix(p, "fg/"), "Appearance × Density/", "Appearance-x-Density/")
+					full := filepath.Join(dir, filepath.FromSlash(stored))
 					require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
 					require.NoError(t, os.WriteFile(full, b, 0o644))
 				}
@@ -71,7 +73,8 @@ func TestFigmaGolden(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				golden["fg/"+filepath.ToSlash(rel)], err = os.ReadFile(p)
+				logical := strings.ReplaceAll(filepath.ToSlash(rel), "Appearance-x-Density/", "Appearance × Density/")
+				golden["fg/"+logical], err = os.ReadFile(p)
 				return err
 			}))
 			require.Equal(t, slices.Sorted(maps.Keys(golden)), slices.Sorted(maps.Keys(out)), "run go test ./internal/emit -update")

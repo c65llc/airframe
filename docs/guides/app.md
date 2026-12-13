@@ -70,13 +70,15 @@ warning count, linking to the lint findings) and the Agent and Inspector
 toggles. The **right pane** shows the Inspector or the Agent panel. There
 is no footer.
 
-The project menu has Open Folder…, the recent projects, **Export for
-Figma**, About Airframe (the version, the license, and the docs and
-source) and **Close Project**, which goes back to the start screen.
-Export for Figma writes the folder Figma's variables import reads into the
-project, at the out of the platform that emits `figma` or at
-`<content>/generated/figma/` when none does; in a view-only folder it
-waits with your other changes for download ([Figma](figma.md)). The start screen is the only screen
+The project menu has Open Folder…, the recent projects, **Format Files**
+(`airframe fmt`) and **Build Outputs** (`airframe build`), which write
+only the files they change, **Export for Figma**, About Airframe (the
+version, the license, and the docs and source) and **Close Project**,
+which goes back to the start screen. Export for Figma writes the folder
+Figma's variables import reads into the project, at the out of the
+platform that emits `figma` or at `<content>/generated/figma/` when none
+does; in a view-only folder it waits with your other changes for download
+([Figma](figma.md)). The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views

@@ -19,7 +19,7 @@ Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (
 - `airframe init [--profile P]`: Write a starter project here (or in --root) and build it; never overwrites airframe.yaml.
 - `airframe fmt [--check]`: Rewrite the config, token, invariants and component files in canonical form, listing each one; hint at build when the outputs are then out of date.
 - `airframe lint [--json] [--format F] [--strict]`: Check the project, report its findings, and tally what each rule scanned.
-- `airframe build [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
+- `airframe build [--json] [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
 - `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
 - `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
 - `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.
@@ -60,6 +60,7 @@ Read tools (always served):
 - `airframe_can_read(file, token)`: Whether a consumer file may read a token under the project's tier and owner rules, and why: {"allowed": true|false, "why": "…"}.
 - `airframe_lint()`: Check the project as airframe lint --json does and return its report: {"version":1,"errors":[…],"warnings":[…]}, each finding with rule, severity, file, line, message and docs.
 - `airframe_diff(base, head?)`: How the tokens changed from git ref base to ref head, or to the working tree when head is left out, as airframe diff --format json prints it: {version, from, to, added, removed, renamed, changed}.
+- `airframe_figma_export(platform?)`: Return the native Figma variables export as text files with skipped-token diagnostics. Select one configured Figma platform when several exist; when none exists, use the default Figma projection. Reads the project without writing files.
 - `airframe_specimen(sheet, variant?)`: One of the colour, type and spacing sheets airframe specimen writes, as SVG text, the same bytes.
 - `airframe_contrast()`: The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context "" when it has none), in file order; empty when none is declared.
 - `airframe_rules()`: Every rule ID as airframe rules --json lists it: {"version":1,"rules":[…]}, each with its kind (check, load or build), default severity, summary and documentation page.
