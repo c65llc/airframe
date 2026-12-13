@@ -66,5 +66,15 @@ invalidate a successful Preview. The form now explains the invalidation and asks
 for review and another Preview; Save stays disabled. Obsolete errors remain
 suppressed and the comparison still checks every file key and content.
 
-These corrections require fresh full local validation and all three native CI
-platforms before merge; the previous local result does not certify this revision.
+Full local validation passed at e85b93af9288bd375db2cf110a883a3b50fb36cf:
+CLI/WASM/workspace/embed builds, lint/types, ten coordinator tests, all 569 units
+(53 core, 440 app, 76 extension), 293 browser correctness cases, one serial
+performance case and all 43 native macOS cases in seven suites. Nine existing
+browser capability skips remain unchanged. The six hook cases include the five
+original red controls and an additional host-replacement control; combined with
+the form and embedded lifecycle suite, all 37 focused cases pass. An initial
+lint run rejected test non-null assertions; explicit control checks corrected
+those before the complete gate. All Go/module/website source identity still
+matches the previously verified tree. This following documentation update does
+not change executable source. All three native CI platforms remain mandatory
+before merge; no current Windows/Linux result is claimed yet.
