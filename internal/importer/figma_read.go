@@ -17,9 +17,11 @@ import (
 
 // FigmaError locates an invalid native export by File and Token. Problem
 // describes the correction; Cause retains a parser or filesystem failure.
+// NextStep overrides the native-export recovery guidance for other inputs.
 // Reader failures return no partial document and callers must not write.
 type FigmaError struct {
 	File, Token, Problem string
+	NextStep             string
 	Cause                error
 }
 
@@ -35,7 +37,11 @@ func (e *FigmaError) Error() string {
 	if e.Cause != nil {
 		problem += ": " + e.Cause.Error()
 	}
-	return fmt.Sprintf("%s: %s; fix the export or select its collection folder, then retry", where, problem)
+	nextStep := e.NextStep
+	if nextStep == "" {
+		nextStep = "fix the export or select its collection folder, then retry"
+	}
+	return fmt.Sprintf("%s: %s; %s", where, problem, nextStep)
 }
 
 // Unwrap preserves the parser or filesystem cause for diagnostics.
