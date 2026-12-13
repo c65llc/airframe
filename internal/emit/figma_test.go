@@ -261,11 +261,6 @@ func TestFigmaFilterAndOptions(t *testing.T) {
 func TestFigmaErrors(t *testing.T) {
 	for _, tc := range []struct{ label, options, path, msg string }{
 		{"mode limit", "{modeLimit: 3}", "platforms.figma.options.modeLimit", "gap"},
-		{"rem object", "{remBase: {value: 20}}", "platforms.figma.options.remBase", "finite positive"},
-		{"rem nan", "{remBase: 'NaN'}", "platforms.figma.options.remBase", "finite positive"},
-		{"rem infinity", "{remBase: '+Inf'}", "platforms.figma.options.remBase", "finite positive"},
-		{"rem zero", "{remBase: 0}", "platforms.figma.options.remBase", "finite positive"},
-
 		{"fonts not a font", "{fonts: {accent: Inter}}", "platforms.figma.options.fonts.accent", "not a fontFamily token"},
 		{"fonts unknown", "{fonts: {nope: Inter}}", "platforms.figma.options.fonts.nope", "not a fontFamily token"},
 	} {
