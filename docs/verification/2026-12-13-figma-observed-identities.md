@@ -1,0 +1,7 @@
+# Native observed identity verification
+
+Part of #145. Public tests first failed on the missing planner. Importer race passes16.362s: observation planner97.9%, publish-key helper100%, importer97.7%. Tests use the independent native designer fixture, mutate public mapping IDs to prove private-record provenance, preserve foreign local IDs/published keys/styles, learn a key only for an included local target, and leave remote/missing-ID targets unclaimed. No-ID plans preserve exact lock bytes and return a clone. Contradictory publish keys, published local-ID placeholders, malformed keys and invalid lock/file/draft inputs return no partial bytes.
+
+Two initial test setups attempted to create drafts with duplicate or mode-changing native IDs. Existing reader/mapping validation rejects these before this planner, so those invalid setups were removed rather than bypassing the boundary. The remaining unforced planner guard propagates a contradictory local-ID error already prevented upstream. Full tested SHA and race/vet/build/WASM results belong in the PR evidence table.
+
+Native export/file-key pairing still requires the caller to establish ownership; this is not a remote ownership check. No writes, final project proofs, preview conflict checks, CLI/app/MCP endpoint or native UI import are verified here. Identity reader/planner and preview stacks are dependencies. No dependencies, generated files, lockfiles or CI configuration changed.
