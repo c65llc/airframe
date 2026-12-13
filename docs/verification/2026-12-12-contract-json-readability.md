@@ -86,3 +86,19 @@ rerender and reaches the replacement page; its new-invalidation control passes.
 Dropping a page now cancels its pending notification. The complete native gate
 and unchanged Windows cases must pass before treating their failures as resolved.
 The source snapshot and project/write guards, assertions and deadlines are kept.
+
+The native timer fix at cd28ce9005535f7157a26cb8f5a5a6cb8fa582d1 passed the
+complete workspace build/lint/unit gate (53 core, 397 app, 76 extension cases)
+and all 43 native cases in seven suites. The refreshed main integration at
+4202b0813c44e0f6f473dbbeab5e4751ee002530 passed full Go vet/tests, WASM-linked
+tests/design checks, the complete desktop build/test/Clippy gate (108 Rust and
+35 desktop-host cases). Incoming changes were Figma reading and native-watcher
+test synchronization, preserving the tested UI/extension source.
+
+Main then added only the shared test coordinator; all ten coordinator tests pass
+at 829d1ba428f82beb797a508a7157ce8b564eb4e2. Production app and browser-test
+sources are unchanged from the 62078f0 browser gate, and extension source/tests
+are unchanged from cd28ce9's complete native gate. The following evidence update
+is documentation only. The child #247 must inherit this fix and pass the unchanged
+Windows cases before their earlier failures are considered resolved. #249 stays
+open for that combined verification. Current-head CI/review remain required.
