@@ -13,6 +13,7 @@ packages:
   - app
   - vscode
   - desktop
+  - figma-plugin
 
 # The dependency age rule: pnpm resolves no version, direct or transitive,
 # published less than 3 days (4320 minutes) ago.
