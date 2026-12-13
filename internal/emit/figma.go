@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"path"
 	"slices"
 	"strconv"
@@ -156,10 +157,12 @@ func newFigmaBuilder(p *project.Project, pl config.Platform) (*figmaBuilder, err
 	}
 	if v, ok := pl.Option("remBase"); ok {
 		f, err := strconv.ParseFloat(v, 64)
-		if err != nil || f <= 0 {
-			return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a number above 0, not %s", pl.Name, v)}
+		if err != nil || f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a finite positive number; set options.remBase to a numeric scalar above 0", pl.Name)}
 		}
 		b.remBase = f
+	} else if _, present := pl.Options["remBase"]; present {
+		return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a finite positive number; set options.remBase to a numeric scalar above 0", pl.Name)}
 	}
 	if v, ok := pl.Option("publishPrimitives"); ok {
 		b.publishPrimitives = v == "true"
