@@ -28,3 +28,14 @@ context, navigates away or opens another project. Initial focus still moves to
 the added field when it remains the current action. Existing core validation and
 deadlines stay intact; deterministic focus scheduling and real save/reopen/target
 generation verify the fix.
+
+## Native verification prerequisite (#235)
+
+The full browser run passed 285 cases before VS Code's native driver failed
+with ENOTSOCK: its user-data directory is inside the deep checkout and exceeds
+macOS's 103-byte socket path limit. Use a short unique temporary profile for
+each suite, preserving the complete profile in the existing artifacts directory
+in finally. If collection fails, retain the temporary profile and report the
+original cause. Keep all seven suites, their version, assertions and deadlines.
+Add filesystem regressions first, then verify the complete native lane. This
+changes only test infrastructure; product code and source grammar are unaffected.

@@ -51,3 +51,11 @@ The combined gate caught a nullable reference captured by the focus test cleanup
 callback. The harness now captures the non-null container before awaiting cleanup.
 A fifth focus case also checks project changes when the next project reuses the
 same field ID. The original failed type-check log is retained.
+
+At cf2527b all workspace units and 285 browser cases passed (nine existing skips).
+The native gate then failed before its tokens cases with ENOTSOCK caused by the
+long checkout-based user-data path (#235). Two filesystem regressions were added
+before the short-profile helper; all suites now use unique temporary profiles
+and collect their full diagnostic profile in finally. Native verification of
+this driver correction remains pending. Browser application sources are unchanged
+by the driver correction, so the completed browser evidence remains applicable.
