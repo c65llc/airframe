@@ -30,3 +30,5 @@ lock-file update, equivalence proof, ZIP input, plugin/REST adapter, or app
 and MCP preview has been implemented by this slice. The filesystem tests
 use standard fs.FS fixtures for repeatability; a later CLI must supply the
 existing confined project root and verify native-folder write behavior.
+
+Current-main integration: merge 787f72378a2ab8cb9ad353b6ea90f1bac1047133 includes main a05ac2d (#195), changing only web/app/test/unit/cli-prompt.test.ts. CI=1 make web-test passed on this merge: full web lint, build, embed build and workspace unit tests. The reviewed Go implementation is unchanged; prior Go/race/vet/build/WASM evidence above applies to that implementation. Remote checks and refreshed automated review remain required on the pushed head.
