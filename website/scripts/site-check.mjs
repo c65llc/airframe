@@ -261,7 +261,9 @@ function checkHeaders(dist) {
 }
 
 function checkNames(dist) {
-  // A page may name Starboard only when its source does (the home toolkit is an Astro component).
+  // A page may name Starboard only when its source does. The home page's
+  // related-tools block (RelatedTools from @uijig/site-kit, shared by the
+  // uijig sites) names all three tools by design.
   // The footers' link to Starboard's site is the one exception.
   const siblingLink = /<a\b[^>]*\bhref="https:\/\/starboard\.uijig\.com\/"[^>]*>\s*Starboard\s*<\/a>/g;
   const content = join(websiteDir, 'src', 'content', 'docs');
@@ -270,8 +272,8 @@ function checkNames(dist) {
     if (!file.endsWith('.html') || top === 'app' || top === 'releases') continue;
     if (!/starboard/i.test(readFileSync(file, 'utf8').replace(siblingLink, ''))) continue;
     const slug = relative(dist, file).split(sep).join('/').replace(/(^|\/)index\.html$/, '');
-    const homeToolkit = join(websiteDir, 'src', 'components', 'RelatedTools.astro');
-    if (slug === '' && isFile(homeToolkit) && /starboard/i.test(readFileSync(homeToolkit, 'utf8'))) continue;
+    const home = join(websiteDir, 'src', 'pages', 'index.astro');
+    if (slug === '' && /<RelatedTools\b/.test(readFileSync(home, 'utf8'))) continue;
     const source = join(content, `${slug}.md`);
     const indexSource = join(content, slug, 'index.md');
     const md = isFile(source) ? source : isFile(indexSource) ? indexSource : undefined;
@@ -288,7 +290,8 @@ function main() {
   checkApp(dist);
   checkVersion(dist);
   checkHeaders(dist);
-  checkLlms({ dist, bin, tool: 'airframe', title: 'Airframe', rootFlag: '--root', repoRoot, version: siteVersion().version, fail });
+  // The MCP server needs a project to serve: the website's own (website/airframe.yaml).
+  checkLlms({ dist, bin, tool: 'airframe', title: 'Airframe', rootFlag: '--root', repoRoot: join(repoRoot, 'website'), version: siteVersion().version, fail });
   checkNames(dist);
   for (const n of notes) console.log(`site-check: note: ${n}`);
   if (failures.length > 0) {

@@ -1,0 +1,3 @@
+# Figma projection report plan
+
+Part of #144. First add consumer tests against the existing all-type native mapping fixture and compare report values with actual generated native mode entries. Observe the missing API failure. Implement a pure report from the builder's actual placement and literal semantics, with explicit alias/font handling and no changes to linter warning counts. Add text/JSON CLI and readonly MCP parity tests before their adapters. Update executable guide output and API/verification documentation. Run the affected race suites and full serial Go/build/WASM gate; use the full site lane for guide/interface parity. Keep the native GUI acceptance and other integration issues open until their actual evidence exists.
