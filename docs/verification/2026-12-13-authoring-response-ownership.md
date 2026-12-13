@@ -1,7 +1,7 @@
 # Authoring response ownership verification
 
 - **Related:** #244
-- **Status:** Full local validation passed; current-head CI/review required
+- **Status:** Review follow-up focused tests passed; full web/native revalidation pending
 
 Four rendered component tests failed first: a stale preview enabled Save, its
 error appeared over a newer draft, a project replacement received an old preview,
@@ -25,3 +25,11 @@ performance case (nine existing capability skips), and all 43 native cases in
 seven VS Code 1.105.0 suites. The following evidence update changes only this
 verification document; production and test sources remain identical. A fresh
 automated review and the required CI Gate must still pass before merge.
+
+The current-head review found a first inherited save may gain its local source
+while the host write is pending. The awaited-write regression fails on bf7100c
+even after executing the real edit callback. Save now accepts only newly created
+source paths returned by that callback; Preview and unrelated/local source moves
+retain their fences. All 18 focused ownership cases and workspace lint/types pass.
+Go/WASM/design sources are unchanged from the complete 2a0563b gate. Full web/native
+validation of this follow-up remains pending; the review thread stays unresolved.

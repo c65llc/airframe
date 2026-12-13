@@ -219,3 +219,72 @@ it("ignores a pending preview after navigating to another record", async () => {
   expect(controls.save.disabled).toBe(true);
   expect(container.querySelector(".edit__preview")).toBeNull();
 });
+
+it("finishes saving when its inherited component gains the source that save created", async () => {
+  const pending = deferred<"saved">();
+  vi.spyOn(app, "applyRecordEdit").mockImplementation(async (_base, make) => {
+    const changes = await make(app.files.value);
+    const source = changes["component.yaml"];
+    if (typeof source !== "string") throw new Error("Expected the component's created source");
+    app.files.value = { ...app.files.value, "component.yaml": source };
+    return pending.promise;
+  });
+  const controls = await editor(async () => result);
+  await act(async () => { app.files.value = { "base/component.yaml": "description: Original" }; controls.draw(); });
+  await controls.change("First");
+  await controls.preview();
+  expect(controls.save.disabled).toBe(false);
+  await act(async () => { controls.save.click(); });
+  expect(app.applyRecordEdit).toHaveBeenCalledOnce();
+  expect(app.files.value["component.yaml"]).toBe(result.files["component.yaml"]);
+  await act(async () => {
+    app.files.value = { ...app.files.value, ...result.files };
+    render(h(EditPage, { what: "component outline-row", fields: fields.map(field => ({ ...field, initial: "First" })), source: "component.yaml", run: async () => result }), container);
+  });
+  const write = vi.mocked(app.applyRecordEdit).mock.results[0];
+  if (!write || write.type !== "return") throw new Error("Save did not start its write");
+  await act(async () => { pending.resolve("saved"); await write.value; });
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("Saved: wrote 1 file.");
+  expect(controls.input.value).toBe("First");
+  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
+});
+
+it("keeps Preview's source fence when an inherited component gains a local source", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => render(h(EditPage, { what: "component outline-row", fields, source: "component.yaml", run: async () => result }), container));
+  await act(async () => { pending.resolve(result); });
+  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
+});
+
+it.each([
+  { initialSource: null, nextSource: "unrelated.yaml" },
+  { initialSource: "original.yaml", nextSource: "component.yaml" },
+])("preserves a draft after an unrelated source move: $initialSource → $nextSource", async ({ initialSource, nextSource }) => {
+  const pending = deferred<"saved">();
+  const prepared = deferred<undefined>();
+  vi.spyOn(app, "applyRecordEdit").mockImplementation(async (_base, make) => {
+    await make(app.files.value);
+    prepared.resolve(undefined);
+    return pending.promise;
+  });
+  const controls = await editor(async () => result);
+  await act(async () => {
+    app.files.value = { "original.yaml": "description: Original" };
+    render(h(EditPage, { what: "component outline-row", fields, source: initialSource, run: async () => result }), container);
+  });
+  await controls.change("First");
+  await controls.preview();
+  expect(controls.save.disabled).toBe(false);
+  await act(async () => { controls.save.click(); await prepared.promise; });
+  await act(async () => render(h(EditPage, { what: "component outline-row", fields, source: nextSource, run: async () => result }), container));
+  const write = vi.mocked(app.applyRecordEdit).mock.results[0];
+  if (!write || write.type !== "return") throw new Error("Save did not start its write");
+  await act(async () => { pending.resolve("saved"); await write.value; });
+  expect(controls.input.value).toBe("First");
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+});
