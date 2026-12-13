@@ -66,9 +66,15 @@ func rawFigmaSRGB(data json.RawMessage, parsed color.OKLCH) (float64, float64, f
 				return red, green, blue
 			}
 		}
-		if hex, ok := object["hex"].(string); ok && (len(hex) == 7 || len(hex) == 9) && hex[0] == '#' {
-			if channels, err := strconv.ParseUint(hex[1:7], 16, 24); err == nil {
-				return float64(channels>>16) / 255, float64(channels>>8&255) / 255, float64(channels&255) / 255
+		if hex, ok := object["hex"].(string); ok && len(hex) > 0 && hex[0] == '#' {
+			// Short hex must retain exact channels at inclusive boundaries too.
+			if len(hex) == 4 || len(hex) == 5 {
+				hex = "#" + hex[1:2] + hex[1:2] + hex[2:3] + hex[2:3] + hex[3:4] + hex[3:4]
+			}
+			if len(hex) == 7 || len(hex) == 9 {
+				if channels, err := strconv.ParseUint(hex[1:7], 16, 24); err == nil {
+					return float64(channels>>16) / 255, float64(channels>>8&255) / 255, float64(channels&255) / 255
+				}
 			}
 		}
 	}

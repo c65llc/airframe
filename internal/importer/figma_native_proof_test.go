@@ -164,3 +164,13 @@ func TestFigmaNativeProofKeepsRawAlphaDefaultsAndHexPrecedence(t *testing.T) {
 		})
 	}
 }
+
+func TestFigmaNativeProofShortHexUsesRawChannelBoundaries(t *testing.T) {
+	for _, direction := range []float64{-1, 1} {
+		incoming := proofNativeRecord("color", fmt.Sprintf(`{"colorSpace":"srgb","components":[%.17g,%.17g,%.17g]}`, 5.0/15+direction*0.5/255, 8.0/15, 10.0/15))
+		exported := proofNativeRecord("color", `{"colorSpace":"srgb","hex":"#58a"}`)
+		equal, err := sameFigmaNativeValue(incoming, exported, "color", 16, false)
+		require.NoError(t, err)
+		assert.True(t, equal, "direction %g", direction)
+	}
+}

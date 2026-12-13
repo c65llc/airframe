@@ -10,6 +10,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/importer"
 	"github.com/c65llc/airframe/internal/mcp"
@@ -248,4 +249,41 @@ func TestFigmaValueDraftUsesSelectedFileIdentityBeforeWEBName(t *testing.T) {
 	loaded := applyValueDraft(t, files, draft)
 	assert.Equal(t, float64(3), loaded.Tokens.Tokens["x"].Default.Lit)
 	assert.NotContains(t, loaded.Tokens.Tokens, "wrong-new")
+}
+
+func TestFigmaValueDraftPreservationUsesRawNativeColorTolerance(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		red, alpha     float64
+		changed        bool
+		canonicalAlpha float64
+	}{
+		{"inclusive alpha", 0.4, 0.501, false, 0.5},
+		{"inside alpha", 0.4, 0.5009996, false, 0.5},
+		{"outside alpha above", 0.4, 0.5010004, true, 0.501},
+		{"outside alpha below", 0.4, 0.4989996, true, 0.499},
+		{"inclusive upper channel", 0.4 + 0.5/255, 0.5, false, 0.5},
+		{"inclusive lower channel", 0.4 - 0.5/255, 0.5, false, 0.5},
+		{"outside upper channel", 0.4 + 0.5/255 + 1e-7, 0.5, true, 0.5},
+		{"outside lower channel", 0.4 - 0.5/255 - 1e-7, 0.5, true, 0.5},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body := `{"x":{"$type":"color","$value":{"colorSpace":"srgb","components":[0.4,0.5,0.6],"alpha":0.5},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+			files, p := draftProject(t, body)
+			input := project.MemFS{"Primitives/Value.json": fmt.Sprintf(`{"x":{"$type":"color","$value":{"colorSpace":"srgb","components":[%.17g,0.5,0.6],"alpha":%.17g}},"$extensions":{"com.figma.modeName":"Value"}}`, test.red, test.alpha)}
+			draft, err := importer.PlanFigmaValues(input, p, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
+			require.NoError(t, err)
+			if test.changed {
+				require.Len(t, draft.Edits, 1)
+				assert.Equal(t, "x", draft.Edits[0].Name)
+				loaded := applyValueDraft(t, files, draft)
+				value, err := loaded.Tokens.Resolve("x", nil)
+				require.NoError(t, err)
+				assert.Equal(t, test.canonicalAlpha, value.Lit.(color.OKLCH).Alpha)
+			} else {
+				assert.Empty(t, draft.Edits)
+			}
+			assert.Equal(t, body, files["ds/tokens/main.tokens.json"], "planning never mutates source files")
+		})
+	}
 }
