@@ -1,7 +1,7 @@
 # Component contract JSON readability verification
 
 - **Status:** Focused regression passed; exact-head full results are recorded in the PR
-- **Related:** #222
+- **Related:** #222, #232
 
 The form regression failed first: a reopened property map was a single compact
 line. After the fix all 20 existing/new edit-form cases pass. The fixture checks
@@ -38,3 +38,11 @@ rows were correctly 10, but shared `.field textarea` CSS forced control height.
 The other 282 cases passed, with nine existing capability skips. The edit-field
 style now allows native rows to determine height while retaining resizing. The
 original trace/DOM evidence is retained; visible-content assertions are unchanged.
+
+The subsequent full browser run passed 284 cases and exposed a variation-focus
+race in Chromium. A deferred focus callback redirected the next field edit into
+the variation JSON. Three deterministic focus cases failed before the fix; all
+four focus-policy cases and the 20 form cases now pass. Pending focus is cancelled
+on context change or unmount and respects newer focus and project ownership.
+The existing real variant flow also checks both field values before Preview.
+Full browser and native extension verification of the combined fix remains pending.

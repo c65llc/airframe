@@ -18,3 +18,13 @@ in use; no new dependencies or custom text editor are needed.
 
 Specialized typed property controls and environment-variant authoring are outside
 this small fix and remain separate work. No normative project ruling changes.
+
+## Observed environment-focus race (#232)
+
+The real outliner variant flow exposed a delayed animation-frame focus request
+redirecting Kotlin-name input into a context value. This authoring slice also
+consumes/cancels pending variation focus when the user chooses a newer field or
+context, navigates away or opens another project. Initial focus still moves to
+the added field when it remains the current action. Existing core validation and
+deadlines stay intact; deterministic focus scheduling and real save/reopen/target
+generation verify the fix.

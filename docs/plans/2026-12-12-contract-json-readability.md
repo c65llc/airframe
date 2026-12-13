@@ -9,3 +9,7 @@
    unchanged source on open, and runtime property/state/event preservation.
 4. Run the full Go/web/browser/native-panel gates before publishing; serialize
    browser work with the shared resource coordinator rather than changing checks.
+
+The full gate exposed #232: first reproduce deferred focus stealing deterministically,
+then cancel obsolete focus intent and retain native-name/environment values through
+the actual WASM save/reopen/reset flow before the final full gate.
