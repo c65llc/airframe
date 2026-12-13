@@ -86,6 +86,13 @@ folder for this run (relative to the project root or absolute), without editing
 configuration or writing other formats. It reads a local or cached base and
 never fetches one; run `airframe extends fetch` first if a pinned base is missing.
 `--json` returns the same diagnostics and written paths in the versioned report.
+It also includes `projections`: per-token reasons and actual native values for
+unit/font/type changes, color formatting or gamut mapping, flattened references,
+retired tokens and combined-axis placement. Text mode prints the same notes to
+stderr alongside skipped-token diagnostics. These are informational conversions,
+so they do not add lint warnings or fail strict lint. Check gamut-mapped colors
+and chosen fonts in Figma before using them. The readonly MCP export returns the
+same projection records.
 
 For a machine-readable export report, run `airframe build --platform design --json`.
 The versioned JSON lists written, removed and stale paths, errors, warnings
@@ -183,7 +190,8 @@ wrote design/figma/Tokens/Value.tokens.json
 wrote web/tokens.css
 ```
 
-To export only the native files into a review folder:
+To export only the native files into a review folder, the written-file listing
+on stdout is:
 
 ```text
 $ airframe export figma --platform design --out review/figma

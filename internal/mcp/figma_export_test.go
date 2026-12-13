@@ -208,3 +208,28 @@ func TestFigmaExportPreservesCodeBindingsAndRestrictsFormats(t *testing.T) {
 		})
 	}
 }
+
+func TestFigmaExportAgentReportsTheSameNativeProjections(t *testing.T) {
+	files := figmaAgentFiles()
+	files["ds/tokens/main.tokens.json"] = `{"space":{"$type":"dimension","$value":{"value":0.5,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+	before := files["ds/tokens/main.tokens.json"]
+	result, err := AgentCall(files, "airframe_figma_export", json.RawMessage(`{}`))
+	require.NoError(t, err)
+	require.False(t, result.IsError, result.Content)
+	require.Empty(t, result.Changes)
+	var report struct {
+		Projections json.RawMessage `json:"projections"`
+	}
+	payload := unfence(t, structResult(t, result), "json")
+	require.NoError(t, json.Unmarshal([]byte(payload), &report))
+	require.NotEmpty(t, report.Projections)
+	p, findings, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	expected, err := emit.ReportFigma(p, p.Config.Platforms[0])
+	require.NoError(t, err)
+	data, err := json.Marshal(expected)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(data), string(report.Projections))
+	assert.Equal(t, before, files["ds/tokens/main.tokens.json"])
+}
