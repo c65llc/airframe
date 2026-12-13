@@ -72,8 +72,11 @@ type figmaDocument struct{ Modes []figmaMode }
 func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
 	document := &figmaDocument{}
 	seen := map[struct{ collection, mode string }]bool{}
-	totalBytes, totalVariables, files := 0, 0, 0
+	totalBytes, totalVariables, files, totalPathBytes := 0, 0, 0, 0
 	for _, input := range inputs {
+		if len(input) > figmaPathByteLimit {
+			return nil, &FigmaError{File: boundedFigmaLocation(input), Problem: "input path exceeds4096 bytes; select a closer collection folder"}
+		}
 		if !fs.ValidPath(input) {
 			return nil, &FigmaError{File: input, Problem: "input must be a project-relative path"}
 		}
@@ -81,6 +84,9 @@ func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
 			return nil, err
 		}
 		err := fs.WalkDir(fsys, input, func(name string, entry fs.DirEntry, walkError error) error {
+			if len(name) > figmaPathByteLimit {
+				return &FigmaError{File: boundedFigmaLocation(name), Problem: "native file path exceeds4096 bytes; select a closer collection folder", Cause: walkError}
+			}
 			if walkError != nil {
 				return &FigmaError{File: name, Problem: "cannot read export", Cause: walkError}
 			}
@@ -108,7 +114,7 @@ func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
 			if totalBytes > 64<<20 {
 				return &FigmaError{File: name, Problem: "export exceeds 64 MiB; split the input"}
 			}
-			mode, err := parseFigmaMode(name, data, 100000-totalVariables)
+			mode, err := parseFigmaMode(name, data, 100000-totalVariables, figmaExpandedPathByteLimit-totalPathBytes)
 			if err != nil {
 				return err
 			}
@@ -118,6 +124,9 @@ func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
 			}
 			seen[key] = true
 			totalVariables += len(mode.Variables)
+			for _, variable := range mode.Variables {
+				totalPathBytes += len(variable.Name)
+			}
 			document.Modes = append(document.Modes, mode)
 			return nil
 		})
@@ -177,7 +186,7 @@ func figmaReadBytes(fsys fs.FS, name string) ([]byte, error) {
 	return data, nil
 }
 
-func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode, error) {
+func parseFigmaMode(file string, data []byte, remainingVariables, remainingPathBytes int) (figmaMode, error) {
 	mode := figmaMode{File: file, Collection: path.Base(path.Dir(file))}
 	fail := func(token, problem string, cause error) error {
 		return &FigmaError{File: file, Token: token, Problem: problem, Cause: cause}
@@ -197,6 +206,9 @@ func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode
 	if name == nil || name.Kind != ojson.String || strings.TrimSpace(name.Str) == "" {
 		return mode, fail("", "com.figma.modeName must be a non-empty string", nil)
 	}
+	if len(name.Str) > figmaPathByteLimit {
+		return mode, fail("", "mode name exceeds4096 bytes; shorten it and export again", nil)
+	}
 	mode.Name = name.Str
 	if mode.Collection == "." {
 		return mode, fail("", "place the mode file in its named collection folder", nil)
@@ -204,10 +216,14 @@ func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode
 	names := map[string]bool{}
 	var visit func(*ojson.Node, []string, string) error
 	visit = func(group *ojson.Node, parts []string, inherited string) error {
-		tokenName := strings.Join(parts, "/")
 		if len(parts) > 64 {
-			return fail(tokenName, "group depth exceeds 64; simplify the export", nil)
+			return fail(boundedFigmaLocation(parts[len(parts)-1]), "group depth exceeds 64; simplify the export", nil)
 		}
+		pathBytes, isBounded := figmaPathBytes(parts)
+		if !isBounded {
+			return fail(boundedFigmaLocation(parts[len(parts)-1]), fmt.Sprintf("variable path exceeds4096 bytes at line %d; shorten its groups and export again", group.Line), nil)
+		}
+		tokenName := strings.Join(parts, "/")
 		if group.Kind != ojson.Object {
 			return fail(tokenName, "token or group must be an object", nil)
 		}
@@ -220,6 +236,9 @@ func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode
 		if value, ok := group.Fields["$value"]; ok {
 			if len(parts) == 0 || strings.TrimSpace(inherited) == "" {
 				return fail(tokenName, "token must have a name and type", nil)
+			}
+			if pathBytes > remainingPathBytes {
+				return fail(boundedFigmaLocation(tokenName), fmt.Sprintf("expanded variable paths exceed64 MiB at line %d; select fewer modes or split the collection exports", group.Line), nil)
 			}
 			if names[tokenName] {
 				return fail(tokenName, "repeated variable path", nil)
@@ -250,9 +269,15 @@ func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode
 				if alias.Name == "" || alias.Collection == "" {
 					return fail(tokenName, "aliasData must name a target variable and collection", nil)
 				}
+				if len(alias.Collection) > figmaPathByteLimit || len(alias.Name) > figmaPathByteLimit {
+					return fail(tokenName, "alias path exceeds4096 bytes; shorten its target variable or collection name", nil)
+				}
 				variable.Alias = &figmaAlias{Collection: alias.Collection, Name: alias.Name}
 			} else if value.Kind == ojson.String && strings.HasPrefix(value.Str, "{") && strings.HasSuffix(value.Str, "}") {
 				target := strings.TrimSuffix(strings.TrimPrefix(value.Str, "{"), "}")
+				if len(target) > figmaPathByteLimit {
+					return fail(tokenName, "alias path exceeds4096 bytes; shorten its target and export again", nil)
+				}
 				segments := strings.Split(target, ".")
 				for _, segment := range segments {
 					if segment == "" {
@@ -262,6 +287,7 @@ func parseFigmaMode(file string, data []byte, remainingVariables int) (figmaMode
 				variable.Alias = &figmaAlias{Collection: mode.Collection, Name: strings.Join(segments, "/")}
 			}
 			mode.Variables = append(mode.Variables, variable)
+			remainingPathBytes -= pathBytes
 		}
 		for _, key := range group.Keys {
 			if key == "$root" {
