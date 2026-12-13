@@ -152,7 +152,7 @@ function start(): void {
   followTheme();
   // Under the integration tests alone: the page reports what it shows and
   // lets the extension drive the edit form (embed/test-hook.ts).
-  if (config.test === true) startTestHook(channel, projectName);
+  if (config.test === true) startTestHook(channel, projectName, projectRevision);
   channel.on("reload", () => {
     const revision = projectRevision.value;
     app.reload().catch((err: unknown) => {

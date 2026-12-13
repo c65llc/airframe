@@ -265,7 +265,11 @@ export function EditPage({ what, fields, source, run }: Props) {
     const at = files;
     try {
       const result = await run(at, changed.set);
-      if (!owner.current() || !sameFiles(at, app.files.value)) return;
+      if (!owner.current()) return;
+      if (!sameFiles(at, app.files.value)) {
+        setStatus("Project files changed during Preview. Review your draft, then preview again.");
+        return;
+      }
       const base: Record<string, string | null> = {};
       for (const p of Object.keys(result.files)) base[p] = Object.hasOwn(at, p) ? (at[p] as string) : null;
       setPreview({ result, base, set: changed.set });

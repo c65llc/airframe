@@ -49,3 +49,22 @@ Windows/Linux native CI must pass on the published correction before #249 is
 resolved. No Android outliner runtime, assistive-technology or complete environment
 certification is claimed here. No dependencies, lockfiles, generated outputs or CI
 configuration changed.
+
+## Restored-buffer Preview synchronization
+
+At 4999c81, Windows native CI passed, but macOS and Linux each failed the
+initial Preview in the source-typing refusal case, before the source was typed.
+The panel reported a concurrent editor-file reload and no Preview. A controlled
+regression reproduced the test hook submitting without first reading restored
+editor buffers; five read/ownership cases failed before the correction. The hook
+now reads current editor buffers before typing once and submitting once, and
+abandons pending input/submission/errors after a project revision or host change.
+No Preview retry, deadline increase or refusal-assertion relaxation was added.
+
+Three further regressions required recovery text when changed project files
+invalidate a successful Preview. The form now explains the invalidation and asks
+for review and another Preview; Save stays disabled. Obsolete errors remain
+suppressed and the comparison still checks every file key and content.
+
+These corrections require fresh full local validation and all three native CI
+platforms before merge; the previous local result does not certify this revision.

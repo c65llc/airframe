@@ -323,6 +323,7 @@ it.each<Files>([
   await act(async () => { app.files.value = files; controls.draw(); });
   await act(async () => { pending.resolve(result); });
   expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("Project files changed during Preview. Review your draft, then preview again.");
 });
 
 it("discards a pending preview after a different host opens identical files", async () => {
