@@ -8,7 +8,7 @@
 ## Deliverable and boundaries
 
 Ship one suite plugin under `web/figma-plugin/`, built by the existing pnpm
-workspace. Its offline UI reads selected Airframe JSON contracts or native
+workspace. Its offline UI reads selected or pasted Airframe JSON contracts or native
 Figma mode files, previews creates/updates/orphans, applies an approved current
 plan, and exports the file's variables and effect/text styles with observed IDs.
 Starboard drawing support will extend this package rather than create another
