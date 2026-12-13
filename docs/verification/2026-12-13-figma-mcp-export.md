@@ -18,5 +18,15 @@ The full repository Go race, vet, CLI build and WASM gate passed at
 
 Not verified: live Figma import, native app UI,
 Figma drift/import tools, REST/plugin routes, plan entitlements, or screenshots.
-The remBase direct-API repair #230 must land before the complete integration.
+The remBase direct-API repair #230 has merged; this branch relies on the merge
+queue to test the combined current main before delivery.
 No network client or write capability is added by this tool.
+
+CI caught a missing tool entry in the website's machine-readable `llms.txt`.
+The existing site checker failed for `airframe_figma_export` before the source
+list was updated. At c30e5c8ff83940471fbd4bfed302438fb46078ee, the full
+`CI=1 make site` gate passed: CLI/WASM/app/site production builds; all CSP,
+link-checker, live-tree and site unit tests; binary/tool-list parity; all links;
+and 128 Chromium end-to-end tests. This changes documentation only; the
+previous complete Go race/vet/build evidence remains applicable to its unchanged
+Go implementation. Native Figma desktop and diff/import tools remain unverified.
