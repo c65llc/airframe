@@ -6,6 +6,7 @@
 package tokens
 
 import (
+	"fmt"
 	"maps"
 
 	"github.com/c65llc/airframe/internal/color"
@@ -34,7 +35,9 @@ type Value struct {
 	Derive *Derive
 	Lit    any
 	Hexes  []HexNote
-	Line   int
+	// ShadowRefs preserves aliases in layer and canonical property order; resolved Values have none.
+	ShadowRefs []ShadowRef
+	Line       int
 }
 
 // Dim is a dimension literal; Unit is "px" or "rem".
@@ -50,6 +53,14 @@ type Duration struct {
 }
 
 // Shadow is one layer of a shadow literal.
+// ShadowRef is a typed property alias in one shadow layer. Key is color,
+// offsetX, offsetY, blur or spread; V is the property's alias Value.
+type ShadowRef struct {
+	Layer int
+	Key   string
+	V     *Value
+}
+
 type Shadow struct {
 	Color                          color.OKLCH
 	OffsetX, OffsetY, Blur, Spread Dim
@@ -103,8 +114,8 @@ var compositeParts = map[string][]PartSpec{
 // border) in DTCG order, or nil for any other type.
 func CompositeParts(typ string) []PartSpec { return compositeParts[typ] }
 
-// IsComposite reports whether typ is a composite $type whose parts may be
-// aliases: typography or border.
+// IsComposite reports fixed-part composites: typography or border.
+// Layered shadows expose their property aliases through ShadowRefs instead.
 func IsComposite(typ string) bool { return compositeParts[typ] != nil }
 
 // Ref is one alias edge of a value: the value's own alias (Part "") or a
@@ -135,6 +146,13 @@ func (v *Value) Refs() []Ref {
 				out = append(out, Ref{Part: p.Key, Type: p.Type, V: p.V, Owner: v})
 			}
 		}
+	}
+	for _, ref := range v.ShadowRefs {
+		typ := "dimension"
+		if ref.Key == "color" {
+			typ = "color"
+		}
+		out = append(out, Ref{Part: fmt.Sprintf("[%d].%s", ref.Layer, ref.Key), Type: typ, V: ref.V, Owner: v})
 	}
 	return out
 }
@@ -170,6 +188,9 @@ type Token struct {
 	// Names maps an emit format to this token's spelling in it, which wins
 	// over the config's naming template.
 	Names map[string]string
+	// FigmaScopes overrides role inference with Plugin API scope names.
+	// nil means infer; an explicit empty slice requests no scopes.
+	FigmaScopes []string
 	// XAML is the resource type the XAML emitter writes this dimension
 	// token as: XAMLThickness, XAMLCornerRadius, or "" for x:Double.
 	// WinUI's Padding, Margin, BorderThickness and CornerRadius take no
