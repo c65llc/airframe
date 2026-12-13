@@ -11,8 +11,8 @@
 import type { Files, LintReport } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { DesktopError, DesktopHost, followChanges, MENU_CLOSE, onMenuClose, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
-import { FILES_CHANGED } from "../../src/host/desktop-messages.ts";
+import { DesktopError, DesktopHost, desktopNativeMenu, followChanges, MENU_CLOSE, onMenuClose, onMenuOpen, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
+import { FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "../../src/host/desktop-messages.ts";
 import { DeletionRefusedError, InvalidPathError, NoProjectError } from "../../src/host/host.ts";
 import { createState, RELOADED_NOTICE } from "../../src/state.ts";
 import type { StateCore } from "../../src/state.ts";
@@ -285,5 +285,35 @@ describe("the desktop app's File menu", () => {
     stop();
     desk.emit(MENU_CLOSE, null);
     expect(closed).toBe(1);
+  });
+});
+
+describe("the menu bar's File → Open entries and the page's own commands", () => {
+  it("opens the dialog or a recent checkout for each menu-open, and warns of anything else", async () => {
+    const desk = new FakeDesktop(project());
+    const opened: string[] = [];
+    const warn = vi.fn();
+    await onMenuOpen(desk.bridge(), { folder: () => opened.push("dialog"), recent: (path) => opened.push(path) }, warn);
+    desk.emit(MENU_OPEN, { kind: "folder" });
+    desk.emit(MENU_OPEN, { kind: "recent", path: "/home/someone/proj" });
+    desk.emit(MENU_OPEN, { kind: "recent" });
+    expect(opened).toEqual(["dialog", "/home/someone/proj"]);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it("sends the commands with menu_commands, and runs the id each menu-command names", async () => {
+    const desk = new FakeDesktop(project());
+    const sent: unknown[] = [];
+    const bridge = { ...desk.bridge(), invoke: (cmd: string, args?: Record<string, unknown>) => Promise.resolve(sent.push([cmd, args])) };
+    const warn = vi.fn();
+    const menu = desktopNativeMenu(bridge, warn);
+    await menu.setCommands([{ id: "format", label: "Format Files", menu: "project" }]);
+    expect(sent).toEqual([["menu_commands", { commands: [{ id: "format", label: "Format Files", menu: "project" }] }]]);
+    const chosen: string[] = [];
+    await menu.onCommand((id) => chosen.push(id));
+    desk.emit(MENU_COMMAND, { id: "format" });
+    desk.emit(MENU_COMMAND, { id: 7 });
+    expect(chosen).toEqual(["format"]);
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

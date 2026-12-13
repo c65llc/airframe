@@ -40,9 +40,6 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-/// The menu entry Install Command Line Tools….
-pub const ID_INSTALL: &str = "install-cli";
-
 /// Where the user installs again, as the dialogs say it.
 const AGAIN: &str = if cfg!(target_os = "macos") {
     "Airframe → Install Command Line Tools…"

@@ -298,6 +298,15 @@ importers:
         specifier: 2.12.6
         version: 2.12.6
 
+  figma-plugin:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   vscode:
     devDependencies:
       '@c65llc/airframe-core':

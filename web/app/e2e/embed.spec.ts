@@ -54,3 +54,30 @@ test("the policy is in force: an inline script is refused and reported", async (
   await expect.poll(() => reports.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => "__ran" in window)).toBe(false);
 });
+
+
+test("identical reloads preserve the draft and preview; same-name project switches reset them", async ({ page }) => {
+  const panel = await openPanel(page, "vscode-light");
+  await panel.goto("#/tokens/surface/edit");
+  const description = page.getByRole("textbox", { name: /^Description/ });
+  await expect(description).toBeVisible({ timeout: 30_000 });
+  const original = await description.inputValue();
+  await description.fill("Unsaved current-project draft");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const preview = page.getByRole("heading", { name: "Preview", exact: true });
+  await expect(preview).toBeVisible();
+
+  await page.evaluate(() => window.postMessage({ type: "reload" }, "*"));
+  await expect(page.getByText("Reloaded: the editor's files changed", { exact: true })).toBeVisible();
+  await expect(description).toHaveValue("Unsaved current-project draft");
+  await expect(preview).toBeVisible();
+
+  // Both projects have the same name, token identifiers and complete file contents.
+  await page.evaluate(() => window.postMessage({ type: "project", name: "demo" }, "*"));
+  await expect(description).toHaveValue(original);
+  await expect(preview).toHaveCount(0);
+  await description.fill("Fresh project draft");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(preview).toBeVisible();
+  expect(panel.errors).toEqual([]);
+});

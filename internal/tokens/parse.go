@@ -302,6 +302,7 @@ type ext struct {
 	emit             []string
 	exempt           map[string]string
 	names            map[string]string
+	figma            *ojson.Node
 	xaml             *ojson.Node // a valid xaml value; merge checks the token's type
 	modes            *ojson.Node
 	density          *ojson.Node
@@ -418,6 +419,8 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 				}
 				e.names[f] = nv.Str
 			}
+		case "figma":
+			e.figma = object(k, v)
 		case "xaml":
 			switch {
 			case v.Kind != ojson.String:
@@ -551,11 +554,15 @@ func (p *parser) merge(d decl) {
 		}
 	}
 
+	var figmaScopes []string
+	if e.figma != nil {
+		figmaScopes = p.readFigmaScopes(d.file, at+".$extensions."+Namespace+".figma", typ, e.figma)
+	}
 	if tok == nil {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
 			DensityReason: e.densityReason, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
-			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml,
+			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml, FigmaScopes: figmaScopes,
 			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
 		if desc, ok := d.node.Fields["$description"]; ok && desc.Kind == ojson.String {
@@ -656,7 +663,7 @@ func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) 
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml"}
+var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml", "figma"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.
