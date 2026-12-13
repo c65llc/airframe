@@ -74,6 +74,19 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if err != nil {
 		return nil, err
 	}
+	// Protect unchanged and proposed canonical files before generated writes.
+	// macOS also aliases canonically equivalent Unicode spellings.
+	protected := map[string]string{}
+	for _, sources := range []map[string][]byte{combined.Current, combined.Sources} {
+		for _, name := range slices.Sorted(maps.Keys(sources)) {
+			protected[normalizeFigmaSourcePath(name)] = name
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
+		if source, exists := protected[normalizeFigmaSourcePath(name)]; exists {
+			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
+		}
+	}
 	after, err := figmaImportProject(fsys, combined)
 	if err != nil {
 		return nil, err
@@ -94,19 +107,7 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if len(report.Errors) > 0 {
 		return nil, failf("the proposed import has lint errors (%s); correct the source or mapping choices and preview again", ruleList(report.Errors))
 	}
-	// Protect unchanged and proposed canonical files before generated writes.
-	// macOS also aliases canonically equivalent Unicode spellings.
-	protected := map[string]string{}
-	for _, sources := range []map[string][]byte{combined.Current, combined.Sources} {
-		for _, name := range slices.Sorted(maps.Keys(sources)) {
-			protected[normalizeFigmaSourcePath(name)] = name
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
-		if source, exists := protected[normalizeFigmaSourcePath(name)]; exists {
-			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
-		}
-	}
+
 	return &FigmaImportPlan{Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}, nil
 }
 
