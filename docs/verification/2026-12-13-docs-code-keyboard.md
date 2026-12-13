@@ -1,32 +1,33 @@
 # Documentation code keyboard verification
 
 - **Related:** #250
-- **Status:** Full website gate and rendered focus inspection passed; CI/review required
+- **Status:** Local website and integration checks passed; refreshed CI/review required
 
-The current-head CI axe check failed on scrolling shell/YAML blocks on /start/.
-A direct probe of the installed Expressive Code 0.44.4 engine (with its default
-framing plugins) also failed: both rendered pre elements lacked tabIndex. With
-the configured AST plugin, the same engine produces tabIndex=0 for both blocks.
-The queued duplicate baseline browser build was superseded before it started;
-no local baseline browser result is claimed.
-
-Two responsive light/dark browser cases verify explicit portable focusability,
-native reverse Tab from Copy to code, and native ArrowRight scrolling. Their
-production-page screenshots and the complete website accessibility/CSP/content
-gate remain pending. Firefox/Safari and assistive-technology audits are not
-claimed. The hook preserves code content, framing, overflow and Copy controls.
-No dependency, lockfile, CI configuration or generated output is changed.
+CI axe checks found unfocusable scrolling shell/YAML blocks on /start/. A direct
+probe of the installed Expressive Code 0.44.4 renderer failed because both pre
+elements lacked tabIndex. The configured AST hook makes both focusable without
+changing code, framing, overflow, existing focus styles or Copy controls.
 
 Full `CI=1 make site` passed at 3560b81d860b131857e7d5fb269d4873490e035e:
 production CLI/WASM/PWA/site builds, CSP/link/live-tree/unit/content checks and
-all 128 browser cases, including native reverse-Tab/ArrowRight in both themes.
-The light and dark 480px screenshots were inspected: the code remains scrollable
-and its existing renderer focus appearance is visible. The following update
-changes only this verification record; production/test sources remain identical.
-Cross-browser and assistive-technology limits above remain unverified.
+all 128 browser cases. Two responsive light/dark cases verify explicit portable
+focusability, native reverse Tab from Copy to code, and native ArrowRight scrolling.
+Both 480px screenshots were inspected; scrolling code and visible focus remain.
+Firefox/Safari and assistive-technology audits were not performed.
 
-Main subsequently introduced the shared browser coordinator (#218), changing
-test runners/package scripts but no production website or browser-test sources.
-The merge at 6d438ec7362481a0392af429112b59eabd32b6e0 passed all ten
-coordinator process/ownership tests. The page/code sources remain identical to
-the full 3560b81 site gate; current-head CI still runs the complete site suite.
+Main's shared browser coordinator (#218) changed test runners, with no production
+website or browser-test changes. Its integration at
+6d438ec7362481a0392af429112b59eabd32b6e0 passed all ten coordinator tests.
+All GitHub checks, including CI Gate and the full site suite, then passed at
+23a92cfdcbd0be82e379de4a6f61b025b0f1ae99 with a clean exact-head bot review.
+
+The subsequent main integration at d31e1be1a1f64934bdabd87333aac55cdc513983
+adds only #236's Figma importer changes and their tests/docs. `go vet ./...`,
+`go test ./...`, and `make wasm-vet design-check` all passed. The website tree is
+byte-identical to 23a92cf (verified with git diff). This record changes no tested
+code. Refreshed exact-head CI and automated review remain mandatory before merge.
+
+The initial attempt to run `make ci` exited because this repository has no such
+target; the explicit checks above are the checks actually executed. No dependency,
+lockfile, CI configuration or generated output changed. No full local site rerun
+is claimed for d31e1be; the existing website proof and current-head CI cover it.
