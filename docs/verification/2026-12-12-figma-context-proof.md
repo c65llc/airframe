@@ -13,3 +13,16 @@ A JSON-only native-axis regression reproduced an edited shared fallback being hi
 A second review extended the hidden-fallback issue to nonempty partial mode keys. Six failing regressions reproduced masked additions/removals/replacements for selected and unselected tokens under complete two-axis overrides. Planned mode deltas are now sealed privately, and every authored mode key/value must equal the original plus those deltas. This check runs after the work preflight and before projection; its comparisons are included in the estimated budget. Fully assigned raw native comparisons remain independent. Existing error assertions now recognize earlier refusal at the declared-mode guard.
 
 Reconciled source `27457a22d9453e4b7015830dffcba6540d33882d` inherits the current native source/path guards, raw alpha/channel preservation corrections and actual main/type-inference conflict resolution. It passed the complete `go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet` gate with full corpus/race detector/default timeout unchanged. The net layer remains its eight contextual-proof source/test/documentation files. This follow-up records evidence only; publication still requires fresh current-head review and all CI before queue admission. It does not claim complete native CLI/app/plugin integration.
+
+
+## Accepted native-proof parent integration
+
+Source 9a1bdcde9635bfdde68089bbebae9a6ecc7bf0e0 passes formatting, complete
+Go vet/race tests, CLI build, WASM vet/conformance, design checks and the existing
+browser/process-governance coverage gate. Full schema corpus, race detector and
+default timeouts remain unchanged. The append-only integration retains contextual
+draft defaults/mode edits and accepted main's native/value proof verification.
+The net layer remains eight contextual-proof-owning files. This evidence-only
+follow-up requires a fresh exact-head clean automated review and every remote CI
+job before queue admission. No new live Figma, browser/native GUI, application
+import UI or Corten runtime acceptance is claimed.
