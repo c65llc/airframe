@@ -14,9 +14,6 @@
 use tarmac_desktop::update::App;
 use tauri::{AppHandle, Runtime};
 
-/// The id of the Check for Updates… menu entry.
-pub use tarmac_desktop::update::ID_CHECK;
-
 /// Airframe, as the update dialogs say it.
 static APP: App = App {
     name: "Airframe",

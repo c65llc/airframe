@@ -222,6 +222,18 @@ func ruleLiteralInSemantic(p *project.Project, c *Context) ([]diag.Diagnostic, d
 			if kv.v.Alias != "" {
 				continue
 			}
+			if len(kv.v.ShadowRefs) > 0 {
+				for layer := range kv.v.Lit.([]tokens.Shadow) {
+					for _, key := range []string{"color", "offsetX", "offsetY", "blur", "spread"} {
+						if kv.v.ShadowPart(layer, key).Alias != "" {
+							continue
+						}
+						msg := fmt.Sprintf("semantic token %q has a literal [%d].%s%s; alias a primitive instead", t.Name, layer, key, inMode(kv.key))
+						out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
+					}
+				}
+				continue
+			}
 			if comp, ok := kv.v.Lit.(tokens.Composite); ok {
 				// A composite is checked part by part: each part
 				// should alias a primitive.

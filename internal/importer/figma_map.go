@@ -99,6 +99,9 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 			} else {
 				name = strings.ReplaceAll(variable.Name, "/", "-")
 			}
+			if len(name) > figmaPathByteLimit {
+				return fail("mapped token name exceeds4096 bytes; choose a shorter canonical name")
+			}
 			if !tokens.ValidName(name) {
 				return fail(fmt.Sprintf("mapped token name %q is invalid; supply an explicit lowercase kebab-case name", name))
 			}
