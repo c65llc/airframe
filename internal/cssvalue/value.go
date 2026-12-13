@@ -10,6 +10,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/emit"
@@ -256,9 +257,16 @@ func parseFamilies(s string) ([]string, bool) {
 }
 
 func isIdent(s string) bool {
-	for i := 0; i < len(s); i++ {
-		c := s[i] | 0x20
-		if !(c >= 'a' && c <= 'z') && !(s[i] >= '0' && s[i] <= '9') && s[i] != '-' && s[i] != '_' {
+	if !utf8.ValidString(s) {
+		return false
+	}
+	for _, character := range s {
+		// CSS identifiers permit non-ASCII code points in unquoted family names.
+		if character >= utf8.RuneSelf {
+			continue
+		}
+		c := byte(character) | 0x20
+		if !(c >= 'a' && c <= 'z') && !(character >= '0' && character <= '9') && character != '-' && character != '_' {
 			return false
 		}
 	}

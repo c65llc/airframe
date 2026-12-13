@@ -85,7 +85,12 @@ test("keyboard focus on a link in the light section shows the darker ember ring"
   await link.focus();
   const ring = await link.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { visible: el.matches(":focus-visible"), style: s.outlineStyle, width: s.outlineWidth, color: s.outlineColor };
+    // The colour as sRGB, through a canvas: the site tokens are OKLCH.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+    ctx.fillStyle = s.outlineColor;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return { visible: el.matches(":focus-visible"), style: s.outlineStyle, width: s.outlineWidth, color: `rgb(${r}, ${g}, ${b})` };
   });
   expect(ring).toEqual({ visible: true, style: "solid", width: "2px", color: "rgb(163, 76, 40)" });
 });

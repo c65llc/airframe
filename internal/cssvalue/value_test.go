@@ -180,3 +180,18 @@ func TestParseUnsupported(t *testing.T) {
 		}
 	}
 }
+
+func TestParseFontUnicodeFamilies(t *testing.T) {
+	typ, value, _, err := Parse("font-family", "源ノ角ゴシック, 微软雅黑, system-ui")
+	if err != nil || typ != "fontFamily" {
+		t.Fatalf("Unicode families rejected: %s %v", typ, err)
+	}
+	if got := value.Lit.([]string); len(got) != 3 || got[0] != "源ノ角ゴシック" || got[1] != "微软雅黑" {
+		t.Fatalf("families changed: %#v", got)
+	}
+	for _, invalid := range []string{"font/invalid", string([]byte{0xff})} {
+		if _, _, _, err := Parse("font-family", invalid); err == nil {
+			t.Fatalf("invalid family accepted: %q", invalid)
+		}
+	}
+}

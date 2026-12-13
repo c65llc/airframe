@@ -52,7 +52,7 @@ func TestGuideFigma(t *testing.T) {
 	}
 	require.Contains(t, written, "design/figma/IMPORT.md")
 	require.Contains(t, written, "design/figma/Tokens/Value.tokens.json")
-	require.Len(t, commands, 1)
+	require.Len(t, commands, 2)
 
 	dir := t.TempDir()
 	writeApp(t, dir, files)
