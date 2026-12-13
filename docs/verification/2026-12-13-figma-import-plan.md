@@ -7,3 +7,10 @@ Every successive project-config read is fault-injected until the preview succeed
 Configured Figma tests use explicit output folders outside canonical content. Testing the default output discovered #238: generated native files are reloaded as canonical tokens. That defect remains separate work. Identity-lock composition, file ownership, write conflicts, native UI/CLI/app/MCP entry points and atomic writes are not verified by this read-only layer. No dependencies, generated files or CI configuration changed.
 
 Portable output protection: actual failing consumer regressions reproduced generated paths `DS/TOKENS/MAIN.TOKENS.JSON` and `AIRFRAME.YAML` aliasing unchanged source/configuration files. The shared planner compares proposed output paths against every original source with portable case folding before returning a proposal, refusing collisions with a named path and recovery action. Source files remain unchanged. Corrective full gates and propagation to the import adapters remain required.
+
+
+## Corrective full gate (2026-12-13)
+
+Exact source `3c2f15c8a36dfe753c88131b3721e58edb81f821` passed complete `go test -race -p 2 ./...`, `go vet ./...`, and `make build wasm-vet` in a clean detached checkout, with source identity and cleanliness verified afterward. This includes both portable unchanged-source collision refusals and the positive regression permitting a legitimate update to an existing generated CSS file. Full schema corpus, race detection, default timeout and build targets were retained.
+
+The follow-up records evidence only; native GUI import was not repeated. Identity-lock protection and later adapters remain separate layers. Fresh current-head CI and completed clean automated review are required before native queue admission.
