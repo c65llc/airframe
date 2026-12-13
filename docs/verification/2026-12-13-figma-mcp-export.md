@@ -13,7 +13,10 @@ refusal without partial files, read-only MCP wire access, normal response fences
 audit and unchanged files, plus agent-memory calls. The shipped skill catalog
 and deterministic text install fixtures pass, including preserving edited copies.
 
-Not verified: full repository gate (queued), live Figma import, native app UI,
+The full repository Go race, vet, CLI build and WASM gate passed at
+3e36147 (the feature implementation and executable guide example).
+
+Not verified: live Figma import, native app UI,
 Figma drift/import tools, REST/plugin routes, plan entitlements, or screenshots.
 The remBase direct-API repair #230 must land before the complete integration.
 No network client or write capability is added by this tool.
