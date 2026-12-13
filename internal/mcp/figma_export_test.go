@@ -39,6 +39,7 @@ func TestFigmaExportAgentReturnsNativeFilesAndSkipReasonsWithoutWrites(t *testin
 		Version     int
 		Files       map[string]string
 		Diagnostics []diag.Diagnostic
+		Projections []emit.FigmaProjection
 	}
 	// Read the wire report through the existing fence helper as a caller does.
 	payload := unfence(t, structResult(t, result), "json")
@@ -50,6 +51,8 @@ func TestFigmaExportAgentReturnsNativeFilesAndSkipReasonsWithoutWrites(t *testin
 	require.Len(t, report.Diagnostics, 1)
 	assert.Equal(t, "ease", report.Diagnostics[0].Path)
 	assert.Equal(t, "emit-type-unsupported", report.Diagnostics[0].Rule)
+	require.NotNil(t, report.Projections)
+	assert.Empty(t, report.Projections)
 }
 
 func structResult(t *testing.T, r AgentResult) result {
@@ -207,4 +210,29 @@ func TestFigmaExportPreservesCodeBindingsAndRestrictsFormats(t *testing.T) {
 			assert.Equal(t, "emit-type-unsupported", report.Diagnostics[0].Rule)
 		})
 	}
+}
+
+func TestFigmaExportAgentReportsTheSameNativeProjections(t *testing.T) {
+	files := figmaAgentFiles()
+	files["ds/tokens/main.tokens.json"] = `{"space":{"$type":"dimension","$value":{"value":0.5,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+	before := files["ds/tokens/main.tokens.json"]
+	result, err := AgentCall(files, "airframe_figma_export", json.RawMessage(`{}`))
+	require.NoError(t, err)
+	require.False(t, result.IsError, result.Content)
+	require.Empty(t, result.Changes)
+	var report struct {
+		Projections json.RawMessage `json:"projections"`
+	}
+	payload := unfence(t, structResult(t, result), "json")
+	require.NoError(t, json.Unmarshal([]byte(payload), &report))
+	require.NotEmpty(t, report.Projections)
+	p, findings, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	expected, err := emit.ReportFigma(p, p.Config.Platforms[0])
+	require.NoError(t, err)
+	data, err := json.Marshal(expected)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(data), string(report.Projections))
+	assert.Equal(t, before, files["ds/tokens/main.tokens.json"])
 }

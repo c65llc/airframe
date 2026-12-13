@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
@@ -170,4 +172,64 @@ func TestFigmaExportCommandRefusesAuthoredSourceCollisions(t *testing.T) {
 			assert.NoFileExists(t, filepath.Join(dir, "ds/native/IMPORT.md"))
 		})
 	}
+}
+
+func TestFigmaExportCommandReportsSameProjectionsAsJSONAndText(t *testing.T) {
+	input := `{"space":{"$type":"dimension","$value":{"value":0.5,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+	roots := []string{figmaBuildProject(t), figmaBuildProject(t)}
+	for _, root := range roots {
+		writeApp(t, root, map[string]string{"ds/tokens/primitive.tokens.json": input})
+	}
+	code, stdout, stderr := run("--root", roots[0], "export", "figma", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	require.Empty(t, stderr)
+	var report struct {
+		Projections []emit.FigmaProjection `json:"projections"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &report))
+	require.Len(t, report.Projections, 1)
+	entry := report.Projections[0]
+	assert.Equal(t, "space", entry.Token)
+	assert.Equal(t, "dimension-unit", entry.Reason)
+	code, _, stderr = run("--root", roots[1], "export", "figma")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, entry.Token)
+	assert.Contains(t, stderr, entry.Reason)
+	assert.Contains(t, stderr, entry.Collection+"/"+entry.Mode)
+	assert.Contains(t, stderr, entry.Message)
+	assert.Contains(t, stderr, `"value":8`)
+	assert.Contains(t, stderr, `"unit":"px"`)
+}
+
+func TestFigmaExportProjectionWireKeepsBuildJSONUnchanged(t *testing.T) {
+	dir := figmaBuildProject(t)
+	code, stdout, stderr := run("--root", dir, "export", "figma", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var exported map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(stdout), &exported))
+	assert.JSONEq(t, `[]`, string(exported["projections"]))
+	code, stdout, stderr = run("--root", dir, "build", "--platform", "design", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var built map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(stdout), &built))
+	assert.NotContains(t, built, "projections")
+}
+
+func TestFigmaExportProjectionsDoNotAddStrictLintWarnings(t *testing.T) {
+	dir := t.TempDir()
+	writeApp(t, dir, map[string]string{
+		"airframe.yaml":                   "version: 1\ncontent: ds\nplatforms:\n  design: {emit: [figma], out: fg/}\n",
+		"ds/tokens/primitive.tokens.json": `{"space":{"$type":"dimension","$value":{"value":0.5,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`,
+	})
+	code, _, stderr := run("--root", dir, "fmt")
+	require.Equal(t, ExitOK, code, stderr)
+	code, _, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	code, lintOutput, stderr := run("--root", dir, "lint", "--strict")
+	require.Equal(t, ExitOK, code, lintOutput, stderr)
+	code, _, stderr = run("--root", dir, "export", "figma")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, "dimension-unit")
+	code, _, stderr = run("--root", dir, "lint", "--strict")
+	assert.Equal(t, ExitOK, code, stderr)
 }
