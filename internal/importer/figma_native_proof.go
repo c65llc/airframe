@@ -47,7 +47,7 @@ func sameFigmaNativeValue(incoming, exported figmaMappedVariable, typ string, re
 		actual := source.Lit.(color.OKLCH)
 		red, green, blue := rawFigmaSRGB(exported.Source.Value, expected)
 		sourceRed, sourceGreen, sourceBlue := rawFigmaSRGB(incoming.Source.Value, actual)
-		return math.Abs(red-sourceRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-sourceGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-sourceBlue) <= 0.5/255+figmaNumericNoise && math.Abs(expected.Alpha-actual.Alpha) <= 0.001+figmaNumericNoise, nil
+		return math.Abs(red-sourceRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-sourceGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-sourceBlue) <= 0.5/255+figmaNumericNoise && math.Abs(rawFigmaAlpha(exported.Source.Value, expected.Alpha)-rawFigmaAlpha(incoming.Source.Value, actual.Alpha)) <= 0.001+figmaNumericNoise, nil
 	default:
 		return tokens.SameValue(projected, source), nil
 	}
@@ -73,4 +73,39 @@ func rawFigmaSRGB(data json.RawMessage, parsed color.OKLCH) (float64, float64, f
 		}
 	}
 	return parsed.ToSRGB(color.CSSColor4)
+}
+
+// Raw alpha must survive canonical color rounding. These records have already
+// passed ParseColor; explicit alpha wins, and hex alpha applies only to sRGB
+// without components, matching the validated source's semantics.
+func rawFigmaAlpha(data json.RawMessage, parsed float64) float64 {
+	var object map[string]any
+	if err := json.Unmarshal(data, &object); err != nil {
+		return parsed
+	}
+	if value, present := object["alpha"]; present {
+		if alpha, ok := value.(float64); ok {
+			return alpha
+		}
+		return parsed
+	}
+	if object["colorSpace"] == "srgb" {
+		if _, hasComponents := object["components"]; !hasComponents {
+			if hex, ok := object["hex"].(string); ok {
+				digits := ""
+				if len(hex) == 9 {
+					digits = hex[7:9]
+				}
+				if len(hex) == 5 {
+					digits = hex[4:5] + hex[4:5]
+				}
+				if digits != "" {
+					if alpha, err := strconv.ParseUint(digits, 16, 8); err == nil {
+						return float64(alpha) / 255
+					}
+				}
+			}
+		}
+	}
+	return parsed
 }
