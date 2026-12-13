@@ -21,7 +21,7 @@ Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (
 - `airframe lint [--json] [--format F] [--strict]`: Check the project, report its findings, and tally what each rule scanned.
 - `airframe build [--json] [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
 - `airframe export figma [--out DIR] [--platform NAME] [--json]`: Export native Figma variable files offline using a selected platform and optional destination; report written paths and skipped-token diagnostics.
-- `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
+- `airframe import css|tokens-studio [--dry-run] [--force] …`: Import CSS or Tokens Studio exports into token files, proving equivalent resolution. Tokens Studio import also takes `--base M` (comma-separated axis:value choices) and `--tier-map F` (a JSON file of token-path globs to tiers).
 - `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
 - `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.
 - `airframe usages [--json] [--platform P] [--transitive] [--context M] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.

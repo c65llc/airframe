@@ -30,6 +30,13 @@ var importTargets = []string{"tokens/primitive.tokens.json", "tokens/semantic.to
 // result equivalent to them, and writes the token files. The stylesheets
 // are paths relative to the working directory, inside the project root.
 func runImport(inv *invocation) int {
+	if len(inv.args) > 0 && inv.args[0] == "tokens-studio" {
+		return runStudioImport(inv)
+	}
+	if inv.value("base") != "" || inv.value("tier-map") != "" {
+		return inv.usageError("--base and --tier-map apply only to import tokens-studio")
+	}
+
 	if len(inv.args) == 0 || inv.args[0] != "css" {
 		return inv.usageError("import takes css and one or more stylesheets")
 	}

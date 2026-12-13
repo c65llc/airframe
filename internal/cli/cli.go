@@ -155,11 +155,14 @@ var Commands = []Command{
 	},
 	{
 		Name:    "import",
-		Args:    "css <file>...",
-		Summary: "Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.",
+		Args:    "css <file>... | tokens-studio <folder|file>",
+		Short:   "css|tokens-studio [--dry-run] [--force] …",
+		Summary: "Import CSS or Tokens Studio exports into token files, proving equivalent resolution.",
 		Flags: []Flag{
 			{Name: "dry-run", Summary: "check the import, print what it would write, and write nothing"},
 			{Name: "force", Summary: "overwrite existing token files, removing one the import no longer produces"},
+			{Name: "base", Arg: "M", Summary: "Tokens Studio: choose base options with comma-separated axis:value pairs"},
+			{Name: "tier-map", Arg: "F", Summary: "Tokens Studio: a JSON file mapping token-path globs to primitive or semantic"},
 		},
 	},
 	{

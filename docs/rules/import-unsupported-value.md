@@ -5,7 +5,7 @@ since: v0.2.0
 
 # import-unsupported-value
 
-A custom property's value is not one the importer can turn into a token value.
+A source value is not one the importer can turn into an Airframe token value.
 
 ## Why
 
@@ -23,3 +23,9 @@ Replace the value with a literal, or alias a token that holds it. Write a comput
 }
 /* theme.css:2: error import-unsupported-value: --gap: unsupported value "calc(2px * 2)" */
 ```
+
+For `import tokens-studio`, this finding also names unsupported token types,
+extra composite properties, unresolved arithmetic or color modifiers, and
+incompatible theme mappings. Review the named source token, export a supported
+value or adjust its mapping, then retry with `--dry-run`. No files are written
+when import validation fails. Malformed JSON is reported as `json-syntax`.

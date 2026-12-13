@@ -123,3 +123,45 @@ and `$metadata.json` alongside them.
 Shadow color and dimension-property references are retained in the exported
 boxShadow properties. A dependency excluded by the platform filter is resolved
 using the same mode-aware policy as other composite references.
+
+## 5. Import an existing export
+
+Run `airframe import tokens-studio <folder-or-file> --dry-run` with the export
+inside the project folder. Both a multi-file folder and a single JSON file
+with top-level token sets are accepted, using legacy or DTCG property names.
+The preview lists every inferred tier and the files it would write. Remove
+`--dry-run` after reviewing the plan, then run `airframe build` and
+`airframe lint` to review the adopted system's policy findings.
+
+When no `airframe.yaml` exists, import prepares one with independent theme
+axes and a neutral JSON output. An existing configuration is kept and must
+have compatible axes and options. The group's first option is the base by
+default; `--base appearance:light,density:standard` chooses explicitly for a
+new project. An existing project's configured bases are authoritative.
+
+References and descriptions are retained. Set order comes from metadata, or
+source order for a single file and sorted paths for a folder. Enabled and
+source sets participate in resolution. The importer merges active source sets
+independently for each theme combination, then checks that every normalized
+token resolves equally in the generated Airframe modes. This checks normalized
+values, not a live Figma/Penpot rendering. At most 4096 combinations are accepted.
+
+Existing import output requires `--force`. Use `--force --dry-run` to preview
+an update first. Other source files are included in validation, so `--force`
+cannot hide token collisions in them. No files are written when validation or
+the equivalence check fails; writes are staged inside the chosen project.
+
+`--tier-map tiers.json` reads a JSON object mapping dotted token-path globs to
+`primitive` or `semantic`. Otherwise literal-only tokens are inferred primitive,
+and tokens with references semantic; every inference is printed. Component
+ownership is not invented. Imported tokens go to
+`<content>/tokens/imported.tokens.json`.
+
+Supported inputs include hex/CSS colors, px/rem or unitless dimensions (px),
+numeric strings, font families and weights, typography, borders and shadows.
+Unsupported token types, extra composite properties, multi-value spacing,
+unresolved arithmetic and color modifiers produce named errors. Token, group
+and option names must already satisfy Airframe's lowercase identifier rules.
+Tokens missing in some active theme combinations are reported rather than
+assigned invented fallback values. Designer-tool IDs are not copied into the
+Airframe configuration.
