@@ -329,3 +329,41 @@ func TestRulingsDir(t *testing.T) {
 	_, ok = RulingsDir("gantry.yaml", []byte("content: ../out\n"))
 	assert.False(t, ok)
 }
+
+// A Gantry project that extends a base (gantry.yaml extends, vendored by
+// `gantry extends vendor` into .gantry/base/<name>/) holds the base's
+// rulings too: a component may answer to one. The project's own record
+// wins over a base record of the same id.
+func TestResolveReadsTheVendoredBase(t *testing.T) {
+	fsys := fstest.MapFS{
+		"gantry.yaml":                                             file("version: 1\nextends:\n  name: site-design\n  repo: https://example.com/r\n  commit: 0123456789abcdef0123456789abcdef01234567\n  path: site-design\ncontent: docs/design\n"),
+		"docs/design/rulings/own.md":                              file("---\nid: own\nstatus: ruled\n---\n"),
+		"docs/design/rulings/shared.md":                           file("---\nid: shared\nstatus: proposed\n---\n"),
+		".gantry/base/site-design/gantry.yaml":                    file("version: 1\nbase: true\ncontent: records\n"),
+		".gantry/base/site-design/records/rulings/site-button.md": file("---\nid: site-button\nstatus: ruled\n---\n"),
+		".gantry/base/site-design/records/rulings/shared.md":      file("---\nid: shared\nstatus: ruled\n---\n"),
+		".gantry/base/site-design/records/rulings/broken.md":      file("no front matter\n"),
+	}
+	ix, ds := Resolve(fsys, loadConfig(t, "version: 1\n"))
+	require.NotNil(t, ix)
+	lookup(t, ix, "own", "ruled", "")
+	lookup(t, ix, "site-button", "ruled", "")
+	lookup(t, ix, "shared", "proposed", "")
+	assert.True(t, ix.Unreadable("broken"))
+	require.Len(t, ds, 1)
+	assert.Equal(t, ".gantry/base/site-design/records/rulings/broken.md", ds[0].File)
+}
+
+// An extends whose base is not vendored resolves the project's own rulings
+// only; Gantry's own lint reports the missing copy.
+func TestResolveWithoutTheVendoredBase(t *testing.T) {
+	fsys := fstest.MapFS{
+		"gantry.yaml":                file("version: 1\nextends: {name: site-design}\n"),
+		"docs/design/rulings/own.md": file("---\nid: own\nstatus: ruled\n---\n"),
+	}
+	ix, ds := Resolve(fsys, loadConfig(t, "version: 1\n"))
+	require.Empty(t, ds)
+	lookup(t, ix, "own", "ruled", "")
+	_, _, ok := ix.Lookup("site-button")
+	assert.False(t, ok)
+}

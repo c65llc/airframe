@@ -114,10 +114,7 @@ func Figma(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 
 // figmaOutPath is the folder pl writes figma to.
 func figmaOutPath(p *project.Project, pl config.Platform) string {
-	if o := pl.Out["figma"]; o != "" {
-		return strings.TrimSuffix(o, "/")
-	}
-	return path.Join(p.Config.Content, defaultOut["figma"])
+	return pl.FigmaOutputPath(p.Config.Content)
 }
 
 // figmaCollection is one Figma collection: its axes (none for Primitives

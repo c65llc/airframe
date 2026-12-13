@@ -19,7 +19,7 @@ Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (
 - `airframe init [--profile P]`: Write a starter project here (or in --root) and build it; never overwrites airframe.yaml.
 - `airframe fmt [--check]`: Rewrite the config, token, invariants and component files in canonical form, listing each one; hint at build when the outputs are then out of date.
 - `airframe lint [--json] [--format F] [--strict]`: Check the project, report its findings, and tally what each rule scanned.
-- `airframe build [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
+- `airframe build [--json] [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
 - `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
 - `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
 - `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.

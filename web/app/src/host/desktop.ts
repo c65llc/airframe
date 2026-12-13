@@ -19,7 +19,8 @@ import { listen } from "@tauri-apps/api/event";
 import { checkFailedNotice } from "../state.ts";
 import { checkChanges, checkPath, CONFIG_FILE, NoProjectError, selectFiles } from "./host.ts";
 import type { Files, Host, ScopeFn, Stamp } from "./host.ts";
-import { checkArgs, checkFilesChanged, checkRefusal, checkResult, FILES_CHANGED } from "./desktop-messages.ts";
+import type { NativeMenu } from "../menu-commands.ts";
+import { checkArgs, checkFilesChanged, checkMenuCommand, checkMenuOpen, checkRefusal, checkResult, FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "./desktop-messages.ts";
 import type { Args, Command, FilesChanged, GitRefs, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
 
 /** The two ends of Tauri the host needs: a command call, and an event to listen to. */
@@ -266,4 +267,42 @@ export function onMenuClose(bridge: Bridge, close: () => unknown): Promise<() =>
   return bridge.listen(MENU_CLOSE, () => {
     close();
   });
+}
+
+/** What File → Open Folder… and Open Recent do: open the folder dialog, or a recent checkout by its path. */
+export interface MenuActions {
+  folder: () => unknown;
+  recent: (path: string) => unknown;
+}
+
+/**
+ * onMenuOpen runs the open action each menu-open names: File → Open
+ * Folder… opens the folder dialog, and a checkout chosen in Open Recent
+ * opens with openRecentCheckout (Rust opens nothing a recent list does not
+ * name). It resolves to the stop.
+ */
+export function onMenuOpen(bridge: Bridge, actions: MenuActions, warn: (message: string) => void = console.warn): Promise<() => void> {
+  return bridge.listen(MENU_OPEN, (e) => {
+    const got = checkMenuOpen(e.payload);
+    if (!got.ok) warn(`Airframe ignored an event from the desktop app: ${got.error}`);
+    else if (got.value.kind === "folder") actions.folder();
+    else actions.recent(got.value.path);
+  });
+}
+
+/**
+ * desktopNativeMenu is the menu bar as the page's commands reach it
+ * (menu-commands.ts): menu_commands gives Rust the list to show, and
+ * menu-command says which one was chosen.
+ */
+export function desktopNativeMenu(bridge: Bridge, warn: (message: string) => void = console.warn): NativeMenu {
+  return {
+    setCommands: (commands) => bridge.invoke("menu_commands", { commands }),
+    onCommand: (handler) =>
+      bridge.listen(MENU_COMMAND, (e) => {
+        const got = checkMenuCommand(e.payload);
+        if (got.ok) handler(got.value.id);
+        else warn(`Airframe ignored an event from the desktop app: ${got.error}`);
+      }),
+  };
 }
