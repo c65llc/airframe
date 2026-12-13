@@ -10,7 +10,7 @@ Native mode files use the same `.tokens.json` extension as authored sources. A o
 
 ## Decision
 
-CLI mode documents add the versioned root extension `com.c65llc.airframe.figmaExport: "v1"`. Project and base loading recognize that marker only alongside valid native mode metadata and without authored Airframe facts. Existing configured/default native folders retain the same guarded detection. Unknown versions remain visible. CLI file serialization remains deterministic; token values and all native metadata are preserved.
+Mode documents exported to a custom destination add the versioned root extension `com.c65llc.airframe.figmaExport: "v1"`. Project and base loading recognize that marker only alongside valid native mode metadata and without authored Airframe facts. Existing configured/default native folders retain the same guarded detection. Unknown versions remain visible. Configured/default destinations retain the standard emitter bytes, including equivalent explicit paths or existing directory aliases, so build --check remains current. Custom export serialization remains deterministic; token values and all native metadata are preserved.
 
 ## Consequences
 
