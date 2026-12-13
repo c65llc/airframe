@@ -160,7 +160,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", f, err)
 		}
-		if isGeneratedFigmaMode(cfg, f, b) {
+		if isGeneratedFigmaMode(fsys, cfg, f, b) {
 			generatedFigma[f] = true
 			continue
 		}

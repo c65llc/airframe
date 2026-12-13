@@ -146,6 +146,14 @@ var Commands = []Command{
 		},
 	},
 	{
+		Name: "export",
+		Subcommands: []Command{{Name: "figma", Summary: "Write native Figma variable files offline, preserving platform filters and options.", Flags: []Flag{
+			{Name: "out", Arg: "DIR", Summary: "export folder, relative to the project root or absolute"},
+			{Name: "platform", Arg: "NAME", Summary: "configured platform emitting figma; required when more than one exists"},
+			{Name: "json", Summary: "print a versioned report of written paths, diagnostics and failures"},
+		}}},
+	},
+	{
 		Name:    "import",
 		Args:    "css <file>...",
 		Summary: "Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.",
@@ -225,22 +233,23 @@ var Commands = []Command{
 
 // handlers run each command by name.
 var handlers = map[string]func(*invocation) int{
-	"init":     runInit,
-	"fmt":      runFmt,
-	"lint":     runLint,
-	"build":    runBuild,
-	"import":   runImport,
-	"show":     runShow,
-	"usages":   runUsages,
-	"contrast": runContrast,
-	"find":     runFind,
-	"extract":  runExtract,
-	"diff":     runDiff,
-	"retire":   runRetire,
-	"explain":  runExplain,
-	"rules":    runRules,
-	"schema":   runSchema,
-	"version":  runVersion,
+	"export figma": runExportFigma,
+	"init":         runInit,
+	"fmt":          runFmt,
+	"lint":         runLint,
+	"build":        runBuild,
+	"import":       runImport,
+	"show":         runShow,
+	"usages":       runUsages,
+	"contrast":     runContrast,
+	"find":         runFind,
+	"extract":      runExtract,
+	"diff":         runDiff,
+	"retire":       runRetire,
+	"explain":      runExplain,
+	"rules":        runRules,
+	"schema":       runSchema,
+	"version":      runVersion,
 }
 
 // selftestRun is the self-test lint --format gate runs; tests replace it.
