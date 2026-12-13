@@ -13,6 +13,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // FigmaMetadataFinding identifies native metadata the canonical policy cannot
@@ -26,6 +27,7 @@ type FigmaMetadataDraft struct {
 	Edits              []FigmaValueEdit
 	Findings           []FigmaMetadataFinding
 	AdditionalFindings int
+	expected           map[string]tokens.Token
 }
 type figmaMetadataFacts struct {
 	description string
@@ -79,6 +81,12 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 		}
 		rows[record.Token], facts[record.Token] = record, next
 	}
+	for name, original := range before.Tokens.Tokens {
+		next := proposed.Tokens.Tokens[name]
+		if next == nil || !reflect.DeepEqual(snapshotFigmaMetadata(original), snapshotFigmaMetadata(next)) {
+			return nil, &FigmaError{File: original.File, Token: name, Problem: "value-only proposal changed canonical metadata; apply only the value draft before continuing"}
+		}
+	}
 	baseline, err := projectFigmaValues(proposed, platform)
 	if err != nil {
 		return nil, err
@@ -115,7 +123,14 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 			expected[record.Token] = readFigmaMetadataFacts(figmaProjectedRecord{figmaNormalizedRecord: record})
 		}
 	}
-	result := &FigmaMetadataDraft{Edits: []FigmaValueEdit{}, Findings: []FigmaMetadataFinding{}}
+	result := &FigmaMetadataDraft{Edits: []FigmaValueEdit{}, Findings: []FigmaMetadataFinding{}, expected: map[string]tokens.Token{}}
+	for name, token := range proposed.Tokens.Tokens {
+		original := before.Tokens.Tokens[name]
+		if original == nil {
+			original = token
+		}
+		result.expected[name] = snapshotFigmaMetadata(original)
+	}
 	editIndex := map[string]int{}
 	for _, edit := range values.Edits {
 		clone := edit
@@ -154,6 +169,9 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 				description = stripFigmaDescriptionFacts(description, token.Description, previous.description)
 			}
 		}
+		wanted := result.expected[name]
+		wanted.Description = description
+		wanted.Tier = record.Tier
 		if description != token.Description {
 			var value any = description
 			if description == "" {
@@ -165,6 +183,7 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 		}
 		if source.scopes != nil {
 			if !slices.Equal(source.scopes, generated.scopes) || (source.scopes == nil) != (generated.scopes == nil) {
+				wanted.FigmaScopes = slices.Clone(source.scopes)
 				if err := add("figma.scopes", source.scopes); err != nil {
 					return fail(record, "cannot encode scopes; correct their names and retry", err)
 				}
@@ -177,6 +196,7 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 				return fail(record, "cannot encode the selected tier; correct its mapping and retry", err)
 			}
 		}
+		result.expected[name] = wanted
 		for language, value := range source.syntax {
 			if generated.syntax[language] != value {
 				addFinding(record, "codeSyntax", "Native code syntax differs from platform-generated syntax. Keep it in Figma or change the canonical platform naming before export.")
