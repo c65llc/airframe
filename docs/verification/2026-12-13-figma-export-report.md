@@ -21,7 +21,12 @@ retained. ReportFigma has 95.8% scoped coverage; the text adapter is 87.5%, with
 residual serialization/error boundaries. Whole legacy package coverage is
 88.2% emitter, 83.7% CLI and 89.7% MCP, not a claim of whole-layer floors.
 
-The complete serial Go gate and full site lane remain pending for this source.
-No full gate or native GUI import is claimed here. The app-design blank-file
+Source `5d6fdac02a01d022ab9877fe814bcc08d4518082` passed the complete serial
+`go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet` gate,
+plus the full site lane: frozen installs, CLI/WASM/app/embed/site builds,
+CSP/link/live/unit/interface checks and 128 Chromium workflows (30.7 seconds).
+The later parent PR directory-alias correction must still be inherited and
+verified before merging this layer; these results do not claim that future
+source or native GUI import. The app-design blank-file
 native import, screenshot evidence, packaged plugin/REST routes and complete
 #144 acceptance remain unverified by this layer.
