@@ -82,11 +82,18 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 	if err != nil {
 		return nil, err
 	}
-	records, err := reconcileFigmaProjection(baseline, normalized)
+	cells, err := partitionFigmaContexts(p, baseline, normalized, figmaNormalizationOptions{Types: options.Types, RemBase: baseline.remBase})
+	if err != nil {
+		return nil, err
+	}
+	records, err := reconcileFigmaProjection(baseline, cells)
 	if err != nil {
 		return nil, err
 	}
 	result := &FigmaValueDraft{Edits: []FigmaValueEdit{}, Mappings: []FigmaValueMapping{}, records: records}
+	for _, record := range normalized {
+		result.Mappings = append(result.Mappings, FigmaValueMapping{File: record.File, Collection: record.Collection, Variable: record.Source.Name, VariableID: record.Source.Metadata.VariableID, Token: record.Token, Type: record.Type, Tier: record.Tier, Match: record.Match, Context: record.Context, IsTypeInferred: record.IsTypeInferred, IsUnitInferred: record.IsUnitInferred, IsTierInferred: record.TierInferred})
+	}
 	groups := map[string][]figmaProjectedRecord{}
 	var order []string
 	for _, record := range records {
@@ -94,7 +101,6 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 			order = append(order, record.Token)
 		}
 		groups[record.Token] = append(groups[record.Token], record)
-		result.Mappings = append(result.Mappings, FigmaValueMapping{File: record.File, Collection: record.Collection, Variable: record.Source.Name, VariableID: record.Source.Metadata.VariableID, Token: record.Token, Type: record.Type, Tier: record.Tier, Match: record.Match, Context: record.Context, IsTypeInferred: record.IsTypeInferred, IsUnitInferred: record.IsUnitInferred, IsTierInferred: record.TierInferred})
 	}
 	for _, name := range order {
 		group := groups[name]

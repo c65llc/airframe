@@ -199,3 +199,53 @@ func TestFigmaValueDraftBoundsEditedTokens(t *testing.T) {
 	assert.Nil(t, draft)
 	assert.ErrorContains(t, err, "4096")
 }
+
+func TestFigmaValueDraftRetainsDifferentExistingUnitsInBroadImports(t *testing.T) {
+	files, p := draftProject(t, `{"gap":{"$type":"dimension","$value":{"value":1,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive","modes":{"density:touch":{"value":32,"unit":"px"}}}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"gap":{"$type":"number","$value":64},"$extensions":{"com.figma.modeName":"Value"}}`}
+	draft, err := importer.PlanFigmaValues(input, p, config.Platform{Name: "figma", Options: map[string]any{"remBase": float64(20)}}, importer.FigmaValueOptions{}, ".")
+	require.NoError(t, err)
+	loaded := applyValueDraft(t, files, draft)
+	standard, err := loaded.Tokens.Resolve("gap", config.Context{"density": "standard"})
+	require.NoError(t, err)
+	assert.Equal(t, tokens.Dim{V: 3.2, Unit: "rem"}, standard.Lit)
+	touch, err := loaded.Tokens.Resolve("gap", config.Context{"density": "touch"})
+	require.NoError(t, err)
+	assert.Equal(t, tokens.Dim{V: 64, Unit: "px"}, touch.Lit)
+}
+func TestFigmaValueDraftPreservesUnchangedCellInsideBroadSource(t *testing.T) {
+	files, p := draftProject(t, `{"base":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"x":{"$type":"number","$value":"{base}","$extensions":{"com.c65llc.airframe":{"tier":"semantic","modes":{"density:touch":2}}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"x":{"$type":"number","$value":1},"$extensions":{"com.figma.modeName":"Value"}}`}
+	platform := config.Platform{Name: "figma"}
+	platform.Tokens.Exclude = []string{"base"}
+	draft, err := importer.PlanFigmaValues(input, p, platform, importer.FigmaValueOptions{}, ".")
+	require.NoError(t, err)
+	loaded := applyValueDraft(t, files, draft)
+	standard, _ := loaded.Tokens.ValueFor("x", config.Context{"density": "standard"})
+	assert.Equal(t, "base", standard.Alias)
+	touch, _ := loaded.Tokens.ValueFor("x", config.Context{"density": "touch"})
+	assert.Empty(t, touch.Alias)
+	assert.Equal(t, float64(1), touch.Lit)
+}
+
+func TestFigmaValueDraftRejectsConflictingUnitsAcrossBroadSource(t *testing.T) {
+	_, p := draftProject(t, `{"gap":{"$type":"dimension","$value":{"value":1,"unit":"rem"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive","modes":{"density:touch":{"value":32,"unit":"px"}}}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"gap":{"$type":"number","$value":64},"$extensions":{"com.figma.modeName":"Value"}}`}
+	draft, err := importer.PlanFigmaValues(input, p, config.Platform{}, importer.FigmaValueOptions{Types: map[string]importer.FigmaTypeChoice{"gap": {Unit: "rem"}}}, ".")
+	require.Error(t, err)
+	assert.Nil(t, draft)
+	assert.ErrorContains(t, err, "density:touch")
+	assert.ErrorContains(t, err, "unit px")
+}
+func TestFigmaValueDraftUsesSelectedFileIdentityBeforeWEBName(t *testing.T) {
+	files, p := draftProject(t, `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`)
+	input := project.MemFS{"Tokens/Value.json": `{"renamed":{"$type":"number","$value":3,"$extensions":{"com.figma.variableId":"VariableID:1:3","com.figma.codeSyntax":{"WEB":"var(--wrong-new)"}}},"$extensions":{"com.figma.modeName":"Value"}}`}
+	draft, err := importer.PlanFigmaValues(input, p, config.Platform{}, importer.FigmaValueOptions{Identities: map[string]string{"VariableID:1:3": "x"}}, ".")
+	require.NoError(t, err)
+	require.Len(t, draft.Edits, 1)
+	assert.Equal(t, "x", draft.Edits[0].Name)
+	assert.Equal(t, "lock", draft.Mappings[0].Match)
+	loaded := applyValueDraft(t, files, draft)
+	assert.Equal(t, float64(3), loaded.Tokens.Tokens["x"].Default.Lit)
+	assert.NotContains(t, loaded.Tokens.Tokens, "wrong-new")
+}
