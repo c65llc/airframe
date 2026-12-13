@@ -151,6 +151,11 @@ func loadBase(cfg *config.Config, src BaseSource, app fs.FS, appDir string, sour
 		if err != nil {
 			return nil, nil, err
 		}
+		if isGeneratedFigmaMode(bcfg, f, b) {
+			delete(sources, prefix+f)
+			delete(readFiles, f)
+			continue
+		}
 		l.tokens[prefix+f] = b
 	}
 

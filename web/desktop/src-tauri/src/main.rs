@@ -379,6 +379,8 @@ fn sink<R: Runtime>(app: &tauri::AppHandle<R>) -> Sink {
 /// opened starts watching the root just opened, and gives it to the page.
 fn opened<R: Runtime>(app: &tauri::AppHandle<R>, desktop: &Desktop, o: Opened) -> Reply<Opened> {
     desktop.watch(o.root_id, &sink(app))?;
+    // Open Recent lists the project just opened first.
+    menu::refresh(app);
     Ok(o)
 }
 
@@ -414,7 +416,11 @@ async fn open_recent<R: Runtime>(
     desktop: tauri::State<'_, Desktop>,
     path: String,
 ) -> Reply<Opened> {
-    opened(&app, &desktop, desktop.open_recent(&path)?)
+    let o = desktop.open_recent(&path).inspect_err(|_| {
+        // A recent checkout that has moved leaves the list, and Open Recent.
+        menu::refresh(&app);
+    })?;
+    opened(&app, &desktop, o)
 }
 
 #[tauri::command]
@@ -765,7 +771,6 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
     builder
-        .menu(menu::build)
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
         .manage(Arc::new(acp::Acp::new(acp::settings_file())))
@@ -797,6 +802,9 @@ fn main() {
                     })
                     .build()?;
             }
+            if let Err(e) = menu::install(app.handle()) {
+                eprintln!("airframe: could not set the menu: {e}");
+            }
             update::check(app.handle(), false);
             cli::refresh();
             Ok(())
@@ -827,7 +835,8 @@ fn main() {
             acp_cancel,
             acp_stop,
             cli::cli_offer,
-            cli::cli_install
+            cli::cli_install,
+            menu::menu_commands
         ])
         .run(context)
         .expect("error while running Airframe");

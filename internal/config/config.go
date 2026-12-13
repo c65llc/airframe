@@ -201,12 +201,15 @@ var defaultNaming = map[string]string{
 	"swift": "DesignTokens.{camel}", "kotlin": "DesignTokens.{camel}", "xaml": "Design{Pascal}",
 	// tokens-studio writes each token at its own path in nested groups.
 	"tokens-studio": "{name}",
+	// figma writes each token at its own path, and its code syntax from
+	// the other formats' names.
+	"figma": "{name}",
 }
 
 // FixedNaming lists the formats whose emitters do not read naming or a
 // token's names yet: each accepts only its default spelling, so a custom
 // one is rejected rather than silently ignored.
-var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio"}
+var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio", "figma"}
 
 // FixedNamingError is the problem with spelling got for format, or "" when
 // format reads custom naming or got is want, its default spelling. accepted
@@ -684,6 +687,10 @@ func outUnderRoot(p Platform, format, v, at string, line int) (string, *buildErr
 		if single == "true" && strings.HasSuffix(clean, "/") {
 			return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; tokens-studio with singleFile writes one file", v), path: at, line: line}
 		}
+	} else if format == "figma" {
+		if clean == "." {
+			return "", &buildError{msg: fmt.Sprintf("out %q must name a folder under the root; figma does not write the root itself", v), path: at, line: line}
+		}
 	} else if format != "colorsets" && strings.HasSuffix(clean, "/") {
 		return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; %s writes one file", v, format), path: at, line: line}
 	}
@@ -726,9 +733,10 @@ func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
 }
 
 // Formats are the emit formats airframe.yaml may name, each built by an
-// emitter: css, json, swift, colorsets, kotlin, xaml and tokens-studio
-// (a Tokens Studio folder, which Penpot reads too).
-var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio"}
+// emitter: css, json, swift, colorsets, kotlin, xaml, tokens-studio
+// (a Tokens Studio folder, which Penpot reads too) and figma (a folder
+// Figma's variables import reads).
+var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma"}
 
 func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}
@@ -907,6 +915,9 @@ var formatOptions = map[string][]string{
 	"xaml":      {"gamut", "highContrast"},
 	// tokens-studio: profile tokens-studio or penpot, and singleFile.
 	"tokens-studio": {"profile", "singleFile"},
+	// figma: modeLimit, remBase, publishPrimitives and fonts
+	// (docs/specs/2026-12-12-figma.md §12).
+	"figma": {"modeLimit", "remBase", "publishPrimitives", "fonts"},
 }
 
 // checkOptions validates p's options by the formats p emits, not by its
@@ -966,6 +977,47 @@ func checkOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 	if slices.Contains(p.Emit, "tokens-studio") {
 		if err := checkTokensStudioOptions(*p, o); err != nil {
 			return err
+		}
+	}
+	if slices.Contains(p.Emit, "figma") {
+		if err := checkFigmaOptions(*p, o); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkFigmaOptions validates the figma options of a platform that emits
+// it; checkOptions has already refused unknown keys.
+func checkFigmaOptions(p Platform, o *yaml.Node) *buildError {
+	base := "platforms." + p.Name + ".options."
+	ks, vs := mapping(o)
+	for i, k := range ks {
+		v := vs[i]
+		switch k.Value {
+		case "modeLimit":
+			if n, err := strconv.Atoi(v.Value); v.Kind != yaml.ScalarNode || v.ShortTag() != "!!int" || err != nil || n < 1 {
+				return &buildError{msg: fmt.Sprintf("platform %s: modeLimit must be a whole number of at least 1", p.Name), path: base + "modeLimit", line: v.Line}
+			}
+		case "remBase":
+			f, err := strconv.ParseFloat(v.Value, 64)
+			if v.Kind != yaml.ScalarNode || (v.ShortTag() != "!!int" && v.ShortTag() != "!!float") || err != nil || f <= 0 {
+				return &buildError{msg: fmt.Sprintf("platform %s: remBase must be a number above 0", p.Name), path: base + "remBase", line: v.Line}
+			}
+		case "publishPrimitives":
+			if v.Kind != yaml.ScalarNode || v.ShortTag() != "!!bool" {
+				return &buildError{msg: fmt.Sprintf("platform %s: publishPrimitives must be true or false", p.Name), path: base + "publishPrimitives", line: v.Line}
+			}
+		case "fonts":
+			if v.Kind != yaml.MappingNode {
+				return &buildError{msg: fmt.Sprintf("platform %s: fonts must map token names to font families", p.Name), path: base + "fonts", line: v.Line}
+			}
+			fks, fvs := mapping(v)
+			for j, fk := range fks {
+				if fv := fvs[j]; fv.Kind != yaml.ScalarNode || fv.ShortTag() != "!!str" || strings.TrimSpace(fv.Value) == "" {
+					return &buildError{msg: fmt.Sprintf("platform %s: fonts.%s must be a font family name", p.Name, fk.Value), path: base + "fonts." + fk.Value, line: fv.Line}
+				}
+			}
 		}
 	}
 	return nil

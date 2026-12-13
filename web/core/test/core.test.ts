@@ -162,6 +162,15 @@ describe("airframe.wasm", () => {
     for (const name of listed) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
   });
 
+  it("exportFigma gives the whole figma folder, at the default out when no platform emits figma", async () => {
+    const res = await core.exportFigma(files);
+    expect(res.configured).toBe(false);
+    expect(res.dir).toBe("design-system/generated/figma");
+    expect(res.diagnostics.errors).toEqual([]);
+    expect(Object.keys(res.files)).toContain("design-system/generated/figma/IMPORT.md");
+    expect(Object.keys(res.files).every((p) => p.startsWith(`${res.dir}/`))).toBe(true);
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")

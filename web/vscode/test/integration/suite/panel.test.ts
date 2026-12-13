@@ -286,7 +286,7 @@ describe("the token panel", () => {
     await revertAll();
   });
 
-  it("refuses an apply after switching project", async () => {
+  it("clears a switched project preview and refuses its held apply", async () => {
     await focus(inA(APP_CSS));
     panel().testPreview("accent", ACCENT);
     await status("the preview in a", (s) => s.project === "a" && s.preview && s.status === "");
@@ -294,11 +294,10 @@ describe("the token panel", () => {
     const held = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
     const result = (held as { value: EditResult }).value;
     await focus(inB(APP_CSS));
-    // The page reloads b as it switches; Apply then reads b's accent, which
-    // is not the one previewed, whenever that reload lands.
-    await status("project b", (s) => s.project === "b");
-    panel().testApply();
-    await status("the refusal", (s) => s.status.startsWith("Not written"));
+    // Switching projects removes the old draft/preview, so there is no stale
+    // Apply button to press. Wait for b's fresh form, then exercise the held write.
+    await status("project b with a fresh form", (s) =>
+      s.project === "b" && !s.preview && s.status === "" && s.text.includes("Preview"));
     const forged = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
     assert.equal(forged.ok, false);
     assert.equal(forged.ok ? "" : forged.name, "PanelRefusal");
