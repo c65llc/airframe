@@ -12,7 +12,7 @@
 // the outputs through the host. A view-only host keeps them for download.
 // Every string from the project is rendered as text.
 
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
@@ -210,8 +210,30 @@ export function EditPage({ what, fields, source, run }: Props) {
   const [status, setStatus] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
 
+  const revision = useRef(0);
+  const request = useRef(0);
+  const mounted = useRef(true);
+  const context = useRef({ what, source });
+  context.current = { what, source };
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  // Fields remain editable during I/O; a reply must still belong to their draft.
+  function ownership() {
+    const id = ++request.current;
+    const draft = revision.current;
+    const host = app.host.value;
+    const record = context.current;
+    const active = () => mounted.current && request.current === id;
+    return {
+      active,
+      current: () => active() && revision.current === draft && app.host.value === host
+        && context.current.what === record.what && context.current.source === record.source,
+    };
+  }
+
   const value = (f: Field) => texts[f.key] ?? f.initial;
   const set = (key: string, v: string) => {
+    revision.current++;
     setTexts((t) => ({ ...t, [key]: v }));
     setPreview(null);
     setStatus(null);
@@ -219,10 +241,12 @@ export function EditPage({ what, fields, source, run }: Props) {
 
   async function doPreview(e: Event) {
     e.preventDefault();
+    const owner = ownership();
     const changed = changedSet(fields, texts);
     setProblems(changed.problems);
     setStatus(null);
     setPreview(null);
+    setBusy(false);
     if (changed.problems.length > 0) return;
     if (Object.keys(changed.set).length === 0) {
       setStatus("Nothing has changed yet: change a field, then preview.");
@@ -232,18 +256,20 @@ export function EditPage({ what, fields, source, run }: Props) {
     const at = files;
     try {
       const result = await run(at, changed.set);
+      if (!owner.current() || app.files.value !== at) return;
       const base: Record<string, string | null> = {};
       for (const p of Object.keys(result.files)) base[p] = Object.hasOwn(at, p) ? (at[p] as string) : null;
       setPreview({ result, base, set: changed.set });
     } catch (err) {
-      setStatus(message(err));
+      if (owner.current() && app.files.value === at) setStatus(message(err));
     } finally {
-      setBusy(false);
+      if (owner.active()) setBusy(false);
     }
   }
 
   async function save() {
     if (!preview || preview.result.refused) return;
+    const owner = ownership();
     setBusy(true);
     setStatus(null);
     try {
@@ -252,6 +278,7 @@ export function EditPage({ what, fields, source, run }: Props) {
         if (r.refused) throw new Error(r.refused);
         return { ...r.files, ...r.generated };
       });
+      if (!owner.current()) return;
       const n = Object.keys(preview.result.files).length + Object.keys(preview.result.generated).length;
       const files = `${n} ${n === 1 ? "file" : "files"}`;
       switch (outcome) {
@@ -285,9 +312,9 @@ export function EditPage({ what, fields, source, run }: Props) {
           break;
       }
     } catch (err) {
-      setStatus(message(err));
+      if (owner.current()) setStatus(message(err));
     } finally {
-      setBusy(false);
+      if (owner.active()) setBusy(false);
     }
   }
 
