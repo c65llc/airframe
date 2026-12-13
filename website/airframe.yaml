@@ -13,7 +13,7 @@ content: design-system
 extends:
   name: site-design
   repo: https://github.com/c65llc/ui-jig.git
-  commit: 25903ff88453c27f63213f9c50c8cebbd48c4e8c
+  commit: d2b9c6934853123a3f949e13bdbb7e48781bb25d
   path: site-design
   overrides:
     - {token: site-accent-low, reason: Airframe's accent is ember.}
