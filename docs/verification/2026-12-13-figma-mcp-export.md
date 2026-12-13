@@ -41,3 +41,15 @@ match the direct emitter byte for byte and return only its files and skip
 warnings. Affected complete emitter/MCP race suites pass (10.633s and 9.087s).
 The complete Go gate must be rerun after this implementation repair; the prior
 Go and site evidence above describes the earlier implementation only.
+
+After the code-binding repair, implementation
+5c0bab80d8379ff3d9717139c5a18d0401745a33 passed the complete
+`go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet` gate,
+with the normal test timeout and full differential corpus (schema race 480.062s).
+Heavy local integration Go gates now take one exclusive process lease to avoid
+overlapping schema stress tests; no test is skipped and no timeout is raised.
+The new BuildFigma boundary has 100% scoped coverage and the MCP adapter 96.9%;
+the combined existing emit/MCP package coverage is 88.8%, not a claim of overall
+coverage compliance. Site binary/tool/schema parity also passes with the rebuilt
+5c0bab8 CLI against the earlier fully checked c30e5c8 site. The 128-browser-test
+site run above remains evidence for c30e5c8, not a new browser run at this repair.
