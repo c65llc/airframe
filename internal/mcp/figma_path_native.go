@@ -6,8 +6,9 @@
 package mcp
 
 import (
-	"golang.org/x/text/unicode/norm"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 func normalizeFigmaSourcePath(name string) string {
