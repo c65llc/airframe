@@ -9,14 +9,18 @@ import type { ValuesAxis } from "@c65llc/airframe-core";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({ values: async () => ({ tokens: [] }) }) }));
 import { ModeVariation } from "../../src/edit/ModeVariation.tsx";
+import { app } from "../../src/store.ts";
 
 const axes: ValuesAxis[] = [{ name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime", explicitBase: false }];
 const containers: HTMLElement[] = [];
 let host: HTMLElement | null = null;
+const originalFiles = app.files.value;
 afterEach(async () => {
-  if (host) await act(async () => render(null, host));
+  const container = host;
+  if (container) await act(async () => render(null, container));
   for (const element of containers.splice(0)) element.remove();
   host = null;
+  app.files.value = originalFiles;
   vi.unstubAllGlobals();
 });
 
@@ -67,6 +71,15 @@ it("does not focus a stale target after navigating away from the variation contr
   const controls = await editor();
   controls.nativeName.focus(); controls.button.click();
   await act(async () => render(null, controls.container));
+  await controls.flush();
+  expect(document.activeElement).toBe(controls.nativeName);
+});
+
+
+it("keeps the new project selection when its fields reuse the same variation id", async () => {
+  const controls = await editor();
+  controls.nativeName.focus(); controls.button.click();
+  app.files.value = { ...app.files.value };
   await controls.flush();
   expect(document.activeElement).toBe(controls.nativeName);
 });

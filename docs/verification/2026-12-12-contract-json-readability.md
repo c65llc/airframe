@@ -46,3 +46,8 @@ four focus-policy cases and the 20 form cases now pass. Pending focus is cancell
 on context change or unmount and respects newer focus and project ownership.
 The existing real variant flow also checks both field values before Preview.
 Full browser and native extension verification of the combined fix remains pending.
+
+The combined gate caught a nullable reference captured by the focus test cleanup
+callback. The harness now captures the non-null container before awaiting cleanup.
+A fifth focus case also checks project changes when the next project reuses the
+same field ID. The original failed type-check log is retained.
