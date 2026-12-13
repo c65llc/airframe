@@ -29,3 +29,5 @@ Not verified here: native desktop import of the new root provenance extension,
 app-design blank-file GUI round trip, the remaining per-token projection report,
 or completion of #144. No dependency, lockfile, generated emitter golden or CI
 configuration changed. The next layer must complete conversion diagnostics.
+
+PR #267 review found a remaining in-content alias case: byte-identical output was not recognized through `ds/review` pointing to `fg`, producing duplicate-token errors on reload. New CLI regressions failed first, as did a resolved-base source-digest regression. The fix gives project/base classification the source filesystem and recognizes equivalent output roots only for validated native mode files without canonical facts. Canonical authored files through the same aliases remain visible. Focused export/project race regressions pass; the corrective source still requires the complete serial gate before publication and fresh review.
