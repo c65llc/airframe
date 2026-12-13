@@ -94,7 +94,185 @@
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "border" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/border" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "not": { "const": "dimension" } } } },
-          "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } }
+          "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "enum": [
+                  "color"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$extensions": {
+                "properties": {
+                  "com.c65llc.airframe": {
+                    "properties": {
+                      "figma": {
+                        "properties": {
+                          "scopes": {
+                            "items": {
+                              "enum": [
+                                "ALL_SCOPES",
+                                "ALL_FILLS",
+                                "FRAME_FILL",
+                                "SHAPE_FILL",
+                                "TEXT_FILL",
+                                "STROKE_COLOR",
+                                "EFFECT_COLOR"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "enum": [
+                  "dimension",
+                  "number",
+                  "duration",
+                  "fontWeight"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$extensions": {
+                "properties": {
+                  "com.c65llc.airframe": {
+                    "properties": {
+                      "figma": {
+                        "properties": {
+                          "scopes": {
+                            "items": {
+                              "enum": [
+                                "ALL_SCOPES",
+                                "TEXT_CONTENT",
+                                "CORNER_RADIUS",
+                                "WIDTH_HEIGHT",
+                                "GAP",
+                                "OPACITY",
+                                "COLOR_OPACITY",
+                                "STROKE_FLOAT",
+                                "EFFECT_FLOAT",
+                                "FONT_WEIGHT",
+                                "FONT_SIZE",
+                                "LINE_HEIGHT",
+                                "LETTER_SPACING",
+                                "PARAGRAPH_SPACING",
+                                "PARAGRAPH_INDENT",
+                                "FONT_VARIATIONS"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "enum": [
+                  "fontFamily"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$extensions": {
+                "properties": {
+                  "com.c65llc.airframe": {
+                    "properties": {
+                      "figma": {
+                        "properties": {
+                          "scopes": {
+                            "items": {
+                              "enum": [
+                                "ALL_SCOPES",
+                                "TEXT_CONTENT",
+                                "FONT_FAMILY",
+                                "FONT_STYLE"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "$type"
+            ],
+            "properties": {
+              "$type": {
+                "not": {
+                  "enum": [
+                    "color",
+                    "dimension",
+                    "number",
+                    "duration",
+                    "fontWeight",
+                    "fontFamily"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "$extensions": {
+                "properties": {
+                  "com.c65llc.airframe": {
+                    "properties": {
+                      "figma": {
+                        "properties": {
+                          "scopes": {
+                            "maxItems": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "airframe": {
@@ -145,6 +323,82 @@
         "overridable": {
           "description": "The base's consent to an override: an app that extends this project may restate the token when it also lists it under extends.overrides. Only the token's first declaration may set it.",
           "type": "boolean"
+        },
+        "figma": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "scopes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "ALL_SCOPES",
+                  "TEXT_CONTENT",
+                  "CORNER_RADIUS",
+                  "WIDTH_HEIGHT",
+                  "GAP",
+                  "OPACITY",
+                  "COLOR_OPACITY",
+                  "STROKE_FLOAT",
+                  "EFFECT_FLOAT",
+                  "FONT_WEIGHT",
+                  "FONT_SIZE",
+                  "LINE_HEIGHT",
+                  "LETTER_SPACING",
+                  "PARAGRAPH_SPACING",
+                  "PARAGRAPH_INDENT",
+                  "FONT_VARIATIONS",
+                  "ALL_FILLS",
+                  "FRAME_FILL",
+                  "SHAPE_FILL",
+                  "TEXT_FILL",
+                  "STROKE_COLOR",
+                  "EFFECT_COLOR",
+                  "FONT_FAMILY",
+                  "FONT_STYLE"
+                ]
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "not": {
+                      "items": {
+                        "not": {
+                          "const": "ALL_SCOPES"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "maxItems": 1
+                  }
+                },
+                {
+                  "if": {
+                    "not": {
+                      "items": {
+                        "not": {
+                          "const": "ALL_FILLS"
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "items": {
+                      "not": {
+                        "enum": [
+                          "FRAME_FILL",
+                          "SHAPE_FILL",
+                          "TEXT_FILL"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
         },
         "xaml": {
           "description": "The XAML resource type of a dimension token, instead of x:Double: a Thickness or a CornerRadius, for the WinUI properties that take no double. Other platforms ignore it.",

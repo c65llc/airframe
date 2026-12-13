@@ -1,0 +1,191 @@
+{
+  "scope-probe-color-all-fills": {
+    "type": "color",
+    "scopes": [
+      "ALL_FILLS"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-all-scopes": {
+    "type": "color",
+    "scopes": [
+      "ALL_SCOPES"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-effect-color": {
+    "type": "color",
+    "scopes": [
+      "EFFECT_COLOR"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-frame-fill": {
+    "type": "color",
+    "scopes": [
+      "FRAME_FILL"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-shape-fill": {
+    "type": "color",
+    "scopes": [
+      "SHAPE_FILL"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-stroke-color": {
+    "type": "color",
+    "scopes": [
+      "STROKE"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-color-text-fill": {
+    "type": "color",
+    "scopes": [
+      "TEXT_FILL"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-all-scopes": {
+    "type": "number",
+    "scopes": [
+      "ALL_SCOPES"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-color-opacity": {
+    "type": "number",
+    "scopes": [
+      "COLOR_OPACITY"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-corner-radius": {
+    "type": "number",
+    "scopes": [
+      "CORNER_RADIUS"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-effect-float": {
+    "type": "number",
+    "scopes": [
+      "EFFECT_FLOAT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-font-size": {
+    "type": "number",
+    "scopes": [
+      "FONT_SIZE"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-font-variations": {
+    "type": "number",
+    "scopes": [
+      "FONT_VARIATIONS"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-font-weight": {
+    "type": "number",
+    "scopes": [
+      "FONT_STYLE"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-gap": {
+    "type": "number",
+    "scopes": [
+      "GAP"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-letter-spacing": {
+    "type": "number",
+    "scopes": [
+      "LETTER_SPACING"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-line-height": {
+    "type": "number",
+    "scopes": [
+      "LINE_HEIGHT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-opacity": {
+    "type": "number",
+    "scopes": [
+      "OPACITY"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-paragraph-indent": {
+    "type": "number",
+    "scopes": [
+      "PARAGRAPH_INDENT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-paragraph-spacing": {
+    "type": "number",
+    "scopes": [
+      "PARAGRAPH_SPACING"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-stroke-float": {
+    "type": "number",
+    "scopes": [
+      "STROKE_FLOAT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-text-content": {
+    "type": "number",
+    "scopes": [
+      "TEXT_CONTENT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-float-width-height": {
+    "type": "number",
+    "scopes": [
+      "WIDTH_HEIGHT"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-string-all-scopes": {
+    "type": "string",
+    "scopes": [
+      "ALL_SCOPES"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-string-font-family": {
+    "type": "string",
+    "scopes": [
+      "FONT_FAMILY"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-string-font-style": {
+    "type": "string",
+    "scopes": [
+      "FONT_STYLE"
+    ],
+    "hiddenFromPublishing": true
+  },
+  "scope-probe-string-text-content": {
+    "type": "string",
+    "scopes": [
+      "TEXT_CONTENT"
+    ],
+    "hiddenFromPublishing": true
+  }
+}
