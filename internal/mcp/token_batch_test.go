@@ -5,13 +5,14 @@ package mcp
 
 import (
 	"encoding/json"
+	"maps"
+	"math"
+	"testing"
+
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"maps"
-	"math"
-	"testing"
 )
 
 func tokenBatchFiles() project.MemFS {
