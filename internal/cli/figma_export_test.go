@@ -136,3 +136,38 @@ func TestFigmaExportCommandCustomFolderUnderContentRemainsUsable(t *testing.T) {
 	require.Equal(t, ExitOK, code, stdout, stderr)
 	assert.Empty(t, readBuildJSON(t, stdout).Written)
 }
+
+func TestFigmaExportCommandRefusesAuthoredSourceCollisions(t *testing.T) {
+	for _, kind := range []string{"configured", "explicit", "directory alias"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			source := `{"n":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+			writeApp(t, dir, map[string]string{
+				"airframe.yaml":                          "version: 1\ncontent: ds\nplatforms:\n  design: {emit: [figma], out: ds/native/}\n",
+				"ds/native/Primitives/Value.tokens.json": source,
+			})
+			args := []string{"--root", dir, "export", "figma", "--json"}
+			if kind == "explicit" {
+				args = append(args, "--out", "ds/native")
+			}
+			if kind == "directory alias" {
+				alias := filepath.Join(t.TempDir(), "destination")
+				if err := os.Symlink(filepath.Join(dir, "ds/native"), alias); err != nil {
+					t.Skipf("directory symlinks unavailable: %v", err)
+				}
+				args = append(args, "--out", alias)
+			}
+			code, stdout, stderr := run(args...)
+			require.Equal(t, ExitUsage, code, stdout, stderr)
+			result := readBuildJSON(t, stdout)
+			assert.Empty(t, result.Written)
+			require.NotEmpty(t, result.Failures)
+			assert.Contains(t, result.Failures[0], "source")
+			assert.Contains(t, result.Failures[0], "choose another")
+			data, err := os.ReadFile(filepath.Join(dir, "ds/native/Primitives/Value.tokens.json"))
+			require.NoError(t, err)
+			assert.Equal(t, source, string(data))
+			assert.NoFileExists(t, filepath.Join(dir, "ds/native/IMPORT.md"))
+		})
+	}
+}

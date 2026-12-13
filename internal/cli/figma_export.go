@@ -116,6 +116,19 @@ func runExportFigma(inv *invocation) (code int) {
 		}
 	}
 	defer func() { _ = root.Close() }()
+	// Resolve source identities once so an explicitly chosen directory alias
+	// cannot bypass the same protection as a configured output path.
+	sourceFiles := map[string]fs.FileInfo{}
+	for _, name := range slices.Sorted(maps.Keys(p.Sources)) {
+		if p.IsBase(name) {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			return fail(err)
+		}
+		sourceFiles[name] = info
+	}
 	changed := map[string][]byte{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		relative := strings.TrimPrefix(name, exportDir+"/")
@@ -125,6 +138,17 @@ func runExportFigma(inv *invocation) (code int) {
 		previous, err := root.ReadFile(filepath.FromSlash(relative))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fail(err)
+		}
+		if err == nil {
+			target, err := root.Stat(filepath.FromSlash(relative))
+			if err != nil {
+				return fail(err)
+			}
+			for _, source := range slices.Sorted(maps.Keys(sourceFiles)) {
+				if os.SameFile(target, sourceFiles[source]) {
+					return fail(fmt.Errorf("export would replace authored source %s; choose another output folder", source))
+				}
+			}
 		}
 		if err == nil && bytes.Equal(lf(previous), files[name]) {
 			continue
