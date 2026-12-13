@@ -35,3 +35,25 @@ cover live/stopped/sleeping processes, zombies, unrelated groups and command
 names containing parentheses. All ten subprocess/state tests and 21 manifest
 checks pass locally; actual Linux /proc behavior awaits cloud verification.
 No system command or third-party dependency is added.
+
+Current-main integration evidence (2026-12-13): at a1dddc0 the full Go gate,
+wasm-vet, web-e2e and native VS Code gate passed: 53 core + 397 app + 72 extension
+units, 287 correctness + one serial performance case, nine existing capability
+skips, and 43 native cases across seven suites. At a351fbc the full Go gate,
+wasm-vet and workspace lint/build/unit gate passed again (53/397/72 units).
+Those product/browser/native results remain qualified by their tested commits.
+
+At e042013b9e8690548f6e749e92513e4dbdf2015e, Node 24.18.0 passed all ten
+coordinator subprocess/state tests and all 21 shared-shell manifest checks.
+Subsequent merge 1f018fe inherits upstream main 5129fd3; the coordinator scripts,
+Make wrappers, package entry points and hash manifest are byte-identical to that
+Node24-tested head. The final diff against main remains eleven harness/docs files;
+upstream token-impact and typed-shadow changes are preserved. These focused
+checks do not claim a fresh full product/browser/native run on the merged head.
+Every current-head cloud check and a fresh exact-head Codex review are required.
+
+The coordinator blobs match merged Starboard and Gantry main:
+browser-gate.mjs 1c22d89129deb31851465865c9d9f95445b4b71f;
+browser-processes.mjs dcb52589a7ad265fedfaafbc09b41c0da5b2dd7d.
+Website/native desktop UI and Windows whole-tree cancellation remain outside the
+local evidence above. No deadline, retry, capability guard or assertion changed.
