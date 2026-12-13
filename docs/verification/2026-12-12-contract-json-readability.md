@@ -1,6 +1,6 @@
 # Component contract JSON readability verification
 
-- **Status:** Focused regression passed; exact-head full results are recorded in the PR
+- **Status:** Verified authoring changes; final current-main integration results are recorded in the PR
 - **Related:** #222, #232
 
 The form regression failed first: a reopened property map was a single compact
@@ -59,3 +59,12 @@ before the short-profile helper; all suites now use unique temporary profiles
 and collect their full diagnostic profile in finally. Native verification of
 this driver correction remains pending. Browser application sources are unchanged
 by the driver correction, so the completed browser evidence remains applicable.
+
+Full validation at 57f18dc passed after incorporating token/import main changes:
+Go vet/tests, WASM vet/parity and CI-pinned design checks; complete workspace
+lint/build with 53 core + 74 extension + 397 app unit cases; 287 correctness
+and one serial performance case (nine existing skips); and all seven native
+suites (43 cases). Complete native profiles were collected without errors.
+The next main update adds only the Usage view and its browser case; the final
+combined web/native integration is being checked and recorded in the PR table.
+No passed result is claimed for that integration until its gate finishes.
