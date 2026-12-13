@@ -59,7 +59,7 @@ test("the policy is in force: an inline script is refused and reported", async (
 test("identical reloads preserve the draft and preview; same-name project switches reset them", async ({ page }) => {
   const panel = await openPanel(page, "vscode-light");
   await panel.goto("#/tokens/surface/edit");
-  const description = page.getByLabel("Description", { exact: true });
+  const description = page.getByRole("textbox", { name: /^Description/ });
   await expect(description).toBeVisible({ timeout: 30_000 });
   const original = await description.inputValue();
   await description.fill("Unsaved current-project draft");
