@@ -340,7 +340,7 @@ The primitives give a literal of every type:
 | `fontWeight` | 1 to 1000, or a DTCG name: `thin` (`hairline`), `extra-light` (`ultra-light`), `light`, `normal` (`regular`, `book`), `medium`, `semi-bold` (`demi-bold`), `bold`, `extra-bold` (`ultra-bold`), `black` (`heavy`) or `extra-black` (`ultra-black`). |
 | `duration` | `{"value": <number>, "unit": "ms" \| "s"}` |
 | `cubicBezier` | `[x1, y1, x2, y2]`, with x1 and x2 from 0 to 1. |
-| `shadow` | A layer `{color, offsetX, offsetY, blur, spread, inset?}`, the offsets dimensions, or a list of layers. |
+| `shadow` | A layer `{color, offsetX, offsetY, blur, spread, inset?}`, or a list of layers. Color and dimension properties may be literals or references to tokens of those types; inset is a literal boolean. |
 | `strokeStyle` | A keyword: `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `outset` or `inset`. The DTCG object form (`dashArray`, `lineCap`) is not supported. |
 | `typography` | `{fontFamily, fontSize, fontWeight, letterSpacing, lineHeight}`, every part given: a `fontFamily`, a `dimension`, a `fontWeight`, a `dimension` and a `number` (a multiple of the size). |
 | `border` | `{color, width, style}`, every part given: a `color`, a `dimension` and a `strokeStyle`. |
@@ -372,6 +372,12 @@ A whole composite may alias another of its type, too (`"$value":
 - [`literal-in-semantic`](../rules/literal-in-semantic.md) applies to
   each part: a semantic typography aliases every part, or aliases a
   whole composite.
+
+Shadow properties follow the same typed-reference rules. Each layer may
+reference a color token and dimension tokens for its offsets, blur and spread.
+A semantic shadow with property references must reference every such property;
+`inset` remains literal metadata. References follow the effective mode, appear
+in usages (for example `[0].color`), and move with `airframe rename`.
 
 The outputs:
 

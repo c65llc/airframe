@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+// @vitest-environment jsdom
+
+import { signal } from "@preact/signals";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Channel } from "../../src/embed/channel.ts";
+import type { FromExtension } from "../../src/host/vscode-messages.ts";
+vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
+import { MemoryHost } from "../../src/host/memory.ts";
+import { app } from "../../src/store.ts";
+import { startTestHook } from "../../src/embed/test-hook.ts";
+
+const originalFiles = app.files.value;
+const originalHost = app.host.value;
+afterEach(() => {
+  vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+  app.files.value = originalFiles; app.host.value = originalHost; app.notice.value = null;
+  document.body.replaceChildren();
+});
+
+it.each(["current", "switch during read", "switch before submit", "obsolete read error", "current read error", "host replaced"])("owns the editor buffer read and Preview: %s", async (scenario) => {
+  vi.useFakeTimers();
+  vi.stubGlobal("CSS", { escape: (value: string) => value });
+  vi.stubGlobal("MutationObserver", class { observe() {} });
+  document.body.innerHTML = '<main id="main"><form class="edit__form" aria-label="Edit token accent"><input id="field-description"></form></main>';
+  const form = document.querySelector("form");
+  const input = document.querySelector("input");
+  if (!form || !input) throw new Error("Missing Preview controls");
+  const handlers = new Map<string, (message: FromExtension) => void>();
+  const channel: Channel = {
+    request: vi.fn(), post: vi.fn(),
+    on(type, handler) { handlers.set(type, handler); return () => handlers.delete(type); },
+  };
+  let release!: () => void;
+  let reject!: (error: Error) => void;
+  const pending = new Promise<void>((yes, no) => { release = yes; reject = no; });
+  const revision = signal(1);
+  app.host.value = new MemoryHost({}, { name: "demo" });
+  app.files.value = { "tokens.json": "previous fixture" };
+  const reload = vi.spyOn(app, "reload").mockImplementation(async () => {
+    await pending; app.files.value = { "tokens.json": "restored fixture" };
+  });
+  const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {
+    expect(app.files.value).toEqual({ "tokens.json": "restored fixture" });
+    expect(input.value).toBe("Fresh draft");
+  });
+  startTestHook(channel, signal("demo"), revision);
+  try {
+    const preview = handlers.get("test-preview");
+    if (!preview) throw new Error("Missing Preview handler");
+    preview({ type: "test-preview", token: "accent", fields: { description: "Fresh draft" } });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe("");
+    expect(submit).not.toHaveBeenCalled();
+    if (scenario === "switch during read" || scenario === "obsolete read error") revision.value++;
+    if (scenario === "host replaced") app.host.value = new MemoryHost({}, { name: "replacement" });
+    if (scenario.endsWith("read error")) reject(new Error("Read denied; reopen the panel."));
+    else release();
+    await vi.advanceTimersByTimeAsync(0);
+    if (scenario === "switch before submit") revision.value++;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(submit).toHaveBeenCalledTimes(scenario === "current" ? 1 : 0);
+    if (scenario === "switch during read" || scenario === "host replaced" || scenario.endsWith("read error")) expect(input.value).toBe("");
+    expect(app.notice.value).toBe(scenario === "current read error" ? "test hook: Read denied; reopen the panel." : null);
+  } finally { release(); await vi.advanceTimersByTimeAsync(100); }
+});

@@ -74,7 +74,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 		}
 		if slices.ContainsFunc(vals, func(v *tokens.Value) bool {
 			return v != nil && (v.Derive != nil || slices.ContainsFunc(v.Refs(), func(r tokens.Ref) bool {
-				return !inCSS[r.Target()] && inFormatCSS[r.Target()]
+				return !inCSS[r.Target()] && (inFormatCSS[r.Target()] || len(v.ShadowRefs) > 0)
 			}))
 		}) {
 			own := map[config.ModeKey]bool{"": true}
@@ -494,7 +494,14 @@ func CSSValue(v *tokens.Value) string {
 	case []tokens.Shadow:
 		layers := make([]string, len(l))
 		for i, s := range l {
-			parts := []string{length(s.OffsetX), length(s.OffsetY), length(s.Blur), length(s.Spread), oklch(s.Color)}
+			part := func(key string) string {
+				value := v.ShadowPart(i, key)
+				if dim, ok := value.Lit.(tokens.Dim); ok && value.Alias == "" {
+					return length(dim)
+				}
+				return CSSValue(value)
+			}
+			parts := []string{part("offsetX"), part("offsetY"), part("blur"), part("spread"), part("color")}
 			if s.Inset {
 				parts = slices.Insert(parts, 0, "inset")
 			}
