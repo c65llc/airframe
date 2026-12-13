@@ -18,8 +18,12 @@ pins and were checked against npm publication metadata for the 72-hour rule.
 There is no runtime dependency or new testing framework.
 
 The package joins the existing pnpm workspace's recursive lint/build/tests.
-The complete workspace gate remains pending and is not claimed by the scoped
-checks above. No Figma file was mutated by these unit tests. The native adapter,
+The complete `CI=1 make web-test` gate passed at source
+`73aeb8079a338c7efd80f15f7214f6b80bc3ae61`: frozen workspace installation,
+full ESLint/type checking, all production builds (including the embed), browser
+resource tests, 13 plugin tests at 100% coverage, 53 core tests, 464 app tests
+and 76 VS Code tests. The browser resource lease was acquired normally after
+waiting; no owning process was stopped. This follow-up changes evidence only. No Figma file was mutated by these unit tests. The native adapter,
 manifest/UI, input transport, variables/styles, full plugin push/pull, actual
 packaged-plugin loading, accessibility/network checks and CLI round trip remain
 unimplemented or unverified in this layer. The parent plugin design's real API
