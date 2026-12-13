@@ -77,3 +77,12 @@ the refreshed integration requires its Go/design and full web/native gates befor
 merge. PR239 remains draft while that local validation finishes. Its previous
 required GitHub gate failed solely because a draft has no current-head automated
 review; no failed test is being rerun unchanged.
+
+## Native page reload ownership (#249)
+
+The Windows child integration failed two Preview waits with a late file-reload
+notice. A fake-timer regression proves a queued reload survives a token-page
+rerender and reaches the replacement page; its new-invalidation control passes.
+Dropping a page now cancels its pending notification. The complete native gate
+and unchanged Windows cases must pass before treating their failures as resolved.
+The source snapshot and project/write guards, assertions and deadlines are kept.
