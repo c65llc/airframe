@@ -70,9 +70,13 @@ warning count, linking to the lint findings) and the Agent and Inspector
 toggles. The **right pane** shows the Inspector or the Agent panel. There
 is no footer.
 
-The project menu has Open Folder…, the recent projects, About Airframe
-(the version, the license, and the docs and source) and **Close Project**,
-which goes back to the start screen. The start screen is the only screen
+The project menu has Open Folder…, the recent projects, **Export for
+Figma**, About Airframe (the version, the license, and the docs and
+source) and **Close Project**, which goes back to the start screen.
+Export for Figma writes the folder Figma's variables import reads into the
+project, at the out of the platform that emits `figma` or at
+`<content>/generated/figma/` when none does; in a view-only folder it
+waits with your other changes for download ([Figma](figma.md)). The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views
@@ -251,3 +255,12 @@ Inherited mode axes open with their complete effective definition in Modes. Edit
 only the web selector spelling creates a valid local override while preserving the
 inherited values, base, binding and group. Save/reopen retains the override and does
 not write into the vendored base.
+
+### Downstream token impact
+
+On a token's Usages page, select **Show downstream impact** to see the tokens
+that depend on it, the chain to each dependent and the consumer locations that
+read that dependent. Results are grouped by effective mode context, including
+composite-property references and relative colors. A dependency means a value
+may change; the edit preview's lint delta reports actual invariant regressions.
+Turn the option off to return to direct reads and aliases.

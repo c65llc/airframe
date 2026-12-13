@@ -181,6 +181,8 @@ var Commands = []Command{
 		Flags: []Flag{
 			{Name: "json", Summary: "print the same as a JSON object"},
 			{Name: "platform", Arg: "P", Summary: "list only the reads in platform P"},
+			{Name: "transitive", Summary: "include downstream tokens and their consumer reads in each effective mode context"},
+			{Name: "context", Arg: "M", Summary: "with --transitive, restrict axes with an axis:value mode key"},
 		},
 	},
 	diffCommand,

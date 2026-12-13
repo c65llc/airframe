@@ -1,0 +1,22 @@
+{
+  "gap": {
+    "$type": "dimension",
+    "$value": {
+      "value": 14,
+      "unit": "px"
+    },
+    "$description": "tier: semantic",
+    "$extensions": {
+      "com.figma.scopes": [
+        "GAP"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--gap)",
+        "iOS": "DesignTokens.gap"
+      }
+    }
+  },
+  "$extensions": {
+    "com.figma.modeName": "dark + touch"
+  }
+}
