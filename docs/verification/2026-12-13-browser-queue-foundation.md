@@ -51,3 +51,17 @@ The final commit adds only this verification record. Fresh current-head CI,
 Linux/Windows process behavior, clean automated review and resolved threads
 remain required before merge. Browser/native product behavior is unchanged by
 this unused admission module; no new runtime UI evidence is claimed here.
+
+## Review correction: idle accepted probe cleanup
+
+Airframe #256's automated review reproduced an idle accepted connection keeping
+server.close pending. A new child-process regression first failed with the
+original implementation. Probe cleanup now destroys only its own accepted
+connections before closing its listener, including failed-registration and
+resource-port-collision cleanup. All 20 queue/process controls pass; actual module
+coverage is 99.39% lines, 83.54% branches and 100% functions, above the unchanged
+95% line floor. The source and test are mirrored across all three tools. The
+previous 19-case full receipts precede this correction. Fresh full validation and
+review are required. The queued Starboard web gate was verified childless and
+cancelled before tests began so its checkout could be updated; no live owner or
+other job was interrupted.
