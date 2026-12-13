@@ -102,3 +102,28 @@ the located collision and recovery action before proposed-project loading.
 Neither worker's evidence or identity/source safeguards were discarded. This
 follow-up records the combined full gate only; final downstream web gates remain
 separate requirements.
+
+
+## Accepted metadata-proof and Unicode parity integration
+
+Production source b1179a85b607dfa8bdc4aa0ccb981be5c1efd001 passes formatting,
+complete Go vet/race tests, CLI build, WASM vet/conformance, design checks and the
+existing browser/process-governance coverage gate. The existing five Unicode path
+cases also execute successfully through the actual Node/WASM implementation,
+including composed/decomposed accents and Hangul, alongside the native Go cases.
+The existing source guards, no-input-mutation checks and legitimate generated CSS
+replacement remain covered by the complete MCP suite.
+
+The supplemental WASM harness initially inherited native GOMAXPROCS=2 and stopped
+inside Go runtime initialization before any test ran. The failed receipt/log are
+preserved. Its corrected WASM stage uses that runtime's single-thread setting;
+native race checks retain GOMAXPROCS=2. No production code, test assertion, corpus,
+retry, timeout or capability skip was changed to obtain the passing result.
+
+The append-only parent integration retains the accepted metadata proof and all
+existing Unicode/source-protection corrections. Merging the parent's final evidence
+changes documentation only; every production/test source remains byte-identical
+to tested b1179a8. This final follow-up records evidence only. No new dependency,
+lockfile, generated source, runner job or write grant. Fresh exact-head review and
+all CI remain required before protected stack merge. No new live Figma, browser
+UI import, native GUI, identity write or full CLI/app flow is claimed.
