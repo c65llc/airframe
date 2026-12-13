@@ -12,3 +12,22 @@ Native export/file-key pairing still requires the caller to establish ownership;
 Exact source `3259f8d00bc68b7cb41d7c8d2263cf8ecbe9ce5e` passed complete `go test -race -p 2 ./...`, `go vet ./...`, and `make build wasm-vet` in a clean detached checkout. Source identity and cleanliness were verified afterward; no schema corpus, race checks, timeouts or build targets were weakened. The source includes the parent planner's protection against generated output colliding with unchanged canonical/configuration sources.
 
 This follow-up records verification only. It does not establish remote ownership of a native export or deliver later writable adapters/native UI. Fresh current-head CI and completed clean automated review remain required before queue admission.
+
+
+## Accepted import-parent integration
+
+Production source e68864e2ef76703c13bcef462f649ed990956478 passes formatting,
+complete Go vet/race tests, CLI build, WASM vet/conformance, design checks and the
+existing browser/process-governance coverage gate. The append-only integration
+preserves the reviewed metadata proof, read-only import planner and original/new
+canonical-source protections, including the native/WASM Unicode normalization.
+Net changes against the import parent remain five identity-owning files.
+
+Merging the parents' final verification changes only their two documentation
+files; all production/test sources remain byte-identical to tested e68864e.
+This final follow-up records evidence only. Full schema corpus, race detector,
+assertions and default timeouts remain unchanged. No new dependency, lockfile,
+generated source, runner job or write grant. Fresh exact-head clean automated
+review and all CI remain mandatory before protected native-stack admission.
+No new live Figma, browser/native GUI, identity-lock write, writable adapter or
+complete CLI/app import is claimed.
