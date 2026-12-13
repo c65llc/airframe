@@ -7,5 +7,5 @@ Figma's variables import needs a Professional plan or above. Import the collecti
 1. **Primitives** (7 variables): `Primitives/Value.tokens.json`
 2. **Appearance** (3 variables): `Appearance/light.tokens.json`, `Appearance/dark.tokens.json`
 3. **Density** (1 variable): `Density/standard.tokens.json`, `Density/touch.tokens.json`
-4. **Appearance × Density** (1 variable): `Appearance × Density/light + standard.tokens.json`, `Appearance × Density/light + touch.tokens.json`, `Appearance × Density/dark + standard.tokens.json`, `Appearance × Density/dark + touch.tokens.json`
+4. **Appearance × Density** (1 variable): `Appearance x Density/light + standard.tokens.json`, `Appearance x Density/light + touch.tokens.json`, `Appearance x Density/dark + standard.tokens.json`, `Appearance x Density/dark + touch.tokens.json`
 5. **Tokens** (5 variables): `Tokens/Value.tokens.json`
