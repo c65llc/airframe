@@ -380,6 +380,7 @@ export function createState(core: StateCore) {
    */
   async function applyTidy(done: string, make: (f: Files) => Promise<Record<string, string>>): Promise<EditOutcome> {
     let count = 0;
+    const gen = generation;
     try {
       const outcome = await applyEdit(async (f) => {
         const changes = changedOnly(f, await make(f));
@@ -391,6 +392,8 @@ export function createState(core: StateCore) {
       }
       return outcome;
     } catch (err) {
+      // A command from a project since closed must not speak over the open one.
+      if (gen !== generation) return "discarded";
       notice.value = `Not ${done}: ${reason(err)}`;
       return "failed";
     }

@@ -706,4 +706,22 @@ describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => 
     expect(state.notice.value).toBe("Not formatted: a.yaml did not parse.");
     expect(await host.readAll()).toEqual(project);
   });
+
+  it("drops a refusal that arrives after another project opened", async () => {
+    const state = createState(fakeCore());
+    await state.open(createMemoryHost(project, { name: "p" }));
+    let refuse: (err: Error) => void = () => {};
+    let started: () => void = () => {};
+    const making = new Promise<void>((resolve) => (started = resolve));
+    const running = state.applyTidy("built", () => {
+      started();
+      return new Promise((_, reject) => (refuse = reject));
+    });
+    await making;
+    await state.open(createMemoryHost(project, { name: "q" }));
+    const noticeNow = state.notice.value;
+    refuse(new Error("the old project's build broke."));
+    expect(await running).toBe("discarded");
+    expect(state.notice.value).toBe(noticeNow);
+  });
 });
