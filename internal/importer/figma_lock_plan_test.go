@@ -95,3 +95,13 @@ func TestFigmaIdentityPlanBoundsFormattingExpansion(t *testing.T) {
 	assert.Nil(t, planned)
 	assert.Contains(t, err.Error(), "16 MiB")
 }
+
+func TestFigmaIdentityPlanRejectsCaseAliasesBeforeEditing(t *testing.T) {
+	var planned []byte
+	var err error
+	require.NotPanics(t, func() {
+		planned, err = importer.PlanFigmaIdentities([]byte(`{"version":1,"Files":{}}`), "app", []importer.FigmaVariableIdentity{{Token: "x", ID: "id"}})
+	})
+	require.Error(t, err)
+	assert.Nil(t, planned)
+}
