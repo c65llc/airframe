@@ -30,3 +30,26 @@ The complete site gate (`make site`) passed for the CLI layer, including
 command/llms consistency, schema/link/CSP checks, site unit tests and all 125
 browser tests. The shared OS-simulation test correction from the impact stack
 is included so that the site suite is portable on macOS.
+
+
+## Accepted-parent CLI integration
+
+Production source 2044192869e3ebed686a5bddf5090d40afd3548d passes formatting,
+complete Go vet/race tests, CLI build, WASM vet/conformance, design checks and the
+existing browser/process-governance coverage gates. The complete make site gate
+also passes: frozen installs, production web/site builds, CSP/link/live-tree and
+command/llms consistency checks, site units and all 134 browser cases.
+
+The append-only integration retains the current contextual parent and accepted
+main. The two manual conflicts retain the CLI verification superset and both the
+Tokens Studio import and accepted Figma export command descriptions. No Go source
+required a manual conflict resolution. After the parent was automatically rebased,
+merge 9261dea3b91289288ef88c013b23dd418b469e00 preserves its new history with a
+complete tracked tree byte-identical to tested 2044192 (tree
+878f2738e6c2dce2558f4b277ce63bbd1e644455). This follow-up changes evidence only.
+
+Full corpus, race detector, assertions and default timeouts remain unchanged.
+No new dependency, lockfile, generated source or CI job is introduced by this
+integration. Fresh current-head automated review and all remote checks remain
+mandatory before protected stack merge. No new live Tokens Studio/Penpot/Figma
+session, PWA functional suite, native GUI or Corten runtime verification is claimed.
