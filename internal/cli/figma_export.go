@@ -27,6 +27,8 @@ func runExportFigma(inv *invocation) (code int) {
 	// A file export must never fetch a missing git base; it can use its cache.
 	inv.offline = true
 	output := newBuildOutput(inv, false)
+	emptyProjections := []emit.FigmaProjection{}
+	output.report.Projections = &emptyProjections
 	defer func() { code = output.finish(code) }()
 	fail := func(err error) int {
 		output.failure(fmt.Sprintf("could not export Figma files: %v; check the named project, destination and cached base, then retry", err))
@@ -60,6 +62,13 @@ func runExportFigma(inv *invocation) (code int) {
 	output.findings(findings)
 	if hasErrors(findings) {
 		return ExitFindings
+	}
+	projections, err := emit.ReportFigma(p, platform)
+	if err != nil {
+		return fail(err)
+	}
+	if err := output.figmaProjections(projections); err != nil {
+		return fail(err)
 	}
 	exportDir := platform.FigmaOutputPath(p.Config.Content)
 	customDestination := inv.value("out")

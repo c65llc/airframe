@@ -203,3 +203,7 @@ browser-site: build wasm web-install
 .PHONY: merge-queue-check
 merge-queue-check: ## Verify merge-group events and routing
 	node --test scripts/merge-queue.test.mjs
+
+.PHONY: browser-gate-check
+browser-gate-check: ## Verify shared resource lifecycle and module coverage
+	cd web && node --test --experimental-test-coverage --test-coverage-include=../scripts/browser-queue.mjs --test-coverage-lines=95 ../scripts/browser-gate.test.mjs
