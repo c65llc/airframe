@@ -33,6 +33,13 @@ interface Props {
   run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
 }
 
+// Native watchers may reread unchanged bytes into a fresh file map.
+function sameFiles(before: Files, after: Files): boolean {
+  const paths = Object.keys(before);
+  return paths.length === Object.keys(after).length
+    && paths.every((path) => Object.hasOwn(after, path) && after[path] === before[path]);
+}
+
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -258,12 +265,12 @@ export function EditPage({ what, fields, source, run }: Props) {
     const at = files;
     try {
       const result = await run(at, changed.set);
-      if (!owner.current() || app.files.value !== at) return;
+      if (!owner.current() || !sameFiles(at, app.files.value)) return;
       const base: Record<string, string | null> = {};
       for (const p of Object.keys(result.files)) base[p] = Object.hasOwn(at, p) ? (at[p] as string) : null;
       setPreview({ result, base, set: changed.set });
     } catch (err) {
-      if (owner.current() && app.files.value === at) setStatus(message(err));
+      if (owner.current() && sameFiles(at, app.files.value)) setStatus(message(err));
     } finally {
       if (owner.active()) setBusy(false);
     }

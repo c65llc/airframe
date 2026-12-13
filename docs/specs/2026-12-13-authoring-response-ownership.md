@@ -18,3 +18,11 @@ The first local edit of an inherited component creates its source file. Save mus
 accept that null-to-created-source transition for the same record/project/draft,
 using source paths returned by its actual edit operation. Unrelated source moves
 remain fenced. Preview still requires an unchanged source path and snapshot.
+
+Native file watchers may reload identical project bytes into a fresh map while
+Preview is pending. Compare the complete file key/content snapshot so these
+reloads preserve a current reply, while any added, removed or changed file
+invalidates it. Embedded project messages always open a fresh host and editor
+lifetime, including same-name projects with identical files. Hide the old draft
+while loading; report a read failure with its original cause and a recovery step.
+Discard project-open and reload errors belonging to an older project lifetime.

@@ -5,7 +5,7 @@
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
-import type { EditResult } from "@c65llc/airframe-core";
+import type { EditResult, Files } from "@c65llc/airframe-core";
 import type { Field } from "../../src/edit/form.ts";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
@@ -286,5 +286,76 @@ it.each([
   if (!write || write.type !== "return") throw new Error("Save did not start its write");
   await act(async () => { pending.resolve("saved"); await write.value; });
   expect(controls.input.value).toBe("First");
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+});
+
+
+it("keeps a pending preview across a reload with identical file contents", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => { app.files.value = { ...app.files.value }; controls.draw(); });
+  await act(async () => { pending.resolve(result); });
+  expect(controls.save.disabled).toBe(false);
+  expect(container.querySelector(".edit__preview")).not.toBeNull();
+});
+
+it("shows the current preview error across an identical reload", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => { app.files.value = { ...app.files.value }; controls.draw(); });
+  await act(async () => { pending.reject(new Error("Invalid description. Enter a shorter description.")); });
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("Enter a shorter description");
+});
+
+it.each<Files>([
+  { "component.yaml": "description: Original", "unrelated.yaml": "changed" },
+  { "renamed.yaml": "description: Original" },
+  {},
+])("discards a pending preview when the project file set changes: %j", async (files) => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => { app.files.value = files; controls.draw(); });
+  await act(async () => { pending.resolve(result); });
+  expect(controls.save.disabled).toBe(true);
+});
+
+it("discards a pending preview after a different host opens identical files", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => {
+    app.host.value = new MemoryHost({ ...app.files.value }, { name: "Other project" });
+    controls.draw();
+  });
+  await act(async () => { pending.resolve(result); });
+  expect(controls.save.disabled).toBe(true);
+});
+
+
+it("discards a pending preview when only an unrelated file changes", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await act(async () => { app.files.value = { ...app.files.value, "unrelated.yaml": "Original" }; controls.draw(); });
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => { app.files.value = { ...app.files.value, "unrelated.yaml": "Changed" }; controls.draw(); });
+  await act(async () => { pending.resolve(result); });
+  expect(controls.save.disabled).toBe(true);
+});
+
+it("discards a preview error after the project files changed", async () => {
+  const pending = deferred<EditResult>();
+  const controls = await editor(() => pending.promise);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => { app.files.value = { "component.yaml": "description: Changed" }; controls.draw(); });
+  await act(async () => { pending.reject(new Error("Obsolete preview failed")); });
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
 });

@@ -1,7 +1,7 @@
 # Authoring response ownership verification
 
 - **Related:** #244
-- **Status:** Source-creation follow-up full gate passed; combined Windows verification pending
+- **Status:** Snapshot/project-lifecycle focused checks passed; full browser/native verification pending
 
 Four rendered component tests failed first: a stale preview enabled Save, its
 error appeared over a newer draft, a project replacement received an old preview,
@@ -48,3 +48,23 @@ combined integration at 29b8254e44415c93d6c291f0c7664a42ee9a505c passes
 workspace lint/types. App and browser-test sources are byte-identical to the
 complete 30e8dfb gate. The unchanged Windows cases must pass on this combined
 head before #249 and its addressed review thread are considered resolved.
+
+The combined fdf6bc3 CI still failed initial Preview waits on macOS and Windows
+with a reload notice. The queued-timer fix alone did not resolve these failures.
+Two rendered tests then failed because a fresh map of identical bytes discarded
+a current preview success/error. Five embedded-lifecycle tests failed before
+implementation: same-name project host/draft retention, stale fields during
+loading, missing actionable read errors, and late project/reload errors. An
+initial harness import problem was corrected before recording those failures;
+no harness failure is counted as a product regression.
+
+Preview now compares every file key and byte, preserving an identical reload
+while rejecting additions, removals, renames and unrelated content changes. Each
+embedded project message creates a new host and keyed form lifetime. Loading
+hides the previous draft; current read errors keep their cause and name recovery.
+Project revisions fence late read/reload errors. All 31 focused ownership and
+lifecycle cases, full workspace ESLint and all three TypeScript projects pass.
+Focused jsdom checks use one worker and no browser. Full workspace/browser/native
+gates still use the shared resource coordinator. The new real embedded browser
+round trip and unchanged native negative cases remain pending; no final macOS,
+Windows or Android runtime result is claimed for this correction yet.
