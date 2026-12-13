@@ -28,3 +28,14 @@ evidence and every raw-channel/alpha preservation regression. Full corpus, race
 detection and default timeouts were unchanged. This follow-up records evidence
 only; fresh current-head remote CI and completed clean automated review remain
 required before native queue admission. No new live Figma/UI run is claimed.
+
+
+The current-head-preserving main integration retains ca987684's proof evidence,
+then inherits accepted main's fair browser admission/process checks and native
+export-report changes. Production source 6bb9813b982377e56ae2b03208e40bacb670037a
+passes formatting, complete Go race/vet, CLI build, WASM vet/conformance, design
+checks and existing browser/process-governance coverage gates. The full schema
+corpus and default timeout are unchanged. The net layer against accepted main
+remains seven native-proof-owning files. This evidence-only follow-up does not
+claim a fresh browser/native GUI pass or count the older cancelled hosted web
+lane as passing; fresh exact-head automated review and every CI job are required.
