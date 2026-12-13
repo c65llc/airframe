@@ -1,77 +1,51 @@
 # Authoring response ownership verification
 
-- **Related:** #244
-- **Status:** Snapshot/project-lifecycle focused checks passed; full browser/native verification pending
+- **Related:** #244; #249
+- **Status:** Full local gate passed; current-head CI and review required
 
-Four rendered component tests failed first: a stale preview enabled Save, its
-error appeared over a newer draft, a project replacement received an old preview,
-and a completed save cleared newer text. A follow-up no-op superseding-request
-case exposed busy state stuck after invalidation. The implementation fences
-preview/save replies by draft revision, request, record, host and mounted lifetime;
-preview additionally checks source identity. It preserves current save behavior
-and leaves native fields editable during I/O.
+The shared token/component form fences Preview and Save replies by request,
+draft revision, record, host and mounted lifetime. Preview compares every file
+key and content, allowing an unchanged reload while rejecting additions,
+removals, renames and unrelated source changes. First inherited saves accept only
+new source paths returned by their actual edit callback. Project messages create
+a fresh host and keyed form lifetime, including identical-name/file projects.
+Loading hides old drafts; read failures retain their cause and name recovery;
+project revisions discard late open/reload errors.
 
-Fourteen controlled-promise tests cover these failures plus fresh preview/save,
-latest-request ordering, stale save errors, disposal and releasing busy state.
-Full workspace lint/build/unit, browser correctness/performance and native
-integration are pending. Manual visual and assistive-technology checks are not
-claimed. No dependencies, lockfiles, generated contracts or CI changes.
+The original stale-response regressions and inherited-source save regression
+failed before their fixes. Two identical-reload success/error cases and five
+embedded lifecycle cases also failed at their intended assertions before this
+correction. An initial harness PWA import error was corrected before meaningful
+lifecycle failures were recorded. All 31 focused ownership/lifecycle cases pass.
 
-Full validation passed at 2a0563b8fc89d3f35ffbd19a1e3b8de02371820a after
-inheriting the refreshed #239 parent and main Figma/schema integration: Go vet,
-all Go tests, WASM-linked tests/design checks, complete builds/lint, 53 core +
-74 extension + 411 app unit cases, 290 browser correctness cases and one serial
-performance case (nine existing capability skips), and all 43 native cases in
-seven VS Code 1.105.0 suites. The following evidence update changes only this
-verification document; production and test sources remain identical. A fresh
-automated review and the required CI Gate must still pass before merge.
+Full validation passed at 56cd66aff5a63b0e0de050aeae03b9da0f1fe669:
 
-The current-head review found a first inherited save may gain its local source
-while the host write is pending. The awaited-write regression fails on bf7100c
-even after executing the real edit callback. Save now accepts only newly created
-source paths returned by that callback; Preview and unrelated/local source moves
-retain their fences. All 18 focused ownership cases and workspace lint/types pass.
-Go/WASM/design sources are unchanged from the complete 2a0563b gate. Full web/native
-validation of this follow-up remains pending; the review thread stays unresolved.
+- CLI/WASM and complete workspace/embedded production builds; workspace lint/types.
+- All 563 unit cases: 53 core, 434 app and 76 extension; ten coordinator tests.
+- 293 browser correctness cases and one serial performance case, with nine existing
+  capability skips across those lanes. The new embedded round trip runs on all
+  three browser projects and checks reload preservation and same-name project reset.
+- All 43 native macOS editor cases in seven suites, including initial Preview,
+  source-change/re-run refusal and cross-project held-write rejection.
 
-The source-creation follow-up at 30e8dfb7d01b5bd727d063dfd2cf3393e754ac43
-passed full workspace build/lint (53 core + 415 app + 74 extension units),
-290 browser correctness + one serial performance case (nine existing skips),
-and all 43 native Mac cases. Its exact-head automated review is clean. Windows
-CI then failed two existing Preview waits with a late file-reload notice; the
-website separately failed its scrolling-code keyboard rule (#250/#252). Those
-failures were not rerun unchanged or counted as passing.
+The native cross-project case now requires no stale preview and a loaded fresh
+form, because a project switch removes the old Apply action. It retains direct
+held-edit PanelRefusal, no dirty files and the replacement project's own bytes.
+All other native refusal assertions and deadlines remain unchanged.
 
-The parent now includes #249's queued-reload cancellation, validated by two
-fake-timer cases and the complete 43-case native gate, plus current main. The
-combined integration at 29b8254e44415c93d6c291f0c7664a42ee9a505c passes
-workspace lint/types. App and browser-test sources are byte-identical to the
-complete 30e8dfb gate. The unchanged Windows cases must pass on this combined
-head before #249 and its addressed review thread are considered resolved.
+An initial gate stopped at pnpm's argument parser before any units ran; explicit
+recursive run test corrected the driver. Completed same-SHA builds/lint/coordinator
+checks were retained, then all unit/browser/native stages passed. The original
+argument failure and staged receipts remain recorded; no failed test was retried.
 
-The combined fdf6bc3 CI still failed initial Preview waits on macOS and Windows
-with a reload notice. The queued-timer fix alone did not resolve these failures.
-Two rendered tests then failed because a fresh map of identical bytes discarded
-a current preview success/error. Five embedded-lifecycle tests failed before
-implementation: same-name project host/draft retention, stale fields during
-loading, missing actionable read errors, and late project/reload errors. An
-initial harness import problem was corrected before recording those failures;
-no harness failure is counted as a product regression.
+All Go sources/tests/module files and website files are byte-identical to the
+verified cfc754e website integration: full Go/WASM/design passed at d31e1be and
+all CI passed at cfc754e. No new full Go/site rerun is claimed for this JS change.
+After native stack rebasing, integration b1dae39bc842980e016e618f17f83b17592a0ebe
+has an entirely byte-identical tree to 56cd66a (git diff empty). The following
+verification update changes only this document. No remote commits were discarded.
 
-Preview now compares every file key and byte, preserving an identical reload
-while rejecting additions, removals, renames and unrelated content changes. Each
-embedded project message creates a new host and keyed form lifetime. Loading
-hides the previous draft; current read errors keep their cause and name recovery.
-Project revisions fence late read/reload errors. All 31 focused ownership and
-lifecycle cases, full workspace ESLint and all three TypeScript projects pass.
-Focused jsdom checks use one worker and no browser. Full workspace/browser/native
-gates still use the shared resource coordinator. The new real embedded browser
-round trip and unchanged native negative cases remain pending; no final macOS,
-Windows or Android runtime result is claimed for this correction yet.
-
-The native cross-project case previously tried pressing Apply on a retained old
-preview. Fresh project lifetimes intentionally remove that action. The test now
-requires no old preview and a loaded replacement form; it still submits the held
-old edit directly and requires PanelRefusal, no dirty files, and the replacement
-project's own bytes. Its timeout and all other native refusal assertions remain.
-This is an updated UI expectation, not a claimed native result before the gate.
+Windows/Linux native CI must pass on the published correction before #249 is
+resolved. No Android outliner runtime, assistive-technology or complete environment
+certification is claimed here. No dependencies, lockfiles, generated outputs or CI
+configuration changed.
