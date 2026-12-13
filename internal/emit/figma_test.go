@@ -57,7 +57,9 @@ func TestFigmaGolden(t *testing.T) {
 			if *update {
 				require.NoError(t, os.RemoveAll(dir))
 				for p, b := range out {
-					full := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(p, "fg/")))
+					// Module ZIPs reject × in fixture paths; exported names stay Unicode.
+					stored := strings.ReplaceAll(strings.TrimPrefix(p, "fg/"), "Appearance × Density/", "Appearance-x-Density/")
+					full := filepath.Join(dir, filepath.FromSlash(stored))
 					require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
 					require.NoError(t, os.WriteFile(full, b, 0o644))
 				}
@@ -71,7 +73,8 @@ func TestFigmaGolden(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				golden["fg/"+filepath.ToSlash(rel)], err = os.ReadFile(p)
+				logical := strings.ReplaceAll(filepath.ToSlash(rel), "Appearance-x-Density/", "Appearance × Density/")
+				golden["fg/"+logical], err = os.ReadFile(p)
 				return err
 			}))
 			require.Equal(t, slices.Sorted(maps.Keys(golden)), slices.Sorted(maps.Keys(out)), "run go test ./internal/emit -update")
@@ -157,20 +160,6 @@ func figmaExt(t *testing.T, doc map[string]any, p string) map[string]any {
 	return figmaVar(t, doc, p)["$extensions"].(map[string]any)
 }
 
-// TestFigmaFoldersAreASCII: the export's paths are plain ASCII, since a
-// Go module zip refuses a path with a symbol such as ×; v0.23.0 could not
-// be fetched through the module proxy because its fixture had one.
-func TestFigmaFoldersAreASCII(t *testing.T) {
-	out, _ := buildTS(t, figmaFixture("figma: {emit: [figma]}"), "figma")
-	for p := range out {
-		for _, r := range p {
-			assert.Less(t, r, rune(0x80), "%s is not ASCII", p)
-		}
-	}
-	assert.Contains(t, string(out["ds/generated/figma/IMPORT.md"]), "**Appearance × Density** (1 variable): `Appearance x Density/",
-		"the collection keeps its name; only its folder is ASCII")
-}
-
 // TestFigmaMapping: collections by axis, aliases within and across
 // collections, units, families, scopes, code syntax and publishing, read
 // from the fixture's files.
@@ -178,8 +167,8 @@ func TestFigmaMapping(t *testing.T) {
 	out, _ := buildTS(t, figmaFixture("figma: {emit: [figma]}"), "figma")
 	const dir = "ds/generated/figma/"
 	assert.Equal(t, []string{
-		dir + "Appearance x Density/dark + standard.tokens.json", dir + "Appearance x Density/dark + touch.tokens.json",
-		dir + "Appearance x Density/light + standard.tokens.json", dir + "Appearance x Density/light + touch.tokens.json",
+		dir + "Appearance × Density/dark + standard.tokens.json", dir + "Appearance × Density/dark + touch.tokens.json",
+		dir + "Appearance × Density/light + standard.tokens.json", dir + "Appearance × Density/light + touch.tokens.json",
 		dir + "Appearance/dark.tokens.json", dir + "Appearance/light.tokens.json",
 		dir + "Density/standard.tokens.json", dir + "Density/touch.tokens.json",
 		dir + "IMPORT.md", dir + "Primitives/Value.tokens.json", dir + "Tokens/Value.tokens.json",
@@ -211,10 +200,10 @@ func TestFigmaMapping(t *testing.T) {
 	assert.Equal(t, 0.5, soft["$value"].(map[string]any)["alpha"])
 	assert.NotContains(t, figmaExt(t, dark, "accent-soft"), "com.figma.aliasData", "a derived colour is not an alias to its source")
 
-	both := figmaJSON(t, out, dir+"Appearance x Density/dark + touch.tokens.json")
+	both := figmaJSON(t, out, dir+"Appearance × Density/dark + touch.tokens.json")
 	assert.Equal(t, map[string]any{"value": 14.0, "unit": "px"}, figmaVar(t, both, "gap")["$value"], "a token on two axes is in their combined collection")
 	assert.Equal(t, map[string]any{"com.figma.modeName": "dark + touch"}, both["$extensions"])
-	lightTouch := figmaJSON(t, out, dir+"Appearance x Density/light + touch.tokens.json")
+	lightTouch := figmaJSON(t, out, dir+"Appearance × Density/light + touch.tokens.json")
 	assert.Equal(t, map[string]any{"value": 12.0, "unit": "px"}, figmaVar(t, lightTouch, "gap")["$value"])
 	touch := figmaJSON(t, out, dir+"Density/touch.tokens.json")
 	assert.Equal(t, map[string]any{"value": 16.0, "unit": "px"}, figmaVar(t, touch, "pad")["$value"])

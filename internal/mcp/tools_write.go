@@ -581,6 +581,11 @@ func tokenSet(s *server, raw json.RawMessage) (toolResult, error) {
 // prepareTokenSet makes the edit a in memory, refusing it when the token
 // changed since baseVersion (an empty one skips the check).
 func prepareTokenSet(fsys fs.FS, dir string, a TokenSetArgs, baseVersion string) (prepared, error) {
+	return prepareTokenSetWith(fsys, dir, a, baseVersion, nil)
+}
+
+// prepareTokenSetWith shares documents only for a computed batch preview.
+func prepareTokenSetWith(fsys fs.FS, dir string, a TokenSetArgs, baseVersion string, shared *tokenBatchState) (prepared, error) {
 	switch {
 	case a.Name == "":
 		return prepared{}, failf("name is required: the token name, such as accent-bg")
@@ -600,15 +605,18 @@ func prepareTokenSet(fsys fs.FS, dir string, a TokenSetArgs, baseVersion string)
 	if a.Create && a.Set["$value"] == nil {
 		return prepared{}, failf("a new token needs $value in set")
 	}
-	p, _, err := loadIn(fsys, dir)
-	if err != nil {
-		return prepared{}, err
+	var err error
+	state := shared
+	if state == nil {
+		var p *project.Project
+		p, _, err = loadIn(fsys, dir)
+		if err != nil {
+			return prepared{}, err
+		}
+		state = newTokenBatchState(p)
 	}
-	modes := map[string]string{}
-	for _, f := range p.TokenFiles {
-		modes[f] = rootMode(p.Config, p.Sources[f])
-	}
-	e := &tokenEdit{p: p, docs: map[string]*ojson.Node{}, modes: modes}
+	p, modes := state.p, state.modes
+	e := &tokenEdit{p: p, docs: state.docs, modes: modes}
 	t := report.LookupToken(p.Tokens, a.Name)
 	now := ""
 	if t != nil {
@@ -665,13 +673,12 @@ func prepareTokenSet(fsys fs.FS, dir string, a TokenSetArgs, baseVersion string)
 		}
 	}
 	tidyExt(node)
-	changed := map[string][]byte{}
-	for file, d := range e.docs {
-		data, err := format.Tokens(ojson.Marshal(d, "  "))
+	var changed map[string][]byte
+	if shared == nil {
+		changed, err = formattedTokenDocuments(e.docs)
 		if err != nil {
-			return prepared{}, failf("the edited token file cannot be written in canonical form; check the values you set")
+			return prepared{}, err
 		}
-		changed[file] = data
 	}
 	name, want := e.name, e.wantIn
 	check := func(np *project.Project) string {

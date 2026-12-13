@@ -110,7 +110,7 @@ what goes into the folder, as on any platform.
 |---|---|---|
 | `Primitives` | Primitive tokens whose values do not vary | `Value` |
 | `Appearance` | Tokens whose own values vary on `appearance` | One per value, base first: `light`, `dark` |
-| `Appearance × Density` (folder `Appearance x Density`) | Tokens whose own values vary on both axes | One per combination: `light + standard`, … |
+| `Appearance × Density` | Tokens whose own values vary on both axes | One per combination: `light + standard`, … |
 | `Tokens` | Every other token | `Value` |
 
 - **Collections by axis.** A token goes in the collection of the axes its

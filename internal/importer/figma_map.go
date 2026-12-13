@@ -142,11 +142,6 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 		record := &result.Records[index]
 		if alias := record.Source.Alias; alias != nil {
 			target := names[figmaReference{alias.Collection, alias.Name}]
-			if target == "" {
-				// Airframe's export writes a combined collection's folder
-				// with an ASCII x, while aliases name the collection itself.
-				target = names[figmaReference{figmaASCIIFolder(alias.Collection), alias.Name}]
-			}
 			if target == "" && record.Source.Metadata.AliasData != nil {
 				id := record.Source.Metadata.AliasData.VariableID
 				if locked, ok := options.Identities[id]; id != "" && ok {
@@ -190,7 +185,7 @@ func figmaMapMode(cfg *config.Config, mode figmaMode, count int, explicit map[fi
 	if count == 1 && mode.Name == "Value" {
 		return "", nil
 	}
-	collectionParts := figmaCollectionAxes(mode.Collection)
+	collectionParts := strings.Split(mode.Collection, " × ")
 	values := strings.Split(mode.Name, " + ")
 	if len(collectionParts) == len(values) {
 		pairs := make([]string, 0, len(values))
@@ -254,21 +249,4 @@ func figmaWebName(syntax string) string {
 		}
 	}
 	return ""
-}
-
-// figmaCollectionAxes splits a combined collection's name into its axes:
-// on " × " as Figma names it, or on " x " as Airframe's export writes its
-// folder (Go module zips refuse ×). A name that splits on neither is one
-// part. The collection keeps its name as read; only axis matching uses
-// the split.
-func figmaCollectionAxes(collection string) []string {
-	if parts := strings.Split(collection, " × "); len(parts) > 1 {
-		return parts
-	}
-	return strings.Split(collection, " x ")
-}
-
-// figmaASCIIFolder is the folder Airframe's export writes collection in.
-func figmaASCIIFolder(collection string) string {
-	return strings.ReplaceAll(collection, " × ", " x ")
 }

@@ -4,7 +4,8 @@ go 1.27
 
 toolchain go1.27.4
 
-// v0.23.0 committed a file path with ×, which the Go module proxy cannot zip.
+// v0.23.0 committed a file path with ×, which the Go module proxy cannot zip
+// (fixed in v0.24.0 by #263).
 retract v0.23.0
 
 require (

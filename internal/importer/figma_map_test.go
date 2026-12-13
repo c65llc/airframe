@@ -12,8 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
-	"slices"
-	"strings"
 	"testing"
 )
 
@@ -144,39 +142,6 @@ func TestFigmaMappingAppDesign(t *testing.T) {
 			assert.NotEmpty(t, record.Alias)
 		}
 	}
-}
-
-// Airframe's export writes a combined collection's folder with an ASCII x
-// (Go module zips refuse ×). The folder stays the collection's identity, so
-// a native collection named with " x " keeps its name; its modes still map
-// to the axes, and an alias that names the collection with × finds it.
-func TestFigmaReadsASCIICombinedFolders(t *testing.T) {
-	source, err := readFigma(os.DirFS("../emit/testdata/figma/fixture"), ".")
-	require.NoError(t, err)
-	var combined []string
-	for _, mode := range source.Modes {
-		if strings.Contains(mode.Collection, "Density") && strings.Contains(mode.Collection, "Appearance") {
-			combined = append(combined, mode.Collection+"/"+mode.Name)
-		}
-	}
-	slices.Sort(combined)
-	assert.Equal(t, []string{"Appearance x Density/dark + standard", "Appearance x Density/dark + touch",
-		"Appearance x Density/light + standard", "Appearance x Density/light + touch"}, combined, "the folder name is kept")
-
-	cfg := figmaMappingConfig(t)
-	target := figmaSourceVariable("gap")
-	user := figmaSourceVariable("uses-gap")
-	user.Alias = &figmaAlias{Collection: "Appearance × Density", Name: "gap"}
-	doc := &figmaDocument{Modes: []figmaMode{
-		{Collection: "Appearance x Density", Name: "dark + touch", Variables: []figmaVariable{target}},
-		{Collection: "Tokens", Name: "Value", Variables: []figmaVariable{user}},
-	}}
-	result, err := mapFigma(cfg, nil, doc, figmaMappingOptions{})
-	require.NoError(t, err)
-	require.Len(t, result.Records, 2)
-	assert.Equal(t, "Appearance x Density", result.Records[0].Collection)
-	assert.NotEmpty(t, result.Records[0].Context, "the ASCII folder's mode maps to the axes")
-	assert.Equal(t, result.Records[0].Token, result.Records[1].Alias, "an alias naming the collection with × finds the ASCII folder")
 }
 
 func TestFigmaMappingInputAndModeErrors(t *testing.T) {

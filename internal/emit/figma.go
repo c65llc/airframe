@@ -105,7 +105,7 @@ func Figma(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 			if err != nil {
 				return nil, err
 			}
-			files[path.Join(out, figmaFolder(c), mode+".tokens.json")] = data
+			files[path.Join(out, c, mode+".tokens.json")] = data
 		}
 	}
 	files[path.Join(out, figmaImportFile)] = b.importNote(header(p))
@@ -352,15 +352,6 @@ func (b *figmaBuilder) collectionName(name string, axes []string) string {
 		titled[i] = strings.ToUpper(a[:1]) + a[1:]
 	}
 	return strings.Join(titled, " × ")
-}
-
-// figmaFolder is the folder a collection's files go in: its name with the
-// combined collection's " × " written " x ". Go module zips refuse a file
-// path with a non-ASCII symbol, so a folder named with × breaks every
-// module that commits the export (as Airframe's own fixture did in
-// v0.23.0); the collection keeps its name, which IMPORT.md gives.
-func figmaFolder(collection string) string {
-	return strings.ReplaceAll(collection, " × ", " x ")
 }
 
 // collectionFor is the collection t goes to, made empty if new.
@@ -720,7 +711,7 @@ func (b *figmaBuilder) importNote(head string) []byte {
 		col := b.collections[c]
 		files := make([]string, len(col.modes))
 		for j, m := range col.modes {
-			files[j] = "`" + figmaFolder(c) + "/" + m + ".tokens.json`"
+			files[j] = "`" + c + "/" + m + ".tokens.json`"
 		}
 		noun := "variables"
 		if len(col.names) == 1 {
@@ -739,6 +730,20 @@ func (b *figmaBuilder) importNote(head string) []byte {
 		fmt.Fprintf(&s, "\nSome collections alias each other. Once all are in, import %s again with Import mode on each mode, so their aliases resolve.\n", strings.Join(again, ", "))
 	}
 	return []byte(s.String())
+}
+
+// BuildFigma builds only the selected platform's Figma files, retaining p's
+// full platform configuration for code bindings. p must be a loaded project;
+// pl supplies output paths, filters and options. It returns unsupported-token
+// warnings, or an error diagnostic with no partial files if the emitter fails.
+// Unlike Build, pl's other formats and unrelated platforms are never emitted.
+// For example: files, findings := BuildFigma(p, p.Config.Platforms[0]).
+func BuildFigma(p *project.Project, pl config.Platform) (map[string][]byte, []diag.Diagnostic) {
+	files, err := Figma(p, pl)
+	if err != nil {
+		return nil, []diag.Diagnostic{failure(pl, "figma", err)}
+	}
+	return files, unsupportedWarnings(p, pl, "figma")
 }
 
 // FigmaExport is the figma folder ExportFigma builds: Dir is where it
