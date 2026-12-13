@@ -5,11 +5,12 @@ package importer
 
 import (
 	"fmt"
+	"testing"
+
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/tokens"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func figmaEditRecord(context config.ModeKey, value *tokens.Value, unchanged bool) figmaProjectedRecord {
@@ -213,4 +214,51 @@ func TestFigmaContextEditsGuardEqualSpecificityIntersections(t *testing.T) {
 	assert.Empty(t, set.Check(), "the plan must preserve a valid mode graph")
 	require.Contains(t, plan.Modes, config.ModeKey("appearance:dark+density:touch"))
 	assert.Equal(t, float64(2), plan.Modes["appearance:dark+density:touch"].Lit)
+}
+
+func TestFigmaContextEditsPreserveValidGraphsAcrossConstraintMatrix(t *testing.T) {
+	for _, nativeAppearance := range []bool{false, true} {
+		for _, nativeDensity := range []bool{false, true} {
+			cfg := figmaEditConfig()
+			if nativeAppearance {
+				cfg.Axes[0].Web = config.WebMode{}
+			}
+			if nativeDensity {
+				cfg.Axes[1].Web = config.WebMode{}
+			}
+			for _, modes := range []map[config.ModeKey]*tokens.Value{
+				{}, {"appearance:dark": figmaEditNumber(2)}, {"density:touch": figmaEditNumber(3)},
+				{"appearance:dark": figmaEditNumber(2), "density:touch": figmaEditNumber(2)},
+				{"appearance:dark": figmaEditNumber(2), "density:touch": figmaEditNumber(3), "appearance:dark+density:touch": figmaEditNumber(4)},
+			} {
+				for _, constraint := range []config.ModeKey{"", "appearance:light", "appearance:dark", "density:standard", "density:touch", "appearance:light+density:standard", "appearance:light+density:touch", "appearance:dark+density:standard", "appearance:dark+density:touch"} {
+					old := &tokens.Token{Name: "x", Default: figmaEditNumber(1), Modes: modes}
+					plan, err := planFigmaValues(cfg, old, []figmaProjectedRecord{figmaEditRecord(constraint, figmaEditNumber(9), false)})
+					require.NoError(t, err)
+					proposed := *old
+					proposed.Modes = map[config.ModeKey]*tokens.Value{}
+					for k, v := range modes {
+						proposed.Modes[k] = v
+					}
+					for k, v := range plan.Modes {
+						proposed.Modes[k] = v
+					}
+					if plan.HasDefault {
+						proposed.Default = plan.Default
+					}
+					before := &tokens.Set{Tokens: map[string]*tokens.Token{"x": old}}
+					after := &tokens.Set{Tokens: map[string]*tokens.Token{"x": &proposed}, Order: []string{"x"}}
+					require.Empty(t, after.Check(), "native=%v/%v source=%v constraint=%s", nativeAppearance, nativeDensity, modes, constraint)
+					for _, context := range cfg.Contexts([]string{"appearance", "density"}) {
+						want, _ := before.ValueFor("x", context)
+						if constraint.Matches(context) {
+							want = figmaEditNumber(9)
+						}
+						got, _ := after.ValueFor("x", context)
+						assert.True(t, tokens.SameValue(want, got), "context=%v constraint=%s", context, constraint)
+					}
+				}
+			}
+		}
+	}
 }
