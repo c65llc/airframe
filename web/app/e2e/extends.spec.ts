@@ -39,6 +39,15 @@ function row(page: Page, token: string): Locator {
 }
 
 test.describe("A project that extends a base", () => {
+  test("its inherited token inspector passes axe", async ({ page }) => {
+    await page.goto("./");
+    await openFiles(page, appProject(), "app");
+    await row(page, "accent").getByRole("button", { name: "accent" }).click();
+    await expect(page.getByRole("complementary", { name: "accent" })).toBeVisible();
+    // Give the accessibility scan its own test budget (#207), so its cost
+    // does not consume the time for the ownership and edit assertions.
+    await expectNoAxeViolations(page);
+  });
   test("opens from its vendored copy, with the base's tokens read-only", async ({ page }) => {
     const files = appProject();
     expect(Object.keys(files)).toContain(".airframe/base/app-design/airframe.yaml");
@@ -55,7 +64,6 @@ test.describe("A project that extends a base", () => {
     await expect(inspector).toBeVisible();
     await expect(inspector).toContainText("app-design (read-only)");
     await expect(inspector.getByRole("link", { name: "Edit accent" })).toHaveCount(0);
-    await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
 
     // The app's own token: no mark, and Edit.
