@@ -9,6 +9,7 @@ import { App } from "./App.tsx";
 import { startPwa } from "./pwa.ts";
 import { startRouter } from "./router.ts";
 import { closeProject } from "./shell.ts";
+import { shellHost } from "./shell-adapter.ts";
 import { checkFailedNotice } from "./state.ts";
 import { demoName } from "./demo.ts";
 import { app, desktop, openDemo } from "./store.ts";
@@ -34,8 +35,9 @@ addEventListener("focus", () => {
 // The desktop app's build leaves it out (__E2E_HOOK__).
 if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) => m.install());
 
-// In the desktop app: File → Close Project (⇧⌘W, menu.rs) goes back to the
-// start screen, as the project menu's Close Project does; and on macOS the
+// In the desktop app: File → Open Folder… (⌘O) and Open Recent open a
+// project, and File → Close Project (⇧⌘W, menu.rs) goes back to the start
+// screen, as the project menu's entries do; and on macOS the
 // window's traffic lights sit over the page (main.rs, the overlay title
 // bar), so the chrome leaves room for them (the titlebar mode, data-chrome),
 // but for in full screen, where macOS hides them.
@@ -49,7 +51,16 @@ if (desktop) {
       });
   }
   void import("./host/desktop.ts")
-    .then((m) => m.onMenuClose(m.tauriBridge(), () => closeProject()))
+    .then((m) =>
+      Promise.all([
+        m.onMenuClose(m.tauriBridge(), () => closeProject()),
+        // File → Open Folder… and Open Recent open as the start screen does, so its recent list follows.
+        m.onMenuOpen(m.tauriBridge(), {
+          folder: () => shellHost.openDesktopFolder(),
+          recent: (path) => shellHost.openDesktopRecent(path),
+        }),
+      ]),
+    )
     .catch((err: unknown) => {
       console.warn("Airframe could not follow the app's File menu; close the project from the project menu instead.", err);
     });

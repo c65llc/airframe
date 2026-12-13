@@ -47,7 +47,7 @@ var defaultOut = map[string]string{
 	// the file tokens.json in it.
 	"tokens-studio": "generated/tokens-studio",
 	// figma is a folder of collections, one file per mode.
-	"figma": "generated/figma",
+	"figma": config.DefaultFigmaOutput,
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
@@ -94,6 +94,15 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				continue
 			}
 			for _, f := range slices.Sorted(maps.Keys(files)) {
+				if _, isSource := p.Sources[f]; format == "figma" && isSource {
+					ds = append(ds, diag.Diagnostic{
+						Rule: "schema-invalid", Severity: diag.Error, File: config.File,
+						Path:    "platforms." + pl.Name + ".out",
+						Message: fmt.Sprintf("Figma output would overwrite source %s; choose another output folder", f),
+						Docs:    diag.DocsURL("schema-invalid"),
+					})
+					continue
+				}
 				by := pl.Name + "." + format
 				if prev, dup := written[f]; dup {
 					ds = append(ds, diag.Diagnostic{
