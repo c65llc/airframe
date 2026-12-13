@@ -187,10 +187,10 @@ describe("componentFields", () => {
     const initial: Record<string, string> = {};
     for (const [section, expected] of Object.entries(contract)) {
       const field = fields.find((field) => field.key === `contract.${section}`);
-      expect(field).toBeDefined();
-      expect(field!.initial).toMatch(/^\{\n  "/);
-      expect(JSON.parse(field!.initial)).toEqual(expected);
-      initial[field!.key] = field!.initial;
+      if (!field) throw new Error(`Missing runtime contract field: ${section}`);
+      expect(field.initial).toMatch(/^\{\n {2}"/);
+      expect(JSON.parse(field.initial)).toEqual(expected);
+      initial[field.key] = field.initial;
     }
     expect(changedSet(fields, initial)).toEqual({ set: {}, problems: [] });
   });

@@ -27,3 +27,8 @@ The first full-gate attempt passed Go checks but used a newer local Starboard CL
 than CI and reported three stale SVGs. Rechecking with CI-pinned Starboard v0.11.0
 and Gantry v0.16.0 passed without regenerating or changing any SVG. Final validation
 uses those pinned releases. The original failed attempt remains evidence.
+
+The final web gate initially stopped at lint findings in the new tests (explicit
+missing-field guards and regex spacing syntax). Those test-only corrections keep
+the assertions identical; corrected ESLint and all workspace type checks pass.
+Go/design checks passed at ea1255b, with their source unchanged by this correction.
