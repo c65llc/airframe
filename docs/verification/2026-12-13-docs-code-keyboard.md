@@ -1,7 +1,7 @@
 # Documentation code keyboard verification
 
 - **Related:** #250
-- **Status:** Renderer regression red/green; full website verification pending
+- **Status:** Full website gate and rendered focus inspection passed; CI/review required
 
 The current-head CI axe check failed on scrolling shell/YAML blocks on /start/.
 A direct probe of the installed Expressive Code 0.44.4 engine (with its default
@@ -16,3 +16,11 @@ production-page screenshots and the complete website accessibility/CSP/content
 gate remain pending. Firefox/Safari and assistive-technology audits are not
 claimed. The hook preserves code content, framing, overflow and Copy controls.
 No dependency, lockfile, CI configuration or generated output is changed.
+
+Full `CI=1 make site` passed at 3560b81d860b131857e7d5fb269d4873490e035e:
+production CLI/WASM/PWA/site builds, CSP/link/live-tree/unit/content checks and
+all 128 browser cases, including native reverse-Tab/ArrowRight in both themes.
+The light and dark 480px screenshots were inspected: the code remains scrollable
+and its existing renderer focus appearance is visible. The following update
+changes only this verification record; production/test sources remain identical.
+Cross-browser and assistive-technology limits above remain unverified.
