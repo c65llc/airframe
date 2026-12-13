@@ -1,0 +1,84 @@
+{
+  "$extensions": {
+    "com.figma.modeName": "Value"
+  },
+  "radius-md": {
+    "$type": "number",
+    "$value": 6,
+    "$description": "6px: controls and source-list rows.\n\ntier: semantic",
+    "$extensions": {
+      "com.figma.variableId": "VariableID:example:radius-md",
+      "com.figma.scopes": [
+        "CORNER_RADIUS"
+      ],
+      "com.figma.codeSyntax": {
+        "WEB": "var(--radius-md)"
+      },
+      "com.figma.aliasData": {
+        "targetVariableId": "VariableID:example:dim/6",
+        "targetVariableName": "dim/6",
+        "targetVariableSetId": "VariableCollectionId:example:Primitives",
+        "targetVariableSetName": "Primitives"
+      }
+    }
+  },
+  "button": {
+    "border": {
+      "$type": "color",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0,
+          0,
+          0
+        ],
+        "alpha": 0.17000000178813934,
+        "hex": "#000000"
+      },
+      "$description": "The default button's 0.5px border.\n\ntier: component \u00b7 owner: button",
+      "$extensions": {
+        "com.figma.variableId": "VariableID:example:button/border",
+        "com.figma.scopes": [
+          "ALL_SCOPES"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--button-border)"
+        },
+        "com.figma.aliasData": {
+          "targetVariableId": "VariableID:example:border-control",
+          "targetVariableName": "border-control",
+          "targetVariableSetId": "VariableCollectionId:example:Appearance",
+          "targetVariableSetName": "Appearance"
+        }
+      }
+    },
+    "radius": {
+      "$type": "number",
+      "$value": "{radius-md}",
+      "$description": "A regular button's corner radius.\n\ntier: component \u00b7 owner: button",
+      "$extensions": {
+        "com.figma.variableId": "VariableID:example:button/radius",
+        "com.figma.scopes": [
+          "CORNER_RADIUS"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--button-radius)"
+        }
+      }
+    },
+    "radius-small": {
+      "$type": "number",
+      "$value": 5,
+      "$description": "A small button's corner radius.\n\ntier: component \u00b7 owner: button",
+      "$extensions": {
+        "com.figma.variableId": "VariableID:example:button/radius-small",
+        "com.figma.scopes": [
+          "CORNER_RADIUS"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--button-radius-small)"
+        }
+      }
+    }
+  }
+}
