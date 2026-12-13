@@ -19,7 +19,7 @@
     "test:live": "bash scripts/test-live-tree.sh",
     "test:unit": "node --test scripts/prepare-docs.test.mjs scripts/blog-sidebar.test.mjs scripts/releases.test.mjs scripts/home-motion.test.mjs",
     "check": "node scripts/site-check.mjs && node scripts/check-links.mjs",
-    "e2e": "playwright test"
+    "e2e": "node ../scripts/browser-gate.mjs -- pnpm exec playwright test"
   },
   "dependencies": {
     "@astrojs/rss": "4.0.19",
