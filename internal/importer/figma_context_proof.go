@@ -21,7 +21,8 @@ type FigmaValueProof struct{ Tokens, Contexts, Comparisons int }
 
 // CheckFigmaValues checks a loaded proposed project's authored definitions and
 // actual Figma projection against the original project and sealed value draft.
-// It preserves unselected own definitions while allowing downstream alias effects.
+// It preserves shared/partial declarations outside sealed planned edits, while
+// allowing downstream alias effects.
 // At most 4096 contexts/token and 1,000,000 estimated comparisons are examined.
 // Errors return no proof and identify the offending source and corrective action.
 // No input is mutated. Metadata, identity locks, build/lint and write conflicts
@@ -60,6 +61,15 @@ func CheckFigmaValues(before, after *project.Project, platform config.Platform, 
 			}
 		}
 	}
+	for name := range groups {
+		if after.Tokens.Tokens[name] == nil {
+			return fail(name, "selected token is missing from the proposed project")
+		}
+	}
+	// Refuse excessive work before the actual emitter enumerates contexts.
+	if _, err := figmaProofContexts(before, after, groups, nil); err != nil {
+		return nil, err
+	}
 	for name, next := range after.Tokens.Tokens {
 		var want *tokens.Value
 		if old := before.Tokens.Tokens[name]; old != nil {
@@ -71,15 +81,20 @@ func CheckFigmaValues(before, after *project.Project, platform config.Platform, 
 		if !sameFigmaAuthoredValue(next.Default, want) {
 			return fail(name, "shared fallback differs from the planned authored definition")
 		}
-	}
-	for name := range groups {
-		if after.Tokens.Tokens[name] == nil {
-			return fail(name, "selected token is missing from the proposed project")
+
+		wantedModes := map[config.ModeKey]*tokens.Value{}
+		if old := before.Tokens.Tokens[name]; old != nil {
+			maps.Copy(wantedModes, old.Modes)
 		}
-	}
-	// Refuse excessive work before the actual emitter enumerates contexts.
-	if _, err := figmaProofContexts(before, after, groups, nil); err != nil {
-		return nil, err
+		maps.Copy(wantedModes, draft.modeEdits[name])
+		if len(wantedModes) != len(next.Modes) {
+			return fail(name, "authored mode declarations were added or removed outside the planned edits")
+		}
+		for key, value := range wantedModes {
+			if actual, exists := next.Modes[key]; !exists || !sameFigmaAuthoredValue(value, actual) {
+				return fail(name, "authored mode "+string(key)+" differs from the planned definition")
+			}
+		}
 	}
 	exported, err := projectFigmaValues(after, platform)
 	if err != nil {
@@ -193,7 +208,7 @@ func figmaProofContexts(before, after *project.Project, groups map[string][]figm
 				count *= len(axis.Values)
 			}
 		}
-		cost := len(groups[name]) + len(native[name]) + len(after.Tokens.Tokens[name].Modes) + 4
+		cost := len(groups[name]) + len(native[name]) + 2*len(after.Tokens.Tokens[name].Modes) + 4
 		if old := before.Tokens.Tokens[name]; old != nil {
 			cost += len(old.Modes)
 		}
