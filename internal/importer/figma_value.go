@@ -128,6 +128,9 @@ func normalizeFigmaScalar(record figmaMappedVariable, targetType, targetUnit str
 			}
 		}
 	}
+	if node.Num != 0 && value == 0 {
+		return fail("converted value underflows to zero; use a representable canonical unit", nil)
+	}
 	if math.IsNaN(value) || math.IsInf(value, 0) {
 		return fail("converted value exceeds the finite numeric range; correct the value or unit mapping", nil)
 	}
