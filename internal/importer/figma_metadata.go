@@ -123,6 +123,30 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 			expected[record.Token] = readFigmaMetadataFacts(figmaProjectedRecord{figmaNormalizedRecord: record})
 		}
 	}
+	// Apply direct scope changes before testing inherited scopes. An alias
+	// matching the old projection can still need an override after its target
+	// changes. Retain direct requests even when this projection now matches.
+	scopeRequests := map[string]bool{}
+	for name, source := range facts {
+		generated, exists := expected[name]
+		if exists && source.scopes != nil && (!slices.Equal(source.scopes, generated.scopes) || (source.scopes == nil) != (generated.scopes == nil)) {
+			copy := *policyTokens.Tokens[name]
+			copy.FigmaScopes = slices.Clone(source.scopes)
+			policyTokens.Tokens[name] = &copy
+			scopeRequests[name] = true
+		}
+	}
+	if len(scopeRequests) > 0 {
+		projection, err := projectFigmaValues(&policy, platform)
+		if err != nil {
+			return nil, err
+		}
+		for _, record := range projection.records {
+			generated := expected[record.Token]
+			generated.scopes = readFigmaMetadataFacts(figmaProjectedRecord{figmaNormalizedRecord: record}).scopes
+			expected[record.Token] = generated
+		}
+	}
 	result := &FigmaMetadataDraft{Edits: []FigmaValueEdit{}, Findings: []FigmaMetadataFinding{}, expected: map[string]tokens.Token{}}
 	for name, token := range proposed.Tokens.Tokens {
 		original := before.Tokens.Tokens[name]
@@ -131,6 +155,7 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 		}
 		result.expected[name] = snapshotFigmaMetadata(original)
 	}
+
 	editIndex := map[string]int{}
 	for _, edit := range values.Edits {
 		clone := edit
@@ -182,8 +207,9 @@ func PlanFigmaMetadata(before, proposed *project.Project, platform config.Platfo
 			}
 		}
 		if source.scopes != nil {
-			if !slices.Equal(source.scopes, generated.scopes) || (source.scopes == nil) != (generated.scopes == nil) {
+			if scopeRequests[name] || !slices.Equal(source.scopes, generated.scopes) || (source.scopes == nil) != (generated.scopes == nil) {
 				wanted.FigmaScopes = slices.Clone(source.scopes)
+
 				if err := add("figma.scopes", source.scopes); err != nil {
 					return fail(record, "cannot encode scopes; correct their names and retry", err)
 				}
