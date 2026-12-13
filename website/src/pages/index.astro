@@ -13,11 +13,12 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import { getEntry } from 'astro:content';
 import '../styles/landing.css';
-import C65Credit from '../components/C65Credit.astro';
+import C65Credit from '@uijig/site-kit/components/C65Credit.astro';
 import HomeVisual from '../components/HomeVisual.astro';
-import RelatedTools from '../components/RelatedTools.astro';
+import RelatedTools from '@uijig/site-kit/components/RelatedTools.astro';
 import '../styles/home-redesign.css';
-import DesktopDownload from '../components/DesktopDownload.astro';
+import DesktopDownload from '@uijig/site-kit/components/DesktopDownload.astro';
+import SocialMeta from '@uijig/site-kit/components/SocialMeta.astro';
 // Written by scripts/version.mjs (sync-content.sh): the release the site was built for, or "dev".
 import built from '../generated/version.json';
 
@@ -48,10 +49,7 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
     <link rel="alternate" type="application/rss+xml" title="Airframe releases" href={`${site}/releases/rss.xml`} />
     <meta name="theme-color" content="#101e30" />
     <meta name="color-scheme" content="dark" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content={`${site}/`} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <SocialMeta title={title} description={description} url={`${site}/`} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -83,7 +81,7 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
 
       </section>
       <div class="home-checks"><strong>Keep it in check.</strong><code>airframe lint --strict</code><span>Run locally. Enforce in CI.</span></div>
-      <RelatedTools />
+      <RelatedTools current="airframe" />
       <section class="features" id="features" aria-labelledby="features-title">
         <div class="wrap">
           <h2 class="corners" id="features-title">{features.heading}<br class="desktop-break" /> {features.continuation}</h2>

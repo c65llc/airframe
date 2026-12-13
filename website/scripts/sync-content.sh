@@ -59,6 +59,8 @@ for f in favicon.svg airframe-logo.svg airframe-logo-light.svg airframe-mark.svg
 	cp "$REPO_ROOT/site/assets/$f" "$PUBLIC_DIR/assets/$f"
 done
 cp "$REPO_ROOT/site/assets/favicon.svg" "$PUBLIC_DIR/favicon.svg"
+# The 1200 x 630 social card, from the shared site kit (ui-jig site-design).
+cp "$WEBSITE_DIR/node_modules/@uijig/site-kit/src/social/airframe.png" "$PUBLIC_DIR/social-card.png"
 cp "$REPO_ROOT/site/assets/airframe-logo.svg" "$WEBSITE_DIR/src/assets/airframe-logo.svg"
 cp "$REPO_ROOT/site/assets/airframe-logo-light.svg" "$WEBSITE_DIR/src/assets/airframe-logo-light.svg"
 

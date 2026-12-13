@@ -19,6 +19,13 @@ func TestLoadPreservesFilesThatCannotBeIdentifiedAsGeneratedFigmaModes(t *testin
 		ignored                bool
 	}{
 		{"native mode", "ds/native/Value.tokens.json", native, "figma", true},
+		{"default export without configured platform", "ds/generated/figma/Value.tokens.json", native, "css", true},
+		{"default prefix lookalike", "ds/generated/figma-other/Value.tokens.json", native, "css", false},
+		{"authored token in default folder", "ds/generated/figma/Value.tokens.json", `{"y":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"$extensions":{"com.figma.modeName":"Value"}}`, "css", false},
+		{"marked custom export", "ds/review/Value.tokens.json", `{"y":{"$type":"number","$value":1},"$extensions":{"com.figma.modeName":"Value","com.c65llc.airframe.figmaExport":"v1"}}`, "css", true},
+		{"unknown export marker", "ds/review/Value.tokens.json", `{"y":{"$type":"number","$value":1},"$extensions":{"com.figma.modeName":"Value","com.c65llc.airframe.figmaExport":"unknown"}}`, "css", false},
+		{"marker without native mode", "ds/review/Value.tokens.json", `{"y":{"$type":"number","$value":1},"$extensions":{"com.c65llc.airframe.figmaExport":"v1"}}`, "css", false},
+		{"marked authored source", "ds/review/Value.tokens.json", `{"y":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"$extensions":{"com.figma.modeName":"Value","com.c65llc.airframe.figmaExport":"v1"}}`, "css", false},
 		{"unconfigured output", "ds/native/Value.tokens.json", native, "css", false},
 		{"prefix lookalike", "ds/native-other/Value.tokens.json", native, "figma", false},
 		{"malformed JSON", "ds/native/Value.tokens.json", "{", "figma", false},

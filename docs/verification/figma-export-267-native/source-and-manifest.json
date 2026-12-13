@@ -1,0 +1,78 @@
+{
+  "worktree": "/Users/donaldalbrecht/.codex/worktrees/airframe-figma-export-report/airframe",
+  "head": "297609eb8aa536d151676d5113969880ad5e27aa",
+  "binarySha256": "1128ad9a5ee5933386786e93cfb9025d60f18ec84b6fce2a6e18b0d4c4a5bc2a",
+  "binaryBuild": "bin/airframe: go1.27.4\n\tpath\tgithub.com/c65llc/airframe/cmd/airframe\n\tmod\tgithub.com/c65llc/airframe\tv0.23.1-0.20261213144906-5d6fdac02a01\t\n\tdep\tgithub.com/bmatcuk/doublestar/v4\tv4.10.7\th1:zcFCzVP2tosKRCXLXISX2dQ9YWXAvB3u7bhc1CDLc64=\n\tdep\tgo.yaml.in/yaml/v3\tv3.0.6\th1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=\n\tbuild\t-buildmode=exe\n\tbuild\t-compiler=gc\n\tbuild\tCGO_ENABLED=1\n\tbuild\tCGO_CFLAGS=\n\tbuild\tCGO_CPPFLAGS=\n\tbuild\tCGO_CXXFLAGS=\n\tbuild\tCGO_LDFLAGS=\n\tbuild\tGOARCH=arm64\n\tbuild\tGOOS=darwin\n\tbuild\tGOARM64=v8.0\n\tbuild\tvcs=git\n\tbuild\tvcs.revision=5d6fdac02a01d022ab9877fe814bcc08d4518082\n\tbuild\tvcs.time=2026-12-13T14:49:06Z\n\tbuild\tvcs.modified=false\n",
+  "files": [
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Appearance/dark.tokens.json",
+      "relative": "Appearance/dark.tokens.json",
+      "sha256": "070914423123545fd77e5f5bf5ef7f9eda372561af032a417823f20be34f9656",
+      "collection": "Appearance",
+      "mode": "dark",
+      "variables": 23
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Appearance/light.tokens.json",
+      "relative": "Appearance/light.tokens.json",
+      "sha256": "ffa01ee45bc5696948ce5b6fb6212b89105bf3c7d6d7a7a82563a76f3197bd56",
+      "collection": "Appearance",
+      "mode": "light",
+      "variables": 23
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Density/standard.tokens.json",
+      "relative": "Density/standard.tokens.json",
+      "sha256": "21af3e5f51afdf2e7dd030d5bdff8ff4298af7d687b91ba5de4239eea0d6850d",
+      "collection": "Density",
+      "mode": "standard",
+      "variables": 6
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Density/touch.tokens.json",
+      "relative": "Density/touch.tokens.json",
+      "sha256": "508163077d7e6959cb148e2c0350790b3493013854d72e344b39b0538af48f6c",
+      "collection": "Density",
+      "mode": "touch",
+      "variables": 6
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Primitives/Value.tokens.json",
+      "relative": "Primitives/Value.tokens.json",
+      "sha256": "5e51b560c9a78c6333191e9df70097b5da964b111ac5728b0012ab6630347c5b",
+      "collection": "Primitives",
+      "mode": "Value",
+      "variables": 63
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Titlebar/mac-overlay.tokens.json",
+      "relative": "Titlebar/mac-overlay.tokens.json",
+      "sha256": "d478d9721ca4de14df4f1eb0a69db4e6432cb784edcec71c41910dcc6d0b8927",
+      "collection": "Titlebar",
+      "mode": "mac-overlay",
+      "variables": 1
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Titlebar/standard.tokens.json",
+      "relative": "Titlebar/standard.tokens.json",
+      "sha256": "0488350bf3a0f9adf8224dd690e6f726bf010df19681500c8caff7d2c3e009fa",
+      "collection": "Titlebar",
+      "mode": "standard",
+      "variables": 1
+    },
+    {
+      "path": "/Users/donaldalbrecht/.codex/visualizations/2026/12/12/01a26b8e-c4e8-7c61-a65a-cd76bac6e38d/figma-export-267-native/export/Tokens/Value.tokens.json",
+      "relative": "Tokens/Value.tokens.json",
+      "sha256": "acd255961c42a8f1252781d847a54a25d515642ca1aa7398ef6eea00cd01ad8e",
+      "collection": "Tokens",
+      "mode": "Value",
+      "variables": 101
+    }
+  ],
+  "blankFileKey": "yJ2oS92k8EJRE9vRE4Rphf",
+  "blankFileWasObservedEmpty": true,
+  "nativeImportCompleted": true,
+  "nativeAuditPassed": true,
+  "nativeAuditFile": "native-variable-audit-report.json",
+  "figmaFileKey": "yJ2oS92k8EJRE9vRE4Rphf"
+}
