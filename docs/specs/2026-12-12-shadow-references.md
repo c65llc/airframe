@@ -1,6 +1,6 @@
 # Typed references inside shadow layers
 
-- **Status:** Implementing
+- **Status:** Implemented in PR stack; merge in progress
 - **Date:** 2026-12-12
 - **Related:** #193; composite-token roadmap
 
