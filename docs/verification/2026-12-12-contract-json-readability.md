@@ -1,0 +1,29 @@
+# Component contract JSON readability verification
+
+- **Status:** Focused regression passed; exact-head full results are recorded in the PR
+- **Related:** #222
+
+The form regression failed first: a reopened property map was a single compact
+line. After the fix all 20 existing/new edit-form cases pass. The fixture checks
+Unicode defaults, boolean state values, event payloads, parsed value preservation
+and no prepared edits when every field retains its initial text. Component JSON
+now uses two-space indentation; token and axis serialization are unchanged.
+Native textareas size JSON to 2–18 lines and retain vertical resizing/scrolling.
+
+The real component-editor E2E adds readable multiline content and actual fitting
+height checks before editing and after save/reopen, along with source preservation
+on open and existing Swift/Kotlin generation and invalid-state refusal checks.
+Full Go, web build/unit/browser and native extension gates remain required before
+publication. Local browser work uses the shared coordinator, two unit workers and
+one browser worker; test assertions/deadlines and all browser projects remain.
+
+No dependency, lockfile, CI configuration or source grammar changes. Release notes
+come from the existing release automation. This presentation fix does not supply
+specialized typed property controls or certify the full environment/variant matrix.
+Windows/macOS desktop shell packaging and assistive-technology certification are
+not manually verified by this web-field change.
+
+The first full-gate attempt passed Go checks but used a newer local Starboard CLI
+than CI and reported three stale SVGs. Rechecking with CI-pinned Starboard v0.11.0
+and Gantry v0.16.0 passed without regenerating or changing any SVG. Final validation
+uses those pinned releases. The original failed attempt remains evidence.

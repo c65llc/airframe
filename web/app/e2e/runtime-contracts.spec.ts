@@ -35,6 +35,9 @@ test("runtime properties and state presets validate, generate both targets, save
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
   const properties = form.locator('[id="field-contract.properties"]');
+  await expect(properties).toHaveValue(/\n  "text": \{/);
+  expect(await properties.evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+  expect((await hostFiles(page))[component]).toBe(fixture[component]);
   await properties.fill('{"text":{"type":"string","default":"Café 🐟"},"enabled":{"type":"boolean","default":true}}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -45,6 +48,10 @@ test("runtime properties and state presets validate, generate both targets, save
   await openFiles(page, saved, "reopened contract");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   await expect(properties).toHaveValue(/Café 🐟/);
+  await expect(properties).toHaveValue(/\n  "text": \{/);
+  expect(await properties.evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+  expect(JSON.parse(await form.locator('[id="field-contract.events"]').inputValue())).toEqual({ commit: ["text"] });
+  expect((await hostFiles(page))[component]).toBe(saved[component]);
   const states = form.locator('[id="field-contract.states"]');
   await states.fill('{"disabled":{"enabled":"wrong"}}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
