@@ -11,6 +11,7 @@ import type {
   AgentCatalog,
   AgentResult,
   BuildResult,
+  ExportFigmaResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -49,12 +50,14 @@ export interface AirframeCore {
   format(files: Files): Promise<FormatResult>;
   /** The outputs `airframe build` would write, and its findings. */
   build(files: Files): Promise<BuildResult>;
+  /** The figma folder, whole, whether or not a platform emits figma. */
+  exportFigma(files: Files): Promise<ExportFigmaResult>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
   find(files: Files, query: string, opts?: FindOptions): Promise<Hit[]>;
   /** `airframe usages --json`, optionally for one platform. */
-  usages(files: Files, token: string, platform?: string): Promise<Usages>;
+  usages(files: Files, token: string, platform?: string, opts?: { transitive?: boolean; context?: string }): Promise<Usages>;
   /** Whether the consumer file (from the root) may read token, and why. */
   canRead(files: Files, file: string, token: string): Promise<CanReadResult>;
   /** Every declared contrast pair in each of its contexts, as contrast-below measures it. */
@@ -251,9 +254,10 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     lint: (files, strict = false) => call("lint", { files, strict }),
     format: (files) => call("format", { files }),
     build: (files) => call("build", { files }),
+    exportFigma: (files) => call("exportFigma", { files }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
-    usages: (files, token, platform) => call("usages", platform ? { files, token, platform } : { files, token }),
+    usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),
     canRead: (files, file, token) => call("canRead", { files, file, token }),
     matrix: (files) => call("matrix", { files }),
     components: (files) => call("components", { files }),

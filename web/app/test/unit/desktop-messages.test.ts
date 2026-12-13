@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, CLI_COMMANDS, COMMANDS, inDesktop, MAX_SCOPE } from "../../src/host/desktop-messages.ts";
+import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, checkMenuCommand, checkMenuOpen, CLI_COMMANDS, COMMANDS, inDesktop, MAX_SCOPE, MENU_COMMANDS } from "../../src/host/desktop-messages.ts";
 import type { Command } from "../../src/host/desktop-messages.ts";
 
 describe("inDesktop", () => {
@@ -138,7 +138,7 @@ describe("checkResult (Rust → page)", () => {
   });
 
   it("knows every command Rust registers", () => {
-    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS].sort();
+    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS, ...MENU_COMMANDS].sort();
     // build.rs lists the commands, each needing a permission; capabilities/default.json grants them.
     const crate = new URL("../../../desktop/src-tauri/", import.meta.url);
     const build = readFileSync(new URL("build.rs", crate), "utf8");
@@ -169,5 +169,20 @@ describe("checkRefusal and checkFilesChanged", () => {
     for (const bad of [{ rootId: 2 }, { rootId: 2, paths: ["/etc/hosts"], truncated: false }, { rootId: -1, paths: [], truncated: false }, null]) {
       expect(checkFilesChanged(bad).ok, JSON.stringify(bad)).toBe(false);
     }
+  });
+});
+
+describe("checkMenuOpen and checkMenuCommand", () => {
+  it("reads the folder dialog, a recent checkout, and a command's id", () => {
+    expect(checkMenuOpen({ kind: "folder" })).toEqual({ ok: true, value: { kind: "folder" } });
+    expect(checkMenuOpen({ kind: "recent", path: "/p/a" })).toEqual({ ok: true, value: { kind: "recent", path: "/p/a" } });
+    expect(checkMenuCommand({ id: "format" })).toEqual({ ok: true, value: { id: "format" } });
+  });
+
+  it("refuses anything else", () => {
+    for (const bad of [null, "folder", { kind: "recent" }, { kind: "recent", path: "" }, { kind: "folder", path: "/x" }, { kind: "other" }]) {
+      expect(checkMenuOpen(bad).ok, JSON.stringify(bad)).toBe(false);
+    }
+    for (const bad of [null, {}, { id: "" }, { id: 1 }, { id: "a", x: 1 }]) expect(checkMenuCommand(bad).ok, JSON.stringify(bad)).toBe(false);
   });
 });

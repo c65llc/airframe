@@ -49,6 +49,15 @@ function calls(fake: Fake): (Omit<CallMessage, "arg"> & { arg: unknown })[] {
 }
 
 describe("createClient", () => {
+
+  it("forwards transitive usage options without allowing them to replace files", () => {
+    const { spawned, factory } = fakes();
+    const core = createClient(factory);
+    void core.usages(files, "accent", "web", { transitive: true, context: "appearance:dark" });
+    expect(calls(at(spawned, 0))).toEqual([
+      { type: "call", id: 1, fn: "usages", arg: { files, token: "accent", platform: "web", transitive: true, context: "appearance:dark" } },
+    ]);
+  });
   it("spawns lazily, once, and sends each call with an incrementing id", () => {
     const { spawned, factory } = fakes();
     const core = createClient(factory);

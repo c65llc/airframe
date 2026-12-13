@@ -1,6 +1,6 @@
 # Airframe
 
-> Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes; components that name the ruling they answer to; invariants such as contrast floors; a linter that enforces them on the tokens and on the app code that reads them; and generated outputs for CSS, JSON, Swift and asset catalogs, Kotlin/Compose, WinUI XAML and a Tokens Studio folder that Penpot imports too. It serves the project to coding agents over MCP. It is one Go binary, `airframe`, licensed AGPL-3.0, in the UI Jig family with Starboard and Gantry.
+> Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes; components that name the ruling they answer to; invariants such as contrast floors; a linter that enforces them on the tokens and on the app code that reads them; and generated outputs for CSS, JSON, Swift and asset catalogs, Kotlin/Compose, WinUI XAML, a Tokens Studio folder that Penpot imports too, and a folder Figma's variables import reads. It serves the project to coding agents over MCP. It is one Go binary, `airframe`, licensed AGPL-3.0, in the UI Jig family with Starboard and Gantry.
 
 This file describes Airframe {{release}}. Every command and MCP tool below is checked against the `airframe` binary the site is built with.
 
@@ -19,11 +19,11 @@ Usage: `airframe [--root D] <command> [flags]`. `--root D` is the project root (
 - `airframe init [--profile P]`: Write a starter project here (or in --root) and build it; never overwrites airframe.yaml.
 - `airframe fmt [--check]`: Rewrite the config, token, invariants and component files in canonical form, listing each one; hint at build when the outputs are then out of date.
 - `airframe lint [--json] [--format F] [--strict]`: Check the project, report its findings, and tally what each rule scanned.
-- `airframe build [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
+- `airframe build [--json] [--check] [--platform P]...`: Write the generated outputs every platform emits, listing each file written, and remove the colorsets no token makes any more.
 - `airframe import [--dry-run] [--force] css <file>...`: Turn stylesheets of CSS custom properties into token files, proving the generated CSS equivalent.
 - `airframe show [--component] [--json] <token|component>`: Print a token's tier, component, type, description, value per mode key and alias chain; or a component's ruling, tokens, owners, implementations and consumers.
 - `airframe find [--limit N] [--type T] [--file F] [--retired] [--json] <query>...`: Rank the tokens that match a free-text query by their names, descriptions and components; exit 1 when none do.
-- `airframe usages [--json] [--platform P] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.
+- `airframe usages [--json] [--platform P] [--transitive] [--context M] <token>`: List every consumer read of a token, direct or through a wrapper, and the tokens that alias it.
 - `airframe diff [--format F] [--exit-code] <ref-a> [<ref-b>]`: Show how the tokens changed from git ref A to ref B, or to the working tree; reads git, checks nothing out. A ref with no airframe.yaml counts as no tokens; symlinked files are skipped at a ref but followed in the working tree.
 - `airframe rename [--path a.b.c] [--dry-run] [--allow-manual] [--base] <old> <new>`: Rename a token in its token files, airframe.yaml, components, invariants and every platform's consumer files, then rebuild; refuses a rename that would not load, build or rewrite every reference.
 - `airframe retire [--dry-run] [<token>] [--treatment ID --spelling A=RE…]`: Mark a token retired and list what lint will then report; or, with --treatment, record a retired treatment and its spellings in retired.yaml.
@@ -60,6 +60,7 @@ Read tools (always served):
 - `airframe_can_read(file, token)`: Whether a consumer file may read a token under the project's tier and owner rules, and why: {"allowed": true|false, "why": "…"}.
 - `airframe_lint()`: Check the project as airframe lint --json does and return its report: {"version":1,"errors":[…],"warnings":[…]}, each finding with rule, severity, file, line, message and docs.
 - `airframe_diff(base, head?)`: How the tokens changed from git ref base to ref head, or to the working tree when head is left out, as airframe diff --format json prints it: {version, from, to, added, removed, renamed, changed}.
+- `airframe_figma_export(platform?)`: Return the native Figma variables export as text files with skipped-token diagnostics. Select one configured Figma platform when several exist; when none exists, use the default Figma projection. Reads the project without writing files.
 - `airframe_specimen(sheet, variant?)`: One of the colour, type and spacing sheets airframe specimen writes, as SVG text, the same bytes.
 - `airframe_contrast()`: The contrast matrix as airframe contrast --json prints it: an array of {invariant, fg, bg, context, ratio, ratioText, min, pass}, one cell per contrast invariant in invariants.yaml and context over its forEach axes (context "" when it has none), in file order; empty when none is declared.
 - `airframe_rules()`: Every rule ID as airframe rules --json lists it: {"version":1,"rules":[…]}, each with its kind (check, load or build), default severity, summary and documentation page.
@@ -85,6 +86,7 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 - [Extending a base project](https://airframe.uijig.com/guides/extends/)
 - [Apple](https://airframe.uijig.com/guides/apple/), [Android](https://airframe.uijig.com/guides/android/) and [Windows](https://airframe.uijig.com/guides/windows/) outputs
 - [Tokens Studio and Penpot](https://airframe.uijig.com/guides/tokens-studio/): a token folder designers sync from git
+- [Figma](https://airframe.uijig.com/guides/figma/): variables for Figma's own import, collection by collection
 - [Lint rules](https://airframe.uijig.com/rules/): one page per rule ID
 - [JSON Schemas](https://airframe.uijig.com/schemas/): every file kind and JSON output
 

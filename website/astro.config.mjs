@@ -14,6 +14,7 @@ import starlight from '@astrojs/starlight';
 import starlightBlog from 'starlight-blog';
 
 import { blogSidebar } from './scripts/blog-sidebar.mjs';
+import { keyboardCodeBlocks } from './scripts/keyboard-code.mjs';
 import docsSidebar from './src/generated/docs-sidebar.json' with { type: 'json' };
 
 const site = 'https://airframe.uijig.com';
@@ -32,6 +33,7 @@ export default defineConfig({
   vite: { build: { assetsInlineLimit: 0 } },
   integrations: [
     starlight({
+      expressiveCode: { plugins: [keyboardCodeBlocks()] },
       plugins: [
         starlightBlog({
           title: 'Airframe blog',
