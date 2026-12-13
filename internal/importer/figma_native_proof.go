@@ -4,7 +4,9 @@
 package importer
 
 import (
+	"encoding/json"
 	"math"
+	"strconv"
 
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/tokens"
@@ -43,10 +45,32 @@ func sameFigmaNativeValue(incoming, exported figmaMappedVariable, typ string, re
 		return sameFigmaNumber(expected.V, actual, false) || isUnchanged && expected.V >= 0 && sameFigmaNumber(math.Round(expected.V), actual, false), nil
 	case color.OKLCH:
 		actual := source.Lit.(color.OKLCH)
-		red, green, blue := expected.ToSRGB(color.CSSColor4)
-		sourceRed, sourceGreen, sourceBlue := actual.ToSRGB(color.CSSColor4)
-		return math.Abs(red-sourceRed) <= 0.5/255 && math.Abs(green-sourceGreen) <= 0.5/255 && math.Abs(blue-sourceBlue) <= 0.5/255 && math.Abs(expected.Alpha-actual.Alpha) <= 0.001, nil
+		red, green, blue := rawFigmaSRGB(exported.Source.Value, expected)
+		sourceRed, sourceGreen, sourceBlue := rawFigmaSRGB(incoming.Source.Value, actual)
+		return math.Abs(red-sourceRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-sourceGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-sourceBlue) <= 0.5/255+figmaNumericNoise && math.Abs(expected.Alpha-actual.Alpha) <= 0.001+figmaNumericNoise, nil
 	default:
 		return tokens.SameValue(projected, source), nil
 	}
+}
+
+// Native sRGB values must not take an avoidable RGB→OKLCH→RGB round trip
+// before an inclusive tolerance check. Other supported spaces use gamut mapping.
+func rawFigmaSRGB(data json.RawMessage, parsed color.OKLCH) (float64, float64, float64) {
+	var object map[string]any
+	if err := json.Unmarshal(data, &object); err == nil && object["colorSpace"] == "srgb" {
+		if components, ok := object["components"].([]any); ok && len(components) == 3 {
+			red, rOK := components[0].(float64)
+			green, gOK := components[1].(float64)
+			blue, bOK := components[2].(float64)
+			if rOK && gOK && bOK {
+				return red, green, blue
+			}
+		}
+		if hex, ok := object["hex"].(string); ok && (len(hex) == 7 || len(hex) == 9) && hex[0] == '#' {
+			if channels, err := strconv.ParseUint(hex[1:7], 16, 24); err == nil {
+				return float64(channels>>16) / 255, float64(channels>>8&255) / 255, float64(channels&255) / 255
+			}
+		}
+	}
+	return parsed.ToSRGB(color.CSSColor4)
 }

@@ -88,8 +88,10 @@ func TestFigmaNativeProofColorTolerance(t *testing.T) {
 	}{
 		{"same", 0.4, 0.5, true},
 		{"within channel", 0.4 + 0.49/255, 0.5, true},
+		{"exact channel boundary", 0.4 + 0.5/255, 0.5, true},
 		{"outside channel", 0.4 + 0.51/255, 0.5, false},
 		{"within alpha", 0.4, 0.5009, true},
+		{"exact alpha boundary", 0.4, 0.501, true},
 		{"outside alpha", 0.4, 0.5011, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -118,6 +120,24 @@ func TestFigmaNativeProofRejectsIncompatibleAliasTypes(t *testing.T) {
 	exported := proofNativeRecord("number", `1`)
 	exported.Alias = "target"
 	equal, err := sameFigmaNativeValue(source, exported, "number", 16, false)
+	require.Error(t, err)
+	assert.False(t, equal)
+}
+
+func TestFigmaNativeProofColorHexAndOtherSpaces(t *testing.T) {
+	for _, test := range []struct{ incoming, exported string }{
+		{`{"colorSpace":"srgb","hex":"#668099"}`, `{"colorSpace":"srgb","components":[0.4,0.5,0.6]}`},
+		{`{"colorSpace":"oklch","components":[0.7,0.05,30]}`, `{"colorSpace":"oklch","components":[0.7,0.05,30]}`},
+	} {
+		equal, err := sameFigmaNativeValue(proofNativeRecord("color", test.incoming), proofNativeRecord("color", test.exported), "color", 16, false)
+		require.NoError(t, err)
+		assert.True(t, equal)
+	}
+}
+
+func TestFigmaNativeProofRejectsMisCasedColorFields(t *testing.T) {
+	source := proofNativeRecord("color", `{"colorSpace":"srgb","components":[0.4,0.5,0.6],"Components":[0,0,0]}`)
+	equal, err := sameFigmaNativeValue(source, proofNativeRecord("color", `{"colorSpace":"srgb","components":[0.4,0.5,0.6]}`), "color", 16, false)
 	require.Error(t, err)
 	assert.False(t, equal)
 }
