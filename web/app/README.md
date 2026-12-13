@@ -78,3 +78,23 @@ functional and accessibility suite, then runs performance cases with one
 worker. Both phases retain the production build and CSP. This separates
 timing measurements from concurrent axe scans without changing the
 thresholds or retry policy (#211). Run the command in this directory.
+
+
+Browser and native editor gates share `127.0.0.1:43897` across the three tools
+and their worktrees. Updated gates register in arrival order under
+`~/.cache/uijig/browser-queue-v1/<port>`. A delayed older registered waiter keeps
+its turn; nested commands verify and inherit their parent's lease. Mixed legacy
+gates still exclude one another, but do not participate in ordered admission.
+
+Let an owner finish, or normally interrupt a job you own. Never change the port
+to run overlapping suites, or delete a live waiter's registration. Dead process
+registrations are reclaimed automatically; malformed entries report their exact
+file and recovery instructions. Cleanup closes only that gate's owned identity
+connections, so an idle observer cannot keep a completed command alive. This is
+coordination, not supervision of SIGKILL-orphaned children.
+
+`make browser-gate-check` runs the process regressions and the queue module's
+95% line coverage floor. The same command runs in the existing macOS, Linux and
+Windows CI jobs without building the GUI or installing web dependencies.
+
+`AIRFRAME_E2E_PORT` selects a preview server; it does not change the shared resource gate.
