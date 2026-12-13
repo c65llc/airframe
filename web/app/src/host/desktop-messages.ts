@@ -150,6 +150,21 @@ export const AGENT_COMMANDS: readonly string[] = [
  */
 export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
 
+/**
+ * The menu bar's list of the page's own commands (menu-commands.ts,
+ * through store.ts's nativeMenu), so it is not in COMMANDS either.
+ */
+export const MENU_COMMANDS: readonly string[] = ["menu_commands"];
+
+/** The event the menu sends for File → Open Folder… and a checkout chosen in Open Recent. */
+export const MENU_OPEN = "menu-open";
+
+/** The event the menu sends for one of the page's own commands (menu-commands.ts), with its id. */
+export const MENU_COMMAND = "menu-command";
+
+/** menu-open's payload: the folder dialog, or a recent checkout by the path Rust listed. */
+export type MenuOpen = { kind: "folder" } | { kind: "recent"; path: string };
+
 /** isRefName reports whether v is a branch's or tag's full name, as git_refs lists one: never an option, a tree-ish or a revision expression. */
 export function isRefName(v: unknown): v is string {
   return (
@@ -359,6 +374,21 @@ export function checkRefusal(err: unknown): Refusal {
     return { name: err["name"], message: err["message"] };
   }
   return { name: "DesktopError", message: typeof err === "string" ? err : `the desktop app failed (${String(err)})` };
+}
+
+/** checkMenuOpen reads menu-open's payload: {kind: "folder"}, or {kind: "recent", path} naming a recent checkout. */
+export function checkMenuOpen(payload: unknown): Checked<MenuOpen> {
+  if (isObject(payload) && keysAre(payload, ["kind"]) && payload["kind"] === "folder") return { ok: true, value: { kind: "folder" } };
+  return isObject(payload) && keysAre(payload, ["kind", "path"]) && payload["kind"] === "recent" && typeof payload["path"] === "string" && payload["path"] !== ""
+    ? { ok: true, value: { kind: "recent", path: payload["path"] } }
+    : refuse("menu-open asks for the folder dialog or names a recent checkout");
+}
+
+/** checkMenuCommand reads menu-command's payload: the id of one of the page's commands. */
+export function checkMenuCommand(payload: unknown): Checked<{ id: string }> {
+  return isObject(payload) && keysAre(payload, ["id"]) && typeof payload["id"] === "string" && payload["id"] !== ""
+    ? { ok: true, value: { id: payload["id"] } }
+    : refuse("menu-command names a command");
 }
 
 /** checkFilesChanged reads the files-changed event's payload: the root that changed, the paths, and whether there were more. */

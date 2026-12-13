@@ -1,0 +1,3 @@
+# Generated Figma files and canonical discovery
+
+Fix #238, part of #144. Native mode files end in `.tokens.json`, so output folders inside content must not become canonical inputs. Share Figma output-path policy in config, retaining all existing defaults. Ignore a valid native mode export only inside a configured Figma output folder and only when it carries no canonical Airframe metadata. Preserve authored/malformed files for normal parsing and diagnostics. Prevent the Figma builder from overwriting any loaded canonical source. Cover default/custom folders, content `.`, nested folders and prefix lookalikes. No dependency or generated fixture changes.

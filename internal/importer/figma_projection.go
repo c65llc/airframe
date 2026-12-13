@@ -169,9 +169,9 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 		return isDuration && (sameFigmaNumber(seconds(value), seconds(other), false) || milliseconds(value) >= 0 && sameFigmaNumber(math.Round(milliseconds(value)), milliseconds(other), false))
 	case color.OKLCH:
 		other, isColor := actual.Value.Lit.(color.OKLCH)
-		red, green, blue := value.ToSRGB(color.CSSColor4)
-		otherRed, otherGreen, otherBlue := other.ToSRGB(color.CSSColor4)
-		return isColor && math.Abs(red-otherRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-otherGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-otherBlue) <= 0.5/255+figmaNumericNoise && math.Abs(value.Alpha-other.Alpha) <= 0.001+figmaNumericNoise
+		red, green, blue := rawFigmaSRGB(expected.Source.Value, value)
+		otherRed, otherGreen, otherBlue := rawFigmaSRGB(actual.Source.Value, other)
+		return isColor && math.Abs(red-otherRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-otherGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-otherBlue) <= 0.5/255+figmaNumericNoise && math.Abs(rawFigmaAlpha(expected.Source.Value, value.Alpha)-rawFigmaAlpha(actual.Source.Value, other.Alpha)) <= 0.001+figmaNumericNoise
 	default:
 		families, isFamily := expected.Value.Lit.([]string)
 		other, isOtherFamily := actual.Value.Lit.([]string)

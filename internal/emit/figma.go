@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"path"
 	"slices"
 	"strconv"
@@ -113,10 +114,7 @@ func Figma(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 
 // figmaOutPath is the folder pl writes figma to.
 func figmaOutPath(p *project.Project, pl config.Platform) string {
-	if o := pl.Out["figma"]; o != "" {
-		return strings.TrimSuffix(o, "/")
-	}
-	return path.Join(p.Config.Content, defaultOut["figma"])
+	return pl.FigmaOutputPath(p.Config.Content)
 }
 
 // figmaCollection is one Figma collection: its axes (none for Primitives
@@ -156,10 +154,12 @@ func newFigmaBuilder(p *project.Project, pl config.Platform) (*figmaBuilder, err
 	}
 	if v, ok := pl.Option("remBase"); ok {
 		f, err := strconv.ParseFloat(v, 64)
-		if err != nil || f <= 0 {
-			return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a number above 0, not %s", pl.Name, v)}
+		if err != nil || f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a finite positive number; set options.remBase to a numeric scalar above 0", pl.Name)}
 		}
 		b.remBase = f
+	} else if _, present := pl.Options["remBase"]; present {
+		return nil, &configError{path: "platforms." + pl.Name + ".options.remBase", msg: fmt.Sprintf("platform %s: remBase must be a finite positive number; set options.remBase to a numeric scalar above 0", pl.Name)}
 	}
 	if v, ok := pl.Option("publishPrimitives"); ok {
 		b.publishPrimitives = v == "true"
@@ -730,6 +730,20 @@ func (b *figmaBuilder) importNote(head string) []byte {
 		fmt.Fprintf(&s, "\nSome collections alias each other. Once all are in, import %s again with Import mode on each mode, so their aliases resolve.\n", strings.Join(again, ", "))
 	}
 	return []byte(s.String())
+}
+
+// BuildFigma builds only the selected platform's Figma files, retaining p's
+// full platform configuration for code bindings. p must be a loaded project;
+// pl supplies output paths, filters and options. It returns unsupported-token
+// warnings, or an error diagnostic with no partial files if the emitter fails.
+// Unlike Build, pl's other formats and unrelated platforms are never emitted.
+// For example: files, findings := BuildFigma(p, p.Config.Platforms[0]).
+func BuildFigma(p *project.Project, pl config.Platform) (map[string][]byte, []diag.Diagnostic) {
+	files, err := Figma(p, pl)
+	if err != nil {
+		return nil, []diag.Diagnostic{failure(pl, "figma", err)}
+	}
+	return files, unsupportedWarnings(p, pl, "figma")
 }
 
 // FigmaExport is the figma folder ExportFigma builds: Dir is where it
