@@ -88,14 +88,15 @@ func TestFigmaMetadataProofRequiresCorrectStages(t *testing.T) {
 }
 
 func TestFigmaMetadataProofPreservesExplicitEmptyScopes(t *testing.T) {
-	files, before := draftProject(t, `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"},"com.figma.scopes":[]}}}`)
+	_, before := draftProject(t, `{"x":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","figma":{"scopes":[]}}}}}`)
 	input := project.MemFS{"Tokens/Value.json": `{"x":{"$type":"number","$value":1,"$extensions":{"com.figma.scopes":[]}},"$extensions":{"com.figma.modeName":"Value"}}`}
 	platform := config.Platform{Name: "figma"}
 	values, err := importer.PlanFigmaValues(input, before, platform, importer.FigmaValueOptions{}, ".")
 	require.NoError(t, err)
 	metadata, err := importer.PlanFigmaMetadata(before, before, platform, values)
 	require.NoError(t, err)
-	after := applyValueDraft(t, files, &importer.FigmaValueDraft{Edits: metadata.Edits})
+	require.Empty(t, metadata.Edits)
+	after := before
 	require.NoError(t, importer.CheckFigmaMetadata(after, metadata))
 	after.Tokens.Tokens["x"].FigmaScopes = nil
 	require.Error(t, importer.CheckFigmaMetadata(after, metadata))
