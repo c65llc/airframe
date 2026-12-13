@@ -707,6 +707,29 @@ describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => 
     expect(await host.readAll()).toEqual(project);
   });
 
+  it("drops its notice when the project closes while the save relints", async () => {
+    let holdLint = false;
+    let lintStarted: () => void = () => {};
+    let finishLint: () => void = () => {};
+    const linting = new Promise<void>((resolve) => (lintStarted = resolve));
+    const core: StateCore = {
+      lint(files: Files): Promise<LintReport> {
+        if (!holdLint) return fakeCore().lint(files);
+        lintStarted();
+        return new Promise((resolve) => (finishLint = () => resolve({ version: 1, errors: [], warnings: [] })));
+      },
+    };
+    const state = createState(core);
+    await state.open(createMemoryHost(project, { name: "p" }));
+    holdLint = true;
+    const running = state.applyTidy("formatted", () => Promise.resolve({ "docs/flows/flows/a.md": "# A\n\nformatted\n" }));
+    await linting;
+    state.close();
+    finishLint();
+    expect(await running).toBe("discarded");
+    expect(state.notice.value).toBeNull();
+  });
+
   it("drops a refusal that arrives after another project opened", async () => {
     const state = createState(fakeCore());
     await state.open(createMemoryHost(project, { name: "p" }));

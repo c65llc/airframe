@@ -380,6 +380,7 @@ export function createState(core: StateCore) {
    */
   async function applyTidy(done: string, make: (f: Files) => Promise<Record<string, string>>): Promise<EditOutcome> {
     let count = 0;
+    // A command from a project since closed must not speak over the open one.
     const gen = generation;
     try {
       const outcome = await applyEdit(async (f) => {
@@ -387,12 +388,12 @@ export function createState(core: StateCore) {
         count = Object.keys(changes).length;
         return changes;
       });
+      if (gen !== generation) return "discarded";
       if (outcome === "saved" || outcome === "pending") {
         notice.value = count === 0 ? `Nothing to change: already ${done}.` : `${capital(done)} ${count} ${count === 1 ? "file" : "files"}.`;
       }
       return outcome;
     } catch (err) {
-      // A command from a project since closed must not speak over the open one.
       if (gen !== generation) return "discarded";
       notice.value = `Not ${done}: ${reason(err)}`;
       return "failed";
