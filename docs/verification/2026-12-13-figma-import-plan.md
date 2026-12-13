@@ -92,3 +92,13 @@ only records evidence; a fresh exact-head review and all CI remain required.
 
 
 Concurrent repair reconciliation retains early source/output validation before proposed-project loading, adds Unicode-safe keys, and preserves both exact-path and portable-case new-source regressions. The added exact-path regression failed with misleading lint errors before moving the normalized guard earlier. New complete gates are required for this combined source.
+
+
+Reconciled source `9015866e040ee52dcaea40aaa63eaa3dcad0cc48`, containing the
+concurrent earlier validation and both source sets' Unicode-safe keys, passed
+the complete Go race/vet/CLI/WASM gate. The exact-path new-source regression
+first failed against the later guard with misleading lint errors; it now returns
+the located collision and recovery action before proposed-project loading.
+Neither worker's evidence or identity/source safeguards were discarded. This
+follow-up records the combined full gate only; final downstream web gates remain
+separate requirements.
