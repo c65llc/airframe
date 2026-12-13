@@ -18,8 +18,11 @@ preflight source identities before staging any writes and limit provenance
 metadata to custom destinations, preserving standard build/check bytes for
 configured output and equivalent explicit paths/aliases. All export consumer
 regressions pass. The superseded final gate at 8466fab was deliberately stopped
-for this proven parity correction, not retried for a test timeout. Complete
-verification of the corrected final source remains pending. Prior package coverage is baseline-inclusive,
+for this proven parity correction, not retried for a test timeout. The corrected source `07d1a3f68b353f78f3f5e35eb6b6cec3a18fe043` passed the
+complete `go test -race -p 2 ./...`, `go vet ./...` and `make build wasm-vet`
+gate, with the full corpus and default timeout unchanged. The earlier complete
+site lane at 2029e00 remains separate historical evidence; this source changed
+only destination/source safety, byte parity, tests and explanatory documents. Prior package coverage is baseline-inclusive,
 not a claim that whole legacy CLI/project packages meet a new coverage floor.
 
 Not verified here: native desktop import of the new root provenance extension,
