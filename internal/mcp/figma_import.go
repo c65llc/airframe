@@ -75,6 +75,20 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if err != nil {
 		return nil, err
 	}
+	// Protect original and newly proposed sources before generated output can be
+	// mistaken for canonical content, including on case-insensitive hosts.
+	sources := maps.Clone(combined.Current)
+	maps.Copy(sources, combined.Sources)
+	protected := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(sources)) {
+		protected[strings.ToLower(name)] = name
+	}
+	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
+		if source, exists := protected[strings.ToLower(name)]; exists {
+			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
+		}
+	}
+
 	after, err := figmaImportProject(fsys, combined)
 	if err != nil {
 		return nil, err
@@ -94,17 +108,6 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	}
 	if len(report.Errors) > 0 {
 		return nil, failf("the proposed import has lint errors (%s); correct the source or mapping choices and preview again", ruleList(report.Errors))
-	}
-	// Protect every original source, including unchanged files omitted from the
-	// write proposal. Portable previews must also be safe on case-insensitive hosts.
-	protected := map[string]string{}
-	for _, name := range slices.Sorted(maps.Keys(combined.Current)) {
-		protected[strings.ToLower(name)] = name
-	}
-	for _, name := range slices.Sorted(maps.Keys(combined.Outputs)) {
-		if source, exists := protected[strings.ToLower(name)]; exists {
-			return nil, &importer.FigmaError{File: name, Problem: "generated output collides with canonical source " + source, NextStep: "choose a separate platform output path and preview again"}
-		}
 	}
 	return &FigmaImportPlan{Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}, nil
 }
