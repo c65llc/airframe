@@ -1,7 +1,7 @@
 # Browser queue foundation verification
 
 - **Related:** c65llc/starboard#171; c65llc/starboard#177
-- **Status:** Foundation; full local gates and platform CI pending
+- **Status:** Foundation; local Go/design/web gates pass, platform CI pending
 
 Airframe carries the same queue module, process regressions and coordinator test
 as the Starboard foundation. All three queue-related checksum entries match
@@ -39,3 +39,15 @@ focused gate reports 99.35% lines, 81.58% branches and 100% functions. An initia
 recursive-glob filter selected no files and is not treated as coverage proof.
 Full validation at the next committed head remains pending. The admission module
 is still unused by the active browser gate until the integration layer.
+
+## Committed hardening verification
+
+At 206c7745f971b4d344971d309b3afd062c7a453d, `go vet ./...`,
+`go test ./...` and `make wasm-vet design-check` pass with pinned companion
+tools. Full `make web-test` passes: CLI/WASM/workspace production builds,
+lint/types, all 19 coordinator/queue cases with the enforced 95% module line
+floor (99.35% measured), and all 573 units (53 core, 444 app, 76 extension).
+The final commit adds only this verification record. Fresh current-head CI,
+Linux/Windows process behavior, clean automated review and resolved threads
+remain required before merge. Browser/native product behavior is unchanged by
+this unused admission module; no new runtime UI evidence is claimed here.
