@@ -180,20 +180,7 @@ func DTCGValueRefs(lit any, ref func(name string) string) any {
 		}
 		return o
 	case []tokens.Shadow:
-		out := make([]any, len(l))
-		for i, s := range l {
-			o := &object{}
-			o.set("color", DTCGValue(s.Color))
-			o.set("offsetX", DTCGValue(s.OffsetX))
-			o.set("offsetY", DTCGValue(s.OffsetY))
-			o.set("blur", DTCGValue(s.Blur))
-			o.set("spread", DTCGValue(s.Spread))
-			if s.Inset {
-				o.set("inset", true)
-			}
-			out[i] = o
-		}
-		return out
+		return ShadowValueDTCG(&tokens.Value{Lit: l}, ref)
 	}
 	return nil
 }
@@ -267,4 +254,38 @@ func (o *object) MarshalJSON() ([]byte, error) {
 		out = append(out, bytes.TrimSuffix(buf.Bytes(), []byte("\n"))...)
 	}
 	return append(out, '}'), nil
+}
+
+// ShadowValueDTCG writes shadow source layers, retaining property aliases.
+// ref spells a target's source path; nil uses its joined name. Non-shadow
+// values return nil. Resolved values contain ordinary literal properties.
+func ShadowValueDTCG(v *tokens.Value, ref func(string) string) any {
+	if v == nil {
+		return nil
+	}
+	layers, ok := v.Lit.([]tokens.Shadow)
+	if !ok {
+		return nil
+	}
+	out := make([]any, len(layers))
+	for i, layer := range layers {
+		item := &object{}
+		for _, key := range []string{"color", "offsetX", "offsetY", "blur", "spread"} {
+			part := v.ShadowPart(i, key)
+			if part.Alias != "" {
+				alias := "{" + part.Alias + "}"
+				if ref != nil {
+					alias = ref(part.Alias)
+				}
+				item.set(key, alias)
+			} else {
+				item.set(key, DTCGValue(part.Lit))
+			}
+		}
+		if layer.Inset {
+			item.set("inset", true)
+		}
+		out[i] = item
+	}
+	return out
 }

@@ -79,6 +79,13 @@ platforms:
 `out` is a folder (with or without the trailing `/`). Omitted, it is
 `<content>/generated/figma/`. Run `airframe build`, and commit the folder.
 
+For a machine-readable export report, run `airframe build --platform design --json`.
+The versioned JSON lists written, removed and stale paths, errors, warnings
+and operational failures, with the command's exit code. Each skipped token
+keeps its name and reason in `warnings`, exactly as text mode reports it.
+`--check --json` reports stale paths without writing; an unchanged build
+has an empty `written` list. See the [build report contract](../specs/2026-12-12-build-json.md).
+
 In the app (in the browser or the desktop app), **Export for Figma** in the
 project menu writes the same folder without a platform: with the first
 platform that emits `figma` and its options if there is one, otherwise at

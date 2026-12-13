@@ -13,6 +13,7 @@ import { fetchDemo } from "./demo.ts";
 import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
 import type { CliSetup } from "./components/CliPrompt.tsx";
+import type { NativeMenu } from "./menu-commands.ts";
 import type { Bridge, DesktopHost } from "./host/desktop.ts";
 import { inDesktop } from "./host/desktop-messages.ts";
 import type { RecentCheckout } from "./host/desktop-messages.ts";
@@ -134,6 +135,23 @@ export const cliSetup: CliSetup | null = desktop
         await (await desktopHost()).tauriBridge().invoke("cli_install");
       },
       onInstalled: async (handler) => (await desktopHost()).tauriBridge().listen("cli-changed", () => handler()),
+    }
+  : null;
+
+/**
+ * nativeMenu is the desktop app's menu bar, which shows the page's own
+ * commands (menu-commands.ts; src-tauri/src/menu.rs); null outside it.
+ */
+export const nativeMenu: NativeMenu | null = desktop
+  ? {
+      setCommands: async (commands) => {
+        const m = await desktopHost();
+        return m.desktopNativeMenu(m.tauriBridge()).setCommands(commands);
+      },
+      onCommand: async (handler) => {
+        const m = await desktopHost();
+        return m.desktopNativeMenu(m.tauriBridge()).onCommand(handler);
+      },
     }
   : null;
 

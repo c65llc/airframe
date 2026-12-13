@@ -93,6 +93,8 @@ func TestFigmaNativeProofColorTolerance(t *testing.T) {
 		{"within alpha", 0.4, 0.5009, true},
 		{"exact alpha boundary", 0.4, 0.501, true},
 		{"outside alpha", 0.4, 0.5011, false},
+		{"outside alpha rounded inward", 0.4, 0.5010004, false},
+		{"outside alpha below rounded inward", 0.4, 0.4989996, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			incoming := proofNativeRecord("color", fmt.Sprintf(`{"colorSpace":"srgb","components":[%g,0.5,0.6],"alpha":%g}`, test.channel, test.alpha))
@@ -140,4 +142,35 @@ func TestFigmaNativeProofRejectsMisCasedColorFields(t *testing.T) {
 	equal, err := sameFigmaNativeValue(source, proofNativeRecord("color", `{"colorSpace":"srgb","components":[0.4,0.5,0.6]}`), "color", 16, false)
 	require.Error(t, err)
 	assert.False(t, equal)
+}
+
+func TestFigmaNativeProofKeepsRawAlphaDefaultsAndHexPrecedence(t *testing.T) {
+	for _, test := range []struct {
+		name, incoming, exported string
+		equal                    bool
+	}{
+		{"both raw alphas", `{"colorSpace":"srgb","components":[0.4,0.5,0.6],"alpha":0.5010004}`, `{"colorSpace":"srgb","components":[0.4,0.5,0.6],"alpha":0.5000003}`, false},
+		{"hex raw alpha outside", `{"colorSpace":"srgb","hex":"#66809980"}`, `{"colorSpace":"srgb","hex":"#668099","alpha":0.5009607}`, false},
+		{"short hex raw alpha outside", `{"colorSpace":"srgb","hex":"#6688"}`, `{"colorSpace":"srgb","hex":"#668","alpha":0.5323333}`, false},
+		{"explicit alpha overrides hex", `{"colorSpace":"srgb","hex":"#66809900","alpha":0.7}`, `{"colorSpace":"srgb","hex":"#668099","alpha":0.7}`, true},
+		{"components default ignores hex alpha", `{"colorSpace":"srgb","components":[0.4,0.5,0.6],"hex":"#66809900"}`, `{"colorSpace":"srgb","components":[0.4,0.5,0.6],"alpha":1}`, true},
+		{"default is opaque", `{"colorSpace":"srgb","hex":"#668099"}`, `{"colorSpace":"srgb","hex":"#668099","alpha":1}`, true},
+		{"oklch alpha remains raw", `{"colorSpace":"oklch","components":[0.7,0.05,30],"alpha":0.5010004}`, `{"colorSpace":"oklch","components":[0.7,0.05,30],"alpha":0.5}`, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			equal, err := sameFigmaNativeValue(proofNativeRecord("color", test.incoming), proofNativeRecord("color", test.exported), "color", 16, false)
+			require.NoError(t, err)
+			assert.Equal(t, test.equal, equal)
+		})
+	}
+}
+
+func TestFigmaNativeProofShortHexUsesRawChannelBoundaries(t *testing.T) {
+	for _, direction := range []float64{-1, 1} {
+		incoming := proofNativeRecord("color", fmt.Sprintf(`{"colorSpace":"srgb","components":[%.17g,%.17g,%.17g]}`, 5.0/15+direction*0.5/255, 8.0/15, 10.0/15))
+		exported := proofNativeRecord("color", `{"colorSpace":"srgb","hex":"#58a"}`)
+		equal, err := sameFigmaNativeValue(incoming, exported, "color", 16, false)
+		require.NoError(t, err)
+		assert.True(t, equal, "direction %g", direction)
+	}
 }

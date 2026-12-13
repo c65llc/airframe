@@ -69,6 +69,18 @@ Airframe keeps a design system as typed source files in the repo: design tokens 
 
 8. **Repeat** steps 6 and 7 until `airframe lint` exits 0. With `airframe lint --strict`, warnings fail too.
 
+### Figma files
+
+Use `airframe_figma_export` to get native variable mode files and the import note
+without writing to the project or contacting Figma. Pass `platform` when more
+than one configured platform emits Figma. Read every diagnostic: unsupported
+types are skipped by name, and Figma mode limits can refuse the export. Import
+the files in Figma's variables panel on a plan supporting native import; do not
+assume access to the Enterprise Variables REST API. If Figma's own MCP server is
+connected, use its available variable-reading tools to inspect the destination,
+but obtain explicit user authorization before changing that file. Airframe's
+canonical tokens remain the source of truth unless the project says otherwise.
+
 ## Rules
 
 - Never hard-code a value a token holds: no literal colour, length, font, duration or shadow where a token exists for the role. If none fits, add one with `airframe-add-token` or ask.

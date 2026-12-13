@@ -6,6 +6,8 @@
 
 # @c65llc/airframe-core build output (make wasm)
 /web/core/dist/
+# The offline Figma plugin is built from source with the workspace.
+/web/figma-plugin/dist/
 /bin/
 node_modules/
 
