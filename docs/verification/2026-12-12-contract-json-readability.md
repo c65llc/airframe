@@ -32,3 +32,9 @@ The final web gate initially stopped at lint findings in the new tests (explicit
 missing-field guards and regex spacing syntax). Those test-only corrections keep
 the assertions identical; corrected ESLint and all workspace type checks pass.
 Go/design checks passed at ea1255b, with their source unchanged by this correction.
+
+All three browser projects then reproduced a remaining layout defect: textarea
+rows were correctly 10, but shared `.field textarea` CSS forced control height.
+The other 282 cases passed, with nine existing capability skips. The edit-field
+style now allows native rows to determine height while retaining resizing. The
+original trace/DOM evidence is retained; visible-content assertions are unchanged.
