@@ -68,3 +68,12 @@ suites (43 cases). Complete native profiles were collected without errors.
 The next main update adds only the Usage view and its browser case; the final
 combined web/native integration is being checked and recorded in the PR table.
 No passed result is claimed for that integration until its gate finishes.
+
+The Usage-view integration at 62078f0 passed the complete workspace gate (53 core,
+74 extension, 397 app cases), 290 browser correctness cases plus one serial
+performance case (nine existing capability skips), and all 43 native cases in
+seven suites. Main subsequently added Figma mapping and bounded schema tests;
+the refreshed integration requires its Go/design and full web/native gates before
+merge. PR239 remains draft while that local validation finishes. Its previous
+required GitHub gate failed solely because a draft has no current-head automated
+review; no failed test is being rerun unchanged.
