@@ -56,8 +56,10 @@ var readTools = []tool{
 		name: "airframe_usages", title: "List a token's usages",
 		description: "Every consumer read of a token, direct or through a wrapper (platform, file, line, col, the text read, and for a component token whether the file is one of its owners), and the tokens whose values alias it, as airframe usages --json prints them.",
 		input: object([]string{"token"}, map[string]any{
-			"token":    str("The token name, such as accent-bg."),
-			"platform": str("List only the reads in this configured platform, such as web."),
+			"token":      str("The token name, such as accent-bg."),
+			"platform":   str("List only the reads in this configured platform, such as web."),
+			"transitive": boolean("Include downstream tokens, dependency chains and their consumer reads in each effective mode context."),
+			"context":    str("With transitive, restrict axes with an axis:value mode key, such as appearance:dark."),
 		}),
 		run: usagesTool,
 	},
@@ -282,8 +284,10 @@ func showTool(s *server, raw json.RawMessage) (toolResult, error) {
 
 // UsagesArgs are airframe_usages's arguments.
 type UsagesArgs struct {
-	Token    string `json:"token"`
-	Platform string `json:"platform"`
+	Token      string `json:"token"`
+	Platform   string `json:"platform"`
+	Transitive bool   `json:"transitive"`
+	Context    string `json:"context"`
 }
 
 // Usages is airframe_usages on the project in fsys.
@@ -293,6 +297,9 @@ func Usages(fsys fs.FS, a UsagesArgs) (report.Usages, error) {
 
 // usagesIn is Usages with the app's absolute directory, "" when unknown.
 func usagesIn(fsys fs.FS, dir string, a UsagesArgs) (report.Usages, error) {
+	if a.Context != "" && !a.Transitive {
+		return report.Usages{}, failf("context requires transitive: enable transitive to restrict the impact report")
+	}
 	if a.Token == "" {
 		return report.Usages{}, failf("token is required: the token name, such as accent-bg")
 	}
@@ -307,7 +314,16 @@ func usagesIn(fsys fs.FS, dir string, a UsagesArgs) (report.Usages, error) {
 	if a.Platform != "" && !slices.ContainsFunc(p.Config.Platforms, func(pl config.Platform) bool { return pl.Name == a.Platform }) {
 		return report.Usages{}, failf("unknown platform %q; airframe.yaml names the platforms", a.Platform)
 	}
-	return report.DescribeUsages(p, t, a.Platform)
+	u, err := report.DescribeUsages(p, t, a.Platform)
+	if err != nil || !a.Transitive {
+		return u, err
+	}
+	impact, err := report.DescribeImpact(p, t, a.Platform, a.Context)
+	if err != nil {
+		return report.Usages{}, err
+	}
+	u.Impact = &impact
+	return u, nil
 }
 
 func usagesTool(s *server, raw json.RawMessage) (toolResult, error) {

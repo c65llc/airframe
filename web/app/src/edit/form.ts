@@ -38,11 +38,11 @@ export interface Field {
 /** The axis whose values get a field each, whether or not the token has one yet. */
 const DENSITY = "density";
 
-function toText(kind: FieldKind, v: unknown): string {
+function toText(kind: FieldKind, v: unknown, indentation?: number): string {
   if (v === undefined || v === null) return kind === "bool" ? "false" : "";
   switch (kind) {
     case "json":
-      return JSON.stringify(v);
+      return JSON.stringify(v, null, indentation);
     case "list":
       return (v as string[]).join(", ");
     case "lines":
@@ -141,7 +141,7 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
     key,
     label,
     kind,
-    initial: toText(kind, value),
+    initial: toText(kind, value, 2),
     group: "fields",
     removable: true,
     ...(hint ? { hint } : {}),

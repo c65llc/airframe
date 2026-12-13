@@ -42,12 +42,13 @@ type UsageAlias struct {
 
 // Usages is everything usages reports about one token.
 type Usages struct {
-	Name       string       `json:"name"`
-	Tier       string       `json:"tier"`
-	Component  string       `json:"component"`
-	References []UsageRef   `json:"references"`
-	AliasedBy  []UsageAlias `json:"aliasedBy"`
-	Layer      string       `json:"layer,omitempty"`
+	Name       string         `json:"name"`
+	Tier       string         `json:"tier"`
+	Component  string         `json:"component"`
+	References []UsageRef     `json:"references"`
+	AliasedBy  []UsageAlias   `json:"aliasedBy"`
+	Layer      string         `json:"layer,omitempty"`
+	Impact     *[]UsageImpact `json:"impact,omitempty"`
 }
 
 // DescribeUsages gathers the reads and direct aliases of t. platform, when
@@ -59,21 +60,11 @@ func DescribeUsages(p *project.Project, t *tokens.Token, platform string) (Usage
 	if err != nil {
 		return u, err
 	}
-	comp := p.Components[t.Component]
 	for _, r := range res.Refs {
 		if r.Token != t.Name || (platform != "" && r.Platform != platform) {
 			continue
 		}
-		ur := UsageRef{Platform: r.Platform, File: r.File, Line: r.Line, Col: r.Col, Raw: r.Raw, Via: r.Via}
-		switch {
-		case t.Tier != "component":
-		case comp != nil && comp.Shared:
-			ur.Shared = true
-		default:
-			ok, _ := lint.CanRead(p, r.File, t)
-			ur.Owner = &ok
-		}
-		u.References = append(u.References, ur)
+		u.References = append(u.References, usageReference(p, t, r))
 	}
 	for _, name := range p.Tokens.Order {
 		o := p.Tokens.Tokens[name]
@@ -95,4 +86,18 @@ func DescribeUsages(p *project.Project, t *tokens.Token, platform string) (Usage
 		return strings.Compare(a.Name+"\x00"+a.Key+"\x00"+a.Part, b.Name+"\x00"+b.Key+"\x00"+b.Part)
 	})
 	return u, nil
+}
+
+func usageReference(p *project.Project, t *tokens.Token, r consumer.Reference) UsageRef {
+	u := UsageRef{Platform: r.Platform, File: r.File, Line: r.Line, Col: r.Col, Raw: r.Raw, Via: r.Via}
+	if t == nil || t.Tier != "component" {
+		return u
+	}
+	if comp := p.Components[t.Component]; comp != nil && comp.Shared {
+		u.Shared = true
+	} else {
+		ok, _ := lint.CanRead(p, r.File, t)
+		u.Owner = &ok
+	}
+	return u
 }
