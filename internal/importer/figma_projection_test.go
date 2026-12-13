@@ -129,6 +129,13 @@ func TestFigmaProjectionLiteralPrecision(t *testing.T) {
 		unchanged        bool
 	}{
 		{"dimension units", "dimension", tokens.Dim{V: 1, Unit: "rem"}, tokens.Dim{V: 16, Unit: "px"}, true},
+		{"unverified negative duration quantization", "duration", tokens.Duration{V: -123.456789, Unit: "ms"}, tokens.Duration{V: -123, Unit: "ms"}, false},
+		{"native duration milliseconds", "duration", tokens.Duration{V: 123.456789, Unit: "ms"}, tokens.Duration{V: 123, Unit: "ms"}, true},
+		{"native duration seconds", "duration", tokens.Duration{V: 0.123456789, Unit: "s"}, tokens.Duration{V: 123, Unit: "ms"}, true},
+		{"native duration rounds up", "duration", tokens.Duration{V: 123.75, Unit: "ms"}, tokens.Duration{V: 124, Unit: "ms"}, true},
+		{"native duration half", "duration", tokens.Duration{V: 0.5, Unit: "ms"}, tokens.Duration{V: 1, Unit: "ms"}, true},
+		{"native duration seconds rounds up", "duration", tokens.Duration{V: 1.9999, Unit: "s"}, tokens.Duration{V: 2000, Unit: "ms"}, true},
+		{"native duration designer edit", "duration", tokens.Duration{V: 123.456789, Unit: "ms"}, tokens.Duration{V: 124, Unit: "ms"}, false},
 		{"duration units", "duration", tokens.Duration{V: 500, Unit: "ms"}, tokens.Duration{V: 0.5, Unit: "s"}, true},
 		{"duration does not assume number storage", "duration", tokens.Duration{V: 1.23456789, Unit: "s"}, tokens.Duration{V: float64(float32(1.23456789)), Unit: "s"}, false},
 		{"native fractional number", "number", float64(1.23456789), float64(1.2345678806304932), true},

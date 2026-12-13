@@ -155,7 +155,15 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 			}
 			return d.V
 		}
-		return isDuration && sameFigmaNumber(seconds(value), seconds(other), false)
+		milliseconds := func(d tokens.Duration) float64 {
+			if d.Unit == "s" {
+				return d.V * 1000
+			}
+			return d.V
+		}
+		// Native import rounds nonnegative TIMING values to integer milliseconds.
+		// Match that exact representation, never a broad duration epsilon.
+		return isDuration && (sameFigmaNumber(seconds(value), seconds(other), false) || milliseconds(value) >= 0 && sameFigmaNumber(math.Round(milliseconds(value)), milliseconds(other), false))
 	case color.OKLCH:
 		other, isColor := actual.Value.Lit.(color.OKLCH)
 		red, green, blue := value.ToSRGB(color.CSSColor4)
