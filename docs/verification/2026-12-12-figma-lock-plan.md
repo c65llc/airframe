@@ -1,0 +1,7 @@
+# Figma identity lock edit planning
+
+Part of #145. Public tests failed on the missing planning API before implementation. Tests cover observed ID/key creation, merging repeated mode observations, preserving a known key when only the local ID changes, exact no-op source bytes, immutable input, foreign files, styles/collections, unknown fields and integer9007199254740993 without rounding. Conflicting observations, cross-token IDs/keys, invalid names/identifier fields and excessive updates produce no bytes.
+
+The output is validated with the strict identity reader before returning. Pretty-print expansion is counted before allocation, including punctuation inside escaped strings. An independent test uses the standard JSON formatter as the size oracle immediately below/at/above exact limits. Tests reject64-level overflow, a small nested input whose indentation exceeds16MiB, and oversized planned identity growth. No synthetic IDs, file names, collections or styles are introduced.
+
+This is computed source planning. File ownership, discovery of native publish keys, token edits, final project proof, write conflicts and filesystem writes remain the caller's job. No native UI or network call is claimed. Full race/vet/build/WASM gate and scoped coverage are recorded in the PR evidence table; residual defensive JSON-encode/decode guards retain their original cause after prior strict validation. No dependencies, generated files, lockfiles or CI configuration changed.

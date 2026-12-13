@@ -36,6 +36,8 @@ test("outliner native names and combined environment overrides save, reopen and 
   await expect(mode).toHaveValue("");
   await mode.fill('{"value":16,"unit":"px"}');
   await form.getByLabel("Kotlin name", { exact: false }).fill("outlineGapAndroid");
+  await expect(mode).toHaveValue('{"value":16,"unit":"px"}');
+  await expect(form.getByLabel("Kotlin name", { exact: false })).toHaveValue("outlineGapAndroid");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
