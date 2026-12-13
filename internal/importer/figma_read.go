@@ -192,8 +192,17 @@ func figmaReadBytes(fsys fs.FS, name string) ([]byte, error) {
 	return data, nil
 }
 
+// figmaFolderCollection is the collection a mode file's folder names.
+// Airframe's export writes a combined collection's " × " as " x " in its
+// folder, since Go module zips refuse ×; reading it back gives the name
+// Figma and aliases use. A folder of Figma's own export, named exactly as
+// its collection, is unchanged unless that name has " x " in it.
+func figmaFolderCollection(folder string) string {
+	return strings.ReplaceAll(folder, " x ", " × ")
+}
+
 func parseFigmaMode(file string, data []byte, remainingVariables, remainingPathBytes int) (figmaMode, error) {
-	mode := figmaMode{File: file, Collection: path.Base(path.Dir(file))}
+	mode := figmaMode{File: file, Collection: figmaFolderCollection(path.Base(path.Dir(file)))}
 	fail := func(token, problem string, cause error) error {
 		return &FigmaError{File: file, Token: token, Problem: problem, Cause: cause}
 	}

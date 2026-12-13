@@ -20,3 +20,9 @@ regenerating the goldens with `go test ./internal/emit -update`;
 empty. No dependencies or CI configuration changed.
 
 Needs a release (v0.23.1) from a machine that can push tags.
+
+Review follow-up: the Figma importer takes a collection's name from its
+folder, so it now reads `Appearance x Density/` back as
+`Appearance × Density` and its modes map to the axes
+(`TestFigmaReadsASCIICombinedFolders`, red before, green after).
+`go test ./internal/importer ./internal/emit` pass.

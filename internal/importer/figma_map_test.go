@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -142,6 +144,29 @@ func TestFigmaMappingAppDesign(t *testing.T) {
 			assert.NotEmpty(t, record.Alias)
 		}
 	}
+}
+
+// Airframe's export writes a combined collection's folder with an ASCII x
+// (Go module zips refuse ×): reading it gives the collection its real
+// name, so its modes map to the axes and aliases into it resolve.
+func TestFigmaReadsASCIICombinedFolders(t *testing.T) {
+	source, err := readFigma(os.DirFS("../emit/testdata/figma/fixture"), ".")
+	require.NoError(t, err)
+	var combined []string
+	for _, mode := range source.Modes {
+		if strings.Contains(mode.Collection, "Density") && strings.Contains(mode.Collection, "Appearance") {
+			combined = append(combined, mode.Collection+"/"+mode.Name)
+		}
+	}
+	slices.Sort(combined)
+	assert.Equal(t, []string{"Appearance × Density/dark + standard", "Appearance × Density/dark + touch",
+		"Appearance × Density/light + standard", "Appearance × Density/light + touch"}, combined)
+
+	cfg := figmaMappingConfig(t)
+	mode := figmaMode{Collection: "Appearance × Density", Name: "dark + touch", Variables: []figmaVariable{figmaSourceVariable("x")}}
+	result, err := mapFigma(cfg, nil, &figmaDocument{Modes: []figmaMode{mode}}, figmaMappingOptions{})
+	require.NoError(t, err)
+	require.Len(t, result.Records, 1)
 }
 
 func TestFigmaMappingInputAndModeErrors(t *testing.T) {
