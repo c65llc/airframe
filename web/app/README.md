@@ -72,3 +72,9 @@ From the repository root: `make web-test` (lint, build, unit tests) and
 `make web-e2e` (Playwright on Chromium, WebKit and Firefox, against `vite
 preview` on port 4183). `pnpm icons` renders `public/icons/` from
 `site/assets/airframe-mark.svg`.
+
+Performance browser cases carry `@performance`. `pnpm e2e` first runs the
+functional and accessibility suite, then runs performance cases with one
+worker. Both phases retain the production build and CSP. This separates
+timing measurements from concurrent axe scans without changing the
+thresholds or retry policy (#211). Run the command in this directory.
