@@ -173,7 +173,7 @@ func TestFigmaReaderEnforcesFileAndByteBudgets(t *testing.T) {
 }
 
 func TestFigmaReaderEnforcesRecordBudget(t *testing.T) {
-	_, err := parseFigmaMode("Tokens/Value.json", []byte(nativeFigmaMode), 0)
+	_, err := parseFigmaMode("Tokens/Value.json", []byte(nativeFigmaMode), 0, figmaExpandedPathByteLimit)
 	require.ErrorContains(t, err, "variable/mode records")
 }
 

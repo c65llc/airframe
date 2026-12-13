@@ -1,0 +1,8 @@
+version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], base: light, web: {light: ':root', dark: ':root[data-theme=dark]'}}
+platforms:
+  web:
+    emit: [css, json, tokens-studio]
+    out: {css: generated/tokens.css, json: generated/tokens.json, tokens-studio: export}

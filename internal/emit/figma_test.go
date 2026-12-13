@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,7 +57,9 @@ func TestFigmaGolden(t *testing.T) {
 			if *update {
 				require.NoError(t, os.RemoveAll(dir))
 				for p, b := range out {
-					full := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(p, "fg/")))
+					// Module ZIPs reject × in fixture paths; exported names stay Unicode.
+					stored := strings.ReplaceAll(strings.TrimPrefix(p, "fg/"), "Appearance × Density/", "Appearance-x-Density/")
+					full := filepath.Join(dir, filepath.FromSlash(stored))
 					require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
 					require.NoError(t, os.WriteFile(full, b, 0o644))
 				}
@@ -70,7 +73,8 @@ func TestFigmaGolden(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				golden["fg/"+filepath.ToSlash(rel)], err = os.ReadFile(p)
+				logical := strings.ReplaceAll(filepath.ToSlash(rel), "Appearance-x-Density/", "Appearance × Density/")
+				golden["fg/"+logical], err = os.ReadFile(p)
 				return err
 			}))
 			require.Equal(t, slices.Sorted(maps.Keys(golden)), slices.Sorted(maps.Keys(out)), "run go test ./internal/emit -update")
@@ -392,5 +396,37 @@ func TestFigmaExplicitScopesMatchNativeExport(t *testing.T) {
 		require.NoError(t, json.Unmarshal(encoded, &scopes))
 		assert.Equal(t, record.Scopes, scopes, name)
 		assert.Equal(t, record.Hidden, metadata["com.figma.hiddenFromPublishing"], name)
+	}
+}
+
+func TestFigmaRejectsInvalidRemBase(t *testing.T) {
+	p := loadFS(t, figmaFixture("figma: {emit: [figma]}"))
+	for _, test := range []struct {
+		name  string
+		value any
+	}{
+		{"object", map[string]any{"value": 20}}, {"list", []any{20}}, {"null", nil},
+		{"boolean", true}, {"nan", math.NaN()}, {"positive infinity", math.Inf(1)},
+		{"negative infinity", math.Inf(-1)}, {"nan string", "NaN"}, {"infinity string", "+Inf"},
+		{"zero", float64(0)}, {"negative", float64(-1)}, {"invalid string", "twenty"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			out, err := Figma(p, config.Platform{Name: "figma", Options: map[string]any{"remBase": test.value}})
+			require.Error(t, err)
+			assert.Empty(t, out)
+			var optionError *configError
+			require.ErrorAs(t, err, &optionError)
+			assert.Equal(t, "platforms.figma.options.remBase", optionError.path)
+			assert.Contains(t, err.Error(), "finite positive")
+			assert.Contains(t, err.Error(), "set options.remBase")
+		})
+	}
+}
+func TestFigmaAcceptsFinitePositiveRemBase(t *testing.T) {
+	p := loadFS(t, figmaFixture("figma: {emit: [figma]}"))
+	for _, value := range []any{float64(10), 16.5, "20"} {
+		out, err := Figma(p, config.Platform{Name: "figma", Options: map[string]any{"remBase": value}})
+		require.NoError(t, err)
+		assert.NotEmpty(t, out)
 	}
 }

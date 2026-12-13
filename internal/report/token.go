@@ -72,6 +72,9 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 			// A composite's parts may alias too: resolve them all.
 			derived = true
 		}
+		if v != nil && len(v.ShadowRefs) > 0 {
+			derived = true
+		}
 		if v != nil && derived {
 			// The chain ends at the source's literal; the token's own
 			// colour is that with the derivations applied.
