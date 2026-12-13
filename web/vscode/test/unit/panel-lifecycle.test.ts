@@ -42,7 +42,7 @@ beforeEach(async () => {
   await projects.refresh();
   await TokenPanel.show({ extensionUri: Uri.file("/extension") } as vscode.ExtensionContext, projects, "accent");
 });
-afterEach(() => { TokenPanel.current?.dispose(); projects.dispose(); vi.unstubAllEnvs(); });
+afterEach(() => { TokenPanel.current?.dispose(); projects.dispose(); vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("panel ready synchronization", () => {
   it("recovers a project switch whose message was dropped before the page became ready", async () => {
@@ -64,5 +64,30 @@ describe("panel ready synchronization", () => {
     harness.state.ready = true;
     await TokenPanel.current?.testReceive({ type: "ready" });
     expect(harness.state.messages).toEqual([{ type: "project", name: "" }]);
+  });
+});
+
+describe("reload ownership across page renders", () => {
+  it("does not deliver the previous page's queued reload to a freshly rendered token page", async () => {
+    vi.useFakeTimers();
+    harness.state.ready = true;
+    const project = projects.all()[0];
+    if (!project) throw new Error("Missing fixture project");
+    projects.invalidate(project);
+    await TokenPanel.show({ extensionUri: Uri.file("/extension") } as vscode.ExtensionContext, projects, "surface");
+    await vi.runAllTimersAsync();
+    expect(harness.state.messages).toEqual([]);
+  });
+
+  it("still reloads for a new file invalidation after the replacement page is rendered", async () => {
+    vi.useFakeTimers();
+    harness.state.ready = true;
+    const project = projects.all()[0];
+    if (!project) throw new Error("Missing fixture project");
+    projects.invalidate(project);
+    await TokenPanel.show({ extensionUri: Uri.file("/extension") } as vscode.ExtensionContext, projects, "surface");
+    projects.invalidate(project);
+    await vi.runAllTimersAsync();
+    expect(harness.state.messages).toEqual([{ type: "reload" }]);
   });
 });

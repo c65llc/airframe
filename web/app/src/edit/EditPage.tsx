@@ -65,7 +65,7 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
         <textarea
           id={id}
           class="mono"
-          rows={field.kind === "lines" ? 4 : 2}
+          rows={field.kind === "lines" ? 4 : Math.min(18, Math.max(2, value.split("\n").length))}
           value={value}
           aria-describedby={hint}
           spellcheck={false}
