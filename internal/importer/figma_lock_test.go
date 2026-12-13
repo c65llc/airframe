@@ -47,7 +47,7 @@ func TestFigmaIdentityIndexDistinguishesAbsentAndMalformedLock(t *testing.T) {
 }
 func TestFigmaIdentityIndexRejectsAmbiguousOrMalformedIdentity(t *testing.T) {
 	for _, data := range []string{
-		`{"version":2,"files":{}}`, `{"version":1}`, `{"version":1,"files":null}`,
+		`null`, `[]`, `"lock"`, `{"version":2,"files":{}}`, `{"version":1}`, `{"version":1,"files":null}`,
 		`{"version":1,"files":[]}`, `{"version":1,"files":{"app":null}}`,
 		`{"version":1,"files":{"app":{"variables":{"invalid/name":{"id":"id"}}}}}`,
 		`{"version":1,"files":{"app":{"variables":{"a":null}}}}`,
@@ -115,6 +115,33 @@ func TestFigmaIdentityIndexAllowsSharedPublishedIdentityForSameToken(t *testing.
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"VariableID:1:3": "x", "VariableID:shared/-1:-1": "x"}, index)
 	index, err = importer.ReadFigmaIdentities([]byte(`{"version":1,"files":{}}`), "app")
+	require.NoError(t, err)
+	assert.Empty(t, index)
+}
+
+func TestFigmaIdentityIndexRejectsMisCasedIdentityFieldsWithoutPanicking(t *testing.T) {
+	for _, data := range []string{
+		`{"version":1,"Files":{"app":{"variables":{"x":{"id":"id"}}}}}`,
+		`{"Version":1,"files":{}}`,
+		`{"version":1,"files":{"app":{"Variables":{"x":{"id":"id"}}}}}`,
+		`{"version":1,"files":{"app":{"variables":{"x":{"ID":"id","key":"published"}}}}}`,
+		`{"version":1,"files":{"app":{"variables":{"x":{"id":"id","KEY":"published"}}}}}`,
+		`{"version":1,"files":{},"FILES":{}}`,
+	} {
+		t.Run(data, func(t *testing.T) {
+			var index map[string]string
+			var err error
+			require.NotPanics(t, func() { index, err = importer.ReadFigmaIdentities([]byte(data), "app") })
+			require.Error(t, err)
+			assert.Nil(t, index)
+			var located *importer.FigmaError
+			require.ErrorAs(t, err, &located)
+		})
+	}
+}
+
+func TestFigmaIdentityIndexAcceptsStyleOnlyFileWithoutVariables(t *testing.T) {
+	index, err := importer.ReadFigmaIdentities([]byte(`{"version":1,"files":{"app":{"collections":{},"styles":{"shadow":{"id":"S:1"}}}}}`), "app")
 	require.NoError(t, err)
 	assert.Empty(t, index)
 }

@@ -4,25 +4,13 @@
 package importer
 
 import (
-	"encoding/json"
 	"fmt"
+	"strings"
 	"unicode"
 
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/tokens"
 )
-
-type figmaIdentityLock struct {
-	Version int                           `json:"version"`
-	Files   map[string]*figmaIdentityFile `json:"files"`
-}
-type figmaIdentityFile struct {
-	Variables map[string]*figmaIdentityVariable `json:"variables"`
-}
-type figmaIdentityVariable struct {
-	ID  string `json:"id"`
-	Key string `json:"key"`
-}
 
 // ReadFigmaIdentities reads version 1 figma.lock.json bytes for fileKey without
 // filesystem/network calls or mutation. Nil data means an absent lock; an empty
@@ -50,14 +38,17 @@ func ReadFigmaIdentities(data []byte, fileKey string) (map[string]string, error)
 	if err != nil {
 		return nil, fail("", "invalid identity JSON", err)
 	}
-	var lock figmaIdentityLock
-	if err := json.Unmarshal(data, &lock); err != nil {
-		return nil, fail("", "invalid identity fields", err)
+	if root.Kind != ojson.Object {
+		return nil, fail("", "identity lock must be an object", nil)
 	}
-	if lock.Version != 1 || lock.Files == nil {
+	if field := findMisCasedFigmaIdentityField(root, "version", "files"); field != "" {
+		return nil, fail("", "identity field names are case-sensitive; use "+field+" exactly", nil)
+	}
+	version, files := root.Fields["version"], root.Fields["files"]
+	if version == nil || version.Kind != ojson.Number || version.Num != 1 || files == nil || files.Kind != ojson.Object {
 		return nil, fail("", "identity lock requires version 1 and a files object", nil)
 	}
-	if len(lock.Files) > 1024 {
+	if len(files.Keys) > 1024 {
 		return nil, fail("", "identity lock exceeds 1024 files", nil)
 	}
 	claim := func(target map[string]string, id, name string) error {
@@ -68,46 +59,66 @@ func ReadFigmaIdentities(data []byte, fileKey string) (map[string]string, error)
 		return nil
 	}
 	count := 0
-	for file, entry := range lock.Files {
-		if !isFigmaKey(file) || entry == nil {
+	for _, file := range files.Keys {
+		entry := files.Fields[file]
+		if !isFigmaKey(file) || entry.Kind != ojson.Object {
 			return nil, fail("", "each files entry needs a valid file key and object", nil)
 		}
-		variables := root.Fields["files"].Fields[file].Fields["variables"]
-		if variables != nil && variables.Kind != ojson.Object {
+		if field := findMisCasedFigmaIdentityField(entry, "variables"); field != "" {
+			return nil, fail("", "identity field names are case-sensitive; use variables exactly", nil)
+		}
+		variables := entry.Fields["variables"]
+		if variables == nil {
+			continue
+		}
+		if variables.Kind != ojson.Object {
 			return nil, fail("", "variables must be an object, not null", nil)
 		}
+		count += len(variables.Keys)
+		if count > 100000 {
+			return nil, fail("", "identity lock exceeds 100000 variables", nil)
+		}
 		local := map[string]string{}
-		for name, variable := range entry.Variables {
-			count++
-			if count > 100000 {
-				return nil, fail("", "identity lock exceeds 100000 variables", nil)
+		for _, name := range variables.Keys {
+			variable := variables.Fields[name]
+			if !tokens.ValidName(name) || variable.Kind != ojson.Object {
+				return nil, fail(name, "variable needs a canonical token name and identity object", nil)
 			}
-			if !tokens.ValidName(name) || variable == nil || variable.ID == "" && variable.Key == "" {
-				return nil, fail(name, "variable needs a canonical token name and ID or publish key", nil)
+			if field := findMisCasedFigmaIdentityField(variable, "id", "key"); field != "" {
+				return nil, fail(name, "identity field names are case-sensitive; use "+field+" exactly", nil)
 			}
-			for _, field := range []string{"id", "key"} {
-				if value := variables.Fields[name].Fields[field]; value != nil && value.Kind != ojson.String {
-					return nil, fail(name, "variable "+field+" must be a string, not null", nil)
-				}
+			id, key := variable.Fields["id"], variable.Fields["key"]
+			if id != nil && id.Kind != ojson.String || key != nil && key.Kind != ojson.String {
+				return nil, fail(name, "variable id and key must be strings, not null", nil)
 			}
-			if variable.ID != "" {
-				if len(variable.ID) > 1024 {
+			variableID, publishedKey := "", ""
+			if id != nil {
+				variableID = id.Str
+			}
+			if key != nil {
+				publishedKey = key.Str
+			}
+			if variableID == "" && publishedKey == "" {
+				return nil, fail(name, "variable needs an observed ID or publish key", nil)
+			}
+			if variableID != "" {
+				if len(variableID) > 1024 {
 					return nil, fail(name, "variable ID exceeds 1024 bytes", nil)
 				}
-				for _, r := range variable.ID {
+				for _, r := range variableID {
 					if unicode.IsSpace(r) || unicode.IsControl(r) {
 						return nil, fail(name, "variable ID contains whitespace or control characters", nil)
 					}
 				}
-				if err := claim(local, variable.ID, name); err != nil {
+				if err := claim(local, variableID, name); err != nil {
 					return nil, err
 				}
 			}
-			if variable.Key != "" {
-				if !isFigmaKey(variable.Key) {
+			if publishedKey != "" {
+				if !isFigmaKey(publishedKey) {
 					return nil, fail(name, "variable publish key must contain letters, digits, underscore or dash (at most 255 bytes)", nil)
 				}
-				if err := claim(index, "VariableID:"+variable.Key+"/-1:-1", name); err != nil {
+				if err := claim(index, "VariableID:"+publishedKey+"/-1:-1", name); err != nil {
 					return nil, err
 				}
 			}
@@ -133,4 +144,15 @@ func isFigmaKey(key string) bool {
 		}
 	}
 	return true
+}
+
+func findMisCasedFigmaIdentityField(node *ojson.Node, known ...string) string {
+	for _, actual := range node.Keys {
+		for _, name := range known {
+			if actual != name && strings.EqualFold(actual, name) {
+				return name
+			}
+		}
+	}
+	return ""
 }
