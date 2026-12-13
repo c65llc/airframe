@@ -46,7 +46,8 @@ func ReadFigmaIdentities(data []byte, fileKey string) (map[string]string, error)
 	if len(data) > 16<<20 {
 		return nil, fail("", "identity lock exceeds 16 MiB; split the project mapping", nil)
 	}
-	if _, err := ojson.Parse(data); err != nil {
+	root, err := ojson.Parse(data)
+	if err != nil {
 		return nil, fail("", "invalid identity JSON", err)
 	}
 	var lock figmaIdentityLock
@@ -71,6 +72,10 @@ func ReadFigmaIdentities(data []byte, fileKey string) (map[string]string, error)
 		if !isFigmaKey(file) || entry == nil {
 			return nil, fail("", "each files entry needs a valid file key and object", nil)
 		}
+		variables := root.Fields["files"].Fields[file].Fields["variables"]
+		if variables != nil && variables.Kind != ojson.Object {
+			return nil, fail("", "variables must be an object, not null", nil)
+		}
 		local := map[string]string{}
 		for name, variable := range entry.Variables {
 			count++
@@ -79,6 +84,11 @@ func ReadFigmaIdentities(data []byte, fileKey string) (map[string]string, error)
 			}
 			if !tokens.ValidName(name) || variable == nil || variable.ID == "" && variable.Key == "" {
 				return nil, fail(name, "variable needs a canonical token name and ID or publish key", nil)
+			}
+			for _, field := range []string{"id", "key"} {
+				if value := variables.Fields[name].Fields[field]; value != nil && value.Kind != ojson.String {
+					return nil, fail(name, "variable "+field+" must be a string, not null", nil)
+				}
 			}
 			if variable.ID != "" {
 				if len(variable.ID) > 1024 {
