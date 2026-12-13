@@ -142,6 +142,15 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 		record := &result.Records[index]
 		if alias := record.Source.Alias; alias != nil {
 			target := names[figmaReference{alias.Collection, alias.Name}]
+			if target == "" && record.Source.Metadata.AliasData != nil {
+				id := record.Source.Metadata.AliasData.VariableID
+				if locked, ok := options.Identities[id]; id != "" && ok {
+					if known[locked] == nil {
+						return nil, &FigmaError{File: record.File, Token: record.Source.Name, Problem: "locked token " + locked + " no longer exists; fix the selected Figma lock mapping"}
+					}
+					target = locked
+				}
+			}
 			if target == "" {
 				candidate, explicit := options.Names[figmaReference{alias.Collection, alias.Name}]
 				if !explicit {
