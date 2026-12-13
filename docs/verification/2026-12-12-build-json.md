@@ -11,3 +11,5 @@ An app-design copy with a Figma platform was checked without writes and then bui
 The full Go gate also exposed a skills-reference test that used build --json as its invalid example. That now-valid command was moved into the accepted examples; the invalid example uses find’s --retired flag on build instead. The reference validator implementation was not changed.
 
 Automated review exposed load warnings that were emitted before the JSON reporter existed. A failing regression reproduced both extends-local and override-unused on stderr. JSON builds now retain those diagnostics and include them in the report on successful and failed loads; text builds still print them once on stderr.
+
+Current-main integration: merge fefe19e0ae750118953eb4c0bdc8d908246a0cc0 includes main a05ac2d (#195), changing only web/app/test/unit/cli-prompt.test.ts. CI=1 make web-test passed on this merge: full web lint, build, embed build and workspace unit tests. The reviewed Go implementation is unchanged; prior Go/race/vet/build/WASM evidence above applies to that implementation. Remote checks and refreshed automated review remain required on the pushed head.
