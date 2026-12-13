@@ -21,6 +21,7 @@ func TestFigmaScalarConversions(t *testing.T) {
 		base                                    float64
 		expected                                any
 	}{
+		{"zero remains zero", "number", "0", "dimension", "rem", 16, tokens.Dim{V: 0, Unit: "rem"}},
 		{"native pixels to rem", "number", "24", "dimension", "rem", 16, tokens.Dim{V: 1.5, Unit: "rem"}},
 		{"native pixels", "number", "24", "dimension", "px", 0, tokens.Dim{V: 24, Unit: "px"}},
 		{"DTCG rem to pixels", "dimension", `{"value":2,"unit":"rem"}`, "dimension", "px", 20, tokens.Dim{V: 40, Unit: "px"}},
@@ -66,6 +67,9 @@ func TestFigmaScalarRejectsInvalidValues(t *testing.T) {
 		{"missing unit", "dimension", `{"value":8}`, "dimension", "px", 16},
 		{"zero rem base", "number", "8", "dimension", "rem", 0},
 		{"overflow", "number", "1e308", "duration", "ms", 0},
+		{"underflow", "number", "5e-324", "dimension", "rem", 16},
+		{"negative underflow", "number", "-5e-324", "dimension", "rem", 16},
+		{"duration underflow", "duration", `{"value":5e-324,"unit":"ms"}`, "duration", "s", 0},
 		{"native string array", "string", `["Inter"]`, "fontFamily", "", 0},
 		{"family shape", "fontFamily", "true", "fontFamily", "", 0},
 		{"empty family list", "fontFamily", "[]", "fontFamily", "", 0},
