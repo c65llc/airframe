@@ -279,3 +279,6 @@ out with an [`emit-type-unsupported`](../rules/emit-type-unsupported.md)
 warning naming each one; `--json` reports the same. An `emit` list on the
 token without `figma`, or the platform's `tokens: {exclude: [...]}`,
 keeps them off it. Styles for them are planned, through the Figma plugin.
+
+
+The shared token editor accepts `figma.scopes` through `airframe_token_set`: a canonical scope-name array sets an override, `[]` keeps it explicitly empty, and `null` restores inference. Preview first and use the source `recordVersion` as `baseVersion` for a write, as with other token edits. Unknown or type-incompatible scopes are refused by the canonical parser.
