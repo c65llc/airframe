@@ -4,6 +4,9 @@
 package project
 
 import (
+	"io/fs"
+	"os"
+	"path"
 	"slices"
 	"strings"
 
@@ -21,15 +24,7 @@ const FigmaExportMarker = "com.c65llc.airframe.figmaExport"
 // to configured or default export folders and their actual native marker; malformed or
 // authored canonical documents must remain visible to diagnostics and collision
 // checks. A folder alone cannot establish that a file is generated.
-func isGeneratedFigmaMode(cfg *config.Config, file string, data []byte) bool {
-	// The app and CLI can export here without adding a platform to the config.
-	isOutput := strings.HasPrefix(file, (config.Platform{}).FigmaOutputPath(cfg.Content)+"/")
-	for _, platform := range cfg.Platforms {
-		if slices.Contains(platform.Emit, "figma") && strings.HasPrefix(file, platform.FigmaOutputPath(cfg.Content)+"/") {
-			isOutput = true
-			break
-		}
-	}
+func isGeneratedFigmaMode(fsys fs.FS, cfg *config.Config, file string, data []byte) bool {
 	root, err := ojson.Parse(data)
 	if err != nil || root.Kind != ojson.Object {
 		return false
@@ -38,10 +33,38 @@ func isGeneratedFigmaMode(cfg *config.Config, file string, data []byte) bool {
 	if extensions == nil || extensions.Kind != ojson.Object {
 		return false
 	}
-	marker := extensions.Fields[FigmaExportMarker]
-	isOutput = isOutput || (marker != nil && marker.Kind == ojson.String && marker.Str == "v1")
 	mode := extensions.Fields["com.figma.modeName"]
-	return isOutput && mode != nil && mode.Kind == ojson.String && !containsCanonicalFigmaFacts(root)
+	if mode == nil || mode.Kind != ojson.String || containsCanonicalFigmaFacts(root) {
+		return false
+	}
+	marker := extensions.Fields[FigmaExportMarker]
+	if marker != nil && marker.Kind == ojson.String && marker.Str == "v1" {
+		return true
+	}
+	folders := []string{(config.Platform{}).FigmaOutputPath(cfg.Content)}
+	for _, platform := range cfg.Platforms {
+		if slices.Contains(platform.Emit, "figma") {
+			folders = append(folders, platform.FigmaOutputPath(cfg.Content))
+		}
+	}
+	for _, folder := range folders {
+		if strings.HasPrefix(file, folder+"/") {
+			return true
+		}
+	}
+	// An unmarked native mode reached through a directory alias still belongs
+	// to its configured output root. Never let that alias change source digests.
+	candidate, err := fs.Stat(fsys, path.Dir(path.Dir(file)))
+	if err != nil {
+		return false
+	}
+	for _, folder := range folders {
+		output, err := fs.Stat(fsys, folder)
+		if err == nil && os.SameFile(candidate, output) {
+			return true
+		}
+	}
+	return false
 }
 
 func containsCanonicalFigmaFacts(node *ojson.Node) bool {
