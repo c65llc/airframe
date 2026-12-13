@@ -6,9 +6,13 @@ package mcp
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -153,4 +157,54 @@ func TestFigmaExportRefusesPartiallyLoadedTokenGraph(t *testing.T) {
 	require.Empty(t, r.Changes)
 	assert.Contains(t, r.Content[0].Text, "project cannot be exported")
 	assert.Contains(t, r.Content[0].Text, "run airframe lint")
+}
+
+func TestFigmaExportPreservesCodeBindingsAndRestrictsFormats(t *testing.T) {
+	for _, test := range []struct{ name, platforms, selection string }{
+		{"mixed platform", "  design: {emit: [figma, css], out: {figma: fg/, css: css/tokens.css}}\n", ""},
+		{"default projection", "  web: {emit: [css]}\n", ""},
+		{"explicit selection", "  other: {emit: [figma], out: other/}\n  design: {emit: [figma, css], out: {figma: fg/, css: css/tokens.css}}\n", "design"},
+		{"default name collision", "  figma: {emit: [css]}\n", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			files := figmaAgentFiles()
+			files["airframe.yaml"] = "version: 1\ncontent: ds\nplatforms:\n" + test.platforms + "  apple: {emit: [swift]}\n  android: {emit: [kotlin], options: {package: com.example.tokens}}\n"
+			loaded, findings, err := project.Load(files)
+			require.NoError(t, err)
+			require.Empty(t, findings)
+			selected := config.Platform{Name: "figma", Emit: []string{"figma"}}
+			for _, platform := range loaded.Config.Platforms {
+				if slices.Contains(platform.Emit, "figma") && (test.selection == "" || platform.Name == test.selection) {
+					selected = platform
+					break
+				}
+			}
+			expected, err := emit.Figma(loaded, selected)
+			require.NoError(t, err)
+			args, err := json.Marshal(map[string]string{"platform": test.selection})
+			require.NoError(t, err)
+			result, err := AgentCall(files, "airframe_figma_export", args)
+			require.NoError(t, err)
+			require.False(t, result.IsError, result.Content)
+			require.Empty(t, result.Changes)
+			var report struct {
+				Files       map[string]string
+				Diagnostics []diag.Diagnostic
+			}
+			require.NoError(t, json.Unmarshal([]byte(unfence(t, structResult(t, result), "json")), &report))
+			require.Len(t, report.Files, len(expected))
+			for name, data := range expected {
+				assert.Equal(t, string(data), report.Files[name], name)
+			}
+			for name, text := range report.Files {
+				if strings.HasSuffix(name, ".json") {
+					assert.Contains(t, text, `"WEB": "var(--n)"`)
+					assert.Contains(t, text, `"iOS": "DesignTokens.n"`)
+					assert.Contains(t, text, `"ANDROID": "DesignTokens.n"`)
+				}
+			}
+			require.Len(t, report.Diagnostics, 1)
+			assert.Equal(t, "emit-type-unsupported", report.Diagnostics[0].Rule)
+		})
+	}
 }

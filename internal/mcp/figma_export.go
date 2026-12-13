@@ -52,15 +52,9 @@ func figmaExport(s *server, raw json.RawMessage) (toolResult, error) {
 	if len(candidates) == 0 {
 		candidates = append(candidates, config.Platform{Name: "figma", Emit: []string{"figma"}})
 	}
-	// The source may emit several formats. A private config selects only Figma,
-	// preserving its filters/options without changing the loaded project.
-	selected := candidates[0]
-	selected.Emit = []string{"figma"}
-	configuration := *original.Config
-	configuration.Platforms = []config.Platform{selected}
-	projection := *original
-	projection.Config = &configuration
-	files, findings := emit.Build(&projection, []string{"figma"})
+	// Figma code bindings depend on the full project's platforms, even when
+	// only one platform's Figma format is requested.
+	files, findings := emit.BuildFigma(original, candidates[0])
 	diagnostics = append(diagnostics, findings...)
 	if hasErrors(diagnostics) {
 		return toolResult{}, failf("Figma export failed (%s); run airframe build --platform figma and correct its findings, then retry", ruleList(diagnostics))

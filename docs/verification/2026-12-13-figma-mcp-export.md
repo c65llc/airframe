@@ -30,3 +30,14 @@ link-checker, live-tree and site unit tests; binary/tool-list parity; all links;
 and 128 Chromium end-to-end tests. This changes documentation only; the
 previous complete Go race/vet/build evidence remains applicable to its unchanged
 Go implementation. Native Figma desktop and diff/import tools remain unverified.
+
+Automated review found that the adapter's Figma-only configuration discarded the
+CSS/Swift/Kotlin platforms needed for native codeSyntax metadata. Four new
+consumer regressions reproduced missing WEB/iOS/ANDROID bindings for a mixed
+platform, default projection, explicit selection and a default-name collision.
+The dedicated BuildFigma boundary now retains the original project context while
+running only the requested Figma emitter and its diagnostics. All four cases
+match the direct emitter byte for byte and return only its files and skip
+warnings. Affected complete emitter/MCP race suites pass (10.633s and 9.087s).
+The complete Go gate must be rerun after this implementation repair; the prior
+Go and site evidence above describes the earlier implementation only.

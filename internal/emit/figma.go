@@ -732,6 +732,20 @@ func (b *figmaBuilder) importNote(head string) []byte {
 	return []byte(s.String())
 }
 
+// BuildFigma builds only the selected platform's Figma files, retaining p's
+// full platform configuration for code bindings. p must be a loaded project;
+// pl supplies output paths, filters and options. It returns unsupported-token
+// warnings, or an error diagnostic with no partial files if the emitter fails.
+// Unlike Build, pl's other formats and unrelated platforms are never emitted.
+// For example: files, findings := BuildFigma(p, p.Config.Platforms[0]).
+func BuildFigma(p *project.Project, pl config.Platform) (map[string][]byte, []diag.Diagnostic) {
+	files, err := Figma(p, pl)
+	if err != nil {
+		return nil, []diag.Diagnostic{failure(pl, "figma", err)}
+	}
+	return files, unsupportedWarnings(p, pl, "figma")
+}
+
 // FigmaExport is the figma folder ExportFigma builds: Dir is where it
 // goes from the project root, Files its files by repo-relative path, and
 // Configured whether a platform of airframe.yaml emits figma (so build
