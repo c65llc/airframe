@@ -46,3 +46,10 @@ verification above.
 Not verified: variant-specific native Apply/save/reopen, actual Corten variant
 editing, physical input, assistive technology or new runtime variant dispatch.
 Those native authoring checks remain the next layer; #282 remains open.
+
+
+After inheriting the backend’s strict malformed-record fix without rewriting
+reviewed commits, real browser cases confirm that null descriptions/token lists
+stay visible, report the named field and next step, and change no files. Complete
+lint/build/677-unit, 338-browser/one-performance and 51-native gates pass at
+`f9dbeb7`. Existing rendering, skips, limits and authorization are unchanged.
