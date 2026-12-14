@@ -36,3 +36,12 @@ Not verified: new variant authoring controls, browser/native variant-specific
 interactions, physical device input, runtime variant dispatch or running Corten
 propagation. This is the read-model and source-preservation prerequisite. #282
 remains open for the UI and native dogfood layers.
+
+
+Final malformed-record consumers reproduced explicit `description: null` and
+`tokens: null` being silently omitted and written. Source-preserving MCP tests and
+actual WASM consumers now reject them with the named field and an omit-to-remove
+next step; valid empty strings/lists and top-level inheritance reset still work.
+Full Go/vet/WASM/build/design, 672 web units, 332 browser correctness plus one
+performance and all 51 native cases passed at
+`9d3072abede741140ea546d69eeb36957ef809b5`. Rendering and Rust code are unchanged.
