@@ -291,5 +291,8 @@
 
 /* Text defaults are content; the adjacent schema editor remains monospace. */
 .edit__defaults textarea {
+  height: auto;
+  padding: var(--space-2);
   font-family: inherit;
+  resize: vertical;
 }

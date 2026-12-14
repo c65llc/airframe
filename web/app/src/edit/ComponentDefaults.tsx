@@ -19,12 +19,16 @@ export function ComponentDefaults({ value, set, disabled }: { value: string; set
       <p class="field__hint">State presets and runtime values can override these defaults. Edit property definitions in Runtime properties below.</p>
       {fields.map((field, index) => {
         const id = `${prefix}-${index}`;
+        if (field.type === "boolean") return (
+          <label class="radio" for={id} key={field.name}>
+            <input id={id} type="checkbox" checked={field.default === true} onChange={event => change(field.name, event.currentTarget.checked)} />
+            Default for {field.name}
+          </label>
+        );
         return (
           <div class="field" key={field.name}>
             <label for={id}>Default for {field.name}</label>
-            {field.type === "boolean" ? (
-              <input id={id} type="checkbox" checked={field.default === true} onChange={event => change(field.name, event.currentTarget.checked)} />
-            ) : field.type === "enum" ? (
+            {field.type === "enum" ? (
               <select id={id} value={String(field.values?.indexOf(String(field.default)) ?? -1)} onChange={event => {
                 const choice = field.values?.[Number(event.currentTarget.value)];
                 if (choice !== undefined) change(field.name, choice);

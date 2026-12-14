@@ -59,8 +59,9 @@ function FieldInput({ field, value, set, files, disabled }: { field: Field; valu
   }
   const multi = field.kind === "json" || field.kind === "lines";
   return (
+    <>
+    {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
     <div class="field edit__field">
-      {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
       <label for={id}>
         {field.label}
         {showsKey(field) ? (
@@ -117,6 +118,7 @@ function FieldInput({ field, value, set, files, disabled }: { field: Field; valu
         </>
       ) : null}
     </div>
+    </>
   );
 }
 

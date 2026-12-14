@@ -44,6 +44,11 @@ test("native default controls round-trip all kinds and emit both platform defaul
   const events = await form.locator('[id="field-contract.events"]').inputValue();
   const text = 'Café 🐟\n"العربية"';
   await form.getByLabel("Default for text", { exact: true }).fill(text);
+  expect(await form.getByLabel("Default for text", { exact: true }).evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
+  const checkbox = await form.getByLabel("Default for enabled", { exact: true }).boundingBox();
+  expect(checkbox).not.toBeNull();
+  expect(checkbox?.width).toBeLessThanOrEqual(24);
+  expect(checkbox?.height).toBeLessThanOrEqual(24);
   await form.getByLabel("Default for enabled", { exact: true }).uncheck();
   await form.getByLabel("Default for depth", { exact: true }).fill("7");
   await form.getByLabel("Default for appearance", { exact: true }).selectOption({ label: "accent" });
