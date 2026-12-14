@@ -288,3 +288,8 @@
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* Text defaults are content; the adjacent schema editor remains monospace. */
+.edit__defaults textarea {
+  font-family: inherit;
+}

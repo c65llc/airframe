@@ -203,3 +203,30 @@ test("editing a fully inherited component creates its first local override", asy
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   await expect(form.locator('[id="field-contract.properties"]')).toHaveValue(/First local/);
 });
+
+test("native default controls create an inherited override and reset without changing shared files", async ({ page }) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await form.getByLabel("Default for text", { exact: true }).fill("Local typed default");
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const saved = await hostFiles(page);
+  for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
+  await openFiles(page, saved, "reopened typed override");
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await expect(form.getByLabel("Default for text", { exact: true })).toHaveValue("Local typed default");
+  await form.getByRole("checkbox", { name: "Reset to shared runtime contract", exact: true }).check();
+  await expect(form.getByLabel("Default for text", { exact: true })).toBeDisabled();
+  await expect(form.locator('[id="field-contract.properties"]')).toBeDisabled();
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const reset = await hostFiles(page);
+  expect(reset[component]).not.toContain("contract:");
+  for (const name of Object.keys(base)) expect(reset[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
+  await openFiles(page, reset, "reopened shared defaults");
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await expect(form.getByLabel("Default for text", { exact: true })).toHaveValue("");
+});
