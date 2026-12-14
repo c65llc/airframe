@@ -256,3 +256,16 @@ func TestExtensionOnAGroupWithTokensStaysAnError(t *testing.T) {
 	d := only(t, ds, "schema-invalid")
 	assert.Contains(t, d.Message, "not allowed on a group")
 }
+
+// A theme file gives each token's $value for its mode, so mode values
+// alone have no place in one: give them in a base file.
+func TestModeValuesAloneInAModeFileAreAnError(t *testing.T) {
+	_, ds := parseLayers(t, map[string]string{
+		"a.tokens.json": `{ "gap": { "$type": "number", "$value": 8 } }`,
+		"dark.tokens.json": `{ "$extensions": { "com.c65llc.airframe": { "mode": "appearance:dark" } },
+  "gap": { "$extensions": { "com.c65llc.airframe": { "density": { "compact": 4 } } } } }`,
+	})
+	d := only(t, ds, "schema-invalid")
+	assert.Contains(t, d.Message, `"gap"`)
+	assert.Contains(t, d.Message, "appearance:dark")
+}

@@ -507,6 +507,11 @@ type rawValue struct {
 func (p *parser) merge(d decl) {
 	at := joinPath(d.path)
 	tok := p.set.Tokens[d.name]
+	if d.modesOnly && d.fileMode != "" {
+		p.invalid(d.file, at, d.node.Line,
+			"token %q gives mode values but no $value in a file for mode %s, which gives each token's $value for that mode; give the %s value as $value, or give the mode values in a file with no root mode", d.name, d.fileMode, d.fileMode)
+		return
+	}
 	if d.modesOnly && tok == nil {
 		p.invalid(d.file, at, d.node.Line,
 			"token %q gives mode values but no $value; give it a $value, or declare it in another file (or the base) and give only mode values here", d.name)

@@ -54,3 +54,9 @@ used this shape and was rejected before.
   key goes through the same lookup before the declaration's own
   `density` (`TestTokenSetDensityGivenAloneInAnotherFile`). Both failed
   before with `mode-override-conflict` and pass after.
+- Fifth follow-up: mode values given alone in a theme file (a file with a
+  root `mode`) are `schema-invalid`: a theme file gives each token's
+  `$value` for its mode, and accepting them there would have made
+  compound keys (`appearance:dark+density:compact`) that no edit could
+  reach. `TestModeValuesAloneInAModeFileAreAnError` failed before (the
+  file loaded clean) and passes after.
