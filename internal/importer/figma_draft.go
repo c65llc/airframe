@@ -153,9 +153,12 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 	return result, nil
 }
 
-// Guards can move an authored derivation into another context. Keep its
-// arithmetic, not just the alias edge or resolved color.
+// Guards can move an authored recipe into another context. Keep its
+// arithmetic, not just the alias edge or resolved literal.
 func figmaAuthoredJSON(value *tokens.Value) (json.RawMessage, error) {
+	if value.Calculate != nil {
+		return marshal(map[string]string{"from": value.Calculate.From, "expression": value.Calculate.Expression()})
+	}
 	if value.Derive != nil {
 		return marshal(emit.DerivedDTCG(value.Derive, value.Alias))
 	}

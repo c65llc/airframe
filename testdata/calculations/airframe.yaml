@@ -1,0 +1,9 @@
+version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], binding: runtime, web: {light: ':root', dark: ':root[data-theme=dark]'}}
+platforms:
+  web: {emit: [css, json, tokens-studio]}
+  apple: {emit: swift}
+  android: {emit: kotlin, options: {package: com.example.design}}
+  windows: {emit: xaml}

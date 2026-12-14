@@ -74,15 +74,15 @@
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "color" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }, { "$ref": "#/$defs/relativeColor" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "dimension" } } },
-          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] } } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }, { "$ref": "#/$defs/calculation" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "enum": ["number"] } } },
-          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "type": "number" }] } } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "type": "number" }, { "$ref": "#/$defs/calculation" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "fontFamily" } } },
           "then": { "properties": { "$value": { "$ref": "#/$defs/fontFamily" } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "fontWeight" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/fontWeight" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "duration" } } },
-          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/duration" }] } } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/duration" }, { "$ref": "#/$defs/calculation" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "cubicBezier" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/cubicBezier" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "shadow" } } },
@@ -410,12 +410,18 @@
       "type": "string",
       "pattern": "^[^:+\\s]+:[^:+\\s]+(\\+[^:+\\s]+:[^:+\\s]+)*$"
     },
+    "calculation": {
+      "description": "Airframe single-source scalar calculation; not DTCG. Arithmetic is validated by the token parser.",
+      "type": "object", "required": ["from", "expression"], "additionalProperties": false,
+      "properties": { "from": { "$ref": "#/$defs/alias" }, "expression": { "type": "string", "minLength": 1 } }
+    },
     "value": {
       "anyOf": [
         { "$ref": "#/$defs/alias" },
         { "$ref": "#/$defs/color" },
         { "$ref": "#/$defs/srgbColor" },
         { "$ref": "#/$defs/relativeColor" },
+        { "$ref": "#/$defs/calculation" },
         { "$ref": "#/$defs/dimension" },
         { "type": "number" },
         { "$ref": "#/$defs/fontFamily" },

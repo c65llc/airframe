@@ -5,6 +5,9 @@
 
 import { effect, signal } from "@preact/signals";
 
+import { createDraftQueue } from "./draft.ts";
+import type { Host } from "../host/host.ts";
+
 import { getCore } from "../core.ts";
 import { app } from "../store.ts";
 import { browserKeys, desktopKeys } from "./keys.ts";
@@ -84,6 +87,9 @@ export function usingLocal(): boolean {
 /** The panel is open. */
 export const agentOpen = signal(false);
 
+/** An unsent review request belongs to one project. */
+export const agentDraft = createDraftQueue<Host>();
+
 /** The agent panel shows its settings (its Settings button, or the menu's Settings…). */
 export const agentSettingsOpen = signal(false);
 
@@ -108,6 +114,7 @@ effect(() => {
   if (host === lastHost) return;
   lastHost = host;
   agent.reset();
+  agentDraft.clear();
   localAgent.value?.reset();
   if (!host) agentOpen.value = false;
 });

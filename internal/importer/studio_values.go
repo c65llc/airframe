@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,9 @@ import (
 	"github.com/c65llc/airframe/internal/cssvalue"
 	"github.com/c65llc/airframe/internal/emit"
 )
+
+var studioMathReferences = regexp.MustCompile(`\{[^{}]+\}`)
+var studioMathNames = regexp.MustCompile(`[A-Za-z_][A-Za-z_0-9]*`)
 
 var studioTypes = map[string]string{
 	"color": "color", "dimension": "dimension", "spacing": "dimension", "sizing": "dimension", "borderRadius": "dimension", "borderWidth": "dimension", "fontSizes": "dimension", "fontSize": "dimension", "letterSpacing": "dimension",
@@ -46,6 +50,28 @@ func normalizeStudioToken(t studioToken) (map[string]any, error) {
 func normalizeStudioValue(typ, sourceType string, value any) (any, error) {
 	if s, ok := value.(string); ok && strings.HasPrefix(strings.TrimSpace(s), "{") && strings.HasSuffix(strings.TrimSpace(s), "}") && strings.Count(s, "{") == 1 {
 		return strings.TrimSpace(s), nil
+	}
+	if text, ok := value.(string); ok && slices.Contains([]string{"number", "dimension", "duration"}, typ) && strings.ContainsAny(text, "{}") {
+		references := studioMathReferences.FindAllString(text, -1)
+		if len(references) == 0 {
+			return nil, fmt.Errorf("arithmetic needs a complete source reference; use {token.path} * 2")
+		}
+		source := references[0]
+		for _, reference := range references {
+			if reference != source {
+				return nil, fmt.Errorf("arithmetic has multiple sources; export a resolved value or split it into single-source recipes")
+			}
+		}
+		for _, name := range studioMathNames.FindAllString(strings.ReplaceAll(text, source, "0"), -1) {
+			if !slices.Contains([]string{"min", "max", "clamp", "calc"}, name) {
+				return nil, fmt.Errorf("unsupported arithmetic name %q; reference a token with {token.path} or export a resolved value", name)
+			}
+		}
+		expression := strings.ReplaceAll(text, source, "value")
+		if strings.ContainsAny(expression, "{}") {
+			return nil, fmt.Errorf("arithmetic has an incomplete reference; fix its braces and retry")
+		}
+		return map[string]any{"from": source, "expression": expression}, nil
 	}
 	switch typ {
 	case "color":

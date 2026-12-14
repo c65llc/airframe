@@ -179,6 +179,9 @@ func ImportTokensStudio(fsys fs.FS, input string, cfgData []byte, options Studio
 			if values[name]["$type"] != typ {
 				return StudioResult{}, &StudioError{File: input, Token: name, Problem: "token type differs between themes"}
 			}
+			if values[name]["$description"] != item["$description"] {
+				return StudioResult{}, &StudioError{File: input, Token: name, Problem: "description differs between themes; use one shared description before importing"}
+			}
 			if studioHasReference(values[name]["$value"]) {
 				tier = "semantic"
 			}

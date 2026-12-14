@@ -295,10 +295,10 @@ func (b *figmaBuilder) variesOn(t *tokens.Token, axes []string, axis string) (bo
 }
 
 // keptAlias is the token v aliases when Figma gets the alias itself: a
-// plain alias (not a derived colour, whose Alias is its source) to a
-// token this platform writes. Otherwise "", and v is written resolved.
+// plain alias to a token this platform writes. Derived colours and
+// calculations use Alias only for their source and must be written resolved.
 func (b *figmaBuilder) keptAlias(v *tokens.Value) string {
-	if v == nil || v.Alias == "" || v.Derive != nil || b.written[v.Alias] == nil {
+	if v == nil || v.Alias == "" || v.Derive != nil || v.Calculate != nil || b.written[v.Alias] == nil {
 		return ""
 	}
 	return v.Alias

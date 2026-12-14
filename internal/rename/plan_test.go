@@ -757,6 +757,17 @@ func TestRenameInvariantBGStack(t *testing.T) {
 	assert.Equal(t, []string{"color-base", "color-accent"}, pl.After.Invariants[0].BG)
 }
 
+func TestRenameCalculatedSourceRetainsRecipe(t *testing.T) {
+	p, ds, err := project.Load(os.DirFS("../../testdata/calculations"))
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	result, err := Plan(p, "unit", "base-unit", "")
+	require.NoError(t, err)
+	assert.Contains(t, string(result.Files["ds/a.tokens.json"]), `"from": "{base.unit}"`)
+	assert.Equal(t, "base-unit", result.After.Tokens.Tokens["step"].Default.Alias)
+	require.NotNil(t, result.After.Tokens.Tokens["step"].Default.Calculate)
+}
+
 func TestRenameRewritesShadowPropertyAliases(t *testing.T) {
 	p := load(t, os.DirFS("../../testdata/shadow-references"))
 	result, err := Plan(p, "ink", "foreground", "")
