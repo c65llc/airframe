@@ -42,3 +42,9 @@ used this shape and was rejected before.
   above `gray.50`) as no match, so the edit goes on to the mode file.
   `TestTokenSetModeLooksPastATokenAtItsGroupInAnotherFile` failed before
   ("gray is a token, so it cannot hold gray-50") and passes after.
+- Third follow-up: the lookup matches the token's name as the parser
+  joins it, not the declaration's path, so a value given alone at
+  `gray-50` beside a declaration at `gray.50` (in any base file,
+  the declaration's own included) is set or removed where it is.
+  `TestTokenSetModeGivenAloneUnderAnotherPath` failed before
+  (`mode-override-conflict`) and passes after.

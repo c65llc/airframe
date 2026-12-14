@@ -267,33 +267,49 @@ func (e *tokenEdit) node(file string, create bool) (*ojson.Node, error) {
 	return n, nil
 }
 
-// find is the token's node in file, or nil where the file has none:
-// unlike node, a token or a non-object on the way means the file holds
-// some other token there, not an error, since nothing will be made.
-func (e *tokenEdit) find(file string) (*ojson.Node, error) {
-	n, err := e.doc(file)
+// find is the token's mode values given alone (a node with no $value) in
+// file and its path there, or nil where the file has none. It matches by token name, as the parser does, so a node
+// under another path that joins to the same name (gray-50 for gray.50) is
+// found too; unlike node, other tokens on the way are no error, since
+// nothing will be made.
+func (e *tokenEdit) find(file string) (*ojson.Node, []string, error) {
+	d, err := e.doc(file)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for i, key := range e.path {
-		c := n.Fields[key]
-		if c == nil || c.Kind != ojson.Object {
-			return nil, nil
+	var walk func(n *ojson.Node, path []string) (*ojson.Node, []string)
+	walk = func(n *ojson.Node, path []string) (*ojson.Node, []string) {
+		for _, k := range n.Keys {
+			c := n.Fields[k]
+			if strings.HasPrefix(k, "$") || c.Kind != ojson.Object {
+				continue
+			}
+			cp := append(slices.Clone(path), k)
+			if !tokens.IsToken(c) {
+				if found, at := walk(c, cp); found != nil {
+					return found, at
+				}
+				continue
+			}
+			if c.Fields["$value"] == nil && strings.Join(cp, "-") == e.name {
+				return c, cp
+			}
 		}
-		if _, isToken := c.Fields["$value"]; isToken && i < len(e.path)-1 {
-			return nil, nil
-		}
-		n = c
+		return nil, nil
 	}
-	return n, nil
+	n, at := walk(d, nil)
+	return n, at, nil
 }
 
 // prune removes the token's node from file when it holds nothing, and
 // every group on its path that it leaves empty.
-func (e *tokenEdit) prune(file string) {
+func (e *tokenEdit) prune(file string) { e.prunePath(file, e.path) }
+
+// prunePath is prune for the token's node at path in file.
+func (e *tokenEdit) prunePath(file string, path []string) {
 	d := e.docs[file]
 	chain := []*ojson.Node{d}
-	for _, key := range e.path {
+	for _, key := range path {
 		n := child(chain[len(chain)-1], key, false)
 		if n == nil {
 			return
@@ -301,7 +317,7 @@ func (e *tokenEdit) prune(file string) {
 		chain = append(chain, n)
 	}
 	for i := len(chain) - 1; i > 0 && len(chain[i].Keys) == 0; i-- {
-		delField(chain[i-1], e.path[i-1])
+		delField(chain[i-1], path[i-1])
 	}
 }
 
@@ -426,22 +442,22 @@ func (e *tokenEdit) mode(node *ojson.Node, k string, raw json.RawMessage) error 
 	if done, err := e.setOwnMode(node, mk, raw); done || err != nil {
 		return err
 	}
-	// The token's mode values given alone, with no $value, in another
-	// base file: that is where lint loads them from.
+	// The token's mode values given alone, with no $value, in any base
+	// file and under any path that joins to its name: lint loads them there.
 	for _, f := range e.p.TokenFiles {
-		if f == e.file || e.modes[f] != "" || e.p.IsBase(f) {
+		if e.modes[f] != "" || e.p.IsBase(f) {
 			continue
 		}
-		n, err := e.find(f)
+		n, at, err := e.find(f)
 		if err != nil {
 			return err
 		}
-		if n == nil || n.Fields["$value"] != nil {
+		if n == nil {
 			continue
 		}
 		if done, err := e.setOwnMode(n, mk, raw); done || err != nil {
 			tidyExt(n)
-			e.prune(f)
+			e.prunePath(f, at)
 			return err
 		}
 	}

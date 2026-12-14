@@ -849,3 +849,28 @@ func TestTokenSetModeLooksPastATokenAtItsGroupInAnotherFile(t *testing.T) {
 	assert.Equal(t, "gray-700", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
 	assert.Equal(t, []string{darkFile}, r.Written, "the value goes to the mode file, past the other file's token")
 }
+
+// A value given alone under another path to the same token name (gray-50
+// beside the declaration's gray.50) is found by the token's name.
+func TestTokenSetModeGivenAloneUnderAnotherPath(t *testing.T) {
+	const alone = "design-system/tokens/gray-dark.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"gray-50": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": "{blue.500}"}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "blue-500", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": nil}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds = loaded(t, root)
+	require.Empty(t, ds)
+	_, has := p.Tokens.Tokens["gray-50"].Modes["appearance:dark"]
+	assert.False(t, has)
+	assert.NotContains(t, read(t, root, alone), "gray-50")
+}
