@@ -157,8 +157,16 @@ Starboard on your PATH. After editing a source, regenerate its outputs with
 `README.md` saying the branch is generated.
 [`website/scripts/live-tree.sh`](../website/scripts/live-tree.sh) assembles
 it, and refuses a site without `index.html`, `404.html`, `_headers` (with its
-CSP rendered), the PWA or the rule index, and any `.git*` path, symlink or
-`website/` path. Each commit records its version in an `Airframe-Version:`
+CSP rendered), the agent-markdown worker (`_worker.js/` and `_routes.json`),
+the PWA or the rule index, and any `.git*` path, symlink or `website/` path.
+
+The worker is Pages' "advanced mode": `website/scripts/pages-worker.mjs`
+(postbuild) writes `_worker.js/`, plain ES modules with no build step, and
+`_routes.json`, which runs it for page routes only. A request whose `Accept`
+header prefers `text/markdown` gets the page's markdown copy at the page's
+URL; every response still comes through the asset server, so `_headers`
+applies (to markdown by its `.md` URL). Check it after a deploy with
+`curl -sI -H 'Accept: text/markdown' https://airframe.uijig.com/start/`. Each commit records its version in an `Airframe-Version:`
 trailer. Nobody pushes to `live` by hand.
 
 **A green Publish site (or Release) run means `live` moved, not that the site
