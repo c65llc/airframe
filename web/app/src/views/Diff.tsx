@@ -11,9 +11,11 @@
 // and the desktop app's, whose Rust side reads a branch or tag's files
 // (scoped by core.scope, as any read is) for core.diff: "Compare git refs".
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiffChange, DiffReport, DiffToken } from "@c65llc/airframe-core";
 
+import { ReviewActions } from "../components/ReviewActions.tsx";
+import type { ReviewSource } from "../diff/review.ts";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { contextLabel, parseImported, sideLabel } from "../diff/report.ts";
@@ -30,7 +32,7 @@ import "./tier-browser.css";
 const DIRECTORY = { webkitdirectory: true } as Record<string, unknown>;
 
 /** Where the shown report came from. */
-type Source = { kind: "folder"; name: string } | { kind: "import"; name: string } | { kind: "refs"; base: string; head: string };
+type Source = ReviewSource;
 
 /** The working tree, as a side of "Compare git refs": the project as the app has it. */
 const WORKING_TREE = "";
@@ -109,7 +111,7 @@ function Change({ c }: { c: DiffChange }) {
   );
 }
 
-function Report({ report, source }: { report: DiffReport; source: Source }) {
+function Report({ report, source, busy }: { report: DiffReport; source: Source; busy: boolean }) {
   const empty = report.added.length + report.removed.length + report.changed.length === 0;
   return (
     <>
@@ -130,6 +132,7 @@ function Report({ report, source }: { report: DiffReport; source: Source }) {
         {report.added.length} added, {report.removed.length} removed, {report.renamed.length} possibly renamed, {report.changed.length}{" "}
         changed.
       </p>
+      <ReviewActions report={report} source={source} disabled={busy} />
       {empty ? <p class="view__note">The tokens are the same.</p> : null}
       <TokenList title="Added" list={report.added} />
       <TokenList title="Removed" list={report.removed} />
@@ -272,91 +275,114 @@ function CompareRefs({ host, busy, compare }: { host: DesktopHost; busy: boolean
 export function Diff() {
   const files = app.files.value;
   const host = app.host.value;
-  const [pair, setPair] = useState<{ base: Record<string, string> | null; head: Record<string, string> | null; source: Source } | null>(null);
+  const request = useRef(0);
+  const [pair, setPair] = useState<{ owner: typeof host; base: Record<string, string> | null; head: Record<string, string> | null; source: Source } | null>(null);
   const folderInput = useRef<HTMLInputElement>(null);
-  const [base, setBase] = useState<{ name: string; files: Record<string, string> } | null>(null);
-  const [shown, setShown] = useState<{ report: DiffReport; source: Source } | null>(null);
+  const [base, setBase] = useState<{ owner: typeof host; name: string; files: Record<string, string> } | null>(null);
+  const [shown, setShown] = useState<{ owner: typeof host; report: DiffReport; source: Source } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Reset synchronously so a first interaction cannot be cleared by a delayed mount effect.
+  useLayoutEffect(() => {
+    request.current++;
+    setPair(null); setBase(null); setShown(null); setError(null); setBusy(false);
+  }, [host]);
+
   // A refs comparison's working-tree side follows the project as it changes.
   useEffect(() => {
-    if (!pair) return;
+    if (!pair || pair.owner !== host) return;
     let live = true;
+    const sequence = request.current;
+    const current = () => live && sequence === request.current && app.host.peek() === host && app.files.peek() === files;
+    setShown(null);
     setBusy(true);
     getCore()
       .diff(pair.base ?? files, pair.head ?? files)
       .then(
         (report) => {
-          if (!live) return;
-          setShown({ report, source: pair.source });
+          if (!current()) return;
+          setShown({ owner: host, report, source: pair.source });
           setError(null);
         },
-        (err: unknown) => live && setError(message(err)),
+        (err: unknown) => current() && setError(`Comparison failed: ${message(err)}. Check these versions and retry.`),
       )
-      .finally(() => live && setBusy(false));
+      .finally(() => current() && setBusy(false));
     return () => {
       live = false;
     };
   }, [pair, files]);
 
   async function compareRefs(h: DesktopHost, base: string, head: string, refs: GitRefs) {
-    setError(null);
+    const sequence = ++request.current;
+    const current = () => sequence === request.current && app.host.peek() === host;
+    setError(null); setShown(null); setPair(null);
     setBase(null);
     setBusy(true);
     try {
       const read = (name: string) => (name === WORKING_TREE ? Promise.resolve(null) : h.readRef(name));
       const [b, hd] = await Promise.all([read(base), read(head)]);
-      setPair({ base: b, head: hd, source: { kind: "refs", base: sideName(refs, base), head: sideName(refs, head) } });
+      if (!current()) return;
+      setPair({ owner: host, base: b, head: hd, source: { kind: "refs", base: sideName(refs, base), head: sideName(refs, head) } });
     } catch (err) {
-      setError(message(err));
-      setBusy(false);
+      if (current()) { setError(message(err)); setBusy(false); }
     }
   }
 
   // A folder's diff follows the project as it changes.
   useEffect(() => {
-    if (!base) return;
+    if (!base || base.owner !== host) return;
     let live = true;
+    const sequence = request.current;
+    const current = () => live && sequence === request.current && app.host.peek() === host && app.files.peek() === files;
+    setShown(null);
     setBusy(true);
     getCore()
       .diff(base.files, files)
       .then(
         (report) => {
-          if (!live) return;
-          setShown({ report, source: { kind: "folder", name: base.name } });
+          if (!current()) return;
+          setShown({ owner: host, report, source: { kind: "folder", name: base.name } });
           setError(null);
         },
-        (err: unknown) => live && setError(message(err)),
+        (err: unknown) => current() && setError(`Comparison failed: ${message(err)}. Check these versions and retry.`),
       )
-      .finally(() => live && setBusy(false));
+      .finally(() => current() && setBusy(false));
     return () => {
       live = false;
     };
   }, [base, files]);
 
   async function openFolder(list: FileList) {
-    setError(null);
-    setPair(null);
+    const sequence = ++request.current;
+    const owner = host;
+    const current = () => sequence === request.current && app.host.peek() === owner;
+    setError(null); setShown(null); setPair(null); setBase(null); setBusy(true);
     try {
-      const host = await fromDirectoryInput(list, { scope: (f) => getCore().scope(f) });
-      setBase({ name: host.name, files: await host.readAll() });
+      const opened = await fromDirectoryInput(list, { scope: (f) => getCore().scope(f) });
+      const read = await opened.readAll();
+      if (current()) setBase({ owner, name: opened.name, files: read });
     } catch (err) {
-      setError(message(err));
+      if (current()) { setError(message(err)); setBusy(false); }
     }
   }
 
   async function importReport(file: File) {
-    setError(null);
-    setBase(null);
-    setPair(null);
-    const got = parseImported(await file.text());
-    if ("problem" in got) {
-      setShown(null);
-      setError(got.problem);
-      return;
+    const sequence = ++request.current;
+    const owner = host;
+    const current = () => sequence === request.current && app.host.peek() === owner;
+    setError(null); setShown(null); setBase(null); setPair(null); setBusy(true);
+    try {
+      const text = await file.text();
+      if (!current()) return;
+      const got = parseImported(text);
+      if ("problem" in got) setError(got.problem);
+      else setShown({ owner, report: got.report, source: { kind: "import", name: file.name } });
+    } catch (err) {
+      if (current()) setError(`Could not read the diff report: ${message(err)}. Choose the file again and retry.`);
+    } finally {
+      if (current()) setBusy(false);
     }
-    setShown({ report: got.report, source: { kind: "import", name: file.name } });
   }
 
   return (
@@ -415,8 +441,9 @@ export function Diff() {
           {error}
         </p>
       ) : null}
-      {shown ? <Report report={shown.report} source={shown.source} /> : null}
-      {!shown && !error ? (
+      {busy ? <p role="status" class="view__note">Comparing…</p> : null}
+      {shown && shown.owner === host ? <Report report={shown.report} source={shown.source} busy={busy} /> : null}
+      {!shown && !error && !busy ? (
         <p class="view__note">
           Nothing compared yet. The <a href={hrefFor({ name: "tokens" })}>tokens</a> show this project as it is.
         </p>
