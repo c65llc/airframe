@@ -16,7 +16,7 @@
 //
 //   node scripts/pages-worker.mjs [dist]     (postbuild, after csp-postbuild)
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +27,6 @@ export const STATIC_ROUTES = [
   '/app/*',
   '/pagefind/*',
   '/schema/*',
-  '/schemas/*',
   '/screens/*',
   '/showcase/*',
   '/favicon.svg',
@@ -56,9 +55,27 @@ function copyModule(from, toDir, name, seen = new Set()) {
   }
 }
 
+/** Markdown copies under an excluded route: agents asking for them there would get HTML. */
+export function markdownUnderExcludedRoutes(dist, routes = STATIC_ROUTES) {
+  const found = [];
+  for (const route of routes) {
+    if (!route.endsWith('/*')) continue;
+    const dir = join(dist, route.slice(1, -2));
+    if (!existsSync(dir)) continue;
+    for (const file of readdirSync(dir, { recursive: true })) {
+      if (String(file).endsWith('.md')) found.push(`${route.slice(0, -1)}${String(file).replaceAll('\\', '/')}`);
+    }
+  }
+  return found;
+}
+
 /** Write dist/_worker.js/ and dist/_routes.json. */
 export function writePagesWorker(dist, workerModule = fileURLToPath(import.meta.resolve('@sagegrouse/astro/worker'))) {
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`${dist} has no index.html: build the site first`);
+  const hidden = markdownUnderExcludedRoutes(dist);
+  if (hidden.length > 0) {
+    throw new Error(`_routes.json would skip the worker for pages with a markdown copy: ${hidden.join(', ')}; narrow STATIC_ROUTES`);
+  }
   const out = join(dist, '_worker.js');
   if (existsSync(out)) throw new Error(`${out} already exists`);
   const vendor = join(out, 'sagegrouse');

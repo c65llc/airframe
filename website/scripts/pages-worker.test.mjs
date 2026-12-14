@@ -77,3 +77,10 @@ test('it refuses a dist with no site, or one that already has a worker', () => {
   writePagesWorker(dist);
   assert.throws(() => writePagesWorker(dist), /already exists/);
 });
+
+test('it refuses to exclude a folder that holds markdown copies', () => {
+  const dist = site();
+  mkdirSync(join(dist, 'app'), { recursive: true });
+  writeFileSync(join(dist, 'app/index.md'), '# App\n');
+  assert.throws(() => writePagesWorker(dist), /\/app\/index\.md/);
+});
