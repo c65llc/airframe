@@ -1,7 +1,8 @@
 # Component variant controls
 
 - **Related:** Airframe #282; Corten #7/#9
-- **Tested source:** `00ae60a90535e4bf188180ea2605118fc5094cf2`
+- **Initial tested source:** `00ae60a90535e4bf188180ea2605118fc5094cf2`
+- **Reset regression source:** `278815e` (complete web/browser/native gate repeated)
 
 The component editor exposes IDs, multiline descriptions, owned-token selection,
 add/remove/reorder and explicit-empty replacement controls. They edit its existing
@@ -13,7 +14,7 @@ the existing null-removes-local-key operation and disables competing list edits.
 | Local check | Result |
 |---|---|
 | Full Go vet/tests, WASM vet/build, CLI build and design checks | Passed |
-| Complete web lint/build/unit gate | 675 core/app/extension cases pass |
+| Complete web lint/build/unit gate | 677 core/app/extension cases pass after the reset regression |
 | Full three-engine browser correctness/performance | 338 correctness and one performance pass; existing seven/two capability skips unchanged |
 | Actual native extension suites | All eight suites, 51 existing cases pass |
 | Current macOS desktop build, Rust tests and Clippy | Passed, 106 Rust and 39 desktop host cases; debug symbols and incremental artifacts disabled locally to conserve disk |
@@ -33,6 +34,14 @@ three engines before the content-sizing fix. A full browser run later failed wit
 ENOSPC while recording traces. Only this task’s completed Rust build cache was
 removed, then the unchanged full browser/native gate passed. No assertions,
 timeouts, retries, capability skips or security policy were relaxed.
+
+Automated review reproduced reset being blocked by a discarded malformed draft.
+Two failing-first unit cases cover variants and runtime contracts; the browser
+round trip now resets malformed variant JSON. Disabled fields are excluded before
+parsing using the same predicate that disables their controls, and cancellation
+retains the original draft. Complete lint/build/unit, three-engine browser and
+all 51 native cases pass again. Go and Rust code are unchanged from the initial
+verification above.
 
 Not verified: variant-specific native Apply/save/reopen, actual Corten variant
 editing, physical input, assistive technology or new runtime variant dispatch.
