@@ -37,3 +37,8 @@ used this shape and was rejected before.
   the guide test checks every fenced JSON block against a named file.
   `TestGuideProjectFormat` failed in CI on 4b9b843 and passes now.
 - `go test ./...` passes.
+- Second follow-up: the scan of other base files uses a lookup that
+  treats a different token at a group on the path (another file's `gray`
+  above `gray.50`) as no match, so the edit goes on to the mode file.
+  `TestTokenSetModeLooksPastATokenAtItsGroupInAnotherFile` failed before
+  ("gray is a token, so it cannot hold gray-50") and passes after.

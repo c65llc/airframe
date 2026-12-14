@@ -833,3 +833,19 @@ func TestTokenSetModeGivenAloneInAnotherFile(t *testing.T) {
 	assert.False(t, has, "the value given alone is removed")
 	assert.NotContains(t, read(t, root, alone), "accent")
 }
+
+// Another file's token at a group on the edited token's path is not where
+// its values are: the edit looks past it rather than failing.
+func TestTokenSetModeLooksPastATokenAtItsGroupInAnotherFile(t *testing.T) {
+	root := fixture(t, "minimal")
+	write(t, root, "design-system/tokens/gray.tokens.json", `{"gray": {"$type": "color", "$value": "{gray.200}"}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": "{gray.700}"}}, &r)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "gray-700", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
+	assert.Equal(t, []string{darkFile}, r.Written, "the value goes to the mode file, past the other file's token")
+}

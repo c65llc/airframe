@@ -267,6 +267,27 @@ func (e *tokenEdit) node(file string, create bool) (*ojson.Node, error) {
 	return n, nil
 }
 
+// find is the token's node in file, or nil where the file has none:
+// unlike node, a token or a non-object on the way means the file holds
+// some other token there, not an error, since nothing will be made.
+func (e *tokenEdit) find(file string) (*ojson.Node, error) {
+	n, err := e.doc(file)
+	if err != nil {
+		return nil, err
+	}
+	for i, key := range e.path {
+		c := n.Fields[key]
+		if c == nil || c.Kind != ojson.Object {
+			return nil, nil
+		}
+		if _, isToken := c.Fields["$value"]; isToken && i < len(e.path)-1 {
+			return nil, nil
+		}
+		n = c
+	}
+	return n, nil
+}
+
 // prune removes the token's node from file when it holds nothing, and
 // every group on its path that it leaves empty.
 func (e *tokenEdit) prune(file string) {
@@ -411,7 +432,7 @@ func (e *tokenEdit) mode(node *ojson.Node, k string, raw json.RawMessage) error 
 		if f == e.file || e.modes[f] != "" || e.p.IsBase(f) {
 			continue
 		}
-		n, err := e.node(f, false)
+		n, err := e.find(f)
 		if err != nil {
 			return err
 		}
