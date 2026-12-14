@@ -30,9 +30,10 @@ type Scope struct {
 	// Walk are the directories to list every file of: the content root,
 	// the vendored copy of the base airframe.yaml extends, each consumer
 	// glob's fixed prefix ("." when a glob has none), each colorset
-	// catalog and the rulings directory.
+	// catalog, the rulings directory and the Gantry base's.
 	Walk []string `json:"walk"`
-	// Named are single files to look for: gantry.yaml, airframe.lock.json
+	// Named are single files to look for: gantry.yaml and the vendored
+	// gantry.yaml of the base it extends, airframe.lock.json
 	// when airframe.yaml extends a base, each build output and each
 	// component implementation.
 	Named []string `json:"named"`
@@ -103,12 +104,23 @@ func scope(f Files) (Scope, error) {
 	}
 	gantry := cmp.Or(cfg.Gantry, rulingref.DefaultFile)
 	named.add(gantry)
-	rulings := ""
+	rulings, baseRulings := "", ""
 	if text, ok := f[gantry]; ok {
 		read.add(gantry)
 		if dir, ok := rulingref.RulingsDir(gantry, []byte(text)); ok && text != "" {
 			rulings = dir
 			walk.add(dir)
+		}
+		// The rulings of the base gantry.yaml extends, from its vendored copy.
+		if baseFile := rulingref.BaseFile(gantry, []byte(text)); baseFile != "" {
+			named.add(baseFile)
+			if baseText, ok := f[baseFile]; ok {
+				read.add(baseFile)
+				if dir, ok := rulingref.RulingsDir(baseFile, []byte(baseText)); ok && baseText != "" {
+					baseRulings = dir
+					walk.add(dir)
+				}
+			}
 		}
 	}
 	for name := range f {
@@ -118,6 +130,8 @@ func scope(f Files) (Scope, error) {
 		case vendored != "" && strings.HasPrefix(name, vendored+"/"):
 			read.add(name)
 		case rulings != "" && path.Dir(name) == rulings && strings.HasSuffix(name, ".md"):
+			read.add(name)
+		case baseRulings != "" && path.Dir(name) == baseRulings && strings.HasSuffix(name, ".md"):
 			read.add(name)
 		case slices.ContainsFunc(globs, func(g string) bool { ok, _ := doublestar.Match(g, name); return ok }):
 			read.add(name)

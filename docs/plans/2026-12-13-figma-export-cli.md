@@ -1,0 +1,3 @@
+# Figma export CLI plan
+
+Part of #144. First write consumer CLI regressions for command selection, exact native output, skipped diagnostics, mixed formats, filtering, explicit destinations, unchanged outputs and failures. Observe failure before adding the command. Reuse BuildFigma and the existing action report and staged writer; keep offline loading explicit. Add a guide example and executable guide test. Run focused CLI races, the complete Go race/vet/build/WASM gate and CLI reference parity checks. Publish one focused PR; keep the projection-report follow-up and native GUI acceptance outstanding.
