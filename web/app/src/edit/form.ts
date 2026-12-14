@@ -27,6 +27,8 @@ export interface Field {
   /** Emptying it removes the key; false for $value, which every token has. */
   removable: boolean;
   hint?: string;
+  /** Owned token choices for component variant definition controls. */
+  ownedTokens?: string[];
   /** A colour token's value field ($value, or a mode's): the form offers the colour picker for it. */
   color?: boolean;
   /** The token's resolved base value, as the core spells it (oklch()): where the picker starts when the field holds an alias. */
@@ -146,7 +148,6 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
     removable: true,
     ...(hint ? { hint } : {}),
   });
-  // Variants are a list of records, edited in the file or by an agent.
   return [
     f("noun", "Noun", "text", c.noun),
     f("description", "Description", "text", c.description),
@@ -155,6 +156,8 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
       oneAsString: true,
     },
     f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns, comma separated"),
+    {...f("variants", "Variants", "json", c.variantDefinitions, "A list of id, optional description and owned tokens; clear to remove the local declaration"), ownedTokens: c.tokens.map(token => token.name)},
+    ...(c.variantsIsOverride ? [f("_resetVariants", "Reset to shared variants", "bool", false)] : []),
     f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),
     f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"),
     f("shared", "Shared", "bool", c.shared),

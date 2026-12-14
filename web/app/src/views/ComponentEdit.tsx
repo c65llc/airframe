@@ -59,6 +59,9 @@ export function ComponentEdit({ route }: { route: Route }) {
         {c.contractInheritedFrom ? <p class="view__note">{c.contractIsOverride
           ? `Runtime contract overrides ${c.contractInheritedFrom}. Reset restores shared properties, states and events.`
           : `Runtime contract inherited from ${c.contractInheritedFrom}. Changes create a local override.`}</p> : null}
+        {c.variantsInheritedFrom ? <p class="view__note">{c.variantsIsOverride
+          ? `Variants override ${c.variantsInheritedFrom}. Reset restores the shared list.`
+          : `Variants inherited from ${c.variantsInheritedFrom}. Changes replace the shared list.`}</p> : null}
         <EditPage
           key={c.id}
           what={`component ${c.id}`}
@@ -66,8 +69,10 @@ export function ComponentEdit({ route }: { route: Route }) {
           source={source}
           run={(f, set) => {
             const reset = set["_resetContract"] === true;
-            const changes = Object.fromEntries(Object.entries(set).filter(([key]) => key !== "_resetContract" && (!reset || !key.startsWith("contract."))));
+            const resetVariants = set["_resetVariants"] === true;
+            const changes = Object.fromEntries(Object.entries(set).filter(([key]) => key !== "_resetContract" && key !== "_resetVariants" && (!reset || !key.startsWith("contract.")) && (!resetVariants || key !== "variants")));
             if (reset) changes["contract"] = null;
+            if (resetVariants) changes["variants"] = null;
             return getCore().componentSet(f, { id: c.id, set: changes, ...(c.inherited ? { create: true } : {}) });
           }}
         />

@@ -17,6 +17,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
+import { ComponentVariants } from "./ComponentVariants.tsx";
 import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { changedSet, diffLines, showsKey } from "./form.ts";
@@ -60,6 +61,7 @@ function FieldInput({ field, value, set, files, disabled }: { field: Field; valu
   const multi = field.kind === "json" || field.kind === "lines";
   return (
     <>
+    {field.key === "variants" ? <ComponentVariants value={value} set={set} ownedTokens={field.ownedTokens ?? []} disabled={disabled} /> : null}
     {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
     <div class="field edit__field">
       <label for={id}>
@@ -355,7 +357,7 @@ export function EditPage({ what, fields, source, run }: Props) {
               <legend>{g.title}</legend>
               {list.map((f) => (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  disabled={f.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true")} />
+                  disabled={(f.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true")) || (f.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"))} />
               ))}
             </fieldset>
           );
