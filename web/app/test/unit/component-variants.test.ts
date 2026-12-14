@@ -22,7 +22,7 @@ async function editor() {
   const field: Field & {ownedTokens: string[]} = {key: "variants", label: "Variants", kind: "json", initial: JSON.stringify(original), group: "fields", removable: true, ownedTokens: ["row-gap", "row-ink"]};
   const run = vi.fn(async () => result);
   container = document.body.appendChild(document.createElement("div"));
-  await act(async () => render(h(EditPage, {what: "component row", fields: [field], source: null, run}), container));
+  await act(async () => render(h(EditPage, {what: "component row", fields: [field, {key: "_resetVariants", label: "Reset to shared variants", kind: "bool", initial: "false", group: "fields", removable: false}], source: null, run}), container));
   return run;
 }
 it("edits all fields through one JSON draft without materializing omissions", async () => {
@@ -55,4 +55,14 @@ it("keeps malformed JSON and duplicate IDs visible until repaired", async () => 
   await click("Preview"); expect(run).not.toHaveBeenCalled(); expect(container.textContent).toContain("not JSON");
   await act(async () => { raw().value = JSON.stringify([{id: "same"}, {id: "same"}]); raw().dispatchEvent(new Event("input", {bubbles: true})); });
   expect(control("ID for variant 1").value).toBe("same"); expect(control("ID for variant 2").value).toBe("same");
+});
+
+it("resets shared variants without parsing the malformed draft being discarded", async () => {
+  const run = await editor();
+  await act(async () => { raw().value = "["; raw().dispatchEvent(new Event("input", {bubbles: true})); });
+  await act(async () => control("Reset to shared variants").click());
+  expect(raw().matches(":disabled")).toBe(true);
+  await click("Preview");
+  expect(run).toHaveBeenLastCalledWith(expect.anything(), {_resetVariants: true});
+  expect(raw().value).toBe("[");
 });

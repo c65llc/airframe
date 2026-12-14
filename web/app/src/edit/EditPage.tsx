@@ -248,6 +248,8 @@ export function EditPage({ what, fields, source, run }: Props) {
   }
 
   const value = (f: Field) => texts[f.key] ?? f.initial;
+  const isDiscardedByReset = (field: Field) => (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
+    || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
   const set = (key: string, v: string) => {
     revision.current++;
     setTexts((t) => ({ ...t, [key]: v }));
@@ -258,7 +260,7 @@ export function EditPage({ what, fields, source, run }: Props) {
   async function doPreview(e: Event) {
     e.preventDefault();
     const owner = ownership();
-    const changed = changedSet(fields, texts);
+    const changed = changedSet(fields.filter(field => !isDiscardedByReset(field)), texts);
     setProblems(changed.problems);
     setStatus(null);
     setPreview(null);
@@ -357,7 +359,7 @@ export function EditPage({ what, fields, source, run }: Props) {
               <legend>{g.title}</legend>
               {list.map((f) => (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  disabled={(f.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true")) || (f.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"))} />
+                  disabled={isDiscardedByReset(f)} />
               ))}
             </fieldset>
           );

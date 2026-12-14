@@ -55,6 +55,7 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
   await form.getByRole("button", {name: "Use no variants", exact: true}).click(); await save();
   const empty = await hostFiles(page); await openFiles(page, empty, "empty override"); await route();
   await expect(raw).toHaveValue("[]");
+  await raw.fill("[");
   await form.getByLabel("Reset to shared variants", {exact: true}).check();
   await expect(raw).toBeDisabled(); await expect(form.getByRole("button", {name: "Add variant", exact: true})).toBeDisabled(); await save();
   const reset = await hostFiles(page); await openFiles(page, reset, "shared reset"); await route();
