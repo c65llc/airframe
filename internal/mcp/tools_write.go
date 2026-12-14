@@ -795,11 +795,11 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 }
 
 // componentVariant is one variants item as set takes it and the file
-// holds it: empty fields are left out.
+// holds it: omitted fields stay absent; explicit empty values stay present.
 type componentVariant struct {
-	ID          string   `json:"id" yaml:"id"`
-	Description string   `json:"description,omitempty" yaml:"description,omitempty"`
-	Tokens      []string `json:"tokens,omitempty" yaml:"tokens,omitempty,flow"`
+	ID          string    `json:"id" yaml:"id"`
+	Description *string   `json:"description,omitempty" yaml:"description,omitempty"`
+	Tokens      *[]string `json:"tokens,omitempty" yaml:"tokens,omitempty,flow"`
 }
 
 // pair is the index of key's key node in mapping m, or -1.
