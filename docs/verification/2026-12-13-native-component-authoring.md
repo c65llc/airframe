@@ -97,3 +97,10 @@ Not verified: native component navigation or typed control interaction,
 platform/environment control round-trips, actual Corten native authoring, or
 Corten runtime consumption of changed defaults. These remain layer 4. No new
 dependencies, general write grants, generated source or CI configuration changed.
+
+
+Windows CI exposed a fixture issue: the one-line lock had no line ending, so VS
+Code chose its Windows CRLF default when inserting the multiline preview. The
+fixture now ends both JSON sources with LF, allowing the editor to detect their
+existing line ending. The exact-byte source and saved-content assertions remain;
+no platform test is skipped or normalized to hide a mismatch.

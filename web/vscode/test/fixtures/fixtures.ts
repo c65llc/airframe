@@ -321,9 +321,9 @@ platforms:
   macos: {emit: [swift], out: {swift: generated/Tokens.swift}}
   android: {emit: [kotlin], out: {kotlin: generated/Colors.kt}, options: {package: example.components, sharedOut: generated/Tokens.kt}}
 `,
-    "airframe.lock.json": JSON.stringify({ version: 1, extends: { ...pin, digest }, tokens: [] }),
+    "airframe.lock.json": JSON.stringify({ version: 1, extends: { ...pin, digest }, tokens: [] }) + "\n",
     "design-system/components/outline-row.yaml": "id: outline-row\nnoun: Local outline row\nshared: true\ntokens: [gap]\n",
-    "design-system/tokens/gap.tokens.json": JSON.stringify({gap: {$type: "dimension", $value: {value: 8, unit: "px"}, $extensions: {"com.c65llc.airframe": {tier: "component", component: "outline-row"}}}}),
+    "design-system/tokens/gap.tokens.json": JSON.stringify({gap: {$type: "dimension", $value: {value: 8, unit: "px"}, $extensions: {"com.c65llc.airframe": {tier: "component", component: "outline-row"}}}}) + "\n",
   };
   for (const [path, text] of Object.entries(base)) files[`.airframe/base/foundation/${path}`] = text;
   for (const [path, text] of Object.entries(files)) {
