@@ -30,7 +30,7 @@
 //      and the landing page's footer navigation), and the release history
 //      (/releases/), whose notes are the GitHub releases' own text.
 //
-// /llms.txt, last, is held to the binary by scripts/llms-check.mjs: its
+// /llms.txt, last, is held to the binary by @uijig/site-kit/checks/llms.mjs: its
 // install command, every command and flag, every MCP tool and its links.
 //
 // Usage, from the repository root after `make build` and the site build:
@@ -42,7 +42,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { splitFrontMatter } from './prepare-docs.mjs';
-import { checkLlms } from './llms-check.mjs';
+import { checkLlms } from '@uijig/site-kit/checks/llms.mjs';
 import { siteVersion } from './version.mjs';
 
 const SITE = 'https://airframe.uijig.com';
