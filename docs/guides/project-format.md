@@ -167,7 +167,7 @@ Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)) and
 | `emit` | The formats, one or a list. |
 | `out` | Where each format is written, from the project root: a path, or a map of format to path. Omitted, a path under `<content>/generated/` per format. |
 | `consumers` | Globs of the app code that reads the tokens. Lint checks every reference in them ([Consumers](consumers.md)). |
-| `options` | Per-format settings. `css` reads `declarations`; `colorsets`, `kotlin`, `xaml`, `tokens-studio` and `figma` read their own ([Apple](apple.md), [Android](android.md), [Windows](windows.md), [Tokens Studio](tokens-studio.md), [Figma](figma.md)). An option no emitted format reads is `schema-invalid`. |
+| `options` | Per-format settings. `css` reads `declarations` and `prefix`; `colorsets`, `kotlin`, `xaml`, `tokens-studio` and `figma` read their own ([Apple](apple.md), [Android](android.md), [Windows](windows.md), [Tokens Studio](tokens-studio.md), [Figma](figma.md)). An option no emitted format reads is `schema-invalid`. |
 | `wrappers` | Hand-written layers over the generated code, so a read through one counts like a direct read ([Consumers](consumers.md#3-wrappers)). |
 | `fanOut` | A `build` axis: one output set per value, with `{<axis>}` in `out` ([Apple](apple.md#1-configure-the-platform)). |
 | `tokens` | `include`, `exclude` (globs over token names) and `tiers`: which tokens this platform writes ([Extending a base project](extends.md#which-tokens-a-platform-gets)). |
@@ -180,6 +180,15 @@ custom properties; see the `color-scheme` lines in
 [the CSS this project builds](#generated-outputs). A key that names a base
 value, or a custom property (`--x`, a token's to declare), is
 `schema-invalid`.
+
+**`prefix`** puts a word in front of every custom property the CSS
+emitter writes: with `prefix: site`, the token `accent` is
+`--site-accent`, and an alias reads `var(--site-accent)`. Use it when the
+tokens share a page with a framework's own properties (Starlight's
+`--sl-*`, a page's `--accent`). Consumers then read the prefixed names,
+and lint resolves them; an unprefixed `var(--accent)` is not a token. The
+prefix is lowercase letters, digits and single hyphens, starting with a
+letter. Figma's WEB code syntax follows the first css platform's prefix.
 
 **`wrappers`** declare how app code reads tokens other than by the
 generated name. Here `Theme` exposes the generated members unchanged

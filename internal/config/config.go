@@ -159,6 +159,11 @@ type Platform struct {
 	// declarations (color-scheme: dark) the css emitter writes into the
 	// block of a mode key, "" for the :root block, in file order.
 	CSSDeclarations map[ModeKey][]Declaration
+	// CSSPrefix is the css option prefix: each custom property the css
+	// emitter writes is --<prefix>-<name>, so a site's tokens cannot
+	// collide with a framework's (Starlight's --sl-*, a page's --accent).
+	// "" writes --<name>.
+	CSSPrefix string
 }
 
 // Declaration is one plain CSS declaration, property: value.
@@ -909,7 +914,7 @@ func decodeValue(n *yaml.Node) any {
 // the order a diagnostic lists them. json and swift read none: swift
 // takes its colours from the colorsets catalog, whose emitter reads gamut.
 var formatOptions = map[string][]string{
-	"css":       {"declarations"},
+	"css":       {"declarations", "prefix"},
 	"colorsets": {"gamut", "accentColor"},
 	"kotlin":    {"package", "sharedOut", "colorSpace", "gamut", "material3Scheme"},
 	"xaml":      {"gamut", "highContrast"},
@@ -1054,11 +1059,22 @@ func checkTokensStudioOptions(p Platform, o *yaml.Node) *buildError {
 // is the tokens' to declare.
 var cssProperty = regexp.MustCompile(`^-?[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
+// cssPrefix is a css prefix option: a token-name-like word.
+var cssPrefix = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+
 // checkCSSOptions validates the css options of a platform that emits css
 // and sets p.CSSDeclarations; checkOptions has already refused unknown
 // keys. declarations maps "base" (the :root block) or a mode key to the
-// plain declarations written into that key's blocks.
+// plain declarations written into that key's blocks, and prefix the
+// custom properties' prefix.
 func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
+	if pre := field(o, "prefix"); pre != nil {
+		if pre.Kind != yaml.ScalarNode || pre.ShortTag() != "!!str" || !cssPrefix.MatchString(pre.Value) {
+			return &buildError{msg: fmt.Sprintf("platform %s: prefix must be lowercase letters, digits and single hyphens, starting with a letter (site writes --site-<name>)", p.Name),
+				path: "platforms." + p.Name + ".options.prefix", line: pre.Line}
+		}
+		p.CSSPrefix = pre.Value
+	}
 	d := field(o, "declarations")
 	if d == nil {
 		return nil

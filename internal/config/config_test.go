@@ -751,7 +751,7 @@ func TestOptionsByEmittedFormat(t *testing.T) {
 		{
 			"css and json", "  web:\n    emit: [css, json]\n    out: { css: x.css, json: x.json }\n    options: { material3Scheme: { primary: accent } }\n",
 			"platforms.web.options.material3Scheme",
-			"platform web: unknown option material3Scheme; known: declarations",
+			"platform web: unknown option material3Scheme; known: declarations, prefix",
 		},
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
@@ -1218,5 +1218,22 @@ func TestExtendsExempt(t *testing.T) {
 		require.Len(t, ds, 1, entry)
 		assert.Equal(t, "extends-invalid", ds[0].Rule, entry)
 		assert.Equal(t, path, ds[0].Path, entry)
+	}
+}
+
+func TestCSSPrefix(t *testing.T) {
+	const head = "version: 1\nplatforms:\n  web:\n    emit: [css]\n    out: x.css\n"
+	c, ds := Load([]byte(head + "    options: {prefix: site}\n"))
+	require.Empty(t, ds)
+	assert.Equal(t, "site", c.Platforms[0].CSSPrefix)
+
+	c, ds = Load([]byte(head))
+	require.Empty(t, ds)
+	assert.Empty(t, c.Platforms[0].CSSPrefix)
+
+	for _, bad := range []string{"'--site'", "Site", "site-", "1site", "''"} {
+		d := loadErr(t, head+"    options: {prefix: "+bad+"}\n")
+		assert.Equal(t, "platforms.web.options.prefix", d.Path, bad)
+		assert.Contains(t, d.Message, "prefix must be lowercase letters, digits and single hyphens", bad)
 	}
 }
