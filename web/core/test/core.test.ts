@@ -6,6 +6,7 @@
 // from Starboard's). Each function runs on testdata/consumers read as a
 // files map. Needs `make build wasm` (web/core/dist/ and bin/airframe).
 
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -339,6 +340,44 @@ describe("airframe.wasm", () => {
     const refused = await core.tokenSet(files, { name: "accent", set: { $value: "{nope}" } });
     expect(refused.refused).toMatch(/^refused: /);
     expect(refused.generated).toEqual({});
+  });
+
+  it("round-trips authored variant omissions, empty overrides and inheritance through WASM", async () => {
+    const source = "design-system/components/row.yaml";
+    const pin = { name: "foundation", repo: "https://example.com/base", commit: "a".repeat(40) };
+    const base: Files = {
+      "airframe.yaml": "version: 1\n",
+      [source]: "id: row\nshared: true\nvariants: [{id: plain}, {id: accent, description: '', tokens: []}]\n",
+    };
+    const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+    const digest = `sha256:${hash(Object.keys(base).sort().map(path => `${hash(base[path] ?? "")}  ${path}\n`).join(""))}`;
+    let project: Files = {
+      "airframe.yaml": `version: 1\nextends: ${JSON.stringify(pin)}\n`,
+      "design-system/app.tokens.json": '{"gap":{"$type":"number","$value":8}}',
+      "airframe.lock.json": JSON.stringify({version: 1, extends: {...pin, digest}, tokens: []}),
+      ...Object.fromEntries(Object.entries(base).map(([path, bytes]) => [`.airframe/base/foundation/${path}`, bytes])),
+    };
+    const original = structuredClone(project);
+    const inspect = async () => at((await core.components(project)).components, 0);
+    expect(await inspect()).toMatchObject({ variantsInheritedFrom: "foundation", variantDefinitions: [{id: "plain"}, {id: "accent", description: "", tokens: []}] });
+    for (const field of ["description", "tokens"]) {
+      await expect(core.componentSet(project, {id: "row", create: true, set: {variants: [{id: "plain", [field]: null}]}})).rejects.toThrow(new RegExp(`${field} cannot be null; omit`));
+      expect(project).toEqual(original);
+    }
+    const edited = await core.componentSet(project, {id: "row", create: true, set: {variants: [{id: "plain"}, {id: "accent", description: "Café 🐟", tokens: []}]}});
+    expect(edited.refused).toBeUndefined();
+    project = {...project, ...edited.files};
+    expect(await inspect()).toMatchObject({variantsIsOverride: true, variantDefinitions: [{id: "plain"}, {id: "accent", description: "Café 🐟", tokens: []}]});
+    const empty = await core.componentSet(project, {id: "row", set: {variants: []}});
+    expect(empty.refused).toBeUndefined();
+    project = {...project, ...empty.files};
+    expect(await inspect()).toMatchObject({variantsIsOverride: true, variantDefinitions: [], variants: []});
+    const reset = await core.componentSet(project, {id: "row", set: {variants: null}});
+    expect(reset.refused).toBeUndefined();
+    project = {...project, ...reset.files};
+    expect(await inspect()).toMatchObject({variantsInheritedFrom: "foundation", variantDefinitions: [{id: "plain"}, {id: "accent", description: "", tokens: []}]});
+    expect((await inspect()).variantsIsOverride).toBeUndefined();
+    for (const [path, bytes] of Object.entries(original)) expect(project[path]).toBe(bytes);
   });
 
   it("componentSet returns what the edit would write", async () => {

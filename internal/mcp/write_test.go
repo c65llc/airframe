@@ -701,6 +701,23 @@ func TestComponentSetVariants(t *testing.T) {
 	}
 }
 
+func TestComponentSetPreservesExplicitEmptyVariantFields(t *testing.T) {
+	root := fixture(t, "consumers")
+	var result writeResult
+	ok(t, root, "airframe_component_set", map[string]any{"id": "button", "set": map[string]any{
+		"variants": []any{map[string]any{"id": "plain"}, map[string]any{"id": "explicit", "description": "", "tokens": []any{}}},
+	}}, &result)
+	project, _ := loaded(t, root)
+	definitions := project.Components["button"].VariantDefinitions()
+	require.Len(t, definitions, 2)
+	assert.Nil(t, definitions[0].Description)
+	assert.Nil(t, definitions[0].Tokens)
+	require.NotNil(t, definitions[1].Description)
+	require.NotNil(t, definitions[1].Tokens)
+	assert.Empty(t, *definitions[1].Description)
+	assert.Empty(t, *definitions[1].Tokens)
+}
+
 func TestComponentCreateTokensFlow(t *testing.T) {
 	root := fixture(t, "consumers")
 	var r writeResult

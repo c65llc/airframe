@@ -775,11 +775,24 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 		}
 		return v, nil
 	case k == "variants":
+		const shape = "variants must be a list of {id, description, tokens} objects, or null to remove it"
+		// Optional pointers preserve empty values, but JSON null must not become omission.
+		var records []map[string]json.RawMessage
+		if json.Unmarshal(raw, &records) != nil {
+			return nil, failf(shape)
+		}
+		for index, record := range records {
+			for _, field := range []string{"description", "tokens"} {
+				if isNull(record[field]) {
+					return nil, failf("variants.%d.%s cannot be null; omit the field to remove it", index, field)
+				}
+			}
+		}
 		var v []componentVariant
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.DisallowUnknownFields()
 		if dec.Decode(&v) != nil {
-			return nil, failf("variants must be a list of {id, description, tokens} objects, or null to remove it")
+			return nil, failf(shape)
 		}
 		return v, nil
 	case k == "shared":
@@ -795,11 +808,11 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 }
 
 // componentVariant is one variants item as set takes it and the file
-// holds it: empty fields are left out.
+// holds it: omitted fields stay absent; explicit empty values stay present.
 type componentVariant struct {
-	ID          string   `json:"id" yaml:"id"`
-	Description string   `json:"description,omitempty" yaml:"description,omitempty"`
-	Tokens      []string `json:"tokens,omitempty" yaml:"tokens,omitempty,flow"`
+	ID          string    `json:"id" yaml:"id"`
+	Description *string   `json:"description,omitempty" yaml:"description,omitempty"`
+	Tokens      *[]string `json:"tokens,omitempty" yaml:"tokens,omitempty,flow"`
 }
 
 // pair is the index of key's key node in mapping m, or -1.

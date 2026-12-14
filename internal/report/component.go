@@ -76,6 +76,11 @@ type Component struct {
 
 	// Unchecked says why the ruling was not resolved; text output only.
 	Unchecked string `json:"-"`
+
+	VariantsInheritedFrom string `json:"variantsInheritedFrom,omitempty"`
+	VariantsIsOverride    bool   `json:"variantsIsOverride,omitempty"`
+	// VariantDefinitions preserves omissions and order; nil means no declaration.
+	VariantDefinitions *[]component.VariantDefinition `json:"variantDefinitions,omitempty"`
 }
 
 // DescribeComponent gathers what show reports about c. The error is the
@@ -128,6 +133,13 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 	if source, base := c.ContractSources(); p.IsBase(base) {
 		s.ContractInheritedFrom = p.Base.Name
 		s.ContractIsOverride = !p.IsBase(source)
+	}
+	if definitions := c.VariantDefinitions(); definitions != nil {
+		s.VariantDefinitions = &definitions
+	}
+	if source, base := c.VariantSources(); p.IsBase(base) {
+		s.VariantsInheritedFrom = p.Base.Name
+		s.VariantsIsOverride = !p.IsBase(source)
 	}
 	if s.Owners == nil {
 		s.Owners = []string{}
