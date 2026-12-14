@@ -55,7 +55,7 @@ func DescribeToken(set *tokens.Set, t *tokens.Token) Token {
 		ctx := k.Context()
 		derived := false
 		for v != nil && v.Alias != "" {
-			derived = derived || v.Derive != nil
+			derived = derived || v.Derive != nil || v.Calculate != nil
 			if slices.Contains(sv.Chain, v.Alias) {
 				sv.Problem = "alias cycle at " + v.Alias
 				v = nil

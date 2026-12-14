@@ -33,8 +33,10 @@ const Namespace = "com.c65llc.airframe"
 type Value struct {
 	Alias  string
 	Derive *Derive
-	Lit    any
-	Hexes  []HexNote
+	// Calculate holds a scalar recipe; Alias remains its source dependency.
+	Calculate *Calculation
+	Lit       any
+	Hexes     []HexNote
 	// ShadowRefs preserves aliases in layer and canonical property order; resolved Values have none.
 	ShadowRefs []ShadowRef
 	Line       int
