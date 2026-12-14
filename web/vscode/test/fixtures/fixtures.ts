@@ -7,6 +7,7 @@
 // workspace (about 600 tokens and 2,000 consumer files) is generated here,
 // never committed.
 
+import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -26,6 +27,8 @@ export const HOSTILE_TOKEN = "accent";
 export interface Fixtures {
   /** A clean copy of testdata/demo, for the diagnostics suite. */
   single: string;
+  /** Inherited contracts and local cross-platform tokens, isolated from the token panel suite. */
+  components: string;
   /** Another, for the token features suite. */
   tokens: string;
   /** A copy of testdata/demo opened in Restricted Mode. */
@@ -187,7 +190,9 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   const multiroot = join(multi, "multi.code-workspace");
   writeFileSync(multiroot, `${JSON.stringify({ folders: MULTI_FOLDERS.map((path) => ({ path })) }, null, 2)}\n`);
 
-  return { single, tokens, restricted, hostile, perf, panel, multiroot };
+  const components = join(out, "components");
+  buildComponents(components);
+  return { single, tokens, restricted, hostile, perf, panel, multiroot, components };
 }
 
 /** redescribe gives accent and gap, in the project at root, another description. */
@@ -277,5 +282,52 @@ platforms:
     if (f < 100) lines.push(`  color: var(--comp${c}-part${f % 5});`);
     lines.push("}", "");
     put(rel, lines.join("\n"));
+  }
+}
+
+/** buildComponents creates owned test sources, never real widget implementations. */
+function buildComponents(root: string): void {
+  const contract = `shared: true
+contract:
+  properties:
+    text: {type: string, default: ""}
+    enabled: {type: boolean, default: true}
+    depth: {type: integer, default: 0, minimum: 0}
+    appearance: {type: enum, default: plain, values: [plain, accent]}
+  states:
+    disabled: {enabled: false}
+  events:
+    commit: [text]
+`;
+  const base: Record<string, string> = {
+    "airframe.yaml": "version: 1\ncontent: design-system\n",
+    "design-system/components/outline-row.yaml": `id: outline-row\nnoun: Outline row\n${contract}`,
+    "design-system/components/inherited-row.yaml": `id: inherited-row\nnoun: Inherited row\n${contract}`,
+  };
+  const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+  const digest = `sha256:${sha256(Object.keys(base).sort().map(path => `${sha256(base[path] ?? "")}  ${path}\n`).join(""))}`;
+  const pin = { name: "foundation", repo: "https://github.com/c65llc/airframe", commit: "a".repeat(40) };
+  const files: Record<string, string> = {
+    "airframe.yaml": `version: 1
+content: design-system
+extends:
+  name: ${pin.name}
+  repo: ${pin.repo}
+  commit: ${pin.commit}
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime}
+  density: {values: [standard, compact], base: standard, binding: runtime}
+platforms:
+  macos: {emit: [swift], out: {swift: generated/Tokens.swift}}
+  android: {emit: [kotlin], out: {kotlin: generated/Colors.kt}, options: {package: example.components, sharedOut: generated/Tokens.kt}}
+`,
+    "airframe.lock.json": JSON.stringify({ version: 1, extends: { ...pin, digest }, tokens: [] }),
+    "design-system/components/outline-row.yaml": "id: outline-row\nnoun: Local outline row\nshared: true\ntokens: [gap]\n",
+    "design-system/tokens/gap.tokens.json": JSON.stringify({gap: {$type: "dimension", $value: {value: 8, unit: "px"}, $extensions: {"com.c65llc.airframe": {tier: "component", component: "outline-row"}}}}),
+  };
+  for (const [path, text] of Object.entries(base)) files[`.airframe/base/foundation/${path}`] = text;
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), text);
   }
 }

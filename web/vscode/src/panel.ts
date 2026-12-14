@@ -531,7 +531,18 @@ export class TokenPanel implements vscode.Disposable {
     const paths = Object.keys(want);
     for (const path of paths) confinedPath(path);
     const files = await this.projects.files(p);
-    const scope = await p.core.scope(files);
+    const again = operation.method === "tokenSet"
+      ? await p.core.tokenSet(files, operation.args)
+      : await p.core.componentSet(files, operation.args);
+    if (again.refused !== undefined || !isDeepStrictEqual(writes(again), want)) {
+      throw new PanelRefusal("The edit no longer gives what the preview showed: preview it again.");
+    }
+    // Only the core's freshly reproduced creation may introduce a source path.
+    // A webview-supplied map never expands the project's write scope.
+    const scopeFiles = operation.method === "componentSet" && operation.args.create === true
+      ? { ...files, ...again.files }
+      : files;
+    const scope = await p.core.scope(scopeFiles);
     inScope(paths, new Set([...scope.read, ...scope.outputs]));
     if (p.root.scheme === "file") {
       for (const path of paths) {
@@ -542,12 +553,6 @@ export class TokenPanel implements vscode.Disposable {
         const reason = why(real);
         if (reason !== undefined) throw new PanelRefusal(`${path} leads to ${real}, which ${reason}, so the panel does not write it.`);
       }
-    }
-    const again = operation.method === "tokenSet"
-      ? await p.core.tokenSet(files, operation.args)
-      : await p.core.componentSet(files, operation.args);
-    if (again.refused !== undefined || !isDeepStrictEqual(writes(again), want)) {
-      throw new PanelRefusal("The edit no longer gives what the preview showed: preview it again.");
     }
     // Each file as the editor has it now: its document, opened if need be,
     // or none when it is not on disk (a document may outlive its file).
