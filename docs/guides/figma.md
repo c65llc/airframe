@@ -79,6 +79,21 @@ platforms:
 `out` is a folder (with or without the trailing `/`). Omitted, it is
 `<content>/generated/figma/`. Run `airframe build`, and commit the folder.
 
+For a one-off export, use `airframe export figma`. It selects the only
+configured Figma platform, or the default projection when none is configured.
+When several exist, pass `--platform NAME`. `--out DIR` changes the export
+folder for this run (relative to the project root or absolute), without editing
+configuration or writing other formats. It reads a local or cached base and
+never fetches one; run `airframe extends fetch` first if a pinned base is missing.
+`--json` returns the same diagnostics and written paths in the versioned report.
+It also includes `projections`: per-token reasons and actual native values for
+unit/font/type changes, color formatting or gamut mapping, flattened references,
+retired tokens and combined-axis placement. Text mode prints the same notes to
+stderr alongside skipped-token diagnostics. These are informational conversions,
+so they do not add lint warnings or fail strict lint. Check gamut-mapped colors
+and chosen fonts in Figma before using them. The readonly MCP export returns the
+same projection records.
+
 For a machine-readable export report, run `airframe build --platform design --json`.
 The versioned JSON lists written, removed and stale paths, errors, warnings
 and operational failures, with the command's exit code. Each skipped token
@@ -175,6 +190,18 @@ wrote design/figma/Tokens/Value.tokens.json
 wrote web/tokens.css
 ```
 
+To export only the native files into a review folder, the written-file listing
+on stdout is:
+
+```text
+$ airframe export figma --platform design --out review/figma
+wrote review/figma/Appearance/dark.tokens.json
+wrote review/figma/Appearance/light.tokens.json
+wrote review/figma/IMPORT.md
+wrote review/figma/Primitives/Value.tokens.json
+wrote review/figma/Tokens/Value.tokens.json
+```
+
 `surface` and `label` change with appearance, so they are in
 `Appearance`; `control-radius` is the same alias in every mode, so it is
 in `Tokens`. Its value is `radius.md` in px, with the alias kept:
@@ -252,3 +279,6 @@ out with an [`emit-type-unsupported`](../rules/emit-type-unsupported.md)
 warning naming each one; `--json` reports the same. An `emit` list on the
 token without `figma`, or the platform's `tokens: {exclude: [...]}`,
 keeps them off it. Styles for them are planned, through the Figma plugin.
+
+
+The shared token editor accepts `figma.scopes` through `airframe_token_set`: a canonical scope-name array sets an override, `[]` keeps it explicitly empty, and `null` restores inference. Preview first and use the source `recordVersion` as `baseVersion` for a write, as with other token edits. Unknown or type-incompatible scopes are refused by the canonical parser.

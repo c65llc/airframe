@@ -41,6 +41,9 @@ func projectFigmaValues(p *project.Project, platform config.Platform) (*figmaPro
 	} else if _, isPresent := platform.Options["remBase"]; isPresent {
 		return nil, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be a numeric scalar; correct options.remBase"}
 	}
+	if err := checkFigmaProjectionWork(p); err != nil {
+		return nil, err
+	}
 	files, err := emit.Figma(p, platform)
 	if err != nil {
 		return nil, &FigmaError{File: config.File, Problem: "cannot project the current system; fix its Figma platform options or token values", Cause: err}
@@ -166,12 +169,37 @@ func sameFigmaProjectedValue(expected, actual figmaNormalizedRecord, remBase flo
 		return isDuration && (sameFigmaNumber(seconds(value), seconds(other), false) || milliseconds(value) >= 0 && sameFigmaNumber(math.Round(milliseconds(value)), milliseconds(other), false))
 	case color.OKLCH:
 		other, isColor := actual.Value.Lit.(color.OKLCH)
-		red, green, blue := value.ToSRGB(color.CSSColor4)
-		otherRed, otherGreen, otherBlue := other.ToSRGB(color.CSSColor4)
-		return isColor && math.Abs(red-otherRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-otherGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-otherBlue) <= 0.5/255+figmaNumericNoise && math.Abs(value.Alpha-other.Alpha) <= 0.001+figmaNumericNoise
+		red, green, blue := rawFigmaSRGB(expected.Source.Value, value)
+		otherRed, otherGreen, otherBlue := rawFigmaSRGB(actual.Source.Value, other)
+		return isColor && math.Abs(red-otherRed) <= 0.5/255+figmaNumericNoise && math.Abs(green-otherGreen) <= 0.5/255+figmaNumericNoise && math.Abs(blue-otherBlue) <= 0.5/255+figmaNumericNoise && math.Abs(rawFigmaAlpha(expected.Source.Value, value.Alpha)-rawFigmaAlpha(actual.Source.Value, other.Alpha)) <= 0.001+figmaNumericNoise
 	default:
 		families, isFamily := expected.Value.Lit.([]string)
 		other, isOtherFamily := actual.Value.Lit.([]string)
 		return isFamily && isOtherFamily && slices.Equal(families, other)
 	}
+}
+
+// The real emitter currently probes every loaded axis before discovering which
+// ones affect each token. Bound that work before its Cartesian allocation.
+func checkFigmaProjectionWork(p *project.Project) error {
+	fail := func(problem string) error {
+		return &FigmaError{File: config.File, Problem: problem + "; defer unused axes or split the project before importing"}
+	}
+	if len(p.Tokens.Tokens) == 0 {
+		return nil
+	}
+	count, cost := 1, 1
+	for _, axis := range p.Config.Axes {
+		if !axis.Deferred() && len(axis.Values) > 1 {
+			if count > 4096/len(axis.Values) {
+				return fail("Figma projection exceeds 4096 loaded contexts")
+			}
+			count *= len(axis.Values)
+			cost += 1 + len(axis.Values)
+		}
+	}
+	if len(p.Tokens.Tokens) > 1000000/(count*cost) {
+		return fail("Figma projection exceeds 1000000 estimated comparisons")
+	}
+	return nil
 }

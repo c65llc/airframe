@@ -9,20 +9,22 @@ import (
 	"slices"
 
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 )
 
 // buildReport records the same actions and diagnostics the text build
 // prints; it never reconstructs structured data by parsing progress text.
 type buildReport struct {
-	Version  int               `json:"version"`
-	Check    bool              `json:"check"`
-	ExitCode int               `json:"exitCode"`
-	Written  []string          `json:"written"`
-	Removed  []string          `json:"removed"`
-	Stale    []string          `json:"stale"`
-	Errors   []diag.Diagnostic `json:"errors"`
-	Warnings []diag.Diagnostic `json:"warnings"`
-	Failures []string          `json:"failures"`
+	Projections *[]emit.FigmaProjection `json:"projections,omitempty"`
+	Version     int                     `json:"version"`
+	Check       bool                    `json:"check"`
+	ExitCode    int                     `json:"exitCode"`
+	Written     []string                `json:"written"`
+	Removed     []string                `json:"removed"`
+	Stale       []string                `json:"stale"`
+	Errors      []diag.Diagnostic       `json:"errors"`
+	Warnings    []diag.Diagnostic       `json:"warnings"`
+	Failures    []string                `json:"failures"`
 }
 
 type buildOutput struct {
@@ -106,5 +108,31 @@ func (output *buildOutput) finish(code int) int {
 // isJSONBuild keeps load warnings in the build report while other
 // commands retain their existing warning and output contracts.
 func (inv *invocation) isJSONBuild() bool {
-	return inv.cmd.Name == "build" && inv.bools["json"] != nil && *inv.bools["json"]
+	return (inv.cmd.Name == "build" || inv.cmd.Name == "export figma") && inv.bools["json"] != nil && *inv.bools["json"]
+}
+
+// figmaProjections keeps expected native conversions separate from lint warnings.
+func (output *buildOutput) figmaProjections(projections []emit.FigmaProjection) error {
+	output.report.Projections = &projections
+	if output.isJSON {
+		return nil
+	}
+	for _, projection := range projections {
+		location := projection.Collection
+		if projection.Mode != "" {
+			location += "/" + projection.Mode
+		}
+		if location == "" {
+			location = "not exported"
+		}
+		_, _ = fmt.Fprintf(output.inv.stderr, "%s: %s [%s; %s]: %s\n", projection.File, projection.Token, location, projection.Reason, projection.Message)
+		if projection.Value != nil {
+			value, err := json.Marshal(projection.Value)
+			if err != nil {
+				return fmt.Errorf("encode native projection for %s: %w", projection.Token, err)
+			}
+			_, _ = fmt.Fprintf(output.inv.stderr, "  native value: %s\n", value)
+		}
+	}
+	return nil
 }

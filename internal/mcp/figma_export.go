@@ -14,7 +14,7 @@ import (
 
 var figmaExportTool = tool{
 	name: "airframe_figma_export", title: "Export native Figma variables",
-	description: "Return native Figma variable mode files and IMPORT.md as text, with emitter diagnostics naming skipped tokens and their reasons. Select a configured Figma platform when more than one exists. Uses the default Figma projection if none is configured. Applies platform filters and options; writes no files and makes no network request. Review diagnostics and plan limits before importing the returned files into Figma.",
+	description: "Return native Figma variable mode files and IMPORT.md as text, with emitter diagnostics naming skipped tokens and a per-token report of native representation changes. Select a configured Figma platform when more than one exists. Uses the default Figma projection if none is configured. Applies platform filters and options; writes no files and makes no network request. Review diagnostics and plan limits before importing the returned files into Figma.",
 	input:       object(nil, map[string]any{"platform": str("Configured platform emitting figma; optional when at most one exists.")}),
 	run:         figmaExport,
 }
@@ -59,6 +59,10 @@ func figmaExport(s *server, raw json.RawMessage) (toolResult, error) {
 	if hasErrors(diagnostics) {
 		return toolResult{}, failf("Figma export failed (%s); run airframe build --platform figma and correct its findings, then retry", ruleList(diagnostics))
 	}
+	projections, err := emit.ReportFigma(original, candidates[0])
+	if err != nil {
+		return toolResult{}, failf("Figma projection report failed: %v; correct the named platform or token and retry", err)
+	}
 	if diagnostics == nil {
 		diagnostics = []diag.Diagnostic{}
 	}
@@ -68,8 +72,9 @@ func figmaExport(s *server, raw json.RawMessage) (toolResult, error) {
 		text[name] = string(data)
 	}
 	return fencedJSON(encodeJSON(struct {
-		Version     int               `json:"version"`
-		Files       map[string]string `json:"files"`
-		Diagnostics []diag.Diagnostic `json:"diagnostics"`
-	}{1, text, diagnostics})), nil
+		Version     int                    `json:"version"`
+		Files       map[string]string      `json:"files"`
+		Diagnostics []diag.Diagnostic      `json:"diagnostics"`
+		Projections []emit.FigmaProjection `json:"projections"`
+	}{1, text, diagnostics, projections})), nil
 }

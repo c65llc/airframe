@@ -29,7 +29,7 @@ import (
 var writeTools = []tool{
 	{
 		name: "airframe_token_set", title: "Create or update a token", write: true,
-		description: "Set or remove fields of one token, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: $value, $type, $description, tier, component, widget (the Starboard widget the token was declared for), emit, retired, xaml (thickness or cornerRadius, a dimension token's XAML resource type), density.<value>, modes.<mode key> and names.<format>. A mode value goes where lint loads it: beside the token's existing value for that key, else into the project's mode file for the key, else into a new mode file where the project's layout says one goes, else inline in the token's own modes. The edit is formatted as airframe fmt formats it; it is refused, writing nothing, if the project would not load or build afterwards. A write also regenerates the outputs airframe build writes. The result lists the source files written, the outputs regenerated, the token's new recordVersion and the project's lint report. Renaming is not an edit: use airframe rename.",
+		description: "Set or remove fields of one token, or create one. Call it with preview: true first. Each key of set is set to its value, and null removes it: $value, $type, $description, tier, component, widget (the Starboard widget the token was declared for), emit, retired, xaml (thickness or cornerRadius, a dimension token's XAML resource type), figma.scopes (a list of canonical Figma scope names), density.<value>, modes.<mode key> and names.<format>. A mode value goes where lint loads it: beside the token's existing value for that key, else into the project's mode file for the key, else into a new mode file where the project's layout says one goes, else inline in the token's own modes. The edit is formatted as airframe fmt formats it; it is refused, writing nothing, if the project would not load or build afterwards. A write also regenerates the outputs airframe build writes. The result lists the source files written, the outputs regenerated, the token's new recordVersion and the project's lint report. Renaming is not an edit: use airframe rename.",
 		input: object([]string{"name", "set"}, map[string]any{
 			"name":        str("The token name, with - or the DTCG path's . (accent-bg or accent.bg). With create, the new token's name."),
 			"set":         map[string]any{"type": "object", "description": "Keys to set, such as {\"$value\": \"{gray.700}\", \"modes.appearance:dark\": \"{gray.200}\", \"$description\": null}. A null value removes the key."},
@@ -140,9 +140,9 @@ func stringNode(s string) *ojson.Node { return &ojson.Node{Kind: ojson.String, S
 
 // --- airframe_token_set --------------------------------------------------------
 
-// tokenKeys are the keys set takes as they are; densityKey, modesKey and
-// namesKey take a suffix.
-var tokenKeys = []string{"$value", "$type", "$description", "tier", "component", "widget", "emit", "retired", "xaml"}
+// tokenKeys lists exact supported keys; densityKey, modesKey and
+// namesKey take a suffix. figma.scopes uses the nested Figma extension.
+var tokenKeys = []string{"$value", "$type", "$description", "tier", "component", "widget", "emit", "retired", "xaml", "figma.scopes"}
 
 const (
 	densityKey = "density."
@@ -165,7 +165,7 @@ func checkTokenKey(name, key string, raw json.RawMessage) error {
 	case key == "retired":
 		_, err := boolValue(key, raw)
 		return err
-	case key == "emit":
+	case key == "emit" || key == "figma.scopes":
 		_, err := stringsValue(key, raw)
 		return err
 	case slices.Contains(tokenKeys, key), strings.HasPrefix(key, namesKey):
@@ -183,7 +183,7 @@ func checkTokenKey(name, key string, raw json.RawMessage) error {
 		}
 	}
 	if !slices.Contains(tokenKeys, key) {
-		return failf("unknown key %q; set takes $value, $type, $description, tier, component, widget, emit, retired, xaml, density.<value>, modes.<mode key> and names.<format>", key)
+		return failf("unknown key %q; set takes $value, $type, $description, tier, component, widget, emit, retired, xaml, figma.scopes (a list of canonical Figma scope names), density.<value>, modes.<mode key> and names.<format>", key)
 	}
 	return nil
 }
@@ -301,7 +301,7 @@ func tidyExt(node *ojson.Node) {
 		return
 	}
 	if ns := child(x, tokens.Namespace, false); ns != nil {
-		for _, k := range []string{"density", "modes", "names"} {
+		for _, k := range []string{"density", "modes", "names", "figma"} {
 			if c := child(ns, k, false); c != nil && len(c.Keys) == 0 {
 				delField(ns, k)
 			}
@@ -336,7 +336,7 @@ func (e *tokenEdit) apply(node *ojson.Node, key string, raw json.RawMessage) err
 		return setIn(node, key, raw)
 	case strings.HasPrefix(key, modesKey):
 		return e.mode(node, strings.TrimPrefix(key, modesKey), raw)
-	case strings.HasPrefix(key, densityKey), strings.HasPrefix(key, namesKey):
+	case strings.HasPrefix(key, densityKey), strings.HasPrefix(key, namesKey), key == "figma.scopes":
 		group, sub, _ := strings.Cut(key, ".")
 		if isNull(raw) {
 			if ns := ext(node, false); ns != nil {
