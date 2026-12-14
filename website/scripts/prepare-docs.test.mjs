@@ -136,6 +136,11 @@ test('the start page is the README from Install up to License', () => {
   assert.deepEqual(readmeStart(readme), { lede: 'Airframe is a tool.', body: '## Install\n\ngo install\n\n## GitHub Action\n\nyaml\n\n' });
 });
 
+test("the start page's lede skips the README's badges and UI Jig hub line", () => {
+  const readme = '# Airframe\n\n[![Docs](https://img.shields.io/badge/docs.svg)](https://airframe.uijig.com/)\n[![Latest release](https://img.shields.io/x.svg)](https://example.com/)\n\nPart of [UI Jig](https://uijig.com/), with others.\n\nAirframe is a tool.\n\n## Install\n\ngo install\n\n## License\n\nAGPL\n';
+  assert.equal(readmeStart(readme).lede, 'Airframe is a tool.');
+});
+
 test('front matter quotes strings and writes objects inline', () => {
   assert.equal(frontMatter({ title: 'A "b"', editUrl: false, skipped: undefined, sidebar: { order: 0 } }), '---\ntitle: "A \\"b\\""\neditUrl: false\nsidebar: {"order":0}\n---\n');
 });
