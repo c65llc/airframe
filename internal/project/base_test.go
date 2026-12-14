@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -553,4 +554,27 @@ func TestBaseSubfolderMismatchNamesPath(t *testing.T) {
 	p, ds := loadWith(t, app, inSubfolder("app-design", reefUI()))
 	assert.Nil(t, p)
 	assert.Contains(t, only(t, ds, "extends-mode-mismatch").Message, `base "reef-ui" (path app-design): `)
+}
+
+func TestDeclarationsNameAnInheritedAxis(t *testing.T) {
+	plat := "platforms:\n  web:\n    emit: [css]\n    out: {css: out/tokens.css}\n    options:\n      declarations:\n        base: {color-scheme: light}\n        appearance:dark: {color-scheme: dark}\n"
+	app := appOf("")
+	app["airframe.yaml"] = "version: 1\n" + extendsCfg + plat
+	p, ds := loadWith(t, app, reefUI())
+	require.Empty(t, ds)
+	key, err := p.Config.ParseModeKey("appearance:dark")
+	require.NoError(t, err)
+	assert.Equal(t, []config.Declaration{{Property: "color-scheme", Value: "dark"}}, p.Config.Platforms[0].CSSDeclarations[key])
+	assert.Equal(t, []config.Declaration{{Property: "color-scheme", Value: "light"}}, p.Config.Platforms[0].CSSDeclarations[""])
+
+	t.Run("an axis neither declares is still refused", func(t *testing.T) {
+		app := appOf("")
+		app["airframe.yaml"] = "version: 1\n" + extendsCfg + strings.Replace(plat, "appearance:dark", "density:compact", 1)
+		p, ds := loadWith(t, app, reefUI())
+		assert.Nil(t, p)
+		d := only(t, ds, "schema-invalid")
+		assert.Equal(t, `platform web: declarations key "density:compact" is not base or a mode key: unknown axis "density"`, d.Message)
+		assert.Equal(t, "platforms.web.options.declarations.density:compact", d.Path)
+		assert.Equal(t, 13, d.Line)
+	})
 }
