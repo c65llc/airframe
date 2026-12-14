@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+import { useId } from "preact/hooks";
+import { runtimeDefaultFields, setRuntimeDefault } from "./runtime-property-defaults.ts";
+
+/** Native default controls share the schema editor's draft and Preview/Save. */
+export function ComponentDefaults({ value, set, disabled }: { value: string; set(value: string): void; disabled: boolean }) {
+  const prefix = useId();
+  const fields = runtimeDefaultFields(value);
+  if (!fields.length) return null;
+  function change(name: string, input: string | boolean) {
+    const next = setRuntimeDefault(value, name, input);
+    if (next !== undefined) set(next);
+  }
+  return (
+    <fieldset class="edit__group edit__defaults" disabled={disabled}>
+      <legend>Property defaults</legend>
+      <p class="field__hint">State presets and runtime values can override these defaults. Edit property definitions in Runtime properties below.</p>
+      {fields.map((field, index) => {
+        const id = `${prefix}-${index}`;
+        if (field.type === "boolean") return (
+          <label class="radio" for={id} key={field.name}>
+            <input id={id} type="checkbox" checked={field.default === true} onChange={event => change(field.name, event.currentTarget.checked)} />
+            Default for {field.name}
+          </label>
+        );
+        return (
+          <div class="field" key={field.name}>
+            <label for={id}>Default for {field.name}</label>
+            {field.type === "enum" ? (
+              <select id={id} value={String(field.values?.indexOf(String(field.default)) ?? -1)} onChange={event => {
+                const choice = field.values?.[Number(event.currentTarget.value)];
+                if (choice !== undefined) change(field.name, choice);
+              }}>
+                <option value="-1" disabled>Choose a declared value</option>
+                {(field.values ?? []).map((choice, choiceIndex) => <option key={choiceIndex} value={String(choiceIndex)}>{choice || "(empty string)"}</option>)}
+              </select>
+            ) : field.type === "string" ? (
+              <textarea id={id} rows={Math.min(6, Math.max(2, field.text.split("\n").length))} value={field.text} onInput={event => change(field.name, event.currentTarget.value)} />
+            ) : (
+              <>
+                <input id={id} type="text" inputMode="numeric" spellcheck={false} value={field.text} aria-describedby={`${id}-hint`} onInput={event => change(field.name, event.currentTarget.value)} />
+                <small id={`${id}-hint`} class="field__hint">Whole safe integer{field.minimum === undefined ? "." : `, minimum ${field.minimum}.`} Preview validates the value before saving.</small>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}

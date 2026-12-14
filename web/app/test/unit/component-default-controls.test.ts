@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+// @vitest-environment jsdom
+
+import { h, render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, expect, it, vi } from "vitest";
+import type { EditResult } from "@c65llc/airframe-core";
+import type { Field } from "../../src/edit/form.ts";
+
+vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
+import { EditPage } from "../../src/edit/EditPage.tsx";
+import { app } from "../../src/store.ts";
+
+const properties = JSON.stringify({
+  text: { type: "string", default: "" },
+  enabled: { type: "boolean", default: false },
+  depth: { type: "integer", default: 0, minimum: 0 },
+  appearance: { type: "enum", default: "", values: ["", "plain", "accent"] },
+});
+const fields: Field[] = [
+  { key: "contract.properties", label: "Runtime properties", kind: "json", initial: properties, group: "fields", removable: true },
+  { key: "_resetContract", label: "Reset runtime contract", kind: "bool", initial: "false", group: "fields", removable: false },
+];
+const result: EditResult = { files: { "component.yaml": "edited" }, generated: {}, diffs: { "component.yaml": "+ edited" }, lint: { version: 1, errors: [], warnings: [] }, lintDelta: { added: [], removed: [] } };
+const originalFiles = app.files.value;
+let container: HTMLDivElement;
+afterEach(async () => {
+  if (container) { await act(async () => render(null, container)); container.remove(); }
+  app.files.value = originalFiles;
+  vi.restoreAllMocks();
+});
+async function editor(run: () => Promise<EditResult> = async () => result) {
+  app.files.value = { "component.yaml": "original" };
+  container = document.body.appendChild(document.createElement("div"));
+  await act(async () => render(h(EditPage, { what: "component row", fields, source: "component.yaml", run }), container));
+}
+function control<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(label: string): T {
+  const element = [...container.querySelectorAll("input,textarea,select")].find(input => [...(input as HTMLInputElement).labels ?? []].some(labelElement => labelElement.textContent?.trim() === label));
+  if (!element) throw new Error(`Missing native control: ${label}`);
+  return element as T;
+}
+async function input(label: string, value: string) {
+  const field = label === "Runtime properties" ? raw() : control<HTMLInputElement | HTMLTextAreaElement>(label);
+  await act(async () => { field.value = value; field.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+function required<T>(value: T | null | undefined): T {
+  if (value == null) throw new Error("Missing expected form control or completion");
+  return value;
+}
+const raw = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.properties"]'));
+const save = () => required([...container.querySelectorAll("button")].find(button => button.textContent === "Save"));
+const preview = async () => act(async () => { required(container.querySelector("form")).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+
+it("provides labelled native controls for all four property types and falsy defaults", async () => {
+  await editor();
+  expect(control<HTMLTextAreaElement>("Default for text").tagName).toBe("TEXTAREA");
+  expect(control<HTMLInputElement>("Default for enabled").type).toBe("checkbox");
+  expect(control<HTMLInputElement>("Default for enabled").checked).toBe(false);
+  expect(control<HTMLInputElement>("Default for depth").value).toBe("0");
+  const choices = control<HTMLSelectElement>("Default for appearance");
+  expect(choices.tagName).toBe("SELECT");
+  expect(required(choices.selectedOptions[0]).textContent).toBe("(empty string)");
+});
+
+it("keeps raw schema and native edits in one draft without losing constraints", async () => {
+  await editor();
+  const text = 'Café 🐟\n"quoted"';
+  await input("Default for text", text);
+  await act(async () => control<HTMLInputElement>("Default for enabled").click());
+  const choices = control<HTMLSelectElement>("Default for appearance");
+  await act(async () => { choices.value = "2"; choices.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(JSON.parse(raw().value)).toEqual({ ...JSON.parse(properties), text: { type: "string", default: text }, enabled: { type: "boolean", default: true }, appearance: { type: "enum", default: "accent", values: ["", "plain", "accent"] } });
+  await input("Runtime properties", properties.replace('"default":0', '"default":7'));
+  expect(control<HTMLInputElement>("Default for depth").value).toBe("7");
+});
+
+it("keeps intermediate and unsafe integers visible without rounding", async () => {
+  await editor();
+  for (const value of ["-", "-0", "-01", "9007199254740993", "1.5", ""]) {
+    await input("Default for depth", value);
+    const expected = value === "-01" ? "-1" : value;
+    expect(control<HTMLInputElement>("Default for depth").value).toBe(expected);
+    if (["-", "9007199254740993", "1.5", ""].includes(value)) expect(JSON.parse(raw().value).depth.default).toBe(value);
+  }
+});
+
+it("preserves incomplete raw JSON until the user repairs it", async () => {
+  await editor();
+  await input("Runtime properties", '{"text":');
+  expect(raw().value).toBe('{"text":');
+  expect(container.textContent).not.toContain("Default for text");
+  await input("Runtime properties", properties);
+  expect(control<HTMLTextAreaElement>("Default for text").value).toBe("");
+});
+
+it("disables contract controls for reset without discarding the working draft", async () => {
+  await editor();
+  await input("Default for text", "keep my draft");
+  await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
+  expect(raw().matches(":disabled")).toBe(true);
+  expect(control<HTMLTextAreaElement>("Default for text").matches(":disabled")).toBe(true);
+  await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
+  expect(control<HTMLTextAreaElement>("Default for text").matches(":disabled")).toBe(false);
+  expect(control<HTMLTextAreaElement>("Default for text").value).toBe("keep my draft");
+});
+
+it("invalidates a pending preview after a newer native default edit", async () => {
+  let finish: ((result: EditResult) => void) | undefined;
+  const pending = new Promise<EditResult>(resolve => { finish = resolve; });
+  const run = vi.fn().mockReturnValue(pending);
+  await editor(run);
+  await input("Default for text", "first");
+  await preview();
+  await input("Default for text", "newer");
+  await act(async () => required(finish)(result));
+  expect(control<HTMLTextAreaElement>("Default for text").value).toBe("newer");
+  expect(container.querySelector(".edit__preview")).toBeNull();
+  expect(save().disabled).toBe(true);
+});

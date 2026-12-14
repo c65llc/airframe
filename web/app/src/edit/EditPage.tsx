@@ -17,6 +17,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
+import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { changedSet, diffLines, showsKey } from "./form.ts";
 import type { Field } from "./form.ts";
@@ -44,7 +45,7 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function FieldInput({ field, value, set, files }: { field: Field; value: string; set(v: string): void; files: Files }) {
+function FieldInput({ field, value, set, files, disabled }: { field: Field; value: string; set(v: string): void; files: Files; disabled: boolean }) {
   const id = `field-${field.key}`;
   const [picking, setPicking] = useState(false);
   const hint = field.hint ? `${id}-hint` : undefined;
@@ -58,6 +59,8 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
   }
   const multi = field.kind === "json" || field.kind === "lines";
   return (
+    <>
+    {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
     <div class="field edit__field">
       <label for={id}>
         {field.label}
@@ -71,6 +74,7 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
       {multi ? (
         <textarea
           id={id}
+          disabled={disabled}
           class="mono"
           rows={field.kind === "lines" ? 4 : Math.min(18, Math.max(2, value.split("\n").length))}
           value={value}
@@ -114,6 +118,7 @@ function FieldInput({ field, value, set, files }: { field: Field; value: string;
         </>
       ) : null}
     </div>
+    </>
   );
 }
 
@@ -349,7 +354,8 @@ export function EditPage({ what, fields, source, run }: Props) {
             <fieldset key={g.id} class="edit__group">
               <legend>{g.title}</legend>
               {list.map((f) => (
-                <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files} />
+                <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
+                  disabled={f.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true")} />
               ))}
             </fieldset>
           );
