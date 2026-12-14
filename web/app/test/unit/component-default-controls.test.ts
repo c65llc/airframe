@@ -118,3 +118,12 @@ it("invalidates a pending preview after a newer native default edit", async () =
   expect(container.querySelector(".edit__preview")).toBeNull();
   expect(save().disabled).toBe(true);
 });
+
+it("resets the shared runtime contract without parsing its discarded malformed schema", async () => {
+  const run = vi.fn(async () => result); await editor(run);
+  await input("Runtime properties", "[");
+  await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
+  await preview();
+  expect(run).toHaveBeenLastCalledWith(expect.anything(), {_resetContract: true});
+  expect(raw().value).toBe("[");
+});

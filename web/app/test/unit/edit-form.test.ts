@@ -166,6 +166,7 @@ describe("componentFields", () => {
       ["description", "text", ""],
       ["ruling", "lines", "@ruling:button"],
       ["tokens", "list", "button-bg, button-ink"],
+      ["variants", "json", ""],
       ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
       ["hostedBy", "text", ""],
       ["shared", "bool", "false"],

@@ -17,6 +17,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
+import { ComponentVariants } from "./ComponentVariants.tsx";
 import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { changedSet, diffLines, showsKey } from "./form.ts";
@@ -60,6 +61,7 @@ function FieldInput({ field, value, set, files, disabled }: { field: Field; valu
   const multi = field.kind === "json" || field.kind === "lines";
   return (
     <>
+    {field.key === "variants" ? <ComponentVariants value={value} set={set} ownedTokens={field.ownedTokens ?? []} disabled={disabled} /> : null}
     {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
     <div class="field edit__field">
       <label for={id}>
@@ -246,6 +248,8 @@ export function EditPage({ what, fields, source, run }: Props) {
   }
 
   const value = (f: Field) => texts[f.key] ?? f.initial;
+  const isDiscardedByReset = (field: Field) => (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
+    || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
   const set = (key: string, v: string) => {
     revision.current++;
     setTexts((t) => ({ ...t, [key]: v }));
@@ -256,7 +260,7 @@ export function EditPage({ what, fields, source, run }: Props) {
   async function doPreview(e: Event) {
     e.preventDefault();
     const owner = ownership();
-    const changed = changedSet(fields, texts);
+    const changed = changedSet(fields.filter(field => !isDiscardedByReset(field)), texts);
     setProblems(changed.problems);
     setStatus(null);
     setPreview(null);
@@ -355,7 +359,7 @@ export function EditPage({ what, fields, source, run }: Props) {
               <legend>{g.title}</legend>
               {list.map((f) => (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  disabled={f.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true")} />
+                  disabled={isDiscardedByReset(f)} />
               ))}
             </fieldset>
           );
