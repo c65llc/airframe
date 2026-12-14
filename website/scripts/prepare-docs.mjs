@@ -123,8 +123,13 @@ export function linkMapper(source, pages, repoRoot) {
   };
 }
 
-/** Pin every `version: vX.Y.Z` to the site's version (when it is a release). */
-export const pinVersion = (text, version) => (version === 'dev' ? text : text.replace(/(\bversion: )v\d+\.\d+\.\d+\b/g, `$1${version}`));
+/**
+ * Pin every `version: vX.Y.Z` to the site's version (when it is a release).
+ * The README writes the literal placeholder `vX.Y.Z`, so it never names a
+ * stale release; the site fills in the one it was built for.
+ */
+export const pinVersion = (text, version) =>
+  version === 'dev' ? text : text.replace(/(\bversion: )(?:v\d+\.\d+\.\d+|vX\.Y\.Z)\b/g, `$1${version}`);
 
 /** The front matter block for a page. */
 export function frontMatter(fields) {
@@ -222,12 +227,18 @@ export function schemasPage(schemas) {
   );
 }
 
-/** The README's sections from `## Install` up to (not including) `## License`. */
+/**
+ * The README's sections from `## Install` up to (not including) `## License`,
+ * and its lede: the first paragraph line after the title that is neither a
+ * badge (the site's CSP loads no remote image) nor the UI Jig hub line (the
+ * site's footer and header already link the suite).
+ */
 export function readmeStart(readme) {
   const from = readme.indexOf('\n## Install\n');
   const to = readme.indexOf('\n## License\n');
   if (from < 0 || to < 0 || to < from) throw new Error('README.md must have ## Install before ## License');
-  const lede = readme.split('\n').find((l, i, all) => i > 0 && l.trim() !== '' && !l.startsWith('#') && all.slice(0, i).some((x) => x.startsWith('# ')));
+  const skip = (l) => l.trim() === '' || l.startsWith('#') || l.startsWith('[![') || l.startsWith('Part of [UI Jig]');
+  const lede = readme.split('\n').find((l, i, all) => i > 0 && !skip(l) && all.slice(0, i).some((x) => x.startsWith('# ')));
   return { lede, body: readme.slice(from + 1, to + 1) };
 }
 

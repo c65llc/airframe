@@ -155,7 +155,7 @@ func TestRuleUnknown(t *testing.T) {
 // since v0.8.0, rename, retire and specimen as built since v0.9.0, skills
 // and MCP as built since v0.10.0, the web app as new in v0.11.0, links
 // its Docs to the website, the VS Code extension as built since v0.12.0 and
-// the desktop app as built since v0.13.0 and extends as new in v0.16.0,
+// the desktop app as built since v0.13.0 and extends as built since v0.16.0,
 // and plans no emitter, no reference command and no surface of plan 8.
 func TestReadmeMatchesRelease(t *testing.T) {
 	b, err := os.ReadFile("../README.md")
@@ -165,14 +165,18 @@ func TestReadmeMatchesRelease(t *testing.T) {
 		"go install github.com/c65llc/airframe/cmd/airframe@latest",
 		"git checkout --detach <full commit SHA>", "go build -mod=readonly -o <destination>/airframe ./cmd/airframe",
 		"airframe init", "airframe lint", "airframe build", "airframe fmt",
-		"uses: c65llc/airframe@v0", "version: v0.16.0",
-		"**Planned (not in v0.16.0)**",
+		"uses: c65llc/airframe@v0", "version: vX.Y.Z",
+		"**Planned (not released yet)**",
 	} {
 		assert.Contains(t, readme, want)
 	}
-	_, planned, ok := strings.Cut(readme, "**Planned (not in v0.16.0)**")
+	// No version is written as the current one: the release badge and the
+	// releases page say which is latest, so the README cannot go stale.
+	assert.NotRegexp(t, `v\d+\.\d+\.\d+ is the current release|version: v\d+\.\d+\.\d+|@v\d+\.\d+\.\d+`, readme)
+	assert.Contains(t, readme, "https://uijig.com/", "the README links the UI Jig hub")
+	_, planned, ok := strings.Cut(readme, "**Planned (not released yet)**")
 	require.True(t, ok)
-	built, _, _ := strings.Cut(readme, "**Planned (not in v0.16.0)**")
+	built, _, _ := strings.Cut(readme, "**Planned (not released yet)**")
 	planned, _, ok = strings.Cut(planned, "\n## ")
 	require.True(t, ok, "the planned list ends at the next section")
 	for _, emitter := range []string{"Swift", "Kotlin", "XAML"} {
@@ -255,7 +259,7 @@ func TestReadmeMatchesRelease(t *testing.T) {
 		assert.NotContains(t, planned, word, "the desktop app is built, not planned")
 	}
 	// extends is new in v0.16.0, with its guide.
-	assert.Contains(t, built, "**Extends a pinned base project** (new in v0.16.0)")
+	assert.Contains(t, built, "**Extends a pinned base project** (since v0.16.0)")
 	assert.Contains(t, built, "(docs/guides/extends.md)")
 	assert.NotContains(t, planned, "extends", "extends is built, not planned")
 	for _, word := range []string{"airframe.uijig.com", "website"} {

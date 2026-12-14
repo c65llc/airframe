@@ -92,6 +92,12 @@ test('version pins follow the site version, except in a development build', () =
   assert.equal(pinVersion(text, 'dev'), text);
 });
 
+test("the README's vX.Y.Z placeholder becomes the site version, except in a development build", () => {
+  const text = '    version: vX.Y.Z   # the exact release to download\n';
+  assert.equal(pinVersion(text, 'v0.25.0'), '    version: v0.25.0   # the exact release to download\n');
+  assert.equal(pinVersion(text, 'dev'), text);
+});
+
 test('a rule page states its severity and since, and a retired one when it was retired', () => {
   assert.equal(
     ruleMeta('alias-cycle', { severity: 'error', since: 'v0.1.0' }),
@@ -128,6 +134,11 @@ test('the rule index groups the listed rules by kind, then import findings and r
 test('the start page is the README from Install up to License', () => {
   const readme = '# Airframe\n\nAirframe is a tool.\n\n## Status\n\nx\n\n## Install\n\ngo install\n\n## GitHub Action\n\nyaml\n\n## License\n\nAGPL\n';
   assert.deepEqual(readmeStart(readme), { lede: 'Airframe is a tool.', body: '## Install\n\ngo install\n\n## GitHub Action\n\nyaml\n\n' });
+});
+
+test("the start page's lede skips the README's badges and UI Jig hub line", () => {
+  const readme = '# Airframe\n\n[![Docs](https://img.shields.io/badge/docs.svg)](https://airframe.uijig.com/)\n[![Latest release](https://img.shields.io/x.svg)](https://example.com/)\n\nPart of [UI Jig](https://uijig.com/), with others.\n\nAirframe is a tool.\n\n## Install\n\ngo install\n\n## License\n\nAGPL\n';
+  assert.equal(readmeStart(readme).lede, 'Airframe is a tool.');
 });
 
 test('front matter quotes strings and writes objects inline', () => {

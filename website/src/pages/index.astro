@@ -13,7 +13,10 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import { getEntry } from 'astro:content';
 import '../styles/landing.css';
+import AgentHead from '@uijig/site-kit/components/AgentHead.astro';
 import C65Credit from '@uijig/site-kit/components/C65Credit.astro';
+import LlmsLink from '@uijig/site-kit/components/LlmsLink.astro';
+import { toolStructuredData } from '@uijig/site-kit/discovery';
 import HomeVisual from '../components/HomeVisual.astro';
 import RelatedTools from '@uijig/site-kit/components/RelatedTools.astro';
 import '../styles/home-redesign.css';
@@ -50,6 +53,7 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
     <meta name="theme-color" content="#101e30" />
     <meta name="color-scheme" content="dark" />
     <SocialMeta title={title} description={description} url={`${site}/`} />
+    <AgentHead structuredData={toolStructuredData('airframe', { version })} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -201,6 +205,7 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
         <a href="https://starboard.uijig.com/">Starboard</a>
         <a href="https://gantry.uijig.com/">Gantry</a>
         <a href={github}>GitHub</a>
+        <LlmsLink />
       </nav>
     </footer>
 
