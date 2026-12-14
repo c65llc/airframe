@@ -144,6 +144,9 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 		all = append(all, bds...)
 		base = b
 		p.Base = &b.info
+		if rds := cfg.ResolveDeclarations(); len(rds) > 0 {
+			return nil, rds, nil
+		}
 	}
 
 	files, err := doublestar.Glob(fsys, cfg.Content+"/**/*.tokens.json")

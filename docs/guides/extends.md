@@ -911,7 +911,11 @@ base's changes as token changes.
   [defaults](#base-components); its owners and implementations are not.
   So a css platform's `options.declarations` (plain declarations such as
   `color-scheme: dark` per mode key) is not inherited either: an app
-  that wants them declares them on its own css platform.
+  that wants them declares them on its own css platform. Its mode keys
+  may name an axis only the base declares (`appearance:dark` with no
+  `modes:` of the app's own): the key is checked once the base's axes are
+  inherited, and one that still names no axis is
+  [`schema-invalid`](../rules/schema-invalid.md).
 - **The WebAssembly hosts need a vendored copy.** The VS Code extension,
   the web app and the desktop app run the core without git, so they read
   the base from `.airframe/base/<name>/`, which `airframe extends vendor`
