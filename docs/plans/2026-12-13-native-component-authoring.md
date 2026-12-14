@@ -10,8 +10,9 @@ Three independently buildable layers, one worktree from accepted main:
    consumer tests cover valid calls, malformed shapes, source injection and
    unrelated operations. Preview alone grants no write authorization.
 2. Typed component/token edit ledger and same-operation revalidation. Test exact
-   preview matching, replay, stale sources/projects, invalid paths, inherited local
-   overrides and preserving existing token behavior before implementation.
+   preview matching, replay, stale sources/projects, invalid paths and preserving
+   existing token behavior. Authorize existing component files first; new inherited
+   local-file permissions stay with the complete native fixture/UI proof in layer 3.
 3. Embed navigation, existing component views and fixed test-only native control
    actions. Verify real VS Code buffer transactions and disposable Corten authoring;
    inspect captures, run complete web/browser/native gates and record limitations.

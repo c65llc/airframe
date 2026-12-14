@@ -46,6 +46,8 @@ describe("pageHtml", () => {
   });
 });
 
+const tokenOperation = () => ({ method: "tokenSet" as const, args: { name: "accent", set: { $value: "{blue.300}" } } });
+
 describe("HeldEdit", () => {
   it("only the held result can be taken", () => {
     const held = new HeldEdit();
@@ -53,15 +55,15 @@ describe("HeldEdit", () => {
     const r = result();
     const base = { "tokens/color.yaml": "a: 0\n", "out/tokens.css": null };
     const changes = { ...r.files, ...r.generated };
-    held.hold(p, base, r);
-    expect(held.take(p, changes)).toEqual({ base, result: r });
+    held.hold(p, base, r, tokenOperation());
+    expect(held.take(p, changes)).toEqual({ base, result: r, operation: tokenOperation() });
     expect(() => held.take(p, { ...changes, "tokens/color.yaml": "a: 2\n" })).toThrow(PanelRefusal);
     expect(() => held.take(p, { ...changes, "extra.yaml": "x" })).toThrow(PanelRefusal);
     expect(() => held.take(p, { "tokens/color.yaml": "a: 1\n" })).toThrow(PanelRefusal);
     expect(() => held.take(project("b"), changes)).toThrow(PanelRefusal);
     // A second hold replaces the first: its changes are then refused.
     const r2: EditResult = { ...r, files: { "tokens/color.yaml": "a: 3\n" } };
-    held.hold(p, base, r2);
+    held.hold(p, base, r2, tokenOperation());
     expect(() => held.take(p, changes)).toThrow(PanelRefusal);
     expect(held.take(p, { ...r2.files, ...r2.generated }).result).toBe(r2);
   });
@@ -70,7 +72,7 @@ describe("HeldEdit", () => {
     const held = new HeldEdit();
     const p = project("a");
     const r = result();
-    held.hold(p, {}, r);
+    held.hold(p, {}, r, tokenOperation());
     held.clear();
     expect(() => held.take(p, { ...r.files, ...r.generated })).toThrow(PanelRefusal);
   });
@@ -91,8 +93,8 @@ describe("HeldEdit's args", () => {
     const p = project("a");
     const r = result();
     const args = { name: "accent", set: { $value: "{blue.300}" } };
-    held.hold(p, {}, r, args);
-    expect(held.take(p, { ...r.files, ...r.generated }).args).toEqual(args);
+    held.hold(p, {}, r, { method: "tokenSet", args });
+    expect(held.take(p, { ...r.files, ...r.generated }).operation).toEqual({ method: "tokenSet", args });
   });
 });
 
