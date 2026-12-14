@@ -25,6 +25,8 @@ const VIEWS: { hash: string; shown: (page: Page) => Locator }[] = [
   { hash: "#/tokens", shown: (page) => page.getByRole("button", { name: "gray-50" }) },
   { hash: "#/tokens/surface", shown: (page) => page.getByRole("heading", { name: "surface" }).first() },
   { hash: "#/tokens/surface/edit", shown: (page) => page.getByRole("heading", { name: "Edit token surface" }) },
+  { hash: "#/components", shown: page => page.getByRole("heading", { name: "Components", exact: true }) },
+  { hash: "#/components/button/edit", shown: page => page.getByRole("heading", { name: "Edit component button", exact: true }) },
   { hash: "#/contrast", shown: (page) => page.getByText("4 cells measured") },
 ];
 

@@ -93,4 +93,92 @@ describe("native inherited component authorization", () => {
     assert.ok(JSON.stringify(reopened).includes("inherited-row"));
     assert.ok(readFileSync(fileIn(workspace, source).fsPath, "utf8").includes("accent"));
   });
+  it("authors all four defaults through native webview controls and reopens them", async () => {
+    const panel = airframe.tokenPanel();
+    assert.ok(panel);
+    const path = "design-system/components/outline-row.yaml";
+    const disk = readFileSync(fileIn(workspace, path).fsPath, "utf8");
+    const defaults = { text: "Native Café 🐟\nالعربية", enabled: false, depth: "9", appearance: "accent" };
+    panel.testComponentPreview("outline-row", defaults);
+    await waitFor("native component Preview", () => Boolean(panel.testStatus?.preview));
+    assert.equal(panel.testStatus?.route, "#/components/outline-row/edit");
+    assert.deepEqual(panel.testStatus?.defaults, defaults);
+    assert.equal(readFileSync(fileIn(workspace, path).fsPath, "utf8"), disk);
+    panel.testApply();
+    await waitFor("native component Apply", () => Boolean(panel.testStatus?.status.startsWith("Applied:")));
+    const doc = await vscode.workspace.openTextDocument(fileIn(workspace, path));
+    assert.equal(doc.isDirty, true);
+    assert.equal(readFileSync(doc.uri.fsPath, "utf8"), disk);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml"));
+    assert.ok(project);
+    const components = await project.core.components(await airframe.projects.files(project));
+    const row = components.components.find(component => component.id === "outline-row");
+    assert.ok(row?.contract);
+    assert.equal(row.contract.properties["depth"]?.default, 9);
+    assert.equal(row.contract.properties["enabled"]?.default, false);
+    assert.equal(row.contract.properties["text"]?.default, defaults.text);
+    assert.equal(row.contract.properties["appearance"]?.default, "accent");
+    assert.deepEqual(row.contract.states, {disabled: {enabled: false}});
+    assert.deepEqual(row.contract.events, {commit: ["text"]});
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    panel.testComponentPreview("outline-row", {});
+    await waitFor("native component reopen", () => panel.testStatus?.status.startsWith("Nothing has changed") === true && panel.testStatus.defaults?.["depth"] === "9");
+    assert.deepEqual(panel.testStatus?.defaults, defaults);
+  });
+
+  it("refuses invalid defaults without writes and restores the shared contract through its control", async () => {
+    const panel = airframe.tokenPanel();
+    assert.ok(panel);
+    const before = snapshot(workspace);
+    panel.testComponentPreview("outline-row", {depth: "-1"});
+    await waitFor("invalid native default refusal", () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
+    assert.deepEqual(snapshot(workspace), before);
+    panel.testComponentPreview("outline-row", {}, true);
+    await waitFor("native reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    panel.testApply();
+    await waitFor("native reset Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml"));
+    assert.ok(project);
+    const components = await project.core.components(await airframe.projects.files(project));
+    const row = components.components.find(component => component.id === "outline-row");
+    assert.ok(row?.contract);
+    assert.equal(row.contractIsOverride ?? false, false);
+    assert.equal(row.contract.properties["depth"]?.default, 0);
+    assert.equal(row.contract.properties["text"]?.default, "");
+    assert.equal(row.contract.properties["enabled"]?.default, true);
+    assert.equal(row.contract.properties["appearance"]?.default, "plain");
+    assert.equal(row.noun, "Local outline row");
+    assert.deepEqual(row.contract.states, {disabled: {enabled: false}});
+    assert.deepEqual(row.contract.events, {commit: ["text"]});
+    assert.deepEqual(snapshot(workspace), before, "reset saved sources without permission");
+  });
+
+  it("edits shared and combined platform/environment token values through native controls", async () => {
+    const panel = airframe.tokenPanel();
+    assert.ok(panel);
+    const path = "design-system/tokens/gap.tokens.json";
+    const disk = readFileSync(fileIn(workspace, path).fsPath, "utf8");
+    panel.testPreview("gap", {"$value": '{"value":12,"unit":"px"}', "modes.appearance:light+density:compact+platform:macos": '{"value":16,"unit":"px"}'},
+      {appearance: "light", density: "compact", platform: "macos"});
+    await waitFor("native platform/environment Preview", () => {
+      if (panel.testStatus?.notice.startsWith("test hook:")) throw new Error(JSON.stringify(panel.testStatus));
+      return panel.testStatus?.route === "#/tokens/gap/edit" && panel.testStatus.preview;
+    });
+    panel.testApply();
+    await waitFor("native platform/environment Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    assert.equal(readFileSync(fileIn(workspace, path).fsPath, "utf8"), disk);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml"));
+    assert.ok(project);
+    const files = await airframe.projects.files(project);
+    const values = await project.core.values(files, {contexts: [{}, {appearance: "light", density: "compact", platform: "macos"}, {appearance: "light", density: "compact", platform: "android"}, {appearance: "dark", density: "compact", platform: "macos"}]});
+    const gap = values.tokens.find(token => token.name === "gap");
+    assert.ok(gap);
+    assert.deepEqual(gap.values.map(value => value.value), ["12px", "16px", "12px", "12px"]);
+    assert.ok(files["generated/Tokens.swift"]?.includes("16.0"));
+    assert.ok(files["generated/Tokens.kt"]?.includes("16.dp"));
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    const reopened = await project.core.values(await airframe.projects.files(project), {contexts: [{appearance: "light", density: "compact", platform: "macos"}]});
+    assert.equal(reopened.tokens.find(token => token.name === "gap")?.values[0]?.value, "16px");
+  });
+
 });

@@ -43,6 +43,13 @@ function status(project: string): TestStatus {
     notice: app.notice.value ?? "",
     text: (main?.innerText ?? "").slice(0, MAX_TEST_TEXT),
     preview: document.querySelector(".edit__preview") !== null,
+    defaults: Object.fromEntries([...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("form.edit__form input,form.edit__form textarea,form.edit__form select")].flatMap(input => {
+      const label = [...input.labels ?? []].map(label => label.textContent?.trim() ?? "").find(label => label.startsWith("Default for "));
+      if (!label) return [];
+      const value = input instanceof HTMLInputElement && input.type === "checkbox" ? input.checked
+        : input instanceof HTMLSelectElement ? input.selectedOptions[0]?.textContent ?? "" : input.value;
+      return [[label.slice("Default for ".length), value]];
+    })),
   };
 }
 
@@ -50,7 +57,7 @@ function status(project: string): TestStatus {
  * preview opens token's edit form, types each of fields (by its key) into
  * its input as a user would, and submits the form, which previews.
  */
-async function preview(token: string, fields: Record<string, string>, isCurrent: () => boolean): Promise<void> {
+async function preview(token: string, fields: Record<string, string>, isCurrent: () => boolean, variation?: Record<string, string>): Promise<void> {
   const host = await until("the project", () => isCurrent() ? app.host.value : false);
   if (!host) return;
   const owns = () => isCurrent() && app.host.value === host;
@@ -66,6 +73,22 @@ async function preview(token: string, fields: Record<string, string>, isCurrent:
         .find((candidate) => candidate.getAttribute("aria-label") === `Edit token ${token}`) ?? null;
     });
     if (!form) return;
+    if (variation) {
+      for (const [axis, value] of Object.entries(variation)) {
+        if (!owns()) return;
+        const select = [...document.querySelectorAll<HTMLSelectElement>("select")].find(select =>
+          [...select.labels ?? []].some(label => label.querySelector("span")?.textContent?.trim() === `Variation ${axis}`));
+        if (!select || ![...select.options].some(option => option.value === value)) throw new Error(`Missing declared variation ${axis}=${value}`);
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      if (!owns()) return;
+      const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Edit this variation");
+      if (!button || button.disabled) throw new Error("Choose a platform or environment variation before editing");
+      button.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
     for (const [key, value] of Object.entries(fields)) {
       const input = await until(`the field ${key}`, () => !owns() ? false :
         form.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(`field-${key}`)}`),
@@ -80,6 +103,54 @@ async function preview(token: string, fields: Record<string, string>, isCurrent:
   } catch (err) {
     if (owns()) throw err;
   }
+}
+
+/** componentPreview uses labelled controls only; it grants no selector, script or file-write capability. */
+async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean): Promise<void> {
+  const host = await until("the project", () => isCurrent() ? app.host.value : false);
+  if (!host) return;
+  const owns = () => isCurrent() && app.host.value === host;
+  await app.reload();
+  if (!owns()) return;
+  navigate({ name: "components" });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  if (!owns()) return;
+  navigate({ name: "componentEdit", component });
+  const form = await until("the component form", () => !owns() ? false :
+    [...document.querySelectorAll<HTMLFormElement>("form.edit__form")].find(form => form.getAttribute("aria-label") === `Edit component ${component}`) ?? null);
+  if (!form) return;
+  if (reset === true) {
+    const input = [...form.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input =>
+      [...input.labels ?? []].some(label => label.textContent?.trim() === "Reset to shared runtime contract"));
+    if (!input) throw new Error("No shared runtime contract is available to restore");
+    if (!input.checked) input.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  for (const [name, value] of Object.entries(defaults)) {
+    if (!owns() || !form.isConnected) return;
+    const input = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input,textarea,select")]
+      .find(input => [...input.labels ?? []].some(label => label.textContent?.trim() === `Default for ${name}`));
+    if (!input) throw new Error(`Missing default control for ${name}`);
+    if (input instanceof HTMLInputElement && input.type === "checkbox") {
+      if (typeof value !== "boolean") throw new Error(`${name} needs a boolean`);
+      if (input.checked !== value) input.click();
+    } else {
+      if (typeof value !== "string") throw new Error(`${name} needs text`);
+      if (input instanceof HTMLSelectElement) {
+        const option = [...input.options].find(option => option.textContent === value);
+        if (!option) throw new Error(`Missing declared value for ${name}`);
+        input.value = option.value;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      } else {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+    // Let the shared schema draft render before the next control edits it.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  await new Promise(resolve => setTimeout(resolve, 50));
+  if (owns() && form.isConnected) form.requestSubmit();
 }
 
 /** apply presses the edit form's Apply once a preview enables it. */
@@ -122,7 +193,13 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
     const isCurrent = () => projectRevision.value === revision;
-    preview(msg.token, msg.fields, isCurrent).catch((err) => { if (isCurrent()) failed(err); });
+    preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
+  });
+  channel.on("test-component-preview", msg => {
+    if (msg.type !== "test-component-preview") return;
+    const revision = projectRevision.value;
+    const isCurrent = () => projectRevision.value === revision;
+    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset).catch(err => { if (isCurrent()) failed(err); });
   });
   channel.on("test-apply", () => {
     apply().catch(failed);

@@ -396,9 +396,15 @@ export class TokenPanel implements vscode.Disposable {
   }
 
   /** testPreview has the page fill token's edit form with fields and preview it, under the integration tests alone. */
-  testPreview(token: string, fields: Record<string, string>): void {
+  testPreview(token: string, fields: Record<string, string>, variation?: Record<string, string>): void {
     this.mustTest();
-    this.post({ type: "test-preview", token, fields });
+    this.post({ type: "test-preview", token, fields, ...(variation ? { variation } : {}) });
+  }
+
+  /** testComponentPreview drives the existing labelled default controls under native integration tests alone. */
+  testComponentPreview(component: string, defaults: Record<string, string | boolean>, reset?: boolean): void {
+    this.mustTest();
+    this.post({ type: "test-component-preview", component, defaults, ...(reset === undefined ? {} : { reset }) });
   }
 
   /** testApply has the page press Apply, under the integration tests alone. */
@@ -444,8 +450,8 @@ export class TokenPanel implements vscode.Disposable {
         return;
       case "test-status":
         if (this.testing) {
-          const { project, route, status, notice, text, preview } = msg;
-          this.testStatus = { project, route, status, notice, text, preview };
+          const { project, route, status, notice, text, preview, defaults } = msg;
+          this.testStatus = { project, route, status, notice, text, preview, ...(defaults ? { defaults } : {}) };
         }
         return;
       case "usages": {

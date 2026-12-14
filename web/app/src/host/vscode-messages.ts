@@ -60,6 +60,8 @@ export interface TestStatus {
   text: string;
   /** Whether the edit form shows a preview. */
   preview: boolean;
+  /** Values read from labelled runtime default controls, under native tests only. */
+  defaults?: Record<string, string | boolean>;
 }
 
 // ---------------------------------------------------------------------
@@ -90,9 +92,11 @@ export type FromExtension =
   /** The project folder's name. */
   | { type: "project"; name: string }
   /** Test-only: open token's edit form, fill these fields (by key) and preview. */
-  | { type: "test-preview"; token: string; fields: Record<string, string> }
+  | { type: "test-preview"; token: string; fields: Record<string, string>; variation?: Record<string, string> }
   /** Test-only: press the edit form's Apply. */
-  | { type: "test-apply" };
+  | { type: "test-apply" }
+  /** Test-only: fill labelled default controls in one component form and preview. */
+  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean };
 
 // ---------------------------------------------------------------------
 // The guards.
@@ -251,6 +255,7 @@ export function checkToExtension(msg: unknown): Checked<ToExtension> {
       const strings = ["project", "route", "status", "notice", "text"].every((k) => typeof m[k] === "string");
       if (!strings || typeof m["preview"] !== "boolean") return refuse("test-status carries the page's project, route, status, notice, text and preview");
       if ((m["text"] as string).length > MAX_TEST_TEXT) return refuse(`test-status's text is over ${MAX_TEST_TEXT} characters`);
+      if (m["defaults"] !== undefined && (!isPlain(m["defaults"]) || Object.keys(m["defaults"]).length > 128 || !Object.values(m["defaults"]).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(m["defaults"]).length > MAX_TEST_TEXT)) return refuse("test-status defaults must be a bounded map of control values");
       return { ok: true, value: m as unknown as ToExtension };
     }
     default:
@@ -274,7 +279,16 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
     case "test-preview": {
       const fields = msg["fields"];
       if (typeof msg["token"] !== "string" || msg["token"] === "") return refuse("test-preview names a token");
+      const variation = msg["variation"];
+      if (variation !== undefined && (!isPlain(variation) || Object.keys(variation).length > 16 || !Object.values(variation).every(value => typeof value === "string") || JSON.stringify(variation).length > MAX_TEST_TEXT)) return refuse("test-preview variation is a bounded map of selector values");
       if (!isObject(fields) || !Object.values(fields).every((v) => typeof v === "string")) return refuse("test-preview's fields are text");
+      return { ok: true, value: msg as unknown as FromExtension };
+    }
+    case "test-component-preview": {
+      const defaults = msg["defaults"];
+      if (msg["reset"] !== undefined && typeof msg["reset"] !== "boolean") return refuse("test-component-preview reset must be boolean");
+      if (typeof msg["component"] !== "string" || msg["component"] === "") return refuse("test-component-preview names a component");
+      if (!isPlain(defaults) || Object.keys(defaults).length > 128 || !Object.values(defaults).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(defaults).length > MAX_TEST_TEXT) return refuse("test-component-preview takes bounded control values");
       return { ok: true, value: msg as unknown as FromExtension };
     }
     case "test-apply":

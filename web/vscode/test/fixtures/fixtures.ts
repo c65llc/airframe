@@ -317,6 +317,7 @@ extends:
 modes:
   appearance: {values: [light, dark], base: light, binding: runtime}
   density: {values: [standard, compact], base: standard, binding: runtime}
+  platform: {values: [shared, macos, android], base: shared, binding: runtime}
 platforms:
   macos: {emit: [swift], out: {swift: generated/Tokens.swift}}
   android: {emit: [kotlin], out: {kotlin: generated/Colors.kt}, options: {package: example.components, sharedOut: generated/Tokens.kt}}

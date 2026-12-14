@@ -2,7 +2,7 @@
 // Copyright 2026 C65 LLC
 
 // What the VS Code webview's build (vite.config.embed.ts) may hold, measured
-// on dist-embed/. The panel shows three views and its core is the
+// on dist-embed/. The panel shows five views and its core is the
 // extension's, so the build must carry no WebAssembly, no service worker
 // and no other view, and must call the core only through the methods the
 // extension's guard (CORE_FNS) lets through. Without a build there is
@@ -31,7 +31,6 @@ function walk(dir: string, rel = ""): string[] {
 /** UI markers identify excluded views; RPC method names also occur in guards. */
 const EXCLUDED = [
   { view: "specimen", marker: "Specimen" },
-  { view: "components", marker: "Component inventory" },
   { view: "diff", marker: "diff --format json" },
 ];
 
@@ -77,13 +76,14 @@ if (!existsSync(`${embed}embed.js`) && process.env["CI"]) {
       expect(all).not.toMatch(/serviceWorker\.register|WebAssembly\.(instantiate|compile)/);
     });
 
-    it("the bundle carries only the three views", () => {
+    it("the bundle carries the five supported views", () => {
       const pwaJs = existsSync(`${pwa}assets`)
         ? walk(`${pwa}assets`)
             .filter((f) => f.endsWith(".js"))
             .map((f) => readFileSync(join(pwa, "assets", f), "utf8"))
             .join("\n")
         : null;
+      expect(all).toContain("Component inventory");
       for (const { view, marker } of EXCLUDED) {
         // Each marker is in the PWA's build, or its absence here proves nothing.
         if (pwaJs !== null) expect(pwaJs, `the PWA's build holds ${view}'s marker ${marker}`).toContain(marker);
