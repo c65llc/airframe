@@ -287,3 +287,22 @@ func TestFigmaValueDraftPreservationUsesRawNativeColorTolerance(t *testing.T) {
 		})
 	}
 }
+
+func TestFigmaValueDraftResolvesPrefixedWebNames(t *testing.T) {
+	files := project.MemFS{"airframe.yaml": `version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-appearance}}
+platforms:
+  web: {emit: [css], options: {prefix: site}}
+`, "ds/tokens/main.tokens.json": `{"accent":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`}
+	p, ds, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	input := project.MemFS{"Appearance/light.json": `{"renamed":{"$type":"number","$value":7,"$extensions":{"com.figma.codeSyntax":{"WEB":"var(--site-accent)"}}},"$extensions":{"com.figma.modeName":"light"}}`}
+	draft, err := importer.PlanFigmaValues(input, p, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
+	require.NoError(t, err)
+	require.Len(t, draft.Edits, 1)
+	assert.Equal(t, "accent", draft.Edits[0].Name, "var(--site-accent) is accent under the site prefix")
+	assert.False(t, draft.Edits[0].Create)
+}

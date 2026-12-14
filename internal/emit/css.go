@@ -49,8 +49,18 @@ func CSS(p *project.Project, pl config.Platform) (map[string][]byte, error) {
 	return out, err
 }
 
-// cssProperty is t's custom property, per the fixed css naming --{name}.
-func cssProperty(t *tokens.Token) string { return "--" + t.Name }
+// cssProperty is t's custom property on platform pl: --{name}, or
+// --<prefix>-{name} with the prefix option.
+func cssProperty(pl config.Platform, t *tokens.Token) string { return cssVarName(pl.CSSPrefix, t.Name) }
+
+// cssVarName is the custom property for token name under prefix ("" for
+// none).
+func cssVarName(prefix, name string) string {
+	if prefix == "" {
+		return "--" + name
+	}
+	return "--" + prefix + "-" + name
+}
 
 // buildCSS is CSS, also returning the tokens it declared, which
 // ReferenceNames reads.
@@ -113,18 +123,18 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 					return nil, nil, fmt.Errorf("--%s: %v", t.Name, err)
 				}
 				if tokens.IsComposite(t.Type) {
-					ds, err := compositeDecls(t, v, inCSS, key)
+					ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key)
 					if err != nil {
 						return nil, nil, err
 					}
 					decls = append(decls, ds...)
 					continue
 				}
-				val := CSSValue(v)
+				val := cssValue(pl.CSSPrefix, v)
 				if val == "" {
 					return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 				}
-				decls = append(decls, cssProperty(t)+": "+val+";")
+				decls = append(decls, cssProperty(pl, t)+": "+val+";")
 				continue
 			}
 			v := t.Default
@@ -138,18 +148,18 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 				return nil, nil, fmt.Errorf("--%s aliases %s, which is not emitted to css%s", t.Name, v.Alias, inMode(key))
 			}
 			if tokens.IsComposite(t.Type) {
-				ds, err := compositeDecls(t, v, inCSS, key)
+				ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key)
 				if err != nil {
 					return nil, nil, err
 				}
 				decls = append(decls, ds...)
 				continue
 			}
-			val := CSSValue(v)
+			val := cssValue(pl.CSSPrefix, v)
 			if val == "" {
 				return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 			}
-			decls = append(decls, cssProperty(t)+": "+val+";")
+			decls = append(decls, cssProperty(pl, t)+": "+val+";")
 		}
 		if len(decls) == 0 {
 			continue
@@ -176,14 +186,16 @@ var cssPartSuffix = map[string]string{
 
 // CSSPartProperty is the custom property the CSS emitter writes a
 // composite token's part as: --<name>-font-size for fontSize.
-func CSSPartProperty(name, part string) string { return "--" + name + cssPartSuffix[part] }
+func CSSPartProperty(prefix, name, part string) string {
+	return cssVarName(prefix, name) + cssPartSuffix[part]
+}
 
 // cssShorthand is the value of a composite token's own custom property:
 // the CSS shorthand (font, border) built from its part properties, so a
 // mode that changes one part changes it. letterSpacing has no place in
 // font, so a typography token's letter-spacing is only its part property.
-func cssShorthand(t *tokens.Token) string {
-	part := func(k string) string { return "var(" + CSSPartProperty(t.Name, k) + ")" }
+func cssShorthand(prefix string, t *tokens.Token) string {
+	part := func(k string) string { return "var(" + CSSPartProperty(prefix, t.Name, k) + ")" }
 	switch t.Type {
 	case "typography":
 		return part("fontWeight") + " " + part("fontSize") + "/" + part("lineHeight") + " " + part("fontFamily")
@@ -197,27 +209,27 @@ func cssShorthand(t *tokens.Token) string {
 // property per part (an aliased part as var(--target)) and then t's own
 // property, the shorthand over them. A whole-value alias to another
 // composite reads that token's part properties.
-func compositeDecls(t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key config.ModeKey) ([]string, error) {
+func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key config.ModeKey) ([]string, error) {
 	var out []string
 	for _, sp := range tokens.CompositeParts(t.Type) {
-		prop := CSSPartProperty(t.Name, sp.Key)
+		prop := CSSPartProperty(prefix, t.Name, sp.Key)
 		var val string
 		switch c, ok := v.Lit.(tokens.Composite); {
 		case v.Alias != "":
-			val = "var(" + CSSPartProperty(v.Alias, sp.Key) + ")"
+			val = "var(" + CSSPartProperty(prefix, v.Alias, sp.Key) + ")"
 		case ok:
 			pv := c.Part(sp.Key)
 			if pv.Alias != "" && !inCSS[pv.Alias] {
 				return nil, fmt.Errorf("%s aliases %s, which is not emitted to css%s", prop, pv.Alias, inMode(key))
 			}
-			val = CSSValue(pv)
+			val = cssValue(prefix, pv)
 		}
 		if val == "" {
 			return nil, fmt.Errorf("%s: cannot write its value as CSS%s", prop, inMode(key))
 		}
 		out = append(out, prop+": "+val+";")
 	}
-	return append(out, cssProperty(t)+": "+cssShorthand(t)+";"), nil
+	return append(out, cssVarName(prefix, t.Name)+": "+cssShorthand(prefix, t)+";"), nil
 }
 
 // cssPartCollisions reports a composite part's property that another
@@ -226,12 +238,12 @@ func compositeDecls(t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key
 func cssPartCollisions(toks []*tokens.Token) error {
 	own := map[string]string{}
 	for _, t := range toks {
-		own[cssProperty(t)] = t.Name
+		own[cssVarName("", t.Name)] = t.Name
 	}
 	for _, t := range toks {
 		for _, sp := range tokens.CompositeParts(t.Type) {
-			if other, ok := own[CSSPartProperty(t.Name, sp.Key)]; ok {
-				return fmt.Errorf("%s is both token %s and %s token %s's %s; rename one", CSSPartProperty(t.Name, sp.Key), other, t.Type, t.Name, sp.Key)
+			if other, ok := own[CSSPartProperty("", t.Name, sp.Key)]; ok {
+				return fmt.Errorf("%s is both token %s and %s token %s's %s; rename one", CSSPartProperty("", t.Name, sp.Key), other, t.Type, t.Name, sp.Key)
 			}
 		}
 	}
@@ -447,16 +459,19 @@ func isQuotedGeneric(name string) bool {
 // font and is left out. It is "" when the value cannot be written (CSS reports that).
 // The CSS emitter writes a derived colour resolved, never so; show and
 // the other readers spell a token's own value with it.
-func CSSValue(v *tokens.Value) string {
+func CSSValue(v *tokens.Value) string { return cssValue("", v) }
+
+// cssValue is CSSValue with each var() reading the property under prefix.
+func cssValue(prefix string, v *tokens.Value) string {
 	if v.Calculate != nil {
-		return "calc(" + strings.ReplaceAll(v.Calculate.Expression(), "value", "var(--"+v.Alias+")") + ")"
+		return "calc(" + strings.ReplaceAll(v.Calculate.Expression(), "value", "var("+cssVarName(prefix, v.Alias)+")") + ")"
 	}
 
 	if v.Derive != nil {
-		return v.Derive.CSS("var(--" + v.Alias + ")")
+		return v.Derive.CSS("var(" + cssVarName(prefix, v.Alias) + ")")
 	}
 	if v.Alias != "" {
-		return "var(--" + v.Alias + ")"
+		return "var(" + cssVarName(prefix, v.Alias) + ")"
 	}
 	switch l := v.Lit.(type) {
 	case color.OKLCH:
@@ -484,7 +499,7 @@ func CSSValue(v *tokens.Value) string {
 	case tokens.Composite:
 		part := func(k string) string {
 			if pv := l.Part(k); pv != nil {
-				return CSSValue(pv)
+				return cssValue(prefix, pv)
 			}
 			return ""
 		}
@@ -503,7 +518,7 @@ func CSSValue(v *tokens.Value) string {
 				if dim, ok := value.Lit.(tokens.Dim); ok && value.Alias == "" {
 					return length(dim)
 				}
-				return CSSValue(value)
+				return cssValue(prefix, value)
 			}
 			parts := []string{part("offsetX"), part("offsetY"), part("blur"), part("spread"), part("color")}
 			if s.Inset {

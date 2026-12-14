@@ -43,7 +43,9 @@ const board = `<!doctype html>
 </html>
 `
 
-func tokens(name string) bool { return name == "radius-pill" || name == "surface-2" || name == "ink" }
+func tokens(name string) (string, bool) {
+	return name, name == "radius-pill" || name == "surface-2" || name == "ink"
+}
 
 func TestBoard(t *testing.T) {
 	got, problems := Board([]byte(board), tokens)
@@ -159,7 +161,7 @@ func TestBoardSkipsTextOnlyElements(t *testing.T) {
 }
 
 func TestMeasureReadsVarOutsideStrings(t *testing.T) {
-	isToken := func(n string) bool { return n == "accent" }
+	isToken := func(n string) (string, bool) { return n, n == "accent" }
 	p := measure("font-family", `"var(--accent)", 'it\'s var(--accent)', sans-serif`, isToken)
 	assert.Empty(t, p.Tokens)
 	assert.True(t, p.Hardcoded())

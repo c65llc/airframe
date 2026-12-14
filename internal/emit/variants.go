@@ -49,9 +49,9 @@ func ReferenceVariants(p *project.Project, pl config.Platform, format string) (m
 			return nil, err
 		}
 		for _, t := range toks {
-			r.token(cssProperty(t), Variant{t.Name, ""})
+			r.token(cssProperty(pl, t), Variant{t.Name, ""})
 			for _, sp := range tokens.CompositeParts(t.Type) {
-				r.token(CSSPartProperty(t.Name, sp.Key), Variant{t.Name, sp.Key})
+				r.token(CSSPartProperty(pl.CSSPrefix, t.Name, sp.Key), Variant{t.Name, sp.Key})
 			}
 		}
 	case "swift":

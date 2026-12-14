@@ -623,7 +623,7 @@ func (b *figmaBuilder) codeSyntax(t *tokens.Token) *object {
 	}
 	o := &object{}
 	if emits("css") {
-		o.set("WEB", "var(--"+t.Name+")")
+		o.set("WEB", "var("+cssVarName(cfg.WebCSSPrefix(), t.Name)+")")
 	}
 	for _, f := range [][2]string{{"swift", "iOS"}, {"kotlin", "ANDROID"}} {
 		if !emits(f[0]) {

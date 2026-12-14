@@ -51,7 +51,7 @@ const (
 // sheet holds a custom property, that is import-nothing, unless a sheet's
 // parse failed: the caller holds that error, which already says why.
 func Import(cfg *config.Config, sheets []*css.Sheet) Result {
-	im := &importer{cfg: cfg, toks: map[string]*token{}, declared: map[string]bool{}, failed: map[string]bool{}}
+	im := &importer{cfg: cfg, prefix: cfg.WebCSSPrefix(), toks: map[string]*token{}, declared: map[string]bool{}, failed: map[string]bool{}}
 	r := im.run(sheets)
 	r.Diagnostics = im.diags
 	diag.Sort(r.Diagnostics)
@@ -95,11 +95,32 @@ func (t *token) keys() []config.ModeKey {
 
 type importer struct {
 	cfg      *config.Config
+	prefix   string // the css platform's prefix, which a property name carries and a token name does not
 	toks     map[string]*token
 	order    []string        // token names in first-appearance order
 	declared map[string]bool // every custom property named in the CSS
 	failed   map[string]bool // tokens already reported, kept out of later checks
 	diags    []diag.Diagnostic
+}
+
+// tokenName is the token a custom property (with or without its leading
+// --) or var() target stands for: the name without the css platform's
+// prefix, which the emitter puts back. A name without the prefix is kept
+// as it is.
+func (im *importer) tokenName(property string) string {
+	name := strings.TrimPrefix(property, "--")
+	if im.prefix != "" {
+		name = strings.TrimPrefix(name, im.prefix+"-")
+	}
+	return name
+}
+
+// property is the custom property the CSS names token name with.
+func (im *importer) property(name string) string {
+	if im.prefix != "" {
+		return "--" + im.prefix + "-" + name
+	}
+	return "--" + name
 }
 
 func (im *importer) report(sev diag.Severity, rule, file string, line int, format string, a ...any) {
@@ -125,7 +146,7 @@ func (im *importer) run(sheets []*css.Sheet) Result {
 		for _, rule := range sh.Rules {
 			r.Declarations += len(rule.Decls)
 			for _, d := range rule.Decls {
-				im.declared[strings.TrimPrefix(d.Name, "--")] = true
+				im.declared[im.tokenName(d.Name)] = true
 			}
 			im.rule(sh.File, rule, idx)
 		}
@@ -198,7 +219,7 @@ func (im *importer) rule(file string, rule css.Rule, idx map[string]config.ModeK
 		return
 	}
 	for _, d := range rule.Decls {
-		name := strings.TrimPrefix(d.Name, "--")
+		name := im.tokenName(d.Name)
 		if !tokens.ValidName(name) {
 			im.errorf(RuleNameInvalid, file, d.Line,
 				"%s: a token name must match %s (lowercase words joined by -)", d.Name, tokens.NamePattern())
@@ -213,6 +234,9 @@ func (im *importer) rule(file string, rule css.Rule, idx map[string]config.ModeK
 			im.report(diag.Warn, RuleFallbackDropped, file, d.Line, "%s: %s", d.Name, warn)
 		}
 		val.Line = d.Line
+		if val.Alias != "" {
+			val.Alias = im.tokenName(val.Alias)
+		}
 		val.Lit = roundColors(val.Lit)
 		enc, err := encode(val)
 		if err != nil {
@@ -265,10 +289,10 @@ func (im *importer) add(name string, key config.ModeKey, e *entry) {
 		switch {
 		case prev.scope == e.scope:
 			im.report(diag.Warn, RuleDuplicate, e.file, e.line,
-				"--%s is declared twice for %s (%s and %s); the later one wins", name, keyName(key), prev.at(), e.at())
+				"%s is declared twice for %s (%s and %s); the later one wins", im.property(name), keyName(key), prev.at(), e.at())
 		case prev.enc != e.enc:
 			im.report(diag.Warn, RuleDuplicate, e.file, e.line,
-				"--%s has different values under two spellings of %s (%s and %s); the later one wins", name, keyName(key), prev.at(), e.at())
+				"%s has different values under two spellings of %s (%s and %s); the later one wins", im.property(name), keyName(key), prev.at(), e.at())
 		}
 		if e.comment == "" && key == "" {
 			e.comment = prev.comment
@@ -287,7 +311,7 @@ func (im *importer) checkTargets() {
 				continue
 			}
 			im.errorf(css.RuleUnsupportedValue, e.file, e.line,
-				"var(--%s) refers to a property the imported CSS does not declare", e.val.Alias)
+				"var(%s) refers to a property the imported CSS does not declare", im.property(e.val.Alias))
 			im.failed[name] = true
 		}
 	}
@@ -305,7 +329,7 @@ func (im *importer) checkBase() {
 			keys = append(keys, string(k))
 		}
 		im.errorf(RuleNoBase, t.file, t.line,
-			"--%s is set only under %s and never on bare :root, so it has no $value", name, strings.Join(keys, ", "))
+			"%s is set only under %s and never on bare :root, so it has no $value", im.property(name), strings.Join(keys, ", "))
 		im.failed[name] = true
 	}
 }
@@ -361,7 +385,7 @@ func (im *importer) checkCycles() {
 				}
 				names := make([]string, 0, len(cycle)+1)
 				for _, c := range append(cycle, m) {
-					names = append(names, "--"+c)
+					names = append(names, im.property(c))
 				}
 				im.errorf(RuleTypeConflict, file, line,
 					"alias cycle %s: its tokens take their type from each other, so none has one", strings.Join(names, " → "))
@@ -412,8 +436,8 @@ func (im *importer) typeOf(name string) (string, bool) {
 		}
 		if typ != firstTyp {
 			im.errorf(RuleTypeConflict, e.file, e.line,
-				"--%s is a %s %s and a %s %s; one token has one type",
-				name, firstTyp, describe(first), typ, describe(e))
+				"%s is a %s %s and a %s %s; one token has one type",
+				im.property(name), firstTyp, im.describe(first), typ, im.describe(e))
 			im.failed[name] = true
 			return "", false
 		}
@@ -423,9 +447,9 @@ func (im *importer) typeOf(name string) (string, bool) {
 }
 
 // describe locates a value for a type-conflict message.
-func describe(e *entry) string {
+func (im *importer) describe(e *entry) string {
 	if e.val.Alias != "" {
-		return fmt.Sprintf("(through var(--%s), %s)", e.val.Alias, e.at())
+		return fmt.Sprintf("(through var(%s), %s)", im.property(e.val.Alias), e.at())
 	}
 	return "(" + e.at() + ")"
 }

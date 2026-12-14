@@ -235,3 +235,31 @@ func TestCSSDeclarations(t *testing.T) {
 	require.Empty(t, ds)
 	assert.Contains(t, string(out[minimalCSS]), ":root[data-theme='dark'][data-density='compact'] {\n  scrollbar-width: thin;\n}\n")
 }
+
+func TestCSSPrefix(t *testing.T) {
+	fsys := memFS(t, minimalDir)
+	require.Contains(t, fsys["airframe.yaml"], "  web: {emit: css}\n")
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "  web: {emit: css}\n", "  web: {emit: css, options: {prefix: site}}\n", 1)
+	p := loadFS(t, fsys)
+	out, ds := Build(p, nil)
+	require.Empty(t, ds)
+	css := string(out[minimalCSS])
+	for _, line := range strings.Split(css, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "--") {
+			assert.True(t, strings.HasPrefix(line, "--site-"), line)
+		}
+		for rest := line; strings.Contains(rest, "var(--"); {
+			i := strings.Index(rest, "var(--")
+			assert.True(t, strings.HasPrefix(rest[i:], "var(--site-"), line)
+			rest = rest[i+len("var(--"):]
+		}
+	}
+	assert.Contains(t, css, "var(--site-")
+
+	names, err := ReferenceNames(p, p.Config.Platforms[0], "css")
+	require.NoError(t, err)
+	for name := range names {
+		assert.True(t, strings.HasPrefix(name, "--site-"), name)
+	}
+}

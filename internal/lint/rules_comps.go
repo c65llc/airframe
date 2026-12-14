@@ -54,6 +54,23 @@ func ModelledKinds(p *project.Project) map[string]bool {
 	return extract.KindsIn(names)
 }
 
+// CSSTokenOf resolves a custom property name (without "--") to the token
+// the CSS emitter names that way: the token's name behind the first css
+// platform's prefix, or the name itself when no css platform has one.
+func CSSTokenOf(p *project.Project) extract.TokenOf {
+	prefix := p.Config.WebCSSPrefix()
+	return func(property string) (string, bool) {
+		name, ok := property, true
+		if prefix != "" {
+			name, ok = strings.CutPrefix(property, prefix+"-")
+		}
+		if !ok || p.Tokens == nil || p.Tokens.Tokens[name] == nil {
+			return "", false
+		}
+		return name, true
+	}
+}
+
 func ruleCompPatternUnmodelled(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "comp-pattern-unmodelled"
 	tally := diag.Tally{Noun: "patterns"}
@@ -66,7 +83,6 @@ func ruleCompPatternUnmodelled(p *project.Project, c *Context) ([]diag.Diagnosti
 		tally.NotApplicable = fmt.Sprintf("the comps globs match no HTML board (%d other files, which extract cannot read)", skipped)
 		return nil, tally
 	}
-	isToken := func(name string) bool { return p.Tokens != nil && p.Tokens.Tokens[name] != nil }
 	modelled := ModelledKinds(p)
 	var out []diag.Diagnostic
 	for _, f := range boards {
@@ -76,7 +92,7 @@ func ruleCompPatternUnmodelled(p *project.Project, c *Context) ([]diag.Diagnosti
 			continue
 		}
 		tally.Files++
-		patterns, _ := extract.BoardWithSheets(src, isToken, extract.LocalSheets(p.FS, f))
+		patterns, _ := extract.BoardWithSheets(src, CSSTokenOf(p), extract.LocalSheets(p.FS, f))
 		for _, pt := range patterns {
 			tally.Items++
 			if pt.Kind == "" || modelled[pt.Kind] {
