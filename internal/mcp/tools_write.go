@@ -357,9 +357,32 @@ func (e *tokenEdit) apply(node *ojson.Node, key string, raw json.RawMessage) err
 	return setIn(ext(node, true), key, raw)
 }
 
+// setOwnMode sets or removes the value for mk in node's own modes, or its
+// density shorthand, where node already gives one; done says it did.
+func (e *tokenEdit) setOwnMode(node *ojson.Node, mk config.ModeKey, raw json.RawMessage) (done bool, err error) {
+	ns := ext(node, false)
+	if ns == nil {
+		return false, nil
+	}
+	if modes := child(ns, "modes", false); modes != nil {
+		for _, written := range modes.Keys {
+			if pk, err := e.p.Config.ParseModeKey(written); err == nil && pk == mk {
+				return true, setIn(modes, written, raw)
+			}
+		}
+	}
+	if axis, value, ok := strings.Cut(string(mk), ":"); ok && axis == "density" && !strings.Contains(value, "+") {
+		if density := child(ns, "density", false); density != nil && density.Fields[value] != nil {
+			return true, setIn(density, value, raw)
+		}
+	}
+	return false, nil
+}
+
 // mode sets or removes the token's value for mode key k (as written). The
 // value goes where lint loads it: where the token already has one for the
-// key (its own modes or density, or a mode file); else the one token file
+// key (its own modes or density, its mode values given alone in another
+// base file, or a mode file); else the one token file
 // whose root mode is the key; else a new file beside the other values'
 // files of the same axis, when they are all <dir>/<value>.tokens.json in
 // one directory; else inline, in the token's own modes. More than one
@@ -379,18 +402,26 @@ func (e *tokenEdit) mode(node *ojson.Node, k string, raw json.RawMessage) error 
 		e.wantIn = append(e.wantIn, mk)
 	}
 	// The token's own modes, then its density shorthand.
-	if ns := ext(node, false); ns != nil {
-		if modes := child(ns, "modes", false); modes != nil {
-			for _, written := range modes.Keys {
-				if pk, err := e.p.Config.ParseModeKey(written); err == nil && pk == mk {
-					return setIn(modes, written, raw)
-				}
-			}
+	if done, err := e.setOwnMode(node, mk, raw); done || err != nil {
+		return err
+	}
+	// The token's mode values given alone, with no $value, in another
+	// base file: that is where lint loads them from.
+	for _, f := range e.p.TokenFiles {
+		if f == e.file || e.modes[f] != "" || e.p.IsBase(f) {
+			continue
 		}
-		if axis, value, ok := strings.Cut(string(mk), ":"); ok && axis == "density" && !strings.Contains(value, "+") {
-			if density := child(ns, "density", false); density != nil && density.Fields[value] != nil {
-				return setIn(density, value, raw)
-			}
+		n, err := e.node(f, false)
+		if err != nil {
+			return err
+		}
+		if n == nil || n.Fields["$value"] != nil {
+			continue
+		}
+		if done, err := e.setOwnMode(n, mk, raw); done || err != nil {
+			tidyExt(n)
+			e.prune(f)
+			return err
 		}
 	}
 	// The mode files that hold the key.

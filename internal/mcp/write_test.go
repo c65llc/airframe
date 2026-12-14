@@ -807,3 +807,29 @@ func TestTokenSetSRGBColour(t *testing.T) {
 	}})
 	assert.Contains(t, got, "schema-invalid", "components out of 0 to 1 are refused, writing nothing")
 }
+
+// A token's mode value given alone, in a file other than its
+// declaration's, is set and removed where it is: not written a second
+// time beside the declaration.
+func TestTokenSetModeGivenAloneInAnotherFile(t *testing.T) {
+	const alone = "design-system/tokens/accent-dark.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"accent": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"modes.appearance:dark": "{gray.50}"}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "gray-50", p.Tokens.Tokens["accent"].Modes["appearance:dark"].Alias)
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"modes.appearance:dark": nil}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds = loaded(t, root)
+	require.Empty(t, ds)
+	_, has := p.Tokens.Tokens["accent"].Modes["appearance:dark"]
+	assert.False(t, has, "the value given alone is removed")
+	assert.NotContains(t, read(t, root, alone), "accent")
+}

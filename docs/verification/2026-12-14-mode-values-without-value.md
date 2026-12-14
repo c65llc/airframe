@@ -23,3 +23,17 @@ used this shape and was rejected before.
 - By hand, on a copy of `website/`: `site-accent` overriding only
   `appearance:light` inline shows `default` from the base and the light
   value from the override in `airframe show site-accent`.
+
+## Review follow-up: editing a value given alone
+
+- `airframe_token_set` (and the WASM editing bridge, which shares
+  `tokenEdit`) now finds a token's mode value given alone in another base
+  file and sets or removes it there, instead of writing a second value
+  beside the declaration (`mode-override-conflict`) or doing nothing on
+  removal. `TestTokenSetModeGivenAloneInAnotherFile` failed before the
+  change (the set was refused with `mode-override-conflict`) and passes
+  after.
+- The project format guide's inline example moved out of a fenced block:
+  the guide test checks every fenced JSON block against a named file.
+  `TestGuideProjectFormat` failed in CI on 4b9b843 and passes now.
+- `go test ./...` passes.
