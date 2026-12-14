@@ -4,6 +4,9 @@
 - **Date:** 2026-12-13
 - **Related:** #273
 
+Two focused layers: the byte-preserving draft adapter, then visible controls and
+round-trip acceptance.
+
 1. Write failing consumer tests for canonical type coverage, safe/intermediate
    integer drafts, Unicode/multiline strings, false/zero/empty defaults, enum
    choices and preservation. Add the minimum pure draft adapter and native controls.
