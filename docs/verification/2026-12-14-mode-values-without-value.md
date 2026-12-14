@@ -66,3 +66,11 @@ used this shape and was rejected before.
   each find one node per file. `TestModeValuesAloneTwiceInOneFileAreAnError`
   failed before (both layouts loaded clean) and passes after;
   `TestTokenSetModeGivenAloneTwiceInOneFile` is gone with the layout.
+- Seventh follow-up, replacing the sixth: mode values alone must sit at
+  the declaration's path. A different path that joins to the same name
+  (`gray-50` for a token declared at `gray.50`) is `schema-invalid`, so
+  record versions, rename, format and the editor, which all read a token
+  at its path, see the values alone too. That also rules out a second
+  node in the declaration's file. `TestModeValuesAloneAtAnotherPathAreAnError`
+  failed before (the layout loaded clean) and passes after; the tests for
+  the other-path layouts are gone with them.
