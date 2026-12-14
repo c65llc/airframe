@@ -874,3 +874,45 @@ func TestTokenSetModeGivenAloneUnderAnotherPath(t *testing.T) {
 	assert.False(t, has)
 	assert.NotContains(t, read(t, root, alone), "gray-50")
 }
+
+// Two values given alone in one file under paths that join to the same
+// name each stay editable: the edit finds the one that holds the key.
+func TestTokenSetModeGivenAloneTwiceInOneFile(t *testing.T) {
+	const alone = "design-system/tokens/gray-modes.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"gray": {"50": {"$extensions": {"com.c65llc.airframe": {"density": {"compact": "{gray.900}"}}}}},
+ "gray-50": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": "{blue.500}"}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "blue-500", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
+}
+
+// A density value given alone in another file is edited there through
+// the density key too.
+func TestTokenSetDensityGivenAloneInAnotherFile(t *testing.T) {
+	const alone = "design-system/tokens/space-compact.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"space": {"4": {"$extensions": {"com.c65llc.airframe": {"density": {"compact": 12}}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "space-4", "set": map[string]any{"density.compact": 10}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	_, ds = loaded(t, root)
+	require.Empty(t, ds)
+	assert.Contains(t, read(t, root, alone), "10")
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "space-4", "set": map[string]any{"density.compact": nil}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	_, has := p.Tokens.Tokens["space-4"].Modes["density:compact"]
+	assert.False(t, has)
+}

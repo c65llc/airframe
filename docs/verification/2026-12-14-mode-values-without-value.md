@@ -48,3 +48,9 @@ used this shape and was rejected before.
   the declaration's own included) is set or removed where it is.
   `TestTokenSetModeGivenAloneUnderAnotherPath` failed before
   (`mode-override-conflict`) and passes after.
+- Fourth follow-up: `find` lists every node in a file that gives the
+  token's values alone, and the edit takes the one that holds the key
+  (`TestTokenSetModeGivenAloneTwiceInOneFile`); the `density.<value>`
+  key goes through the same lookup before the declaration's own
+  `density` (`TestTokenSetDensityGivenAloneInAnotherFile`). Both failed
+  before with `mode-override-conflict` and pass after.
