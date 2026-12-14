@@ -76,5 +76,14 @@ test("invalid variant definitions retain the draft and write nothing", async ({p
     await expect(form.getByRole("button", {name: "Save", exact: true})).toBeDisabled();
     expect(JSON.parse(await form.locator('[id="field-variants"]').inputValue())).toEqual(draft); expect(await hostFiles(page)).toEqual(initial);
   }
+  for (const field of ["description", "tokens"]) {
+    const draft = [{id: "plain", [field]: null}];
+    await form.locator('[id="field-variants"]').fill(JSON.stringify(draft));
+    await form.getByRole("button", {name: "Preview", exact: true}).click();
+    await expect(page.locator("main .edit__status")).toContainText(`${field} cannot be null; omit`);
+    await expect(form.getByRole("button", {name: "Save", exact: true})).toBeDisabled();
+    expect(JSON.parse(await form.locator('[id="field-variants"]').inputValue())).toEqual(draft);
+    expect(await hostFiles(page)).toEqual(initial);
+  }
   await page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"}); await expectNoAxeViolations(page);
 });
