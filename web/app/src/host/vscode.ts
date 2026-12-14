@@ -61,10 +61,8 @@ function forward(channel: Channel, fn: CoreFn) {
 }
 
 /**
- * vscodeCore is an AirframeCore whose CORE_FNS (values, matrix, lint,
- * tokenSet, gamut, show and find) the extension's core answers, on the
- * extension's own read of the project; the panel's views make no other
- * call, and the rest throw.
+ * vscodeCore forwards only CORE_FNS to the extension's core, using the
+ * extension's own read of the project. Unsupported calls throw.
  */
 export function vscodeCore(channel: Channel): AirframeCore {
   const core: Record<string, unknown> = {};
