@@ -324,3 +324,28 @@ func TestCheckFiveAxesIsFast(t *testing.T) {
 	assert.Equal(t, 1024, res.Environments) // (unset, y, z, *)^5
 	assert.Less(t, elapsed, 2*time.Second)
 }
+
+// With a css prefix, an already-prefixed stylesheet imports under the
+// unprefixed token names, aliases included, and checks equivalent:
+// the emitter puts the prefix back once.
+func TestCheckPrefixedStylesheet(t *testing.T) {
+	const cfgSrc = `version: 1
+content: ds
+modes:
+  appearance: {values: [light, dark], web: {light: ":root", dark: ":root[data-theme='dark']"}}
+platforms:
+  web: {emit: css, options: {prefix: site}}
+`
+	src := ":root { --site-blue: #3366cc; --site-accent: var(--site-blue); }\n"
+	res := checkCSS(t, cfgSrc, src)
+	assert.Empty(t, res.Diagnostics)
+	assert.Equal(t, 2, res.Properties)
+	r := run(t, cfgSrc, src)
+	toks := tokenFile(t, r, "ds/tokens/primitive.tokens.json")
+	assert.Contains(t, toks, "blue")
+	assert.NotContains(t, toks, "site-blue")
+	r = run(t, cfgSrc, ":root { --site-a: var(--site-nope) }\n")
+	got := byRule(r.Diagnostics, "import-unsupported-value")
+	require.Len(t, got, 1, "%v", r.Diagnostics)
+	assert.Equal(t, "var(--site-nope) refers to a property the imported CSS does not declare", got[0].Message)
+}

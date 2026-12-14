@@ -190,7 +190,9 @@ and lint resolves them; an unprefixed `var(--accent)` is not a token. The
 prefix is lowercase letters, digits and single hyphens, starting with a
 letter. Figma's WEB code syntax follows the first css platform's prefix,
 and `airframe import figma` takes it off again, so `var(--site-accent)`
-maps back to `accent`.
+maps back to `accent`. `airframe import css` does the same for a
+stylesheet that already carries the prefix: `--site-accent` imports as
+the token `accent`.
 
 **`wrappers`** declare how app code reads tokens other than by the
 generated name. Here `Theme` exposes the generated members unchanged

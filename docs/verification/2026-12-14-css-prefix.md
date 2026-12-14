@@ -11,3 +11,16 @@ with Starlight's and the pages' own custom properties.
 - `go test ./...` passes; gofmt and `go vet` clean.
 - Unchanged without the option: every existing CSS golden still matches.
 - Codex P2 follow-up: `airframe import figma` strips the first css platform's prefix from WEB code syntax (`config.WebCSSPrefix`, shared with the emitter), so `var(--site-accent)` maps back to `accent` (new `TestFigmaValueDraftResolvesPrefixedWebNames`, failed before). `go test ./...` passes.
+
+## Review follow-up: importing a prefixed stylesheet
+
+- `airframe import css` takes the first css platform's prefix off each
+  custom property and `var()` target, so `--site-accent: var(--site-blue)`
+  imports as tokens `accent` and `blue`, and the equivalence check
+  compares the emitter's `--site-accent` with the original instead of
+  `--site-site-accent`. Import messages name the properties as the CSS
+  writes them.
+- `TestCheckPrefixedStylesheet` failed before the change (the import
+  made `site-blue`, and the check reported `--site-site-*` as
+  not equivalent) and passes after.
+- `go test ./...` passes.
