@@ -1,16 +1,15 @@
 # Native component authoring verification
 
-- **Status:** Component source authorization verified; native UI pending
+- **Status:** Native component authoring verified; merge checks pending
 - **Date:** 2026-12-13
 - **Related:** #275
 
-Accepted base b5fd0f5 limits embed routes to tokens/tokenEdit/contrast and the
+Baseline b5fd0f5 limits embed routes to tokens/tokenEdit/contrast and the
 core RPC whitelist excludes components/componentSet. Existing native extension
 tests cover token-panel transactions, not typed component authoring.
 
-Not verified: new protocol, component authorization, navigation, native control
-round-trips, new inherited files or actual Corten native authoring. Record exact
-source commits and completed gates per layer before claiming them.
+The baseline had no component authorization, navigation or native control proof.
+Completed layers and their exact source/gates are recorded below.
 
 ## Layer 1: bounded read/preview channel
 
@@ -110,3 +109,56 @@ The next Windows job passed the exact buffer/line-ending checks and exposed a
 second harness mismatch: filesystem snapshots used backslashes while core paths
 use slashes. The isolated component suite now converts the native separator to
 slashes for inventory comparison; hashes and the complete file set are unchanged.
+
+
+## Layer 4: native component views and controls
+
+Production source `716635ebe42d76e3bfdeacb9e925cba64f4b9835` passed full
+`make web-e2e` and `make vscode-test`: lint/typechecks, complete CLI/WASM and
+production/embedded builds, 671 unit tests (53 core, 537 app, 81 extension),
+332 functional browser tests, one performance test and 51 native extension tests.
+Seven existing browser and two performance skips remain unchanged. Component
+inventory/edit accessibility and CSP checks run in all three browser engines and
+all three existing editor themes. The production embedded editor capture was
+inspected; it is browser-rendered under the panel CSP, not a desktop screenshot.
+
+Integrated source `feb6d9c8600841d805e4e08f06babac562467f03` includes the
+Windows fixture corrections and passed complete `make web-test`, `make vscode-test`
+and actual Corten native authoring again. Its production app/extension sources
+are byte-identical to 716635e; only test inventory paths and verification docs
+changed, so the already-passed browser suite was not repeated.
+
+The embedded panel now exposes Components and reuses the existing component
+inventory/editor. Fixed, test-only actions exercise labelled controls and declared
+variation selectors; they expose no script, arbitrary selector or file-write grant.
+The route test failed before the component routes existed; the message guard test
+failed before malformed variation selectors were rejected. Native transactions
+verify all four default kinds, Unicode/multiline text, invalid minimum refusal,
+shared-contract origin/reset and preservation of states/events and unrelated fields.
+A shared gap of 12px and a light/compact/macOS override of 16px round-trip through
+actual selectors; Android and dark macOS retain 12px. Both generated outputs are
+checked. Native tests also exercise refusal, stale ownership and one-use replay
+through the earlier layers.
+
+The first control driver updated several controls without yielding between shared
+schema renders; sequencing the control events fixed the harness. Reopening now
+navigates away and creates a fresh form; an unchanged reopened draft correctly
+reports no changes rather than manufacturing a preview.
+
+A disposable copy of actual Corten `6c93b7cb7cf49602ed7566352fd129c51d141509`
+passed the real VS Code webview flow with eight rendered default controls. Text,
+depth and enabled edits survived Preview/Apply/explicit save/reopen. Only the row
+manifest and generated Swift/Kotlin files changed; all other copied sources,
+properties, states/events, implementation paths and Amicus definitions remained
+unchanged. Apply left all existing disk contents unchanged until the explicit
+fixture save. An initial copy omitted ruling Markdown and produced missing-directory
+diagnostics; the complete fixture includes those sources and passed again with zero
+such diagnostics. No real user project file was written; every temporary fixture
+and profile was removed by its runner.
+
+Not verified: propagation of these defaults into running Corten documents (explicit
+runtime values may override defaults), physical keyboard/IME input, full assistive
+technology or every platform/environment combination. The Mac desktop remains
+locked for the separate physical Corten keyboard check. Component variant-definition
+editing remains a separate discovered gap tracked in #282. No dependency, core
+vocabulary, invented native implementation or CI configuration was added.
