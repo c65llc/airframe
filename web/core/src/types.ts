@@ -120,6 +120,9 @@ export interface ComponentVariant {
   tokens: string[];
 }
 
+/** Authored variant fields retain omission versus explicit empty values. */
+export interface ComponentVariantDefinition { id: string; description?: string; tokens?: string[]; }
+
 /** report.ComponentToken: a token a component owns. */
 export interface ComponentToken {
   name: string;
@@ -152,6 +155,11 @@ export interface Component {
   /** Every ruling the component answers to, in file order. */
   rulings: Ruling[];
   variants: ComponentVariant[];
+  /** Shared base with an explicit variants declaration, including an empty one. */
+  variantsInheritedFrom?: string;
+  variantsIsOverride?: boolean;
+  /** Authored order and field omissions; absent when no variants key exists. */
+  variantDefinitions?: ComponentVariantDefinition[];
   shared: boolean;
   hostedBy: string;
   hosts: string[];

@@ -55,6 +55,9 @@ type Component struct {
 	Implementations   map[string]string
 	Base              bool
 
+	variantDefinitions             []VariantDefinition
+	variantsFile, baseVariantsFile string
+
 	tokensLine int   // line of the tokens key; 0 when unset
 	tokenLines []int // line of each Tokens item
 	// rulingLines is the line of each Rulings item; rulingList is set when
@@ -302,8 +305,12 @@ func (c *Component) over(b *Component) {
 		c.rulingFile = cmpOr(b.rulingFile, b.File)
 		c.lines["ruling"] = b.LineOf("ruling")
 	}
+	variantSource, _ := b.VariantSources()
+	c.baseVariantsFile = variantSource
 	if _, ok := c.lines["variants"]; !ok {
 		c.Variants = slices.Clone(b.Variants)
+		c.variantDefinitions = b.VariantDefinitions()
+		c.variantsFile = variantSource
 	}
 	if _, ok := c.lines["hostedBy"]; !ok {
 		c.HostedBy = b.HostedBy
@@ -330,9 +337,12 @@ func cmpOr(a, b string) string {
 // parseVariants reads the variants list v, which the schema checked is a
 // list of objects with a kebab-case id.
 func (c *Component) parseVariants(file string, v *yaml.Node) *diag.Diagnostic {
+	c.variantsFile = file
+	c.variantDefinitions = []VariantDefinition{}
 	for j, it := range v.Content {
 		at := "variants." + strconv.Itoa(j)
 		var vr Variant
+		var definition VariantDefinition
 		for i := 0; i+1 < len(it.Content); i += 2 {
 			k, val := it.Content[i].Value, it.Content[i+1]
 			switch k {
@@ -345,6 +355,7 @@ func (c *Component) parseVariants(file string, v *yaml.Node) *diag.Diagnostic {
 					vr.ID = val.Value
 				} else {
 					vr.Description = val.Value
+					definition.Description = &vr.Description
 				}
 			case "tokens":
 				for x, t := range val.Content {
@@ -354,12 +365,16 @@ func (c *Component) parseVariants(file string, v *yaml.Node) *diag.Diagnostic {
 					}
 					vr.Tokens = append(vr.Tokens, t.Value)
 				}
+				tokens := append([]string{}, vr.Tokens...)
+				definition.Tokens = &tokens
 			}
 		}
 		if slices.ContainsFunc(c.Variants, func(o Variant) bool { return o.ID == vr.ID }) {
 			d := invalid(file, at+".id", it.Line, "component %s: variant %s is listed twice; each variant id is unique in the component", c.ID, vr.ID)
 			return &d
 		}
+		definition.ID = vr.ID
+		c.variantDefinitions = append(c.variantDefinitions, definition)
 		c.Variants = append(c.Variants, vr)
 		c.variantLines = append(c.variantLines, it.Line)
 	}
