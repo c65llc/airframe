@@ -181,4 +181,100 @@ describe("native inherited component authorization", () => {
     assert.equal(reopened.tokens.find(token => token.name === "gap")?.values[0]?.value, "16px");
   });
 
+  it("edits every variant field through native controls and explicitly saves/reopens without unrelated changes", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml")); assert.ok(project);
+    const before = await airframe.projects.files(project);
+    const disk = snapshot(workspace);
+    panel.testComponentVariants("outline-row", [
+      {kind: "description", index: 1, value: "Café 🐟\nالعربية"},
+      {kind: "token", index: 1, name: "gap", checked: true},
+      {kind: "add"}, {kind: "id", index: 2, value: "third"},
+      {kind: "description", index: 2, value: "Temporary"}, {kind: "omit-description", index: 2},
+      {kind: "token", index: 2, name: "gap", checked: true}, {kind: "omit-tokens", index: 2},
+      {kind: "up", index: 2}, {kind: "down", index: 1}, {kind: "remove", index: 2},
+    ]);
+    await waitFor("native variant control Preview", () => {
+      if (panel.testStatus?.notice.startsWith("test hook:")) throw new Error(JSON.stringify(panel.testStatus));
+      return panel.testStatus?.route === "#/components/outline-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("refused");
+    });
+    panel.testApply(); await waitFor("native variant Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    assert.deepEqual(snapshot(workspace), disk, "Apply saved without explicit permission");
+    const files = await airframe.projects.files(project);
+    const row = (await project.core.components(files)).components.find(component => component.id === "outline-row"); assert.ok(row);
+    assert.deepEqual(row.variantDefinitions, [{id: "plain"}, {id: "accent", description: "Café 🐟\nالعربية", tokens: ["gap"]}]);
+    assert.equal(row.variantsInheritedFrom, "foundation"); assert.equal(row.variantsIsOverride, true);
+    assert.deepEqual(Object.keys(files).sort(), Object.keys(before).sort());
+    for (const [path, bytes] of Object.entries(before)) if (path !== "design-system/components/outline-row.yaml") assert.equal(files[path], bytes, path);
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    panel.testComponentVariants("outline-row", [{kind: "id", index: 0, value: "plain"}, {kind: "description", index: 1, value: "Café 🐟\nالعربية"}, {kind: "token", index: 1, name: "gap", checked: true}]);
+    await waitFor("native variant reopen through labelled controls", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
+  });
+
+  it("refuses duplicate and empty native variant IDs without source or buffer writes", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml")); assert.ok(project);
+    const before = await airframe.projects.files(project); const disk = snapshot(workspace);
+    for (const value of ["plain", ""]) {
+      panel.testComponentVariants("outline-row", [{kind: "id", index: 1, value}]);
+      await waitFor("native variant refusal", () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
+      const forged = await ask({type: "write", changes: {"design-system/components/outline-row.yaml": "forged"}});
+      assert.equal(forged.ok, false);
+      assert.deepEqual(await airframe.projects.files(project), before);
+      assert.deepEqual(snapshot(workspace), disk);
+    }
+  });
+
+  it("reopens an explicit empty variant override and resets to shared definitions in native controls", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml")); assert.ok(project);
+    const before = await airframe.projects.files(project); const disk = snapshot(workspace);
+    const describe = async () => (await project.core.components(await airframe.projects.files(project))).components.find(component => component.id === "outline-row");
+    panel.testComponentVariants("outline-row", [{kind: "empty"}]);
+    await waitFor("native empty variants Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    panel.testApply(); await waitFor("native empty variants Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    assert.deepEqual((await describe())?.variantDefinitions, []); assert.equal((await describe())?.variantsIsOverride, true);
+    assert.deepEqual(snapshot(workspace), disk);
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    panel.testComponentVariants("outline-row", []);
+    await waitFor("native empty variants reopen", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
+    const savedEmpty = snapshot(workspace);
+    panel.testComponentVariants("outline-row", [{kind: "reset"}]);
+    await waitFor("native shared variants reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    panel.testApply(); await waitFor("native shared variants reset Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    assert.deepEqual(snapshot(workspace), savedEmpty);
+    const row = await describe(); assert.ok(row);
+    assert.deepEqual(row.variantDefinitions, [{id: "plain"}, {id: "accent", description: "", tokens: []}]);
+    assert.equal(row.variantsInheritedFrom, "foundation"); assert.equal(row.variantsIsOverride ?? false, false);
+    const files = await airframe.projects.files(project);
+    assert.deepEqual(Object.keys(files).sort(), Object.keys(before).sort());
+    for (const [path, bytes] of Object.entries(before)) if (path !== "design-system/components/outline-row.yaml") assert.equal(files[path], bytes, path);
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    panel.testComponentVariants("outline-row", [{kind: "id", index: 0, value: "plain"}]);
+    await waitFor("native shared variants restored after save", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
+  });
+
+  it("creates the first inherited variant override through native controls without granting base writes", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml")); assert.ok(project);
+    const path = "design-system/components/variant-row.yaml";
+    const before = await airframe.projects.files(project); const disk = snapshot(workspace);
+    assert.equal(existsSync(fileIn(workspace, path).fsPath), false);
+    panel.testComponentVariants("variant-row", [{kind: "id", index: 0, value: "local"}, {kind: "description", index: 0, value: "Café 🐟"}]);
+    await waitFor("first inherited variant Preview", () => panel.testStatus?.route === "#/components/variant-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("refused"));
+    assert.deepEqual(snapshot(workspace), disk);
+    panel.testApply(); await waitFor("first inherited variant Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
+    // WorkspaceEdit creates an empty file; its contents stay in an unsaved buffer.
+    assert.equal(readFileSync(fileIn(workspace, path).fsPath, "utf8"), "");
+    const files = await airframe.projects.files(project);
+    assert.deepEqual(Object.keys(files).sort(), [...Object.keys(before), path].sort());
+    for (const [name, bytes] of Object.entries(before)) assert.equal(files[name], bytes, name);
+    const row = (await project.core.components(files)).components.find(component => component.id === "variant-row"); assert.ok(row);
+    assert.deepEqual(row.variantDefinitions, [{id: "local", description: "Café 🐟"}, {id: "accent"}]);
+    assert.equal(row.variantsInheritedFrom, "foundation"); assert.equal(row.variantsIsOverride, true);
+    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty)) assert.ok(await document.save());
+    panel.testComponentVariants("variant-row", [{kind: "id", index: 0, value: "local"}, {kind: "description", index: 0, value: "Café 🐟"}]);
+    await waitFor("first inherited variant saved/reopened", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
+  });
+
 });

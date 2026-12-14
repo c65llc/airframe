@@ -154,3 +154,23 @@ it("bounds native default controls and rejects malformed variation selectors", (
   expect(checkFromExtension({type: "test-preview", token: "gap", fields: {}, variation: []}).ok).toBe(false);
   expect(checkFromExtension({type: "test-preview", token: "gap", fields: {}, variation: {platform: false}}).ok).toBe(false);
 });
+
+
+it("bounds native variant actions to named controls without selectors or writes", () => {
+  const valid = [
+    {kind: "add"}, {kind: "empty"}, {kind: "reset"},
+    ...["remove", "up", "down", "omit-description", "omit-tokens"].map(kind => ({kind, index: 0})),
+    {kind: "id", index: 0, value: ""}, {kind: "description", index: 1, value: "Café 🐟"},
+    {kind: "token", index: 1, name: "gap", checked: false},
+  ];
+  const message = {type: "test-component-variants", component: "row", actions: valid};
+  expect(checkFromExtension(message).ok).toBe(true);
+  for (const actions of [null, {}, [null], ["add"], [{kind: ["add"]}], [{kind: "script", value: "x"}],
+    [{kind: "id", index: -1, value: "x"}], [{kind: "id", index: 128, value: "x"}],
+    [{kind: "id", index: 0.5, value: "x"}], [{kind: "description", index: 0, value: false}],
+    [{kind: "token", index: 0, name: "gap", checked: "true"}],
+    [{kind: "add", selector: "input"}], [{kind: "id", index: 0, value: "x".repeat(MAX_TEST_TEXT + 1)}],
+    Array.from({length: 129}, () => ({kind: "add"})),
+  ]) expect(checkFromExtension({...message, actions}).ok).toBe(false);
+  expect(checkFromExtension({...message, files: {"a.yaml": "forged"}}).ok).toBe(false);
+});

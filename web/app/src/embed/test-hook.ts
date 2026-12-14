@@ -15,7 +15,7 @@ import type { ReadonlySignal } from "@preact/signals";
 
 import type { Channel } from "./channel.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
-import type { TestStatus } from "../host/vscode-messages.ts";
+import type { TestStatus, VariantControlAction } from "../host/vscode-messages.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -105,8 +105,43 @@ async function preview(token: string, fields: Record<string, string>, isCurrent:
   }
 }
 
+async function variantControls(form: HTMLFormElement, actions: VariantControlAction[], owns: () => boolean): Promise<void> {
+  for (const action of actions) {
+    if (!owns() || !form.isConnected) return;
+    let label: string;
+    switch (action.kind) {
+      case "add": label = "Add variant"; break;
+      case "empty": label = "Use no variants"; break;
+      case "reset": label = "Reset to shared variants"; break;
+      case "id": label = `ID for variant ${action.index + 1}`; break;
+      case "description": label = `Description for variant ${action.index + 1}`; break;
+      case "token": label = `${action.name} for variant ${action.index + 1}`; break;
+      case "remove": label = `Remove variant ${action.index + 1}`; break;
+      case "up": case "down": label = `Move variant ${action.index + 1} ${action.kind}`; break;
+      case "omit-description": label = `Omit description for variant ${action.index + 1}`; break;
+      case "omit-tokens": label = `Omit token list for variant ${action.index + 1}`; break;
+    }
+    const inputAction = ["id", "description", "token", "reset"].includes(action.kind);
+    const control = inputAction ? [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input,textarea")]
+      .find(input => [...input.labels ?? []].some(item => item.textContent?.trim() === label))
+      : [...form.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === label);
+    if (!control || control.matches(":disabled")) throw new Error(`The variant control is unavailable: ${label}`);
+    if (action.kind === "token" || action.kind === "reset") {
+      if (!(control instanceof HTMLInputElement) || control.type !== "checkbox") throw new Error(`Missing checkbox: ${label}`);
+      const checked = action.kind === "token" ? action.checked : true;
+      if (control.checked !== checked) control.click();
+    } else if (action.kind === "id" || action.kind === "description") {
+      if (control instanceof HTMLButtonElement) throw new Error(`Missing text control: ${label}`);
+      control.value = action.value;
+      control.dispatchEvent(new Event("input", {bubbles: true}));
+    } else control.click();
+    // Each control reads the latest shared JSON draft after its render.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+}
+
 /** componentPreview uses labelled controls only; it grants no selector, script or file-write capability. */
-async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean): Promise<void> {
+async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean, actions?: VariantControlAction[]): Promise<void> {
   const host = await until("the project", () => isCurrent() ? app.host.value : false);
   if (!host) return;
   const owns = () => isCurrent() && app.host.value === host;
@@ -126,6 +161,7 @@ async function componentPreview(component: string, defaults: Record<string, stri
     if (!input.checked) input.click();
     await new Promise(resolve => setTimeout(resolve, 0));
   }
+  if (actions) await variantControls(form, actions, owns);
   for (const [name, value] of Object.entries(defaults)) {
     if (!owns() || !form.isConnected) return;
     const input = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input,textarea,select")]
@@ -185,6 +221,7 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     void route.value;
     soon();
   });
+  let editSequence = 0;
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
     app.notice.value = `test hook: ${err instanceof Error ? err.message : String(err)}`;
@@ -192,14 +229,23 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   channel.on("test-preview", (msg) => {
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
-    const isCurrent = () => projectRevision.value === revision;
+    const sequence = ++editSequence;
+    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
     preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
   });
   channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
-    const isCurrent = () => projectRevision.value === revision;
+    const sequence = ++editSequence;
+    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, msg.defaults, isCurrent, msg.reset).catch(err => { if (isCurrent()) failed(err); });
+  });
+  channel.on("test-component-variants", msg => {
+    if (msg.type !== "test-component-variants") return;
+    const revision = projectRevision.value;
+    const sequence = ++editSequence;
+    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
   });
   channel.on("test-apply", () => {
     apply().catch(failed);

@@ -24,7 +24,7 @@ import * as vscode from "vscode";
 import type { ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
-import type { EmbedConfig, FromExtension, TestStatus, ToExtension } from "../../app/src/host/vscode-messages.ts";
+import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction } from "../../app/src/host/vscode-messages.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
 import { csp, pageHtml } from "./page.ts";
@@ -405,6 +405,12 @@ export class TokenPanel implements vscode.Disposable {
   testComponentPreview(component: string, defaults: Record<string, string | boolean>, reset?: boolean): void {
     this.mustTest();
     this.post({ type: "test-component-preview", component, defaults, ...(reset === undefined ? {} : { reset }) });
+  }
+
+  /** testComponentVariants drives fixed labelled controls under native tests only. */
+  testComponentVariants(component: string, actions: VariantControlAction[]): void {
+    this.mustTest();
+    this.post({type: "test-component-variants", component, actions});
   }
 
   /** testApply has the page press Apply, under the integration tests alone. */

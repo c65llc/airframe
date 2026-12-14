@@ -84,6 +84,13 @@ export type ToExtension =
 // ---------------------------------------------------------------------
 // Extension → webview.
 
+/** Fixed semantic control actions under native integration tests only. */
+export type VariantControlAction =
+  | {kind: "add" | "empty" | "reset"}
+  | {kind: "remove" | "up" | "down" | "omit-description" | "omit-tokens"; index: number}
+  | {kind: "id" | "description"; index: number; value: string}
+  | {kind: "token"; index: number; name: string; checked: boolean};
+
 export type FromExtension =
   | { type: "reply"; id: number; ok: true; value: unknown }
   | { type: "reply"; id: number; ok: false; error: string; name: string }
@@ -96,7 +103,8 @@ export type FromExtension =
   /** Test-only: press the edit form's Apply. */
   | { type: "test-apply" }
   /** Test-only: fill labelled default controls in one component form and preview. */
-  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean };
+  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean }
+  | {type: "test-component-variants"; component: string; actions: VariantControlAction[]};
 
 // ---------------------------------------------------------------------
 // The guards.
@@ -284,6 +292,12 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
       if (!isObject(fields) || !Object.values(fields).every((v) => typeof v === "string")) return refuse("test-preview's fields are text");
       return { ok: true, value: msg as unknown as FromExtension };
     }
+    case "test-component-variants": {
+      const actions = msg["actions"];
+      if (Object.keys(msg).some(key => !["type", "component", "actions"].includes(key)) || typeof msg["component"] !== "string" || !msg["component"] || msg["component"].length > MAX_TEST_TEXT
+        || !Array.isArray(actions) || actions.length > 128 || !actions.every(isVariantAction) || JSON.stringify(actions).length + msg["component"].length > MAX_TEST_TEXT) return refuse("test-component-variants takes bounded named control actions");
+      return {ok: true, value: msg as unknown as FromExtension};
+    }
     case "test-component-preview": {
       const defaults = msg["defaults"];
       if (msg["reset"] !== undefined && typeof msg["reset"] !== "boolean") return refuse("test-component-preview reset must be boolean");
@@ -303,4 +317,17 @@ export function checkEmbedConfig(raw: unknown): EmbedConfig | null {
   if (!isObject(raw)) return null;
   if (typeof raw["project"] !== "string" || typeof raw["route"] !== "string") return null;
   return { project: raw["project"], route: raw["route"], ...(raw["test"] === true ? { test: true } : {}) };
+}
+
+function isVariantAction(value: unknown): value is VariantControlAction {
+  if (!isPlain(value)) return false;
+  const only = (...keys: string[]) => Object.keys(value).every(key => keys.includes(key));
+  const kind = value["kind"];
+  if (typeof kind !== "string") return false;
+  if (["add", "empty", "reset"].includes(kind)) return only("kind");
+  const index = value["index"];
+  if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= 128) return false;
+  if (["remove", "up", "down", "omit-description", "omit-tokens"].includes(kind)) return only("kind", "index");
+  if (kind === "id" || kind === "description") return only("kind", "index", "value") && typeof value["value"] === "string" && value["value"].length <= MAX_TEST_TEXT;
+  return kind === "token" && only("kind", "index", "name", "checked") && typeof value["name"] === "string" && value["name"] !== "" && value["name"].length <= MAX_TEST_TEXT && typeof value["checked"] === "boolean";
 }

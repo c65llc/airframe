@@ -301,8 +301,9 @@ contract:
 `;
   const base: Record<string, string> = {
     "airframe.yaml": "version: 1\ncontent: design-system\n",
-    "design-system/components/outline-row.yaml": `id: outline-row\nnoun: Outline row\n${contract}`,
+    "design-system/components/outline-row.yaml": `id: outline-row\nnoun: Outline row\nvariants: [{id: plain}, {id: accent, description: "", tokens: []}]\n${contract}`,
     "design-system/components/inherited-row.yaml": `id: inherited-row\nnoun: Inherited row\n${contract}`,
+    "design-system/components/variant-row.yaml": "id: variant-row\nshared: true\nvariants: [{id: plain}, {id: accent}]\n",
   };
   const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
   const digest = `sha256:${sha256(Object.keys(base).sort().map(path => `${sha256(base[path] ?? "")}  ${path}\n`).join(""))}`;
