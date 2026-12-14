@@ -160,7 +160,12 @@ ownership is not invented. Imported tokens go to
 Supported inputs include hex/CSS colors, px/rem or unitless dimensions (px),
 numeric strings, font families and weights, typography, borders and shadows.
 Unsupported token types, extra composite properties, multi-value spacing,
-unresolved arithmetic and color modifiers produce named errors. Token, group
+unsupported arithmetic and color modifiers produce named errors.
+Single-source scalar arithmetic such as `{space.unit} * 2` becomes an editable
+Airframe calculation recipe, checked and resolved in every imported theme.
+Repeated references to that same source are supported. Multiple sources, unit
+conversion and unit-bearing coefficients are rejected; export resolved values
+for those cases. Descriptions must be shared across themes. Token, group
 and option names must already satisfy Airframe's lowercase identifier rules.
 Tokens missing in some active theme combinations are reported rather than
 assigned invented fallback values. Designer-tool IDs are not copied into the
