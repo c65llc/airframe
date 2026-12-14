@@ -91,3 +91,16 @@ describe("reload ownership across page renders", () => {
     expect(harness.state.messages).toEqual([{ type: "reload" }]);
   });
 });
+
+
+describe("native variant test action synchronization", () => {
+  it("clears the previous refusal before posting another variant action", () => {
+    harness.state.ready = true;
+    const panel = TokenPanel.current; expect(panel).toBeDefined();
+    if (!panel) throw new Error("Missing test panel");
+    panel.testStatus = {project: "a", route: "#/components/outline-row/edit", status: "", notice: "", text: "refused: duplicate ID", preview: true};
+    panel.testComponentVariants("outline-row", [{kind: "id", index: 1, value: ""}]);
+    expect(panel.testStatus).toBeUndefined();
+    expect(harness.state.messages).toEqual([{type: "test-component-variants", component: "outline-row", actions: [{kind: "id", index: 1, value: ""}]}]);
+  });
+});
