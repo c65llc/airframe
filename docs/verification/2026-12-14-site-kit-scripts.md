@@ -5,7 +5,7 @@
 
 The site's own copies of `releases.mjs` (and its test and fixture),
 `llms-check.mjs` and the landing-markdown builder are gone; thin wrappers
-call `@uijig/site-kit` (pinned at ui-jig `1c2ea7e`), as the Starboard and
+call `@uijig/site-kit` (pinned at ui-jig `181d60b`), as the Starboard and
 Gantry sites do. The Pages worker (`pages-worker.mjs`) that serves agents
 markdown is unchanged.
 
