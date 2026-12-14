@@ -188,7 +188,9 @@ tokens share a page with a framework's own properties (Starlight's
 `--sl-*`, a page's `--accent`). Consumers then read the prefixed names,
 and lint resolves them; an unprefixed `var(--accent)` is not a token. The
 prefix is lowercase letters, digits and single hyphens, starting with a
-letter. Figma's WEB code syntax follows the first css platform's prefix.
+letter. Figma's WEB code syntax follows the first css platform's prefix,
+and `airframe import figma` takes it off again, so `var(--site-accent)`
+maps back to `accent`.
 
 **`wrappers`** declare how app code reads tokens other than by the
 generated name. Here `Theme` exposes the generated members unchanged

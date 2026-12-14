@@ -1522,3 +1522,15 @@ func checkNaming(format string, v *yaml.Node) *buildError {
 // is keyed by: "cs" is the C# adapter. The consumer package pins its
 // adapters to this list.
 var AdapterNames = []string{"css", "swift", "kotlin", "xaml", "cs"}
+
+// WebCSSPrefix is the css prefix of the first platform that emits css, or
+// "" when none does or it sets no prefix: the names Figma's WEB code
+// syntax uses, written by the Figma emitter and read back by the importer.
+func (c *Config) WebCSSPrefix() string {
+	for _, pl := range c.Platforms {
+		if slices.Contains(pl.Emit, "css") {
+			return pl.CSSPrefix
+		}
+	}
+	return ""
+}

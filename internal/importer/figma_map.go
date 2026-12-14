@@ -92,7 +92,7 @@ func mapFigma(cfg *config.Config, existing *tokens.Set, document *figmaDocument,
 					return fail("locked token " + locked + " no longer exists; fix the selected Figma lock mapping")
 				}
 				name, match = locked, "lock"
-			} else if web := figmaWebName(variable.Metadata.CodeSyntax["WEB"]); web != "" {
+			} else if web := figmaWebName(cfg.WebCSSPrefix(), variable.Metadata.CodeSyntax["WEB"]); web != "" {
 				name, match = web, "WEB"
 			} else if explicit, ok := options.Names[reference]; ok {
 				name, match = explicit, "explicit"
@@ -244,9 +244,15 @@ func figmaSelector(cfg *config.Config, key config.ModeKey) config.ModeKey {
 
 // figmaWebName accepts only the canonical name expression; arbitrary Dev
 // Mode code and CSS fallback expressions leave explicit/name mapping usable.
-func figmaWebName(syntax string) string {
+// With a css prefix the emitter writes var(--<prefix>-<name>), so the
+// prefix comes off; a name without it (an export from before the prefix)
+// is taken as it is.
+func figmaWebName(prefix, syntax string) string {
 	if strings.HasPrefix(syntax, "var(--") && strings.HasSuffix(syntax, ")") {
 		name := strings.TrimSuffix(strings.TrimPrefix(syntax, "var(--"), ")")
+		if prefix != "" {
+			name = strings.TrimPrefix(name, prefix+"-")
+		}
 		if tokens.ValidName(name) {
 			return name
 		}

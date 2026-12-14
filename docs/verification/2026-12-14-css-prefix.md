@@ -10,3 +10,4 @@ with Starlight's and the pages' own custom properties.
   then pass. `TestOptionsByEmittedFormat` now lists `declarations, prefix`.
 - `go test ./...` passes; gofmt and `go vet` clean.
 - Unchanged without the option: every existing CSS golden still matches.
+- Codex P2 follow-up: `airframe import figma` strips the first css platform's prefix from WEB code syntax (`config.WebCSSPrefix`, shared with the emitter), so `var(--site-accent)` maps back to `accent` (new `TestFigmaValueDraftResolvesPrefixedWebNames`, failed before). `go test ./...` passes.

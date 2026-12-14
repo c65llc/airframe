@@ -622,8 +622,8 @@ func (b *figmaBuilder) codeSyntax(t *tokens.Token) *object {
 		return slices.ContainsFunc(cfg.Platforms, func(pl config.Platform) bool { return slices.Contains(pl.Emit, format) })
 	}
 	o := &object{}
-	if i := slices.IndexFunc(cfg.Platforms, func(pl config.Platform) bool { return slices.Contains(pl.Emit, "css") }); i >= 0 {
-		o.set("WEB", "var("+cssVarName(cfg.Platforms[i].CSSPrefix, t.Name)+")")
+	if emits("css") {
+		o.set("WEB", "var("+cssVarName(cfg.WebCSSPrefix(), t.Name)+")")
 	}
 	for _, f := range [][2]string{{"swift", "iOS"}, {"kotlin", "ANDROID"}} {
 		if !emits(f[0]) {
