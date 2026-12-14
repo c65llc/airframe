@@ -28,10 +28,10 @@ function walk(dir: string, rel = ""): string[] {
   );
 }
 
-/** One marker per view the panel leaves out, each unique to that view's code. */
+/** UI markers identify excluded views; RPC method names also occur in guards. */
 const EXCLUDED = [
   { view: "specimen", marker: "Specimen" },
-  { view: "components", marker: "componentSet" },
+  { view: "components", marker: "Component inventory" },
   { view: "diff", marker: "diff --format json" },
 ];
 

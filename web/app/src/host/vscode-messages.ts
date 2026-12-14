@@ -24,11 +24,10 @@
 import { checkPath } from "./host.ts";
 
 /**
- * The core calls the webview may make: those the token views use (show is
- * the inspector's resolved chains, find the token search). Never scope,
- * diff or componentSet.
+ * The bounded token/component calls the webview may make (show is the
+ * inspector's resolved chains, find the token search). Never scope or diff.
  */
-export const CORE_FNS = ["values", "matrix", "lint", "tokenSet", "gamut", "show", "find"] as const;
+export const CORE_FNS = ["values", "matrix", "lint", "tokenSet", "components", "componentSet", "gamut", "show", "find"] as const;
 export type CoreFn = (typeof CORE_FNS)[number];
 
 /** The most text one write may carry, all its files together, in UTF-16 code units (counted without encoding). */
@@ -171,8 +170,9 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
     }
   }
   switch (fn) {
+    case "components":
     case "matrix":
-      return args.length === 0 ? undefined : "matrix takes no arguments";
+      return args.length === 0 ? undefined : `${fn} takes no arguments`;
     case "lint":
       return args.length === 0 || (args.length === 1 && typeof args[0] === "boolean") ? undefined : "lint takes no arguments or strict, true or false";
     case "values": {
@@ -181,6 +181,16 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
       if (args.length !== 1 || !isPlain(o)) return "values takes no arguments or one object of options";
       const bad = Object.keys(o).find((k) => !VALUES_OPTIONS.includes(k));
       return bad === undefined ? undefined : `values has no option ${JSON.stringify(bad)}`;
+    }
+    case "componentSet": {
+      const options = args[0];
+      if (args.length !== 1 || !isPlain(options)) return "componentSet takes one object with id, set and optional boolean create";
+      const extra = Object.keys(options).find(key => !["id", "set", "create"].includes(key));
+      if (extra !== undefined) return `componentSet has no option ${JSON.stringify(extra)}; use id, set and optional create`;
+      if (typeof options["id"] !== "string" || options["id"] === "") return "componentSet needs a non-empty component id; choose a component and retry";
+      if (!isPlain(options["set"])) return "componentSet needs an object of field changes in set; fix set and retry";
+      if (options["create"] !== undefined && typeof options["create"] !== "boolean") return "componentSet create must be true or false; fix create and retry";
+      return undefined;
     }
     case "tokenSet": {
       const o = args[0];
