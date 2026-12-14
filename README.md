@@ -1,14 +1,19 @@
 # Airframe
 
+[![Docs: airframe.uijig.com](https://img.shields.io/badge/docs-airframe.uijig.com-blue.svg)](https://airframe.uijig.com/)
+[![Latest release](https://img.shields.io/github/v/release/c65llc/airframe?sort=semver)](https://github.com/c65llc/airframe/releases/latest)
+
+Part of [UI Jig](https://uijig.com/), with [Starboard](https://starboard.uijig.com/) (screens and flows) and [Gantry](https://gantry.uijig.com/) (design rulings and evidence).
+
 Airframe turns a design system into a tool: design tokens as typed source files (DTCG JSON) with tiers, ownership and mode axes, a linter that enforces them, and generated outputs for each platform.
 
 Airframe is a Go CLI. It is a sibling of Starboard (screens and flows) and Gantry (decisions, defects, evidence).
 
 ## Status
 
-v0.16.0 is the current release: the core, the CSS importer, the Apple, Android and Windows emitters, the consumer rules, components and retired treatments, every reference command (find, usages, diff, rename, retire and specimen), agent skills with an MCP server, a local-first web app, a VS Code extension, a desktop app, and extending a pinned base project. Nothing here is stable yet.
+The [latest release](https://github.com/c65llc/airframe/releases/latest) has the core, the CSS importer, the Apple, Android and Windows emitters, the consumer rules, components and retired treatments, every reference command (find, usages, diff, rename, retire and specimen), agent skills with an MCP server, a local-first web app, a VS Code extension, a desktop app, and extending a pinned base project. Nothing here is stable yet.
 
-**What v0.16.0 does**
+**What it does**
 
 - **Emits CSS and JSON.** `airframe build` writes CSS custom properties with one scope per mode (media queries, `:root` selectors and data attributes, as `airframe.yaml` spells them), plus any plain declarations a mode needs (`color-scheme: dark`, from the css platform's `options.declarations`), and a neutral JSON contract of every token's resolved value per mode key. Output is byte-stable.
 - **Emits Apple outputs** (since v0.3.0). The `apple` platform writes an asset catalog of Display P3 colorsets (light and dark, one catalog per app target) and a SwiftUI `DesignTokens` file naming every token as a typed member. See [Apple: Swift and asset catalogs](docs/guides/apple.md).
@@ -33,9 +38,9 @@ v0.16.0 is the current release: the core, the CSS importer, the Apple, Android a
 - **Works in VS Code** (since v0.12.0). The `airframe-vscode` extension, attached to each release as a `.vsix` with its SHA-256, runs the same WebAssembly core in the editor: hover on any token reference (CSS, Swift, Kotlin, XAML, C# or a wrapper read) shows its value per appearance and density with a swatch, its tier, its owner and ruling; colour references get swatches; completion offers only the tokens the file may read; lint runs as you type, on unsaved edits; a quick fix replaces a literal with the token it equals; go to definition opens the token's declaration; and the token panel (**Airframe: Show Tokens**) browses, checks contrast for and edits the project's tokens beside the editor. It works in Restricted Mode, never runs a program or saves a file itself (edits from the panel stay unsaved for you to review), and sends nothing anywhere. See [VS Code](docs/guides/vscode.md).
 
 - **Runs on the desktop** (since v0.13.0). A desktop app for macOS (Apple silicon), Windows and Linux, attached to each release as unsigned bundles with their SHA-256, is the web app in a window of its own with native access to the project folder, so Safari and Firefox users edit in place too: it opens a checkout by its path, remembers the recent ones, and lints again as soon as a file the project reaches changes on disk. It compares any two git refs, or a ref and the working tree, reading them with git's read-only plumbing without checking anything out, and its token editor's colour picker (in the web app too) writes OKLCH and warns, per platform, where a colour is out of gamut, with the value each platform writes and the colour difference. Every path is confined to the opened project, nothing is ever deleted, and it makes no network request: its window never leaves its own page, and links to the web show as text. See [The desktop app](docs/guides/desktop.md).
-- **Extends a pinned base project** (new in v0.16.0). An app's `airframe.yaml` can name another Airframe project, pinned at a full commit SHA and at its repository's root or in a folder of it (`path`), as a read-only base layer: `lint`, `build` and the invariants run over the base's tokens and the app's own as one project, and a token the app restates by name is an error unless the base marks it `overridable` *and* the app declares the override with a reason. The base's invariants always hold over the final values, and per-platform `tokens: {include, exclude, tiers}` filter what each output receives. Airframe fetches the base itself into a cache (`AIRFRAME_CACHE`, `AIRFRAME_OFFLINE=1`; `AIRFRAME_EXTENDS_DIR` reads a working tree for co-development and fails `lint --strict`), `build` writes `airframe.lock.json` for sibling tools, `airframe extends fetch|status|vendor|diff|update` inspects, vendors and moves the pin and reports what the app reads that changed, and `airframe rename --base` follows a base rename. The WebAssembly hosts (VS Code, the web app, the desktop app), which have no git, read the base from a copy `airframe extends vendor` writes into `.airframe/base/<name>/`, checked against the digest in the lock. See [Extending a base project](docs/guides/extends.md).
+- **Extends a pinned base project** (since v0.16.0). An app's `airframe.yaml` can name another Airframe project, pinned at a full commit SHA and at its repository's root or in a folder of it (`path`), as a read-only base layer: `lint`, `build` and the invariants run over the base's tokens and the app's own as one project, and a token the app restates by name is an error unless the base marks it `overridable` *and* the app declares the override with a reason. The base's invariants always hold over the final values, and per-platform `tokens: {include, exclude, tiers}` filter what each output receives. Airframe fetches the base itself into a cache (`AIRFRAME_CACHE`, `AIRFRAME_OFFLINE=1`; `AIRFRAME_EXTENDS_DIR` reads a working tree for co-development and fails `lint --strict`), `build` writes `airframe.lock.json` for sibling tools, `airframe extends fetch|status|vendor|diff|update` inspects, vendors and moves the pin and reports what the app reads that changed, and `airframe rename --base` follows a base rename. The WebAssembly hosts (VS Code, the web app, the desktop app), which have no git, read the base from a copy `airframe extends vendor` writes into `.airframe/base/<name>/`, checked against the digest in the lock. See [Extending a base project](docs/guides/extends.md).
 
-**Planned (not in v0.16.0)**
+**Planned (not released yet)**
 
 - Nothing more for plan 8: every surface it planned is built.
 
@@ -90,7 +95,7 @@ A mode key never names a base value (`mode-base-value`), and lint checks the bas
 ```yaml
 - uses: c65llc/airframe@v0
   with:
-    version: v0.16.0
+    version: vX.Y.Z   # the exact release to download (the latest is on the badge above)
     args: lint --format gate
 ```
 
