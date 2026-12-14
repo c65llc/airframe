@@ -92,6 +92,12 @@ test('version pins follow the site version, except in a development build', () =
   assert.equal(pinVersion(text, 'dev'), text);
 });
 
+test("the README's vX.Y.Z placeholder becomes the site version, except in a development build", () => {
+  const text = '    version: vX.Y.Z   # the exact release to download\n';
+  assert.equal(pinVersion(text, 'v0.25.0'), '    version: v0.25.0   # the exact release to download\n');
+  assert.equal(pinVersion(text, 'dev'), text);
+});
+
 test('a rule page states its severity and since, and a retired one when it was retired', () => {
   assert.equal(
     ruleMeta('alias-cycle', { severity: 'error', since: 'v0.1.0' }),

@@ -123,8 +123,13 @@ export function linkMapper(source, pages, repoRoot) {
   };
 }
 
-/** Pin every `version: vX.Y.Z` to the site's version (when it is a release). */
-export const pinVersion = (text, version) => (version === 'dev' ? text : text.replace(/(\bversion: )v\d+\.\d+\.\d+\b/g, `$1${version}`));
+/**
+ * Pin every `version: vX.Y.Z` to the site's version (when it is a release).
+ * The README writes the literal placeholder `vX.Y.Z`, so it never names a
+ * stale release; the site fills in the one it was built for.
+ */
+export const pinVersion = (text, version) =>
+  version === 'dev' ? text : text.replace(/(\bversion: )(?:v\d+\.\d+\.\d+|vX\.Y\.Z)\b/g, `$1${version}`);
 
 /** The front matter block for a page. */
 export function frontMatter(fields) {

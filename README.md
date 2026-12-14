@@ -95,7 +95,7 @@ A mode key never names a base value (`mode-base-value`), and lint checks the bas
 ```yaml
 - uses: c65llc/airframe@v0
   with:
-    version: vX.Y.Z   # the exact release to download (the latest is on the badge above)
+    version: vX.Y.Z   # the exact release to download: see github.com/c65llc/airframe/releases/latest
     args: lint --format gate
 ```
 
