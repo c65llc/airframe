@@ -198,6 +198,81 @@ describe("the token panel", () => {
     await revertAll();
   });
 
+  it("applies a component preview through its original core operation without saving source files", async () => {
+    const path = "design-system/components/button.yaml";
+    const disk = readFileSync(inA(path).fsPath, "utf8");
+    const preview = await ask({ type: "core", fn: "componentSet", args: [{ id: "button", set: { noun: "Native authored button" } }] });
+    assert.ok(preview.ok, JSON.stringify(preview));
+    const result = preview.value as EditResult;
+    assert.equal(result.refused, undefined);
+    assert.ok(result.files[path]?.includes("Native authored button"));
+    const changes = { ...result.files, ...result.generated };
+    const write = await ask({ type: "write", changes });
+    assert.ok(write.ok, JSON.stringify(write));
+    const doc = vscode.workspace.textDocuments.find(document => document.uri.toString() === inA(path).toString());
+    assert.ok(doc);
+    assert.equal(doc.getText(), result.files[path]);
+    assert.equal(doc.isDirty, true);
+    assert.equal(readFileSync(inA(path).fsPath, "utf8"), disk);
+    const replay = await ask({ type: "write", changes });
+    assert.equal(replay.ok, false);
+    await revertAll();
+  });
+
+  it("a refused component preview clears an earlier token write authorization", async () => {
+    const token = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+    assert.ok(token.ok, JSON.stringify(token));
+    const result = token.value as EditResult;
+    assert.equal(result.refused, undefined);
+    const component = await ask({ type: "core", fn: "componentSet", args: [{ id: "button", set: { "contract.properties": { enabled: { type: "boolean", default: "invalid" } } } }] });
+    assert.ok(component.ok, JSON.stringify(component));
+    assert.ok((component.value as EditResult).refused);
+    const stale = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+    assert.equal(stale.ok, false);
+    assert.deepEqual(dirty(), []);
+  });
+
+  it("a late component preview cannot replace a newer token authorization", async () => {
+    const project = airframe.projects.projectFor(inA("airframe.yaml"));
+    assert.ok(project);
+    const original = project.core;
+    const componentSet = original.componentSet.bind(original);
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    assert.ok(release);
+    let hasEntered = false;
+    project.core = new Proxy(original, {
+      get(target, key, receiver) {
+        if (key === "componentSet") return async (...args: Parameters<typeof componentSet>) => {
+          const result = await componentSet(...args);
+          hasEntered = true;
+          await gate;
+          return result;
+        };
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    let older: Promise<Reply> | undefined;
+    try {
+      older = ask({ type: "core", fn: "componentSet", args: [{ id: "button", set: { noun: "Older component draft" } }] });
+      await waitFor("the older component result held before delivery", () => hasEntered);
+      const newer = await ask({ type: "core", fn: "tokenSet", args: [{ name: "accent", set: ACCENT_SET }] });
+      assert.ok(newer.ok, JSON.stringify(newer));
+      const result = newer.value as EditResult;
+      assert.equal(result.refused, undefined);
+      release();
+      const prior = await older;
+      assert.ok(prior.ok, JSON.stringify(prior));
+      const write = await ask({ type: "write", changes: { ...result.files, ...result.generated } });
+      assert.ok(write.ok, JSON.stringify(write));
+      await revertAll();
+    } finally {
+      release();
+      await older?.catch(() => undefined);
+      project.core = original;
+    }
+  });
+
   it("creates a missing output empty on disk, its text unsaved", async () => {
     const css = "web/src/generated/tokens.css";
     const was = readFileSync(inA(css).fsPath, "utf8");

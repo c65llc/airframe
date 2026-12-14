@@ -21,7 +21,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import * as vscode from "vscode";
 
-import type { EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
+import type { ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
 import type { EmbedConfig, FromExtension, TestStatus, ToExtension } from "../../app/src/host/vscode-messages.ts";
@@ -51,6 +51,11 @@ export class PanelRefusal extends Error {
   override name = "PanelRefusal";
 }
 
+/** The exact core operation that produced a preview; replay keeps its method. */
+export type PanelEditOperation =
+  | { method: "tokenSet"; args: TokenSetArgs }
+  | { method: "componentSet"; args: ComponentSetArgs };
+
 /**
  * HeldEdit is the one edit result the extension's own core produced and
  * still holds. A write from the page is taken only when it is exactly that
@@ -59,29 +64,29 @@ export class PanelRefusal extends Error {
  * once the edit is written.
  */
 export class HeldEdit {
-  private held: { project: Project; base: Record<string, string | null>; result: EditResult; args?: TokenSetArgs } | undefined;
+  private held: { project: Project; base: Record<string, string | null>; result: EditResult; operation: PanelEditOperation } | undefined;
 
-  /** hold keeps result, made from args on files whose sources read base, as the one edit the page may write. */
-  hold(project: Project, base: Record<string, string | null>, result: EditResult, args?: TokenSetArgs): void {
-    this.held = { project, base, result, ...(args ? { args } : {}) };
+  /** hold snapshots the operation that produced result on sources whose text was base. */
+  hold(project: Project, base: Record<string, string | null>, result: EditResult, operation: PanelEditOperation): void {
+    this.held = { project, base, result, operation: structuredClone(operation) };
   }
 
   /** take returns the held edit when changes is exactly its files and generated outputs, else refuses. It does not consume it. */
   take(
     project: Project,
     changes: Record<string, string>,
-  ): { base: Record<string, string | null>; result: EditResult; args?: TokenSetArgs } {
+  ): { base: Record<string, string | null>; result: EditResult; operation: PanelEditOperation } {
     const h = this.held;
-    if (!h || h.project !== project) throw new PanelRefusal("The panel holds no such edit.");
+    if (!h || h.project !== project) throw new PanelRefusal("The panel holds no such edit. Preview it again before applying.");
     const want: Record<string, string> = { ...h.result.files, ...h.result.generated };
     const keys = Object.keys(changes);
-    if (keys.length !== Object.keys(want).length) throw new PanelRefusal("The write is not the edit the panel holds.");
+    if (keys.length !== Object.keys(want).length) throw new PanelRefusal("The write is not the edit the panel holds. Preview it again before applying.");
     for (const k of keys) {
       if (!Object.hasOwn(want, k) || want[k] !== changes[k]) {
-        throw new PanelRefusal(`The write is not the edit the panel holds: ${k}.`);
+        throw new PanelRefusal(`The write is not the edit the panel holds: ${k}. Preview it again before applying.`);
       }
     }
-    return { base: h.base, result: h.result, ...(h.args ? { args: h.args } : {}) };
+    return { base: h.base, result: h.result, operation: structuredClone(h.operation) };
   }
 
   clear(): void {
@@ -267,6 +272,7 @@ export class TokenPanel implements vscode.Disposable {
    * call or write that started before it settles into nothing.
    */
   private generation = 0;
+  private previewRequest = 0;
   private disposed = false;
   private reloadTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly subscriptions: vscode.Disposable[] = [];
@@ -480,19 +486,23 @@ export class TokenPanel implements vscode.Disposable {
         // Core speaks only of the files the extension reads itself, now;
         // the page's arguments are those checkToExtension let through.
         const gen = this.generation;
+        const previewRequest = req.fn === "tokenSet" || req.fn === "componentSet" ? ++this.previewRequest : null;
+        if (previewRequest !== null) this.held.clear();
         const files = await this.projects.files(p);
         const fn = p.core[req.fn] as (...args: unknown[]) => Promise<unknown>;
         const value = await fn.call(p.core, files, ...req.args);
-        if (req.fn === "tokenSet") {
+        if (req.fn === "tokenSet" || req.fn === "componentSet") {
           const result = value as EditResult;
-          const args = req.args[0] as TokenSetArgs;
-          if (!this.current(gen, p)) {
-            // Dropped while core ran (a switch, the panel hidden or re-rendered): nothing is held.
+          const operation: PanelEditOperation = req.fn === "tokenSet"
+            ? { method: "tokenSet", args: req.args[0] as TokenSetArgs }
+            : { method: "componentSet", args: req.args[0] as ComponentSetArgs };
+          if (!this.current(gen, p) || previewRequest !== this.previewRequest) {
+            // A newer draft or a different page owns authorization now.
           } else if (result.refused === undefined) {
             // The base of each source is the text core edited.
             const base: Record<string, string | null> = {};
             for (const path of Object.keys(result.files)) base[path] = Object.hasOwn(files, path) ? (files[path] as string) : null;
-            this.held.hold(p, base, result, args);
+            this.held.hold(p, base, result, operation);
           } else {
             this.held.clear();
           }
@@ -513,11 +523,10 @@ export class TokenPanel implements vscode.Disposable {
    * is refused, with nothing applied.
    */
   private async write(p: Project, changes: Record<string, string>): Promise<void> {
-    const { base, result, args } = this.held.take(p, changes);
+    const { base, result, operation } = this.held.take(p, changes);
     // Taken: a second write, even one in flight now, finds nothing held.
     this.held.clear();
     const gen = this.generation;
-    if (!args) throw new PanelRefusal("The panel holds no such edit.");
     const want = writes(result);
     const paths = Object.keys(want);
     for (const path of paths) confinedPath(path);
@@ -534,7 +543,9 @@ export class TokenPanel implements vscode.Disposable {
         if (reason !== undefined) throw new PanelRefusal(`${path} leads to ${real}, which ${reason}, so the panel does not write it.`);
       }
     }
-    const again = await p.core.tokenSet(files, args);
+    const again = operation.method === "tokenSet"
+      ? await p.core.tokenSet(files, operation.args)
+      : await p.core.componentSet(files, operation.args);
     if (again.refused !== undefined || !isDeepStrictEqual(writes(again), want)) {
       throw new PanelRefusal("The edit no longer gives what the preview showed: preview it again.");
     }
