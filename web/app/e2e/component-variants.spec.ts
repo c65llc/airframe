@@ -20,7 +20,7 @@ const fixture = {
   ...Object.fromEntries(Object.entries(base).map(([path, bytes]) => [`.airframe/base/foundation/${path}`, bytes])),
 };
 
-test("variant controls edit, reorder, save, reopen, empty and reset shared definitions", async ({page}, info) => {
+test("variant controls edit, reorder, save, reopen, empty and reset shared definitions", async ({page}) => {
   const csp = cspViolations(page); const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await page.goto("./"); await openFiles(page, fixture);
   const route = async () => page.evaluate(() => { location.hash = "#/components/row/edit"; }); await route();
@@ -34,6 +34,7 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
   };
   await expect(page.getByText("Variants inherited from foundation. Changes replace the shared list.")).toBeVisible();
   await form.getByLabel("Description for variant 2", {exact: true}).fill("Café 🐟\nالعربية");
+  expect(await form.getByLabel("Description for variant 2", {exact: true}).evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
   await form.getByLabel("row-gap for variant 2", {exact: true}).check();
   await form.getByRole("button", {name: "Add variant", exact: true}).click();
   await expect(form.getByLabel("ID for variant 3", {exact: true})).toBeFocused();
@@ -45,7 +46,6 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
   await form.getByRole("button", {name: "Remove variant 3", exact: true}).click();
   expect(JSON.parse(await raw.inputValue())).toEqual([{id: "plain"}, {id: "accent", description: "Café 🐟\nالعربية", tokens: ["row-gap"]}]);
   await expectNoAxeViolations(page);
-  await page.screenshot({path: info.outputPath("component-variants.png"), fullPage: true});
   await save(); const saved = await hostFiles(page);
   for (const [path, bytes] of Object.entries(fixture)) if (path !== source && path !== "airframe.lock.json") expect(saved[path]).toBe(bytes);
   expect(saved[source]).toContain("# Preserve metadata");

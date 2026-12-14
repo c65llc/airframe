@@ -51,7 +51,7 @@ export function ComponentVariants({value, set, ownedTokens, disabled}: {value: s
     next.splice(index + offset, 0, record);
     replace(next, index + offset);
   }
-  return <fieldset ref={root} class="edit__group" disabled={disabled}>
+  return <fieldset ref={root} class="edit__group edit__variants" disabled={disabled}>
     <legend>Component variants</legend>
     <p class="field__hint">Variants name forms and the component tokens they read. Preview validates IDs and token ownership. An empty list replaces shared variants; reset restores inheritance.</p>
     {variants === null ? <p class="field__hint">Repair Variants JSON below to use these controls. Your draft is preserved.</p> : variants.map((variant, index) => {
@@ -61,7 +61,7 @@ export function ComponentVariants({value, set, ownedTokens, disabled}: {value: s
       return <fieldset key={index} data-variant-index={index} class="edit__group">
         <legend>Variant {number}</legend>
         <label class="field" for={`${id}-id`}><span>ID for variant {number}</span><input id={`${id}-id`} type="text" value={variant.id} spellcheck={false} onInput={event => change(index, "id", event.currentTarget.value)} /></label>
-        <label class="field" for={`${id}-description`}><span>Description for variant {number}</span><textarea id={`${id}-description`} rows={2} value={variant.description ?? ""} onInput={event => change(index, "description", event.currentTarget.value)} /></label>
+        <label class="field" for={`${id}-description`}><span>Description for variant {number}</span><textarea id={`${id}-description`} rows={Math.min(6, Math.max(2, (variant.description ?? "").split("\n").length))} value={variant.description ?? ""} onInput={event => change(index, "description", event.currentTarget.value)} /></label>
         <button type="button" class="button button--small" disabled={!Object.hasOwn(variant, "description")} onClick={() => change(index, "description", undefined)}>Omit description for variant {number}</button>
         <fieldset class="edit__group"><legend>Owned tokens for variant {number}</legend>
           {[...new Set([...ownedTokens, ...tokens])].map((token, tokenIndex) => <label class="radio" key={token} for={`${id}-token-${tokenIndex}`}>
