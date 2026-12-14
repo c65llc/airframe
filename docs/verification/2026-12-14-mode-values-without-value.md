@@ -60,3 +60,9 @@ used this shape and was rejected before.
   compound keys (`appearance:dark+density:compact`) that no edit could
   reach. `TestModeValuesAloneInAModeFileAreAnError` failed before (the
   file loaded clean) and passes after.
+- Sixth follow-up: a file gives a token once. Mode values alone in the
+  declaration's own file, or twice in one file under paths that join to
+  the same name, are `schema-invalid`, so rename, format and the editor
+  each find one node per file. `TestModeValuesAloneTwiceInOneFileAreAnError`
+  failed before (both layouts loaded clean) and passes after;
+  `TestTokenSetModeGivenAloneTwiceInOneFile` is gone with the layout.

@@ -99,6 +99,7 @@ type parser struct {
 	declared map[string]bool // the app's declared overrides of base tokens
 	layer    map[string]bool // the files of the extended base
 	plain    map[string]decl // the first declaration of each name in a file with no mode, by layer+"\x00"+name
+	alone    map[string]bool // the files that give a token's mode values alone, by file+"\x00"+name
 	out      []diag.Diagnostic
 }
 
@@ -516,6 +517,17 @@ func (p *parser) merge(d decl) {
 		p.invalid(d.file, at, d.node.Line,
 			"token %q gives mode values but no $value; give it a $value, or declare it in another file (or the base) and give only mode values here", d.name)
 		return
+	}
+	if d.modesOnly {
+		if tok.File == d.file || p.alone[d.file+"\x00"+d.name] {
+			p.invalid(d.file, at, d.node.Line,
+				"token %q is given twice in %s; give its mode values in the one declaration there", d.name, d.file)
+			return
+		}
+		if p.alone == nil {
+			p.alone = map[string]bool{}
+		}
+		p.alone[d.file+"\x00"+d.name] = true
 	}
 	override := tok != nil && tok.Layer == LayerBase && d.layer != LayerBase
 	if override {

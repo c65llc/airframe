@@ -875,24 +875,6 @@ func TestTokenSetModeGivenAloneUnderAnotherPath(t *testing.T) {
 	assert.NotContains(t, read(t, root, alone), "gray-50")
 }
 
-// Two values given alone in one file under paths that join to the same
-// name each stay editable: the edit finds the one that holds the key.
-func TestTokenSetModeGivenAloneTwiceInOneFile(t *testing.T) {
-	const alone = "design-system/tokens/gray-modes.tokens.json"
-	root := fixture(t, "consumers")
-	write(t, root, alone, `{"gray": {"50": {"$extensions": {"com.c65llc.airframe": {"density": {"compact": "{gray.900}"}}}}},
- "gray-50": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`+"\n")
-	_, ds := loaded(t, root)
-	require.Empty(t, ds)
-
-	var r writeResult
-	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": "{blue.500}"}}, &r)
-	assert.Equal(t, []string{alone}, r.Written)
-	p, ds := loaded(t, root)
-	require.Empty(t, ds)
-	assert.Equal(t, "blue-500", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
-}
-
 // A density value given alone in another file is edited there through
 // the density key too.
 func TestTokenSetDensityGivenAloneInAnotherFile(t *testing.T) {

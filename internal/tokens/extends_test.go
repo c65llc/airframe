@@ -269,3 +269,24 @@ func TestModeValuesAloneInAModeFileAreAnError(t *testing.T) {
 	assert.Contains(t, d.Message, `"gap"`)
 	assert.Contains(t, d.Message, "appearance:dark")
 }
+
+// One file declares a token once: mode values alone go in a file other
+// than the declaration's, and at most once a file, so every edit and
+// rename has one place for them.
+func TestModeValuesAloneTwiceInOneFileAreAnError(t *testing.T) {
+	_, ds := parseLayers(t, map[string]string{
+		"a.tokens.json": `{ "gray": { "50": { "$type": "number", "$value": 8 } },
+  "gray-50": { "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": 4 } } } } }`,
+	})
+	d := only(t, ds, "schema-invalid")
+	assert.Contains(t, d.Message, `"gray-50"`)
+	assert.Contains(t, d.Message, "a.tokens.json")
+
+	_, ds = parseLayers(t, map[string]string{
+		"a.tokens.json": `{ "gray-50": { "$type": "number", "$value": 8 } }`,
+		"b.tokens.json": `{ "gray-50": { "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": 4 } } } },
+  "gray": { "50": { "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:light": 6 } } } } } }`,
+	})
+	d = only(t, ds, "schema-invalid")
+	assert.Contains(t, d.Message, "b.tokens.json")
+}

@@ -491,7 +491,9 @@ elsewhere: a base token the app overrides (see
 declares, such as
 `{"surface": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`.
 Without a declaration elsewhere it is `schema-invalid`, and so is one in
-a theme file, which gives each token's `$value` for its mode.
+a theme file, which gives each token's `$value` for its mode. A file
+gives a token once: its mode values alone go in a file other than its
+declaration's, and once in that file.
 
 A theme file keeps a whole appearance or brand together; inline values
 keep a token's values together. `airframe show` prints a token's value
