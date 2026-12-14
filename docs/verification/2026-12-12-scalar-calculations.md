@@ -40,3 +40,17 @@ This record adds evidence only after the frozen-source gates. Native generated
 Swift/Kotlin/XAML compilation, live designer-tool import and physical native UI
 interaction were not repeated. Current-head CI and a clean automated review
 remain required before merge.
+
+## Figma guard review regression, 2026-12-13
+
+Source `ffabaf810a20c2506d9306e32de72a3fb4ae1b65` preserves a calculation's
+original grouped source and canonical expression when an import guard moves it
+to an unselected mode. The consumer regression failed because the guard lost
+Calculate, then passed through the batch editor and CheckFigmaValues proof. It
+checks the preserved recipe and all four appearance/density contexts.
+
+The exact source passed full formatting/vet/race, CLI/WASM/design/lifecycle
+checks, the complete web build/unit gate (597 tests) and all three calculation
+browsers. The new regression also passed as actual Go WebAssembly. The prior
+134-test site run remains recorded above; it was not repeated for this importer
+fix. Native generated-language compilation and live Figma remain unverified.
