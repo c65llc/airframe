@@ -410,6 +410,8 @@ export class TokenPanel implements vscode.Disposable {
   /** testComponentVariants drives fixed labelled controls under native tests only. */
   testComponentVariants(component: string, actions: VariantControlAction[]): void {
     this.mustTest();
+    // A new asynchronous action must not inherit the previous Preview result.
+    this.testStatus = undefined;
     this.post({type: "test-component-variants", component, actions});
   }
 

@@ -216,8 +216,11 @@ describe("native inherited component authorization", () => {
     const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml")); assert.ok(project);
     const before = await airframe.projects.files(project); const disk = snapshot(workspace);
     for (const value of ["plain", ""]) {
+      panel.testComponentVariants("outline-row", []);
+      await waitFor("fresh unchanged variant draft before refusal", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
       panel.testComponentVariants("outline-row", [{kind: "id", index: 1, value}]);
-      await waitFor("native variant refusal", () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
+      assert.equal(panel.testStatus, undefined, "previous Preview must not satisfy a new action");
+      await waitFor(`native variant refusal for ${JSON.stringify(value)}`, () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
       const forged = await ask({type: "write", changes: {"design-system/components/outline-row.yaml": "forged"}});
       assert.equal(forged.ok, false);
       assert.deepEqual(await airframe.projects.files(project), before);
