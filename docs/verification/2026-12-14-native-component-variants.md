@@ -41,3 +41,17 @@ Not verified: new runtime variant dispatch, running Corten propagation, physical
 keyboard/IME or a full assistive-technology audit. These definitions are authoring
 metadata; unchanged Swift/Kotlin output is expected. No dependency, lock, generated
 source, runner policy, assertion or timeout changes are included.
+
+
+### Fresh refusal regression
+
+Automated review found that the empty-ID native check could reuse the preceding
+duplicate-ID refusal. A failing-first unit regression reproduces that stale status.
+The test-only helper now clears the previous status before posting the next action,
+and the native case waits for an unchanged valid draft before each invalid edit.
+This does not change the production authoring protocol.
+
+Source `4e3b9bfd3c6a14e00079034c4da5c3bc546c4eda` passes full web lint/build, 679 unit tests
+(54 core, 543 app, 82 extension), 347 browser correctness cases, one performance
+case and all 55 native extension cases across eight suites. Existing capability
+skips are unchanged. The earlier Corten workspace proof remains separate evidence.
