@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-// The embed build's entry (vite.config.embed.ts): the Tokens, Contrast and
-// token-edit views in a VS Code webview. The header keeps the project's
-// name and the two views' tabs; there is no Open screen, footer, lint pill,
+// The embed build's entry (vite.config.embed.ts): tokens, components, Contrast
+// and their edit views in a VS Code webview. The header keeps the project's
+// name and the views' tabs; there is no Open screen, footer, lint pill,
 // version or download, as the editor already has the project and its files.
 // The panel's page says which project and view in a JSON script tag before
 // this loads. The project is read and written through the extension
@@ -27,22 +27,27 @@ import { availableRoutes, hrefFor, parseRoute, route, routeAvailable, startRoute
 import type { Route, RouteName } from "./router.ts";
 import { checkFailedNotice } from "./state.ts";
 import { app } from "./store.ts";
+import { Components } from "./views/Components.tsx";
+import { ComponentEdit } from "./views/ComponentEdit.tsx";
 import { Contrast } from "./views/Contrast.tsx";
 import { NotFound } from "./views/NotFound.tsx";
 import { TokenEdit } from "./views/TokenEdit.tsx";
 import { Tokens } from "./views/Tokens.tsx";
 
 /** The routes the panel can show, and no others. */
-const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(["tokens", "tokenEdit", "contrast"]);
+const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(["tokens", "tokenEdit", "contrast", "components", "componentEdit"]);
 
 const views: Partial<Record<RouteName, ComponentType<{ route: Route }>>> = {
   tokens: Tokens,
   tokenEdit: TokenEdit,
   contrast: Contrast,
+  components: Components,
+  componentEdit: ComponentEdit,
 };
 
 const tabs: { label: string; to: Route; match: RouteName[] }[] = [
   { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit"] },
+  { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
   { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
 ];
 

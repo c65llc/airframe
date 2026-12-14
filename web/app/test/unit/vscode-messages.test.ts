@@ -144,3 +144,13 @@ describe("checkEmbedConfig (the panel page's config)", () => {
     for (const raw of [null, "x", [], { project: 1, route: "tokens" }, { project: "demo" }]) expect(checkEmbedConfig(raw)).toBeNull();
   });
 });
+
+it("bounds native default controls and rejects malformed variation selectors", () => {
+  expect(checkFromExtension({type: "test-component-preview", component: "row", defaults: {enabled: false, text: "", depth: "0"}}).ok).toBe(true);
+  for (const defaults of [null, [], {depth: 2}, {text: "x".repeat(MAX_TEST_TEXT + 1)}, Object.fromEntries(Array.from({length: 129}, (_, index) => [String(index), "x"]))]) {
+    expect(checkFromExtension({type: "test-component-preview", component: "row", defaults}).ok).toBe(false);
+    expect(checkToExtension({type: "test-status", project: "demo", route: "#/components", status: "", notice: "", text: "", preview: false, defaults}).ok).toBe(false);
+  }
+  expect(checkFromExtension({type: "test-preview", token: "gap", fields: {}, variation: []}).ok).toBe(false);
+  expect(checkFromExtension({type: "test-preview", token: "gap", fields: {}, variation: {platform: false}}).ok).toBe(false);
+});
