@@ -21,6 +21,7 @@ import (
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/retired"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // reserved is the order a token's reserved keys take; every other key
@@ -29,7 +30,8 @@ var reserved = []string{"$type", "$value", "$description", "$extensions"}
 
 // Tokens canonicalises a DTCG token file: 2-space indent, LF, one final
 // newline, and each token's reserved keys first in a fixed order. A token is
-// any object with a $value key. Groups keep their key order, including their
+// what tokens.IsToken says: an object with a $value key, or one giving only
+// mode values. Groups keep their key order, including their
 // own $type, $description and $extensions.
 func Tokens(data []byte) ([]byte, error) {
 	n, err := ojson.Parse(data)
@@ -43,7 +45,7 @@ func Tokens(data []byte) ([]byte, error) {
 func reorder(n *ojson.Node) {
 	switch n.Kind {
 	case ojson.Object:
-		if _, ok := n.Fields["$value"]; ok {
+		if tokens.IsToken(n) {
 			keys := make([]string, 0, len(n.Keys))
 			for _, k := range reserved {
 				if _, ok := n.Fields[k]; ok {

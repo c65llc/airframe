@@ -37,7 +37,35 @@
     "member": {
       "if": { "type": "object", "required": ["$value"] },
       "then": { "$ref": "#/$defs/token" },
-      "else": { "$ref": "#/$defs/group" }
+      "else": {
+        "if": {
+          "type": "object",
+          "required": ["$extensions"],
+          "patternProperties": { "^[^$]": false },
+          "properties": {
+            "$extensions": {
+              "required": ["com.c65llc.airframe"],
+              "properties": { "com.c65llc.airframe": { "anyOf": [{ "required": ["modes"] }, { "required": ["density"] }] } }
+            }
+          }
+        },
+        "then": { "$ref": "#/$defs/modeValues" },
+        "else": { "$ref": "#/$defs/group" }
+      }
+    },
+    "modeValues": {
+      "description": "Mode values with no $value, for a token declared elsewhere: a base token this one overrides, or a token another file declares.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "$type": { "$ref": "#/$defs/type" },
+        "$description": { "type": "string" },
+        "$deprecated": true,
+        "$extensions": {
+          "type": "object",
+          "properties": { "com.c65llc.airframe": { "$ref": "#/$defs/airframe" } }
+        }
+      }
     },
     "group": {
       "type": "object",

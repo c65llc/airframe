@@ -244,12 +244,19 @@ and the keys it does not give keep the base's. Overriding only the dark
 value of `surface` is a real need and is written as
 
 ```json
-{"surface": {"modes": {"appearance:dark": "{gray.900}"}}}
+{"surface": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}
 ```
 
-which leaves `surface`'s light value as the base has it. The token's other
-fields (type, tier, description) are the base's: an override carries a
-value and nothing else.
+with no `$value`, which leaves `surface`'s light value (and its default)
+as the base has it. An override can also give its default and its other
+mode values together, instead of putting the other values in a theme file:
+
+```json
+{"accent": {"$value": "{ember.500}", "$extensions": {"com.c65llc.airframe": {"modes": {"appearance:light": "{rust.600}"}}}}}
+```
+
+The token's other fields (type, tier, description) are the base's: an
+override carries values and nothing else.
 
 None of these rules is tunable: they are reported while the project
 loads, so `lint.rules` in `airframe.yaml` cannot lower or turn them off.
