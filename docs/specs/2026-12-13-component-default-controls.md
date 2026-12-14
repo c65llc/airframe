@@ -1,6 +1,6 @@
 # Typed component property defaults
 
-- **Status:** Proposed
+- **Status:** Browser implementation verified; native authoring follow-up #275
 - **Date:** 2026-12-13
 - **Related:** #273, #106, #239
 
