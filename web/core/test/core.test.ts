@@ -360,6 +360,10 @@ describe("airframe.wasm", () => {
     const original = structuredClone(project);
     const inspect = async () => at((await core.components(project)).components, 0);
     expect(await inspect()).toMatchObject({ variantsInheritedFrom: "foundation", variantDefinitions: [{id: "plain"}, {id: "accent", description: "", tokens: []}] });
+    for (const field of ["description", "tokens"]) {
+      await expect(core.componentSet(project, {id: "row", create: true, set: {variants: [{id: "plain", [field]: null}]}})).rejects.toThrow(new RegExp(`${field} cannot be null; omit`));
+      expect(project).toEqual(original);
+    }
     const edited = await core.componentSet(project, {id: "row", create: true, set: {variants: [{id: "plain"}, {id: "accent", description: "Café 🐟", tokens: []}]}});
     expect(edited.refused).toBeUndefined();
     project = {...project, ...edited.files};
