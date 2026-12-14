@@ -24,3 +24,15 @@ with Starlight's and the pages' own custom properties.
   made `site-blue`, and the check reported `--site-site-*` as
   not equivalent) and passes after.
 - `go test ./...` passes.
+
+## Review follow-up: extract on a prefixed board
+
+- `airframe extract` and `comp-pattern-unmodelled` resolve a board's
+  custom properties through `lint.CSSTokenOf`, which takes the first css
+  platform's prefix off before looking the token up, and the report names
+  the token (`token accent` for `var(--site-accent)`). `extract.Board`
+  now takes a `TokenOf` resolver instead of a yes/no predicate.
+- `TestExtractPrefixedTokens` failed before the change (`not a token:
+  --site-accent`, and `var(--accent)` counted as a token) and passes
+  after.
+- `go test ./...` passes.

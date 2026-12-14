@@ -115,3 +115,18 @@ func TestExtractErrors(t *testing.T) {
 		})
 	}
 }
+
+// With a css prefix, a board reads the tokens by their prefixed custom
+// properties, and extract names the tokens behind them; an unprefixed
+// name is not one of them.
+func TestExtractPrefixedTokens(t *testing.T) {
+	dir := extractProject(t)
+	writeTestFile(t, dir, "airframe.yaml", "version: 1\ncontent: design-system\ncomps: [design/*.html]\nplatforms:\n  web: {emit: css, options: {prefix: site}}\n")
+	writeTestFile(t, dir, "design/board.html", `<style>.chip { background: var(--site-accent); color: var(--accent) }</style>
+<span class="chip"></span><span class="chip"></span>
+`)
+	code, out, errOut := run("--root", dir, "extract", filepath.Join(dir, "design", "board.html"))
+	assert.Equal(t, ExitOK, code, errOut)
+	assert.Contains(t, out, "var(--site-accent)  token accent\n")
+	assert.Contains(t, out, "var(--accent)       not a token: --accent\n")
+}

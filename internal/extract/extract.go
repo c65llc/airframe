@@ -43,9 +43,10 @@ type Pattern struct {
 	Props []Prop `json:"props"`
 }
 
-// Prop is one property a pattern's rules set, as written last. Token is
-// the Airframe token the value reads through var(--token), if the project
-// has it; Unknown lists custom properties it reads that are not tokens.
+// Prop is one property a pattern's rules set, as written last. Tokens
+// are the Airframe tokens the value reads through var(), by token name
+// (a css prefix taken off); Unknown lists custom properties it reads that
+// are not tokens, as the CSS names them (without "--").
 type Prop struct {
 	Name    string   `json:"name"`
 	Value   string   `json:"value"`
@@ -109,12 +110,15 @@ func KindsIn(names []string) map[string]bool {
 	return out
 }
 
+// TokenOf is the token a custom property name (without "--") stands for,
+// and whether it stands for one.
+type TokenOf func(property string) (token string, ok bool)
+
 // Board lists the patterns in the HTML board src, sorted by class.
-// isToken reports whether a custom property name (without "--") is one of
-// the project's tokens. Problems are things in the board extract could not
+// tokenOf resolves the custom properties it reads to the project's tokens. Problems are things in the board extract could not
 // read, such as malformed CSS; they never stop it.
-func Board(src []byte, isToken func(string) bool) (patterns []Pattern, problems []string) {
-	return BoardWithSheets(src, isToken, nil)
+func Board(src []byte, tokenOf TokenOf) (patterns []Pattern, problems []string) {
+	return BoardWithSheets(src, tokenOf, nil)
 }
 
 // SheetLoader reads the stylesheet a board's <link rel="stylesheet"> names.
@@ -125,7 +129,7 @@ type SheetLoader func(href string) ([]byte, error)
 // them. A sheet load cannot read, or every sheet when load is nil, is a
 // problem: the patterns are then incomplete, and extract says so rather
 // than look whole.
-func BoardWithSheets(src []byte, isToken func(string) bool, load SheetLoader) (patterns []Pattern, problems []string) {
+func BoardWithSheets(src []byte, tokenOf TokenOf, load SheetLoader) (patterns []Pattern, problems []string) {
 	doc := scan(src)
 	props := map[string]map[string]css.Prop{} // class -> property -> last value
 	for _, st := range doc.styles {
@@ -184,7 +188,7 @@ func BoardWithSheets(src []byte, isToken func(string) bool, load SheetLoader) (p
 		}
 		pt := Pattern{Class: cls, Kind: KindOf(cls), Uses: u.count, Line: u.line}
 		for _, name := range slices.Sorted(maps.Keys(props[cls])) {
-			pt.Props = append(pt.Props, measure(name, props[cls][name].Value, isToken))
+			pt.Props = append(pt.Props, measure(name, props[cls][name].Value, tokenOf))
 		}
 		patterns = append(patterns, pt)
 	}
@@ -217,11 +221,11 @@ func unquoted(value string) string {
 	return string(out)
 }
 
-func measure(name, value string, isToken func(string) bool) Prop {
+func measure(name, value string, tokenOf TokenOf) Prop {
 	p := Prop{Name: name, Value: value}
 	for _, m := range varRef.FindAllStringSubmatch(unquoted(value), -1) {
-		if isToken(m[1]) {
-			p.Tokens = append(p.Tokens, m[1])
+		if token, ok := tokenOf(m[1]); ok {
+			p.Tokens = append(p.Tokens, token)
 		} else {
 			p.Unknown = append(p.Unknown, m[1])
 		}
