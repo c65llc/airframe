@@ -1,6 +1,6 @@
 # Native component authoring verification
 
-- **Status:** Baseline confirmed; implementation pending
+- **Status:** Read/preview and existing component Apply verified; native UI pending
 - **Date:** 2026-12-13
 - **Related:** #275
 
@@ -37,3 +37,33 @@ inherited component files, component navigation or actual Corten native
 authoring. Those remain layers 2/3. Passing native token regressions is not
 component authoring acceptance. No dependencies, locks, generated source or CI
 configuration changed. Fresh exact-head review/green CI are required to merge.
+
+## Layer 2: operation-bound component Apply
+
+Source `bb88685d7d916e7463ded0c04104719ee460b602` integrates accepted main
+through c7582b0 and passed full `make web-test` and `make vscode-test`: all
+lint/typechecks, CLI/WASM and production/embedded builds, 669 unit tests
+(53 core, 535 app, 81 extension) and 46 native extension tests.
+
+Five failing-first operation tests verify token/component identity, request
+snapshots, readback isolation and exact owned-preview matching. The native
+panel first reported 17 passed/two failed cases: component Apply had no held
+authorization, and a refused component preview left an older token authorization
+usable. After implementing operation-matched replay, a real-core delayed-response
+regression reported 19 passed/one failed because the older component result
+replaced a newer token authorization. A per-edit request sequence and clearing
+authorization before accepted edit requests fixed it. All 20 native panel cases
+then passed before the complete gate passed.
+
+Apply reruns the same tagged operation, compares every source/output byte and
+consumes the preview once. Existing scope, protected-path, symlink, source-stamp
+and project/page generation checks remain in place. Actual native IPC tests
+confirmed the component source changes only in unsaved editor buffers and replay
+is refused; the original disk source remains unchanged. No general write grant
+or frontend-supplied project snapshot was added.
+
+Not verified by this layer: new inherited local component files, native component
+UI controls/navigation, platform/environment control transactions or actual Corten
+native authoring. These are the next two focused layers. Passing native backend
+transactions is not native control acceptance. No dependencies, locks, generated
+source or CI configuration changed. Exact-head review/all CI remain required.
