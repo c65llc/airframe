@@ -44,7 +44,7 @@ fi
 if [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then fail "$out is not empty"; fi
 
 # What Pages needs at the root, and what the site cannot be without.
-for f in index.html 404.html _headers app/index.html app/sw.js app/core/airframe.wasm rules/index.html schema/v1/config.json; do
+for f in index.html 404.html _headers _routes.json _worker.js/index.js _worker.js/sagegrouse/worker.js app/index.html app/sw.js app/core/airframe.wasm rules/index.html schema/v1/config.json; do
 	[ -f "$dist/$f" ] || fail "the site has no $f"
 done
 # Only header lines count: the file's own comments name the placeholders.
