@@ -104,3 +104,9 @@ Code chose its Windows CRLF default when inserting the multiline preview. The
 fixture now ends both JSON sources with LF, allowing the editor to detect their
 existing line ending. The exact-byte source and saved-content assertions remain;
 no platform test is skipped or normalized to hide a mismatch.
+
+
+The next Windows job passed the exact buffer/line-ending checks and exposed a
+second harness mismatch: filesystem snapshots used backslashes while core paths
+use slashes. The isolated component suite now converts the native separator to
+slashes for inventory comparison; hashes and the complete file set are unchanged.

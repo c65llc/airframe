@@ -3,14 +3,17 @@
 
 import * as assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { sep } from "node:path";
 
 import * as vscode from "vscode";
 import type { EditResult } from "@c65llc/airframe-core";
 import type { AirframeApi } from "../../../src/extension.ts";
 import type { Reply } from "../../../src/panel.ts";
-import { api, fileIn, snapshot, waitFor } from "./helpers.ts";
+import { api, fileIn, snapshot as diskSnapshot, waitFor } from "./helpers.ts";
 
 const workspace = process.env["AIRFRAME_WORKSPACE"] ?? "";
+// Compare filesystem inventory with core paths using the same slash notation.
+const snapshot = (root: string) => Object.fromEntries(Object.entries(diskSnapshot(root)).map(([path, hash]) => [path.split(sep).join("/"), hash]));
 const source = "design-system/components/inherited-row.yaml";
 
 describe("native inherited component authorization", () => {
