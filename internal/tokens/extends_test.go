@@ -206,3 +206,53 @@ func TestSchemaOverridable(t *testing.T) {
   "$extensions": { "com.c65llc.airframe": { "overridable": "yes" } } } }`), &bad))
 	assert.NotEmpty(t, schema.Validate("tokens", bad))
 }
+
+func TestOverrideModeValuesInline(t *testing.T) {
+	s, ds := parseLayers(t, map[string]string{
+		"semantic.tokens.json": `{ "page-inset": { "$extensions": { "com.c65llc.airframe": {
+  "modes": { "appearance:dark": { "value": 12, "unit": "px" } } } } } }`,
+	}, "page-inset")
+	require.Empty(t, ds)
+	tok := s.Tokens["page-inset"]
+	assert.Equal(t, Dim{V: 24, Unit: "px"}, tok.Default.Lit, "no $value keeps the base's default")
+	assert.Equal(t, baseSemantic, s.FileOf(tok.Default))
+	assert.Equal(t, Dim{V: 12, Unit: "px"}, tok.Modes["appearance:dark"].Lit)
+	assert.Equal(t, "semantic.tokens.json", s.FileOf(tok.Modes["appearance:dark"]))
+	assert.True(t, tok.Overridden)
+}
+
+func TestOverrideModeValuesInlineStillNeedDeclaring(t *testing.T) {
+	_, ds := parseLayers(t, map[string]string{
+		"semantic.tokens.json": `{ "page-inset": { "$extensions": { "com.c65llc.airframe": {
+  "modes": { "appearance:dark": { "value": 12, "unit": "px" } } } } } }`,
+	})
+	only(t, ds, "override-undeclared")
+}
+
+func TestModeValuesWithoutAnyDefault(t *testing.T) {
+	_, ds := parseLayers(t, map[string]string{
+		"semantic.tokens.json": `{ "gap": { "$type": "number", "$extensions": { "com.c65llc.airframe": {
+  "modes": { "appearance:dark": 4 } } } } }`,
+	})
+	d := only(t, ds, "schema-invalid")
+	assert.Contains(t, d.Message, `"gap"`)
+	assert.Contains(t, d.Message, "$value")
+}
+
+func TestModeValuesForAnAppTokenDeclaredElsewhere(t *testing.T) {
+	s, ds := parseLayers(t, map[string]string{
+		"a.tokens.json":      `{ "gap": { "$type": "number", "$value": 8 } }`,
+		"0-dark.tokens.json": `{ "gap": { "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": 4 } } } } }`,
+	})
+	require.Empty(t, ds)
+	assert.Equal(t, 4.0, s.Tokens["gap"].Modes["appearance:dark"].Lit)
+}
+
+func TestExtensionOnAGroupWithTokensStaysAnError(t *testing.T) {
+	_, ds := parseLayers(t, map[string]string{
+		"a.tokens.json": `{ "space": { "$extensions": { "com.c65llc.airframe": { "modes": { "appearance:dark": 4 } } },
+  "gap": { "$type": "number", "$value": 8 } } }`,
+	})
+	d := only(t, ds, "schema-invalid")
+	assert.Contains(t, d.Message, "not allowed on a group")
+}

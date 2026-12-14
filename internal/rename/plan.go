@@ -550,7 +550,7 @@ func walkTokens(n *ojson.Node, at []string, fn func([]string, *ojson.Node)) {
 			continue
 		}
 		p := append(slices.Clone(at), k)
-		if _, ok := c.Fields["$value"]; ok {
+		if tokens.IsToken(c) {
 			fn(p, c)
 			continue
 		}
@@ -616,10 +616,7 @@ func nodeAt(root *ojson.Node, p []string) *ojson.Node {
 	return n
 }
 
-func isToken(n *ojson.Node) bool {
-	_, ok := n.Fields["$value"]
-	return n.Kind == ojson.Object && ok
-}
+func isToken(n *ojson.Node) bool { return tokens.IsToken(n) }
 
 // collision refuses a new path that file already uses: a token or group
 // there (other than a group holding only old), or a token on the way to it

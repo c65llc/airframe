@@ -485,6 +485,15 @@ key for a token declared elsewhere, so it needs no `$type` or tier:
 }
 ```
 
+**Mode values alone**, inline with no `$value`, for a token declared
+elsewhere: a base token the app overrides (see
+[Extending a design system](extends.md)) or a token another file
+declares. Without a declaration elsewhere it is `schema-invalid`:
+
+```json
+{"surface": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}
+```
+
 A theme file keeps a whole appearance or brand together; inline values
 keep a token's values together. `airframe show` prints a token's value
 under every key, however it was written:

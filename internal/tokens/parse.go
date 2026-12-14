@@ -51,6 +51,45 @@ type decl struct {
 	node     *ojson.Node
 	typ      string // own or inherited $type; "" when neither is given
 	layer    string // LayerBase for a declaration in a base file, else ""
+	// modesOnly marks a declaration with no $value that gives only mode
+	// values (modes or density) for a token declared elsewhere: a base
+	// token it overrides, or a token another file declares.
+	modesOnly bool
+}
+
+// IsToken reports whether n is a token node: an object with a $value, or
+// one with no $value and no child tokens whose Airframe extension gives
+// mode values (modes or density) for a token declared elsewhere.
+func IsToken(n *ojson.Node) bool {
+	if n == nil || n.Kind != ojson.Object {
+		return false
+	}
+	if _, ok := n.Fields["$value"]; ok {
+		return true
+	}
+	return isModesOnly(n)
+}
+
+func isModesOnly(n *ojson.Node) bool {
+	if _, ok := n.Fields["$value"]; ok {
+		return false
+	}
+	for _, k := range n.Keys {
+		if !strings.HasPrefix(k, "$") {
+			return false
+		}
+	}
+	exts, ok := n.Fields["$extensions"]
+	if !ok || exts.Kind != ojson.Object {
+		return false
+	}
+	x, ok := exts.Fields[Namespace]
+	if !ok || x.Kind != ojson.Object {
+		return false
+	}
+	_, modes := x.Fields["modes"]
+	_, density := x.Fields["density"]
+	return modes || density
 }
 
 type parser struct {
@@ -121,13 +160,15 @@ func ParseLayers(cfg *config.Config, app map[string][]byte, l Layers) (*Set, []d
 				ds = append(ds, d)
 			}
 		}
+		// Declarations with a default first, so mode values given on
+		// their own (a mode file, or inline with no $value) find the token.
 		for _, d := range ds {
-			if d.fileMode == "" {
+			if d.fileMode == "" && !d.modesOnly {
 				p.merge(d)
 			}
 		}
 		for _, d := range ds {
-			if d.fileMode != "" {
+			if d.fileMode != "" || d.modesOnly {
 				p.merge(d)
 			}
 		}
@@ -272,7 +313,7 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 			p.invalid(file, joinPath(cp), child.Line, "%q must be a token or a group (an object)", k)
 			continue
 		}
-		if _, isToken := child.Fields["$value"]; !isToken {
+		if !IsToken(child) {
 			_, gt, _ := p.group(file, child, cp, typ, false)
 			p.walk(file, mode, child, cp, gt, out)
 			continue
@@ -287,7 +328,7 @@ func (p *parser) walk(file, mode string, n *ojson.Node, path []string, typ strin
 		if t, ok := child.Fields["$type"]; ok && t.Kind == ojson.String {
 			own = t.Str
 		}
-		*out = append(*out, decl{file: file, fileMode: mode, name: name, path: cp, node: child, typ: own})
+		*out = append(*out, decl{file: file, fileMode: mode, name: name, path: cp, node: child, typ: own, modesOnly: isModesOnly(child)})
 	}
 }
 
@@ -466,6 +507,11 @@ type rawValue struct {
 func (p *parser) merge(d decl) {
 	at := joinPath(d.path)
 	tok := p.set.Tokens[d.name]
+	if d.modesOnly && tok == nil {
+		p.invalid(d.file, at, d.node.Line,
+			"token %q gives mode values but no $value; give it a $value, or declare it in another file (or the base) and give only mode values here", d.name)
+		return
+	}
 	override := tok != nil && tok.Layer == LayerBase && d.layer != LayerBase
 	if override {
 		p.set.restated[d.name] = true
@@ -486,7 +532,7 @@ func (p *parser) merge(d decl) {
 	// the same joined name (toolbar.h and toolbar-h, say), never an
 	// override: report it once, here, rather than as the conflicts,
 	// stray fields and self-aliases merging it would produce.
-	if first, ok := p.plain[d.layer+"\x00"+d.name]; ok && d.fileMode == "" {
+	if first, ok := p.plain[d.layer+"\x00"+d.name]; ok && d.fileMode == "" && !d.modesOnly {
 		if p.set.dups == nil {
 			p.set.dups = map[string]bool{}
 		}
@@ -496,7 +542,7 @@ func (p *parser) merge(d decl) {
 			d.name, first.file, first.node.Line, d.file, d.node.Line)
 		return
 	}
-	if d.fileMode == "" {
+	if d.fileMode == "" && !d.modesOnly {
 		p.plain[d.layer+"\x00"+d.name] = d
 	}
 	typ := d.typ
@@ -572,11 +618,14 @@ func (p *parser) merge(d decl) {
 	} else {
 		p.overrideOnly(d, at)
 	}
-	if d.fileMode == "" {
+	if d.fileMode == "" && !d.modesOnly {
 		p.base[d.name] = true
 	}
 
-	raws := []rawValue{{key: d.fileMode, node: d.node.Fields["$value"], at: at + ".$value"}}
+	var raws []rawValue
+	if !d.modesOnly {
+		raws = append(raws, rawValue{key: d.fileMode, node: d.node.Fields["$value"], at: at + ".$value"})
+	}
 	extAt := at + ".$extensions." + Namespace
 	if e.modes != nil {
 		for _, k := range e.modes.Keys {
