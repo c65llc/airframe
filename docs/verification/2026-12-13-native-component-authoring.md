@@ -1,6 +1,6 @@
 # Native component authoring verification
 
-- **Status:** Read/preview and existing component Apply verified; native UI pending
+- **Status:** Component source authorization verified; native UI pending
 - **Date:** 2026-12-13
 - **Related:** #275
 
@@ -67,3 +67,46 @@ UI controls/navigation, platform/environment control transactions or actual Cort
 native authoring. These are the next two focused layers. Passing native backend
 transactions is not native control acceptance. No dependencies, locks, generated
 source or CI configuration changed. Exact-head review/all CI remain required.
+
+
+## Layer 3: inherited local-source authorization
+
+Source `5c14255` passed full `make web-test` and `make vscode-test`: all lint,
+CLI/WASM and production/embedded builds, 669 unit tests and 48 native extension
+tests. The new disposable component workspace has a pinned, digest-verified
+base, four typed runtime properties and local tokens for both native emitters.
+It declares contracts only; it does not invent widget implementations.
+
+The initial fixture check incorrectly expected the vendored base not to be a
+separate discovered project; selecting the local manifest corrected the harness.
+The actual failing-first regression then passed forged-write rejection and failed
+Apply with `inherited-row.yaml is outside the project's scope`. Apply now first
+replays the owned operation and compares every byte, then derives scope from
+that trusted proposed source only for component creation. Existing confined-path,
+protected-path, symlink, source-stamp and project-generation checks still apply.
+
+Both new native IPC cases pass: a local inherited override produces Swift Int
+and Kotlin Long defaults, unrelated/base writes are refused, original disk
+sources remain byte-identical and one-use authorization rejects replay. New
+files receive empty on-disk placeholders as required by VS Code WorkspaceEdit;
+their content and the existing lock edit remain unsaved. Explicit saves of the
+owned fixture persist exact preview bytes, and rereading through core sees the
+local override. The fixture is removed by the integration runner.
+
+Not verified: native component navigation or typed control interaction,
+platform/environment control round-trips, actual Corten native authoring, or
+Corten runtime consumption of changed defaults. These remain layer 4. No new
+dependencies, general write grants, generated source or CI configuration changed.
+
+
+Windows CI exposed a fixture issue: the one-line lock had no line ending, so VS
+Code chose its Windows CRLF default when inserting the multiline preview. The
+fixture now ends both JSON sources with LF, allowing the editor to detect their
+existing line ending. The exact-byte source and saved-content assertions remain;
+no platform test is skipped or normalized to hide a mismatch.
+
+
+The next Windows job passed the exact buffer/line-ending checks and exposed a
+second harness mismatch: filesystem snapshots used backslashes while core paths
+use slashes. The isolated component suite now converts the native separator to
+slashes for inventory comparison; hashes and the complete file set are unchanged.
