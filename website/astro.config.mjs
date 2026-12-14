@@ -11,7 +11,8 @@ import { defineConfig } from 'astro/config';
 import { fileURLToPath } from 'node:url';
 
 import starlight from '@sagegrouse/docs';
-import { socialCardHead } from '@uijig/site-kit/head';
+import { agentHead, socialCardHead } from '@uijig/site-kit/head';
+import { discovery } from '@uijig/site-kit/integration';
 import { agentMarkdown } from '@sagegrouse/astro/agent-markdown';
 import starlightBlog from 'starlight-blog';
 
@@ -36,6 +37,11 @@ export default defineConfig({
   // CSP's font-src 'self' would refuse a font inlined that way.
   vite: { build: { assetsInlineLimit: 0 } },
   integrations: [
+    // The sitemap (with /llms.txt), robots.txt and the discovery check, which
+    // fails the build if the /llms.txt links or the JSON-LD graph drift
+    // (ui-jig packages/site-kit). Before the docs theme, which then keeps
+    // this sitemap instead of adding its own.
+    discovery('airframe'),
     starlight({
       expressiveCode: { plugins: [keyboardCodeBlocks()] },
       plugins: [
@@ -89,6 +95,8 @@ export default defineConfig({
       head: [
         // The social card (ruling site-social-card); sync-content.sh copies it from the site kit.
         ...socialCardHead(site, 'Airframe'),
+        // The /llms.txt link, so crawlers and agents find it from every page.
+        ...agentHead(),
         { tag: 'link', attrs: { rel: 'alternate', type: 'application/rss+xml', title: 'Airframe releases', href: `${site}/releases/rss.xml` } },
       ],
     }),

@@ -267,12 +267,53 @@ func (e *tokenEdit) node(file string, create bool) (*ojson.Node, error) {
 	return n, nil
 }
 
+// aloneAt is a token's mode values given alone and its path in the file.
+type aloneAt struct {
+	node *ojson.Node
+	path []string
+}
+
+// find lists the token's mode values given alone (nodes with no $value)
+// in file, with their paths there. It matches by token name, as the
+// parser does, so nodes under other paths that join to the same name
+// (gray-50 for gray.50) are found too, every one of them; unlike node,
+// other tokens on the way are no error, since nothing will be made.
+func (e *tokenEdit) find(file string) ([]aloneAt, error) {
+	d, err := e.doc(file)
+	if err != nil {
+		return nil, err
+	}
+	var out []aloneAt
+	var walk func(n *ojson.Node, path []string)
+	walk = func(n *ojson.Node, path []string) {
+		for _, k := range n.Keys {
+			c := n.Fields[k]
+			if strings.HasPrefix(k, "$") || c.Kind != ojson.Object {
+				continue
+			}
+			cp := append(slices.Clone(path), k)
+			if !tokens.IsToken(c) {
+				walk(c, cp)
+				continue
+			}
+			if c.Fields["$value"] == nil && strings.Join(cp, "-") == e.name {
+				out = append(out, aloneAt{c, cp})
+			}
+		}
+	}
+	walk(d, nil)
+	return out, nil
+}
+
 // prune removes the token's node from file when it holds nothing, and
 // every group on its path that it leaves empty.
-func (e *tokenEdit) prune(file string) {
+func (e *tokenEdit) prune(file string) { e.prunePath(file, e.path) }
+
+// prunePath is prune for the token's node at path in file.
+func (e *tokenEdit) prunePath(file string, path []string) {
 	d := e.docs[file]
 	chain := []*ojson.Node{d}
-	for _, key := range e.path {
+	for _, key := range path {
 		n := child(chain[len(chain)-1], key, false)
 		if n == nil {
 			return
@@ -280,7 +321,7 @@ func (e *tokenEdit) prune(file string) {
 		chain = append(chain, n)
 	}
 	for i := len(chain) - 1; i > 0 && len(chain[i].Keys) == 0; i-- {
-		delField(chain[i-1], e.path[i-1])
+		delField(chain[i-1], path[i-1])
 	}
 }
 
@@ -338,6 +379,14 @@ func (e *tokenEdit) apply(node *ojson.Node, key string, raw json.RawMessage) err
 		return e.mode(node, strings.TrimPrefix(key, modesKey), raw)
 	case strings.HasPrefix(key, densityKey), strings.HasPrefix(key, namesKey), key == "figma.scopes":
 		group, sub, _ := strings.Cut(key, ".")
+		if group == "density" {
+			// A density value given alone elsewhere is edited where it is.
+			if mk, err := e.p.Config.ParseModeKey("density:" + sub); err == nil && mk != "" {
+				if done, err := e.setAlone(mk, raw); done || err != nil {
+					return err
+				}
+			}
+		}
 		if isNull(raw) {
 			if ns := ext(node, false); ns != nil {
 				if c := child(ns, group, false); c != nil {
@@ -357,9 +406,56 @@ func (e *tokenEdit) apply(node *ojson.Node, key string, raw json.RawMessage) err
 	return setIn(ext(node, true), key, raw)
 }
 
+// setOwnMode sets or removes the value for mk in node's own modes, or its
+// density shorthand, where node already gives one; done says it did.
+func (e *tokenEdit) setOwnMode(node *ojson.Node, mk config.ModeKey, raw json.RawMessage) (done bool, err error) {
+	ns := ext(node, false)
+	if ns == nil {
+		return false, nil
+	}
+	if modes := child(ns, "modes", false); modes != nil {
+		for _, written := range modes.Keys {
+			if pk, err := e.p.Config.ParseModeKey(written); err == nil && pk == mk {
+				return true, setIn(modes, written, raw)
+			}
+		}
+	}
+	if axis, value, ok := strings.Cut(string(mk), ":"); ok && axis == "density" && !strings.Contains(value, "+") {
+		if density := child(ns, "density", false); density != nil && density.Fields[value] != nil {
+			return true, setIn(density, value, raw)
+		}
+	}
+	return false, nil
+}
+
+// setAlone sets or removes the value for mk where the token's mode values
+// are given alone, with no $value, in any base file and under any path
+// that joins to its name: lint loads them there. done says it found one
+// that gives mk.
+func (e *tokenEdit) setAlone(mk config.ModeKey, raw json.RawMessage) (done bool, err error) {
+	for _, f := range e.p.TokenFiles {
+		if e.modes[f] != "" || e.p.IsBase(f) {
+			continue
+		}
+		found, err := e.find(f)
+		if err != nil {
+			return false, err
+		}
+		for _, at := range found {
+			if done, err := e.setOwnMode(at.node, mk, raw); done || err != nil {
+				tidyExt(at.node)
+				e.prunePath(f, at.path)
+				return true, err
+			}
+		}
+	}
+	return false, nil
+}
+
 // mode sets or removes the token's value for mode key k (as written). The
 // value goes where lint loads it: where the token already has one for the
-// key (its own modes or density, or a mode file); else the one token file
+// key (its own modes or density, its mode values given alone in another
+// base file, or a mode file); else the one token file
 // whose root mode is the key; else a new file beside the other values'
 // files of the same axis, when they are all <dir>/<value>.tokens.json in
 // one directory; else inline, in the token's own modes. More than one
@@ -379,19 +475,11 @@ func (e *tokenEdit) mode(node *ojson.Node, k string, raw json.RawMessage) error 
 		e.wantIn = append(e.wantIn, mk)
 	}
 	// The token's own modes, then its density shorthand.
-	if ns := ext(node, false); ns != nil {
-		if modes := child(ns, "modes", false); modes != nil {
-			for _, written := range modes.Keys {
-				if pk, err := e.p.Config.ParseModeKey(written); err == nil && pk == mk {
-					return setIn(modes, written, raw)
-				}
-			}
-		}
-		if axis, value, ok := strings.Cut(string(mk), ":"); ok && axis == "density" && !strings.Contains(value, "+") {
-			if density := child(ns, "density", false); density != nil && density.Fields[value] != nil {
-				return setIn(density, value, raw)
-			}
-		}
+	if done, err := e.setOwnMode(node, mk, raw); done || err != nil {
+		return err
+	}
+	if done, err := e.setAlone(mk, raw); done || err != nil {
+		return err
 	}
 	// The mode files that hold the key.
 	var holders []string

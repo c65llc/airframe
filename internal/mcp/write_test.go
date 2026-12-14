@@ -807,3 +807,69 @@ func TestTokenSetSRGBColour(t *testing.T) {
 	}})
 	assert.Contains(t, got, "schema-invalid", "components out of 0 to 1 are refused, writing nothing")
 }
+
+// A token's mode value given alone, in a file other than its
+// declaration's, is set and removed where it is: not written a second
+// time beside the declaration.
+func TestTokenSetModeGivenAloneInAnotherFile(t *testing.T) {
+	const alone = "design-system/tokens/accent-dark.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"accent": {"$extensions": {"com.c65llc.airframe": {"modes": {"appearance:dark": "{gray.900}"}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"modes.appearance:dark": "{gray.50}"}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "gray-50", p.Tokens.Tokens["accent"].Modes["appearance:dark"].Alias)
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "accent", "set": map[string]any{"modes.appearance:dark": nil}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds = loaded(t, root)
+	require.Empty(t, ds)
+	_, has := p.Tokens.Tokens["accent"].Modes["appearance:dark"]
+	assert.False(t, has, "the value given alone is removed")
+	assert.NotContains(t, read(t, root, alone), "accent")
+}
+
+// Another file's token at a group on the edited token's path is not where
+// its values are: the edit looks past it rather than failing.
+func TestTokenSetModeLooksPastATokenAtItsGroupInAnotherFile(t *testing.T) {
+	root := fixture(t, "minimal")
+	write(t, root, "design-system/tokens/gray.tokens.json", `{"gray": {"$type": "color", "$value": "{gray.200}"}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "gray-50", "set": map[string]any{"modes.appearance:dark": "{gray.700}"}}, &r)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	assert.Equal(t, "gray-700", p.Tokens.Tokens["gray-50"].Modes["appearance:dark"].Alias)
+	assert.Equal(t, []string{darkFile}, r.Written, "the value goes to the mode file, past the other file's token")
+}
+
+// A density value given alone in another file is edited there through
+// the density key too.
+func TestTokenSetDensityGivenAloneInAnotherFile(t *testing.T) {
+	const alone = "design-system/tokens/space-compact.tokens.json"
+	root := fixture(t, "consumers")
+	write(t, root, alone, `{"space": {"4": {"$extensions": {"com.c65llc.airframe": {"density": {"compact": 12}}}}}}`+"\n")
+	_, ds := loaded(t, root)
+	require.Empty(t, ds)
+
+	var r writeResult
+	ok(t, root, "airframe_token_set", map[string]any{"name": "space-4", "set": map[string]any{"density.compact": 10}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	_, ds = loaded(t, root)
+	require.Empty(t, ds)
+	assert.Contains(t, read(t, root, alone), "10")
+
+	ok(t, root, "airframe_token_set", map[string]any{"name": "space-4", "set": map[string]any{"density.compact": nil}}, &r)
+	assert.Equal(t, []string{alone}, r.Written)
+	p, ds := loaded(t, root)
+	require.Empty(t, ds)
+	_, has := p.Tokens.Tokens["space-4"].Modes["density:compact"]
+	assert.False(t, has)
+}

@@ -164,6 +164,18 @@ type Platform struct {
 	// collide with a framework's (Starlight's --sl-*, a page's --accent).
 	// "" writes --<name>.
 	CSSPrefix string
+	// PendingDeclarations are declarations keys that name an axis only a
+	// base declares; Config.ResolveDeclarations moves them into
+	// CSSDeclarations once the base's axes are inherited.
+	PendingDeclarations []PendingDeclarations
+}
+
+// PendingDeclarations is one declarations key whose axes wait on the base:
+// the key as written, where it is, and its declarations.
+type PendingDeclarations struct {
+	Key, Path    string
+	Line         int
+	Declarations []Declaration
 }
 
 // Declaration is one plain CSS declaration, property: value.
@@ -463,7 +475,7 @@ func build(root *yaml.Node) (*Config, *buildError) {
 	if pn := field(root, "platforms"); pn != nil {
 		ks, vs := mapping(pn)
 		for i, k := range ks {
-			p, err := buildPlatform(k, vs[i], c.Axes)
+			p, err := buildPlatform(k, vs[i], c.Axes, c.Extends != nil)
 			if err != nil {
 				return nil, err
 			}
@@ -743,7 +755,7 @@ func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
 // Figma's variables import reads).
 var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma"}
 
-func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
+func buildPlatform(key, n *yaml.Node, axes []Axis, inherits bool) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}
 	// A consumers glob is read from its fixed base down, so that base must
 	// stay under the root: a host lists it, and an untrusted project must
@@ -792,7 +804,7 @@ func buildPlatform(key, n *yaml.Node, axes []Axis) (Platform, *buildError) {
 	}
 	if o := field(n, "options"); o != nil {
 		p.Options = decodeMap(o)
-		if err := checkOptions(&p, o, axes); err != nil {
+		if err := checkOptions(&p, o, axes, inherits); err != nil {
 			return p, err
 		}
 	} else if slices.Contains(p.Emit, "kotlin") {
@@ -929,7 +941,7 @@ var formatOptions = map[string][]string{
 // name. An option no emitted format reads would be silently ignored, so it
 // is refused; then each format that reads options checks the ones it
 // knows. An option two formats read (gamut) must suit both.
-func checkOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
+func checkOptions(p *Platform, o *yaml.Node, axes []Axis, inherits bool) *buildError {
 	var known, takers []string
 	for _, f := range Formats {
 		if _, ok := formatOptions[f]; ok {
@@ -960,7 +972,7 @@ func checkOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 		return &buildError{msg: fmt.Sprintf("platform %s: unknown option %s; known: %s", p.Name, k.Value, strings.Join(known, ", ")), path: at, line: k.Line}
 	}
 	if slices.Contains(p.Emit, "css") {
-		if err := checkCSSOptions(p, o, axes); err != nil {
+		if err := checkCSSOptions(p, o, axes, inherits); err != nil {
 			return err
 		}
 	}
@@ -1066,8 +1078,11 @@ var cssPrefix = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 // and sets p.CSSDeclarations; checkOptions has already refused unknown
 // keys. declarations maps "base" (the :root block) or a mode key to the
 // plain declarations written into that key's blocks, and prefix the
-// custom properties' prefix.
-func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
+// custom properties' prefix. In a project that inherits (extends a base),
+// a key naming an axis this file does not declare may name one of the
+// base's: it waits in p.PendingDeclarations for ResolveDeclarations, once
+// the base's axes are in.
+func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis, inherits bool) *buildError {
 	if pre := field(o, "prefix"); pre != nil {
 		if pre.Kind != yaml.ScalarNode || pre.ShortTag() != "!!str" || !cssPrefix.MatchString(pre.Value) {
 			return &buildError{msg: fmt.Sprintf("platform %s: prefix must be lowercase letters, digits and single hyphens, starting with a letter (site writes --site-<name>)", p.Name),
@@ -1085,25 +1100,31 @@ func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 	}
 	cfg := &Config{Axes: axes}
 	out := map[ModeKey][]Declaration{}
+	var pending []PendingDeclarations
 	ks, vs := mapping(d)
 	for i, k := range ks {
 		kat := at + "." + k.Value
 		var key ModeKey
+		deferred := false
 		if k.Value != "base" {
 			mk, err := cfg.ParseModeKey(k.Value)
-			if err != nil || mk == "" {
+			if err != nil && inherits && namesUndeclaredAxis(cfg, k.Value) {
+				deferred = true
+			} else if err != nil || mk == "" {
 				why := "it is empty"
 				if err != nil {
 					why = err.Error()
 				}
 				return &buildError{msg: fmt.Sprintf("platform %s: declarations key %q is not base or a mode key: %s", p.Name, k.Value, why), path: kat, line: k.Line}
 			}
-			if ax, v, ok := cfg.BasePair(mk); ok {
-				return &buildError{msg: fmt.Sprintf("platform %s: declarations key %s names %s's base value %s, which is the :root block; write it under base", p.Name, k.Value, ax, v), path: kat, line: k.Line}
+			if !deferred {
+				if err := checkDeclarationKey(cfg, p.Name, k.Value, mk, kat, k.Line); err != nil {
+					return err
+				}
 			}
 			key = mk
 		}
-		if _, dup := out[key]; dup {
+		if _, dup := out[key]; dup && !deferred {
 			return &buildError{msg: fmt.Sprintf("platform %s: declarations key %s names the same block as an earlier key", p.Name, k.Value), path: kat, line: k.Line}
 		}
 		if vs[i].Kind != yaml.MappingNode || len(vs[i].Content) == 0 {
@@ -1119,10 +1140,74 @@ func checkCSSOptions(p *Platform, o *yaml.Node, axes []Axis) *buildError {
 			if pvs[j].Kind != yaml.ScalarNode || pvs[j].ShortTag() == "!!null" || v == "" || strings.ContainsAny(v, ";{}") {
 				return &buildError{msg: fmt.Sprintf("platform %s: %s's value must be one CSS value, with no ; { or }", p.Name, pk.Value), path: pat, line: pvs[j].Line}
 			}
+			if deferred {
+				continue
+			}
 			out[key] = append(out[key], Declaration{Property: pk.Value, Value: v})
+		}
+		if deferred {
+			pd := PendingDeclarations{Key: k.Value, Path: kat, Line: k.Line}
+			for j, pk := range pks {
+				pd.Declarations = append(pd.Declarations, Declaration{Property: pk.Value, Value: strings.TrimSpace(pvs[j].Value)})
+			}
+			pending = append(pending, pd)
 		}
 	}
 	p.CSSDeclarations = out
+	p.PendingDeclarations = pending
+	return nil
+}
+
+// checkDeclarationKey refuses a declarations key that names the :root
+// block's mode (its axes' base values), which belongs under base.
+func checkDeclarationKey(cfg *Config, platform, key string, mk ModeKey, at string, line int) *buildError {
+	if ax, v, ok := cfg.BasePair(mk); ok {
+		return &buildError{msg: fmt.Sprintf("platform %s: declarations key %s names %s's base value %s, which is the :root block; write it under base", platform, key, ax, v), path: at, line: line}
+	}
+	return nil
+}
+
+// namesUndeclaredAxis reports whether some axis:value part of key names an
+// axis cfg does not declare, so that a base may yet supply it.
+func namesUndeclaredAxis(cfg *Config, key string) bool {
+	for _, part := range strings.Split(key, "+") {
+		name, _, ok := strings.Cut(strings.TrimSpace(part), ":")
+		if !ok {
+			return false
+		}
+		if _, known := cfg.axis(strings.TrimSpace(name)); !known {
+			return true
+		}
+	}
+	return false
+}
+
+// ResolveDeclarations parses each platform's pending declarations keys
+// against c's axes, which by now include the base's inherited ones, and
+// moves them into CSSDeclarations. A key that still names no axis, names
+// the :root block, or names a block an earlier key does is a
+// schema-invalid diagnostic, as it would have been in Load.
+func (c *Config) ResolveDeclarations() []diag.Diagnostic {
+	for i := range c.Platforms {
+		p := &c.Platforms[i]
+		for _, pd := range p.PendingDeclarations {
+			mk, err := c.ParseModeKey(pd.Key)
+			if err != nil {
+				return []diag.Diagnostic{diagnostic(schema.RuleID, fmt.Sprintf("platform %s: declarations key %q is not base or a mode key: %s", p.Name, pd.Key, err.Error()), pd.Path, pd.Line)}
+			}
+			if be := checkDeclarationKey(c, p.Name, pd.Key, mk, pd.Path, pd.Line); be != nil {
+				return []diag.Diagnostic{diagnostic(schema.RuleID, be.msg, be.path, be.line)}
+			}
+			if _, dup := p.CSSDeclarations[mk]; dup {
+				return []diag.Diagnostic{diagnostic(schema.RuleID, fmt.Sprintf("platform %s: declarations key %s names the same block as an earlier key", p.Name, pd.Key), pd.Path, pd.Line)}
+			}
+			if p.CSSDeclarations == nil {
+				p.CSSDeclarations = map[ModeKey][]Declaration{}
+			}
+			p.CSSDeclarations[mk] = pd.Declarations
+		}
+		p.PendingDeclarations = nil
+	}
 	return nil
 }
 

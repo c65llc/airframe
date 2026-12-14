@@ -131,3 +131,10 @@ func TestPathsIncludeRetired(t *testing.T) {
 	require.Contains(t, got, "design-system/retired.yaml")
 	assert.Equal(t, "- id: a\n  spellings:\n    css: [x]\n", string(got["design-system/retired.yaml"]))
 }
+
+func TestTokensReservedKeyOrderOnModeValuesWithoutValue(t *testing.T) {
+	in := `{"a":{"$extensions":{"com.c65llc.airframe":{"modes":{"appearance:dark":"#000"}}},"$type":"color"}}`
+	got, err := Tokens([]byte(in))
+	require.NoError(t, err)
+	assert.Less(t, strings.Index(string(got), `"$type"`), strings.Index(string(got), `"$extensions"`))
+}

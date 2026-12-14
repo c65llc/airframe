@@ -776,3 +776,32 @@ func TestRenameRewritesShadowPropertyAliases(t *testing.T) {
 	assert.NotContains(t, string(result.Files["ds/a.tokens.json"]), `"{ink}"`)
 	assert.Equal(t, "foreground", result.After.Tokens.Tokens["lift"].Default.Refs()[0].Target())
 }
+
+func TestPlanMovesModeValuesGivenWithoutValue(t *testing.T) {
+	fsys := fixture()
+	fsys["design-system/tokens/compact.tokens.json"] = `{
+  "color": {
+    "surface": {
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "modes": {
+            "density:compact": "{color.ink}"
+          }
+        }
+      }
+    }
+  }
+}
+`
+	before := load(t, fsys).Tokens.Tokens["color-surface"]
+	require.NotNil(t, before.Modes["density:compact"], "the compact value loads")
+
+	pl := plan(t, fsys, "color-surface", "color-canvas", "")
+	assert.Contains(t, pl.Moves, Move{File: "design-system/tokens/compact.tokens.json", Line: 3, From: "color.surface", To: "color.canvas"})
+	canvas := pl.After.Tokens.Tokens["color-canvas"]
+	require.NotNil(t, canvas)
+	assert.NotNil(t, canvas.Modes["density:compact"], "the mode-only declaration moved with it")
+
+	pl = plan(t, fsys, "color-ink", "color-text", "")
+	assert.Contains(t, string(pl.Files["design-system/tokens/compact.tokens.json"]), `"{color.text}"`, "its aliases are rewritten")
+}
