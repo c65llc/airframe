@@ -15,11 +15,9 @@
 // edit result its own core produced. The extension also tells the webview
 // when the project changed (reload) and what it is called (project).
 //
-// Under the extension's integration tests alone (EmbedConfig.test, which
-// the panel sets only when AIRFRAME_PANEL_TEST is set) three more
-// messages pass: the page reports what it shows (test-status), and the
-// extension drives the token edit form (test-preview, test-apply). The
-// page ignores the last two unless its config says test.
+// Under integration tests alone (EmbedConfig.test, set by AIRFRAME_PANEL_TEST),
+// bounded messages report the view and drive existing labelled edit controls.
+// The page ignores control actions unless its config says test.
 
 import { checkPath } from "./host.ts";
 
