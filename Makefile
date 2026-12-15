@@ -195,7 +195,7 @@ browser-site: build wasm web-install
 	cd website && pnpm test:unit
 	node website/scripts/site-check.mjs
 	node website/scripts/check-links.mjs
-	bash website/scripts/live-tree.sh --dry-run website/dist
+	bash website/scripts/live-tree.sh --dry-run website
 	cd website && pnpm e2e
 
 .PHONY: browser-web-test browser-web-e2e browser-vscode-test browser-site

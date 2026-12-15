@@ -13,7 +13,7 @@ by hand.
 | [`.goreleaser.yaml`](../.goreleaser.yaml) | GoReleaser v2.20.3: builds `cmd/airframe` for darwin, linux and windows on amd64 and arm64 (`CGO_ENABLED=0`, version injected into `internal/version.Version`), archives them as `airframe_<version>_<os>_<arch>.tar.gz` (`.zip` on windows) and writes `checksums.txt` (SHA-256); it also attaches the VS Code extension, `airframe-vscode-<version>.vsix` and `airframe-vscode.sha256`, and the desktop app's unsigned bundles, `Airframe_<version>_aarch64.dmg`, `Airframe_<version>_x64-setup.exe`, `Airframe_<version>_amd64.AppImage` and `airframe-desktop.sha256` (`release.extra_files`, globs that fail the release when they match nothing). Its own changelog is off. |
 | [`release.yml`](../.github/workflows/release.yml) | On a `vX.Y.Z` tag push. Job `verify` (read-only token, no persisted credentials) checks the tag is on `main` and runs vet, gofmt and the tests. Job `vscode-package` (read-only token too) builds the VS Code extension with `make vscode-package VERSION=<version>`, checks it with `scripts/check-vsix.sh` and hands the `.vsix` and its SHA-256 on as an artifact, so the third-party JavaScript a build runs never runs beside the write token. Job `desktop-bundle` (read-only token, one runner each for macOS, Windows and Linux) builds the desktop app's bundle for that OS with `make desktop-bundle BUNDLES=dmg|nsis|appimage VERSION=<version>` (which first builds the `airframe` CLI the app carries at that version with `make desktop-cli`, and checks the page and the app it carries with `scripts/check-desktop-bundles.sh`), stages it under its release name (the macOS leg also tars the `.app` as `Airframe_<version>_aarch64.app.tar.gz`, the updater's macOS bundle), checks it and that it carries the CLI at that version (`scripts/check-desktop-cli.sh`) and hands it and its SHA-256 on as an artifact. Job `desktop-notarize` (read-only token, a macOS runner, after `desktop-bundle`; the only job that sees the macOS signing secrets, and it builds nothing) checks the macOS bundles against their leg's SHA-256, signs the `.app` and the `.dmg` with the Developer ID, notarises and staples both (`scripts/sign-macos-bundle.sh`), checks them again and uploads them with a new SHA-256 (Desktop updates, below). Job `desktop-sign` (read-only token, after `desktop-notarize`; the only job that sees the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` secrets, and it builds nothing) checks the bundles against their legs' SHA-256, installs only the Tauri CLI from the lockfile with install scripts off, signs the `.app.tar.gz`, the setup `.exe` and the AppImage with `tauri signer sign --app-version <version>`, checks each signature with minisign against `plugins.updater.pubkey` in `tauri.conf.json` and that it names the version, writes the update manifest `latest.json` (`scripts/desktop-latest-json.sh`) and uploads the `.sig` files and `latest.json` with their SHA-256. Job `release` (holds `contents: write`, runs no tests and no JavaScript) downloads those artifacts, checks the `.vsix` is the one named for the tag and that its SHA-256 matches, checks the bundles are exactly the expected four with the updater's three `.sig` files, each matching its job's SHA-256, writes `airframe-desktop.sha256`, and runs GoReleaser, which adopts the draft of the same name, keeps its notes, attaches the six archives, `checksums.txt`, the `.vsix`, the bundles and their SHA-256 files, and publishes it; then it moves the floating tags. Job `site` then calls `publish.yml`, which publishes the website. |
 | [`site.yml`](../.github/workflows/site.yml) | Builds the website (`website/`) and checks it against the binary and the repository: `ci.yml`'s `site` job, when a change touches what the site is built from. `make site` runs the same locally. |
-| [`publish.yml`](../.github/workflows/publish.yml) | Builds the website for a release and moves the `live` branch, which Cloudflare Pages serves. See [Publishing the website](#publishing-the-website). |
+| [`publish.yml`](../.github/workflows/publish.yml) | Builds the website for a release and moves the `live` branch, which Cloudflare Workers Builds deploys to the `airframe` Worker. See [Publishing the website](#publishing-the-website). |
 | [`action.yml`](../action.yml) | The GitHub Action. It downloads a release's archive and `checksums.txt`, verifies the SHA-256 and only then runs the binary. |
 | [`action-test.yml`](../.github/workflows/action-test.yml) | On every PR, on Linux, macOS and Windows. See [What the action test covers](#what-the-action-test-covers). |
 | [`action-release-test.yml`](../.github/workflows/action-release-test.yml) | Runs the action (`uses: ./`) end to end against a real published release on Linux, macOS and Windows: download, checksum, `lint`, `build --check`, `fmt --check` and the `path` output. On PRs that touch the action, and by hand after every release. |
@@ -123,12 +123,14 @@ on the archive until the action passes a token.
 
 ## Publishing the website
 
-<https://airframe.uijig.com/> is served by the Cloudflare **Pages** project
-`airframe`, which is connected to this repository. Its production branch is
-**`live`**, with **no build command** and the **output directory `/`**, so
-Cloudflare serves exactly what `live` holds and builds nothing. It cannot
-build the site: the build needs the Go binary and the PWA. GitHub Actions
-builds it and pushes it to `live`, and holds no Cloudflare token.
+<https://airframe.uijig.com/> is served by the Cloudflare **Worker**
+`airframe` (static assets behind a small script), as Starboard's and
+Gantry's sites are. The Worker is connected to this repository with
+**Workers Builds**, whose production branch is **`live`**: on every new
+`live` commit Cloudflare installs wrangler from `live`'s lockfile and runs
+`npx --no wrangler deploy` there, and builds nothing. It cannot build the
+site: the build needs the Go binary and the PWA. GitHub Actions builds it
+and pushes it to `live`, and holds no Cloudflare token.
 
 Edit the homepage copy in [its Sagegrouse content entry](../website/content/site/landing/index.md).
 Edit guides and rule pages in their existing source directories under `docs/`.
@@ -152,26 +154,45 @@ record the homepage's entry points. Run `make design-check` with Gantry and
 Starboard on your PATH. After editing a source, regenerate its outputs with
 `bin/airframe --root website build`, `gantry generate`, or `starboard generate` from the repository root.
 
-`live` holds **one orphan commit** whose tree is the built site
-(`website/dist`) at its root, `_headers` and `404.html` included, plus a
-`README.md` saying the branch is generated.
+`live` holds **one orphan commit** whose tree is a complete Wrangler
+project:
+
+| Path in `live` | From |
+|----------------|------|
+| `wrangler.jsonc`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | [`website/deploy/`](../website/deploy/) at the published commit |
+| `.nvmrc` | [`website/.nvmrc`](../website/.nvmrc) (the Node version Cloudflare installs) |
+| `public/` | the built site (`website/dist`), `_headers` and `404.html` included |
+| `worker/` | the agent-markdown script (`website/dist-worker`) |
+| `README.md` | says the branch is generated |
+
 [`website/scripts/live-tree.sh`](../website/scripts/live-tree.sh) assembles
 it, and refuses a site without `index.html`, `404.html`, `_headers` (with its
-CSP rendered), the agent-markdown worker (`_worker.js/` and `_routes.json`),
-the PWA or the rule index, and any `.git*` path, symlink or `website/` path.
+CSP rendered), the PWA or the rule index, a missing Worker or deploy file,
+a `package.json` with npm scripts, a Pages-only `_worker.js` or
+`_routes.json`, and any `.git*` path, symlink or `website/` path.
 
-The worker is Pages' "advanced mode": `website/scripts/pages-worker.mjs`
-(postbuild) writes `_worker.js/`, plain ES modules with no build step, and
-`_routes.json`, which runs it for page routes only. A request whose `Accept`
-header prefers `text/markdown` gets the page's markdown copy at the page's
-URL; every response still comes through the asset server, so `_headers`
-applies (to markdown by its `.md` URL). Check it after a deploy with
-`curl -sI -H 'Accept: text/markdown' https://airframe.uijig.com/start/`. Each commit records its version in an `Airframe-Version:`
-trailer. Nobody pushes to `live` by hand.
+The script answers a request whose `Accept` header prefers `text/markdown`
+with the page's markdown copy (written by Sagegrouse's `agentMarkdown`) at
+the page's own URL, with `Vary: Accept`; every other request gets the static
+asset. It replaces Cloudflare's zone-level "Markdown for Agents". Every
+response comes through the asset server, so `_headers` applies (to markdown
+by its `.md` URL). Static folders with no markdown copy (`/_astro/`,
+`/app/`, `/pagefind/` and so on) skip the script (`run_worker_first` in
+[`wrangler.jsonc`](../website/deploy/wrangler.jsonc)); the build fails if
+one of them holds a copy.
+[`website/scripts/agent-worker.mjs`](../website/scripts/agent-worker.mjs)
+(postbuild) writes it: `@uijig/site-kit`'s entry and the `@sagegrouse/astro`
+worker modules it imports, copied as plain ES modules, because `live` has no
+`node_modules` beyond wrangler. Check it after a deploy with
+`curl -sI -H 'Accept: text/markdown' https://airframe.uijig.com/start/`.
+Each commit records its version in an `Airframe-Version:` trailer. Nobody
+pushes to `live` by hand: write access to `live` is deploy access to the
+site.
 
 **A green Publish site (or Release) run means `live` moved, not that the site
-deployed.** The deploy's status is in Cloudflare: Workers & Pages →
-`airframe` → Deployments.
+deployed.** The deploy's status is the **Workers Builds: airframe** check
+on the `live` commit, and its log is in Cloudflare: Workers & Pages →
+`airframe` → Deployments → View build history.
 
 [`publish.yml`](../.github/workflows/publish.yml) has four jobs:
 
@@ -186,7 +207,8 @@ deployed.** The deploy's status is in Cloudflare: Workers & Pages →
    live tree and upload it as an artifact.
 3. `dry-run` (read-only) checks that tree as `publish` would and lists it,
    file by file, without pushing. It runs on a pull request that changes
-   `publish.yml`, `site.yml` or `live-tree.sh`, and on a dispatch with
+   `publish.yml`, `site.yml`, `live-tree.sh`, `agent-worker.mjs` or
+   `website/deploy/`, and on a dispatch with
    **dry_run** ticked.
 4. `publish`, the only job with `contents: write`, checks out nothing and
    runs no project code. It checks the tree again, then replaces `live`
@@ -217,43 +239,36 @@ tree without pushing it. Locally, `make site` builds and checks the site and
 lists the tree `live` would hold.
 
 To take the site back to an earlier build, roll back in Cloudflare (Workers &
-Pages → `airframe` → Deployments → an earlier production deployment →
-Rollback), then fix forward with a release. `live` keeps no history to revert
+Pages → `airframe` → Deployments → an earlier version → Rollback), then fix forward with a release. `live` keeps no history to revert
 to, and a dispatch of an older tag is refused by design.
 
-### The one-time switch
+### Cloudflare setup (once, by a human)
 
-Until this switch, the Pages project serves `main`'s buildless `site/`
-directory, and `site/` must stay on `main` untouched. The switch, in the
-Cloudflare dashboard, by a human:
+The site moved from a Cloudflare Pages project to the `airframe` Worker,
+the layout Starboard and Gantry use. In the dashboard:
 
-1. Publish `live` first: merge the website, then cut the next release (or,
-   after a release exists, run **Publish site** from `main`), and check that `live` exists
-   (`git ls-remote origin refs/heads/live`) and its root holds `index.html`,
-   `404.html` and `_headers`. No ruleset or branch protection may cover
-   `live`, or the bot's forced push is refused.
-2. Workers & Pages → `airframe` → **Settings → Build** (Builds &
-   deployments) → **Branch control**: set the **production branch** to
-   **`live`**. Set **Preview branches** to **None**: `main` and pull
-   request branches are not deployable trees.
-   Leave **Enable automatic production branch deployments** on: it is what
-   deploys each new `live` commit.
-3. In the same settings, **Build configuration**: **Framework preset**
-   None, **Build command** empty (none), **Build output directory** `/`
-   (or leave it empty). **Root directory** stays `/`.
-4. After switching, re-run **Publish site** from `main` and wait for its
-   `live` commit to go live as production. Pushes to `live` made before the
-   switch were built by Cloudflare as preview deployments under the old
-   configuration; those builds may fail, which is harmless. If the run
-   reports that `live` already holds this build (an unchanged tree pushes
-   nothing, so nothing deploys), instead use Deployments → **Retry
-   deployment** on the newest `live` deployment.
-5. Check the site (below).
+1. **Workers & Pages → `airframe` → Settings → Builds**: the Worker is
+   connected to **`c65llc/airframe`** with production branch **`live`**.
+   **Build command** empty; **Deploy command** `npx --no wrangler deploy`
+   (`--no`: fail rather than download a wrangler the lockfile did not
+   install); **Root directory** `/`; **non-production branch builds** off;
+   build variables at most `WRANGLER_SEND_METRICS` = `false` (no
+   `NODE_VERSION`, `PNPM_VERSION` or `SKIP_DEPENDENCY_INSTALL`: `.nvmrc`
+   and `packageManager` in `live` set them).
+2. The Worker's name must equal `name` in `wrangler.jsonc` (`airframe`).
+3. `wrangler.jsonc` attaches the custom domains `airframe.uijig.com` and
+   `airframe.c65llc.com` to the Worker. If the old Pages project `airframe`
+   still holds either domain, remove it there first (Pages → `airframe` →
+   Custom domains), or the deploy fails; then the Pages project can be
+   deleted.
 
-Note the project's current settings before step 2. If anything goes wrong,
-put them back (production branch `main`). `main` no longer holds a
-servable site, so the rollback serves nothing useful: fix forward by
-re-running **Publish site** instead.
+A `live` from before this change (the site at its root, no
+`wrangler.jsonc`) cannot be deployed by Workers Builds: its build fails
+without deploying anything. The first **Publish site** run after the change
+merges pushes the new layout. Read that build's log and check that Node is
+the version in `website/.nvmrc`, pnpm is the one `packageManager` names,
+the install resolved nothing (frozen lockfile), the deploy ran the wrangler
+the lockfile pins, and the site passes the checks below.
 
 ### After a release: check the site
 

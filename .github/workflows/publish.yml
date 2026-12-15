@@ -2,21 +2,24 @@
 # Copyright 2026 C65 LLC
 #
 # Publish the website (airframe.uijig.com): build it and move the `live`
-# branch, which the Cloudflare Pages project `airframe` serves (ported from
-# Starboard's publish workflow; Starboard deploys a Worker, Airframe a
-# Pages project, so `live` holds the built site itself, not a Wrangler
-# project).
+# branch, which Cloudflare Workers Builds deploys to the `airframe` Worker
+# (ported from Starboard's publish workflow; the same layout as Starboard's
+# and Gantry's `live`).
 #
-# `live` holds ONE orphan commit whose tree is the BUILT site at its root,
-# _headers and 404.html included, plus a README.md saying it is generated
-# (website/scripts/live-tree.sh assembles it). The Pages project is
-# git-connected with production branch `live`, no build command and the
-# output directory `/`: on every new `live` commit Cloudflare serves that
-# tree as it is. This site cannot be built there (the build needs the Go
-# binary and the PWA), so this workflow builds it; Cloudflare only serves.
-# GitHub holds no Cloudflare token, and a green run here means `live` moved,
-# not that the deploy succeeded: that shows in Cloudflare (Workers & Pages >
-# airframe > Deployments). docs/releasing.md, "Publishing the website".
+# `live` holds ONE orphan commit whose tree is a complete Wrangler project
+# (website/scripts/live-tree.sh assembles it): website/deploy's
+# wrangler.jsonc, package.json, pnpm-lock.yaml and pnpm-workspace.yaml and
+# website/.nvmrc at the root, the BUILT site in public/ (_headers and
+# 404.html included), the agent-markdown Worker in worker/, and a README.md
+# saying it is generated. Workers Builds is connected with production
+# branch `live`: on every new `live` commit Cloudflare installs wrangler from
+# the lockfile and runs `wrangler deploy` there. It builds nothing: this site
+# cannot be built there (the build needs the Go binary and the PWA), so this
+# workflow builds it. GitHub holds no Cloudflare token, and a green run here
+# means `live` moved, not that the deploy succeeded: that shows in the
+# "Workers Builds: airframe" check on the `live` commit and in Cloudflare
+# (Workers & Pages > airframe > Deployments). docs/releasing.md,
+# "Publishing the website".
 #
 #   resolve  (read-only) decides whether to publish (or only dry-run), which
 #            commit to build and which version the site shows; it skips,
@@ -33,8 +36,9 @@
 #            lists it, file by file, without pushing anything;
 #   publish  (the only job with contents: write, and it runs no project code:
 #            no checkout, only the artifact) checks the tree again (the files
-#            Pages needs at the root, no .git* path in any case, no symlink,
-#            no website/ path, no unrendered CSP placeholder), then replaces
+#            Wrangler needs at the root and nothing else there, no npm
+#            script, no .git* path in any case, no symlink, no website/
+#            path, no unrendered CSP placeholder), then replaces
 #            `live` with ONE orphan commit holding exactly that tree (so
 #            `live` never accumulates history), pushed with
 #            --force-with-lease against the head it read: if `live` moved
@@ -56,7 +60,8 @@
 #     showing the newest stable release's version.
 #   - workflow_dispatch from main: builds main, showing the newest stable
 #     release's version, or, given `tag`, that release's commit.
-# A pull request that changes this workflow, site.yml or live-tree.sh runs
+# A pull request that changes this workflow, site.yml, live-tree.sh,
+# agent-worker.mjs or website/deploy/ runs
 # the dry run only. It runs only on c65llc/airframe; a fork's run skips.
 # Actions are pinned to a full commit SHA.
 name: Publish site
@@ -74,6 +79,8 @@ on:
       - '.github/workflows/publish.yml'
       - '.github/workflows/site.yml'
       - 'website/scripts/live-tree.sh'
+      - 'website/scripts/agent-worker.mjs'
+      - 'website/deploy/**'
   workflow_dispatch:
     inputs:
       tag:
@@ -211,22 +218,41 @@ jobs:
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           # The same checks publish runs before it pushes.
-          for f in index.html 404.html _headers README.md app/index.html app/core/airframe.wasm rules/index.html; do
-            [ -f "live/$f" ] || fail "the tree has no $f at its path from the root"
+          # A complete Wrangler project and nothing else at the root:
+          # website/deploy's files, .nvmrc, README.md, public/ (the site) and
+          # worker/ (the agent-markdown script). The tree is data, never git
+          # metadata: a .git directory or file would be git config (hooks,
+          # fsmonitor) in the one job that can write, and
+          # .gitignore/.gitattributes would change what is published.
+          # -iname: `.GIT` is `.git` on a case-insensitive file system, where
+          # a maintainer checks live out. Workers Builds runs `pnpm install`
+          # at the root, so package.json must declare no scripts.
+          for f in wrangler.jsonc package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc README.md worker/index.js public/index.html public/404.html public/_headers public/app/index.html public/app/core/airframe.wasm public/rules/index.html; do
+            [ -f "live/$f" ] || fail "the tree has no $f; refusing to publish"
           done
+          extra=$(cd live && find . -mindepth 1 -maxdepth 1 | sed 's#^\./##' | LC_ALL=C sort \
+            | { grep -vxE 'wrangler\.jsonc|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|README\.md|public|worker' || true; })
+          [ -z "$extra" ] || fail "the tree holds more than the Wrangler project at its root: $extra"
           n=$(find live -iname '.git*' | wc -l | tr -d ' ')
-          [ "$n" -eq 0 ] || fail "the tree holds $n .git* path(s)"
+          [ "$n" -eq 0 ] || fail "the tree holds $n .git* path(s); refusing to publish"
           n=$(find live -type l | wc -l | tr -d ' ')
-          [ "$n" -eq 0 ] || fail "the tree holds $n symlink(s)"
-          [ ! -e live/website ] || fail "the tree holds a website/ path"
-          if grep -v '^[[:space:]]*#' live/_headers | grep -q '__CSP_'; then fail "_headers still holds a __CSP_ placeholder"; fi
+          [ "$n" -eq 0 ] || fail "the tree holds $n symlink(s); refusing to publish"
+          n=$(find live/worker -type f ! -name '*.js' | wc -l | tr -d ' ')
+          [ "$n" -eq 0 ] || fail "worker/ holds $n file(s) that are not .js"
+          [ ! -e live/public/_worker.js ] && [ ! -e live/public/_routes.json ] || fail "public/ holds a Pages-only _worker.js or _routes.json"
+          [ ! -e live/website ] && [ ! -e live/public/website ] || fail "the tree holds a website/ path"
+          jq -e 'has("scripts") | not' live/package.json > /dev/null || fail "package.json declares scripts, which Workers Builds would run"
+          grep -q '"directory": "./public"' live/wrangler.jsonc || fail "wrangler.jsonc does not serve ./public"
+          grep -q '"main": "./worker/index.js"' live/wrangler.jsonc || fail "wrangler.jsonc's main is not ./worker/index.js"
+          # Only header lines count: the file's own comments name the placeholders.
+          if grep -v '^[[:space:]]*#' live/public/_headers | grep -q '__CSP_'; then fail "_headers still holds a __CSP_ placeholder"; fi
           count=$(find live -type f | wc -l | tr -d ' ')
           echo "The tree live would hold for $VERSION: $count files"
           (cd live && find . -type f | sed 's#^\./##' | LC_ALL=C sort)
           {
             echo "### Dry run: the tree \`live\` would hold ($VERSION, $count files)"
             echo
-            echo "Top level (what Pages serves at the site root):"
+            echo "Top level (the Wrangler project Workers Builds deploys):"
             echo
             echo '```'
             (cd live && find . -mindepth 1 -maxdepth 1 | sed 's#^\./##' | LC_ALL=C sort)
@@ -267,25 +293,34 @@ jobs:
           stable='^v[0-9]+\.[0-9]+\.[0-9]+$'
           [[ "$VERSION" =~ $stable ]] || fail "the version to publish is not vX.Y.Z"
 
-          # What Pages serves as it is, with no build command and the output
-          # directory /: the built site at the root, _headers and 404.html
-          # there. The tree is data, never git metadata: a .git directory or
-          # file would be git config (hooks, fsmonitor) in the one job that
-          # can write, and .gitignore/.gitattributes would change what is
-          # published. -iname: `.GIT` is `.git` on a case-insensitive file
-          # system, where a maintainer checks live out.
-          for f in index.html 404.html _headers README.md app/index.html app/core/airframe.wasm rules/index.html; do
-            [ -f "live/$f" ] || fail "the tree has no $f at its path from the root; refusing to publish"
+          # A complete Wrangler project and nothing else at the root:
+          # website/deploy's files, .nvmrc, README.md, public/ (the site) and
+          # worker/ (the agent-markdown script). The tree is data, never git
+          # metadata: a .git directory or file would be git config (hooks,
+          # fsmonitor) in the one job that can write, and
+          # .gitignore/.gitattributes would change what is published.
+          # -iname: `.GIT` is `.git` on a case-insensitive file system, where
+          # a maintainer checks live out. Workers Builds runs `pnpm install`
+          # at the root, so package.json must declare no scripts.
+          for f in wrangler.jsonc package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc README.md worker/index.js public/index.html public/404.html public/_headers public/app/index.html public/app/core/airframe.wasm public/rules/index.html; do
+            [ -f "live/$f" ] || fail "the tree has no $f; refusing to publish"
           done
+          extra=$(cd live && find . -mindepth 1 -maxdepth 1 | sed 's#^\./##' | LC_ALL=C sort \
+            | { grep -vxE 'wrangler\.jsonc|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|README\.md|public|worker' || true; })
+          [ -z "$extra" ] || fail "the tree holds more than the Wrangler project at its root: $extra"
           n=$(find live -iname '.git*' | wc -l | tr -d ' ')
           [ "$n" -eq 0 ] || fail "the tree holds $n .git* path(s); refusing to publish"
           n=$(find live -type l | wc -l | tr -d ' ')
           [ "$n" -eq 0 ] || fail "the tree holds $n symlink(s); refusing to publish"
-          [ ! -e live/website ] || fail "the tree holds a website/ path; refusing to publish"
+          n=$(find live/worker -type f ! -name '*.js' | wc -l | tr -d ' ')
+          [ "$n" -eq 0 ] || fail "worker/ holds $n file(s) that are not .js"
+          [ ! -e live/public/_worker.js ] && [ ! -e live/public/_routes.json ] || fail "public/ holds a Pages-only _worker.js or _routes.json"
+          [ ! -e live/website ] && [ ! -e live/public/website ] || fail "the tree holds a website/ path"
+          jq -e 'has("scripts") | not' live/package.json > /dev/null || fail "package.json declares scripts, which Workers Builds would run"
+          grep -q '"directory": "./public"' live/wrangler.jsonc || fail "wrangler.jsonc does not serve ./public"
+          grep -q '"main": "./worker/index.js"' live/wrangler.jsonc || fail "wrangler.jsonc's main is not ./worker/index.js"
           # Only header lines count: the file's own comments name the placeholders.
-          if grep -v '^[[:space:]]*#' live/_headers | grep -q '__CSP_'; then
-            fail "_headers still holds a __CSP_ placeholder"
-          fi
+          if grep -v '^[[:space:]]*#' live/public/_headers | grep -q '__CSP_'; then fail "_headers still holds a __CSP_ placeholder"; fi
 
           auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
@@ -330,7 +365,7 @@ jobs:
           # Lease on the head read above (empty: live must not exist yet). If
           # live moved since, the push is rejected and the run fails.
           gauth push --force-with-lease="refs/heads/live:$parent" "$url" "$commit:refs/heads/live"
-          echo "::notice::live -> $commit ($VERSION from $SOURCE). Cloudflare Pages deploys it; its status shows in Cloudflare, not here."
+          echo "::notice::live -> $commit ($VERSION from $SOURCE). Workers Builds deploys it; its status shows in the live commit's \"Workers Builds: airframe\" check and in Cloudflare, not here."
 
           # The tag check above and the push are not atomic, and git cannot
           # make them so: no lease can say "no tag newer than $VERSION
