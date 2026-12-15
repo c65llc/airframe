@@ -234,7 +234,9 @@ starts no workflow.
 
 Actions → **Publish site** → **Run workflow**, on `main`. Leave `tag` empty
 to publish `main`, or give the newest stable tag to republish that release's
-site, for example after a failed run. Tick **dry_run** to build and list the
+site, for example after a failed run. A tag from before the Worker layout (v0.25.1 and older)
+cannot be republished this way: its tree is the old Pages one, and the
+build refuses it; publish `main` instead. Tick **dry_run** to build and list the
 tree without pushing it. Locally, `make site` builds and checks the site and
 lists the tree `live` would hold.
 

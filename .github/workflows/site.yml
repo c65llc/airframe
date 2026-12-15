@@ -141,7 +141,16 @@ jobs:
         if: inputs.artifact != ''
         env:
           LIVE_VERSION: ${{ inputs.version }}
-        run: LIVE_SOURCE="$(git rev-parse HEAD)" bash website/scripts/live-tree.sh website "$RUNNER_TEMP/live"
+        run: |
+          set -euo pipefail
+          # A commit from before the Worker layout (v0.25.1 and older) has no
+          # website/deploy/ and a live-tree.sh that takes website/dist; its
+          # tree is one Workers Builds cannot deploy. Publish main instead.
+          if [ ! -f website/deploy/wrangler.jsonc ]; then
+            echo "::error::this commit predates the Worker deploy layout (no website/deploy/wrangler.jsonc); publish main, or a release made after it"
+            exit 1
+          fi
+          LIVE_SOURCE="$(git rev-parse HEAD)" bash website/scripts/live-tree.sh website "$RUNNER_TEMP/live"
       - name: Upload the live tree
         if: inputs.artifact != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
