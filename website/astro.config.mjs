@@ -101,10 +101,9 @@ export default defineConfig({
       ],
     }),
     // Every page is also written as markdown for agents, beside its HTML
-    // (page/index.md). The site is a Pages project serving the built tree
-    // as it is, so an agent reads page/index.md directly; answering a
-    // page's own URL with markdown when the request prefers text/markdown
-    // needs a Pages Function in the live tree (a follow-up). The docs come from
+    // (page/index.md). The `airframe` Worker (scripts/agent-worker.mjs,
+    // deploy/wrangler.jsonc) answers a page's own URL with that copy when
+    // the request prefers text/markdown. The docs come from
     // their markdown source; the landing page and the release history
     // are generated from the data they render. The build fails if a page has none
     // (ruling site-agent-markdown, from ui-jig's site-design).

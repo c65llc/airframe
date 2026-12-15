@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026 C65 LLC
 #
-# Response headers for the `airframe` Cloudflare Pages project, which serves
-# the `live` branch's root (docs/releasing.md, "Publishing the website").
-# https://developers.cloudflare.com/pages/configuration/headers/
+# Response headers for the `airframe` Worker's static assets, `live`'s
+# public/ (docs/releasing.md, "Publishing the website"). The asset server
+# applies them to the Worker's env.ASSETS responses too.
+# https://developers.cloudflare.com/workers/static-assets/headers/
 #
 # This file is a TEMPLATE, adapted from coding-standards' website. `pnpm build`
 # runs scripts/csp-postbuild.mjs after `astro build`, which replaces the two

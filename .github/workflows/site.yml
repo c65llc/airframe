@@ -12,8 +12,10 @@
 #   2. cd website && pnpm build: sync-content.sh copies the docs, the rule
 #      pages, the schemas, the PWA, the brand and the license in; Astro
 #      builds; csp-postbuild.mjs renders the hash-based CSP into _headers;
+#      agent-worker.mjs writes the agent-markdown Worker into
+#      website/dist-worker and checks deploy/wrangler.jsonc against the site;
 #   3. the post-build step's, the link checker's and live-tree.sh's own
-#      tests, and pnpm test:unit (prepare-docs.mjs, blog-sidebar.mjs, home motion and pages-worker.mjs);
+#      tests, and pnpm test:unit (prepare-docs.mjs, blog-sidebar.mjs, home motion);
 #   4. site-check.mjs: the schemas are byte-equal to the embedded ones, every
 #      `airframe rules --json` ID's docs URL is a built page showing its
 #      severity, the /rules/<id>/ pages are exactly docs/rules/*.md (the
@@ -33,7 +35,9 @@
 # whose `CI Gate` accepts it skipped. workflow_dispatch runs it by hand.
 # publish.yml calls it too, with `ref` (the commit to build) and `artifact`:
 # once every check above has passed, live-tree.sh assembles the tree the
-# `live` branch will hold (the built site at its root, plus a README.md) and
+# `live` branch will hold (the Wrangler project Workers Builds deploys:
+# website/deploy's files at its root, the site in public/, the Worker in
+# worker/, plus a README.md) and
 # this uploads that tree under that name. Actions are pinned to a full
 # commit SHA.
 name: Site
@@ -119,7 +123,7 @@ jobs:
         run: bash website/scripts/test-check-links.sh
       - name: Test the live tree
         run: bash website/scripts/test-live-tree.sh
-      - name: Unit tests (prepare-docs, blog-sidebar, releases)
+      - name: Unit tests (prepare-docs, blog-sidebar, home motion)
         run: pnpm test:unit
         working-directory: website
       - name: The site matches the binary and the repository
@@ -132,12 +136,21 @@ jobs:
         run: pnpm e2e
         working-directory: website
       # Only for publish.yml, and only after every check above passed: the
-      # exact tree it pushes to `live`, which the Pages project serves as it is.
+      # exact tree it pushes to `live`, which Workers Builds deploys as it is.
       - name: Assemble the live tree
         if: inputs.artifact != ''
         env:
           LIVE_VERSION: ${{ inputs.version }}
-        run: LIVE_SOURCE="$(git rev-parse HEAD)" bash website/scripts/live-tree.sh website/dist "$RUNNER_TEMP/live"
+        run: |
+          set -euo pipefail
+          # A commit from before the Worker layout (v0.25.1 and older) has no
+          # website/deploy/ and a live-tree.sh that takes website/dist; its
+          # tree is one Workers Builds cannot deploy. Publish main instead.
+          if [ ! -f website/deploy/wrangler.jsonc ]; then
+            echo "::error::this commit predates the Worker deploy layout (no website/deploy/wrangler.jsonc); publish main, or a release made after it"
+            exit 1
+          fi
+          LIVE_SOURCE="$(git rev-parse HEAD)" bash website/scripts/live-tree.sh website "$RUNNER_TEMP/live"
       - name: Upload the live tree
         if: inputs.artifact != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
