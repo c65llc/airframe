@@ -254,8 +254,8 @@ jobs:
   # The release's bundle path on pull requests (ported from Gantry's): every
   # bundle the release attaches, each on its own OS, with the same make
   # target, staging names and check as release.yml's desktop-bundle job, at
-  # a placeholder version. Each is kept for a week so a reviewer can open
-  # the unsigned build.
+  # a placeholder version. Run this workflow manually to download the
+  # unsigned builds.
   desktop-bundle:
     name: desktop-bundle (${{ matrix.os }})
     needs: changes
@@ -346,13 +346,14 @@ jobs:
           (sha256sum "$NAME" 2>/dev/null || shasum -a 256 "$NAME") > "leg-$KIND.sha256"
           cat "leg-$KIND.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: desktop-${{ matrix.kind }}
           path: |
             web/desktop/bundles/Airframe_*
             web/desktop/bundles/leg-*.sha256
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
 
   # Whether the website has to be rebuilt and checked: true when the change
   # touches anything the site is built from or checks against. The rule IDs
