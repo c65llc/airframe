@@ -256,9 +256,9 @@ the layout Starboard and Gantry use. In the dashboard:
    `NODE_VERSION`, `PNPM_VERSION` or `SKIP_DEPENDENCY_INSTALL`: `.nvmrc`
    and `packageManager` in `live` set them).
 2. The Worker's name must equal `name` in `wrangler.jsonc` (`airframe`).
-3. `wrangler.jsonc` attaches the custom domains `airframe.uijig.com` and
-   `airframe.c65llc.com` to the Worker. If the old Pages project `airframe`
-   still holds either domain, remove it there first (Pages → `airframe` →
+3. `wrangler.jsonc` attaches the site's custom domains (`airframe.uijig.com`
+   and the legacy host that redirects to it) to the Worker. If the old Pages
+   project `airframe` still holds either domain, remove it there first (Pages → `airframe` →
    Custom domains), or the deploy fails; then the Pages project can be
    deleted.
 
