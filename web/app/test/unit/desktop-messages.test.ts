@@ -25,6 +25,7 @@ describe("checkArgs (page → Rust)", () => {
     const good: [Command, unknown][] = [
       ["open_dialog", {}],
       ["open_recent", { path: "/home/someone/proj" }],
+      ["initialize_project", { files: { "airframe.yaml": "version: 1\n", "design-system/tokens/primitive.tokens.json": "{}\n" } }],
       ["recents", {}],
       ["walk", { rootId: 0, dir: "." }],
       ["walk", { rootId: 0, dir: "design-system" }],
@@ -97,6 +98,9 @@ describe("checkArgs (page → Rust)", () => {
     expect(checkArgs("write", { rootId: 0, changes: { "a.json": null } }).ok).toBe(false);
     const many = Array.from({ length: MAX_SCOPE + 1 }, (_, i) => `f${i}`);
     expect(checkArgs("set_scope", { rootId: 0, dirs: [], files: many }).ok).toBe(false);
+    expect(checkArgs("initialize_project", { files: { "../x": "" } }).ok).toBe(false);
+    expect(checkArgs("initialize_project", { files: { "airframe.yaml": 1 } }).ok).toBe(false);
+    expect(checkArgs("initialize_project", { files: [] }).ok).toBe(false);
   });
 });
 
@@ -106,6 +110,8 @@ describe("checkResult (Rust → page)", () => {
       ["open_dialog", null],
       ["open_dialog", { rootId: 0, name: "proj" }],
       ["open_recent", { rootId: 2, name: "proj" }],
+      ["initialize_project", null],
+      ["initialize_project", { rootId: 4, name: "fresh" }],
       ["recents", [{ path: "/p", name: "p", openedAt: 1 }]],
       ["walk", ["a.json", "b/c.json"]],
       ["read_text", null],
@@ -128,6 +134,7 @@ describe("checkResult (Rust → page)", () => {
   it("refuses an answer that is not what was asked for", () => {
     const bad: [Command, unknown][] = [
       ["open_dialog", { rootId: -1, name: "x" }],
+      ["initialize_project", { name: "fresh" }],
       ["recents", [{ path: "", name: "p", openedAt: 1 }]],
       ["walk", ["../outside"]],
       ["walk", "a.json"],

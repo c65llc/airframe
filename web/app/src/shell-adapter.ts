@@ -22,7 +22,7 @@ import type { StudioEntry } from "./studio.ts";
 import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { app, canCreateProject, cliSetup, createProject, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, newProjectBlocker, newProjectOpen, openDesktopFolder, openDesktopRecent } from "./store.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
 import { CLI_RUN_LABELS, runCli } from "./cli-run.ts";
 import { CLI_ACTIONS } from "./host/desktop-messages.ts";
@@ -42,7 +42,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
 const extendsBase = () => /^extends\s*:/m.test(app.files.value["airframe.yaml"] ?? "");
 
 /**
- * airframeCommands is Airframe's own commands for both menus: in Project,
+ * airframeCommands is Airframe's own commands for both menus: in File, New
+ * Project… (`airframe init`), where this window can write a folder; in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
  * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
@@ -54,8 +55,13 @@ const extendsBase = () => /^extends\s*:/m.test(app.files.value["airframe.yaml"] 
  */
 export function airframeCommands(): MenuCommand[] {
   const host = app.host.value;
-  if (!host || host.kind === "vscode") return [];
+  // New Project… (`airframe init`) shows with no project open too, where a folder can be written.
+  const creation: MenuCommand[] = canCreateProject()
+    ? [{ id: "new-project", label: "New Project…", menu: "file", enabled: newProjectBlocker() === null, run: () => (newProjectOpen.value = true) }]
+    : [];
+  if (!host || host.kind === "vscode") return creation;
   return [
+    ...creation,
     { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
@@ -83,6 +89,9 @@ const afterOpen = (open: Promise<void>) =>
   open.finally(() => {
     recentsChanged.value++;
   });
+
+/** newProject runs New Project with profile, then has Recent read again, as opening does. */
+export const newProject = (profile: string) => afterOpen(createProject(profile));
 
 /** The desktop app's recents, from Rust; one object, so the start screen reads them once per change. */
 const desktopList = { recents: () => desktopRecents() };

@@ -11,7 +11,7 @@
 import type { Files, LintReport } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { DesktopError, DesktopHost, desktopNativeMenu, followChanges, MENU_CLOSE, onMenuClose, onMenuOpen, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
+import { createProject, DesktopError, DesktopHost, desktopNativeMenu, followChanges, MENU_CLOSE, onMenuClose, onMenuOpen, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
 import { FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "../../src/host/desktop-messages.ts";
 import { DeletionRefusedError, InvalidPathError, NoProjectError } from "../../src/host/host.ts";
 import { createState, RELOADED_NOTICE } from "../../src/state.ts";
@@ -160,6 +160,17 @@ describe("opening a folder and the recent checkouts", () => {
     expect((await openDialog(desk.bridge(), { scope: fakeScope }))?.name).toBe("proj");
     desk.picked = false;
     expect(await openDialog(desk.bridge(), { scope: fakeScope })).toBeNull();
+  });
+
+  it("has Rust write a new project into the folder its dialog picks, or gives null when it is cancelled", async () => {
+    const desk = new FakeDesktop({});
+    const files = { "airframe.yaml": "version: 1\n", "design-system/tokens/primitive.tokens.json": "{}\n" };
+    const host = await createProject(desk.bridge(), files, { scope: fakeScope });
+    expect(host).toBeInstanceOf(DesktopHost);
+    expect(desk.calls.find(([cmd]) => cmd === "initialize_project")?.[1]).toEqual({ files });
+    desk.picked = false;
+    expect(await createProject(desk.bridge(), files, { scope: fakeScope })).toBeNull();
+    await expect(createProject(desk.bridge(), { "../x": "" }, { scope: fakeScope })).rejects.toThrow(/files maps paths inside the project/);
   });
 
   it("reopens a recent checkout by Rust's own path, and lists them", async () => {
