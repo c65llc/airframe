@@ -77,6 +77,17 @@ describe("pending changes", () => {
     expect(await host.stat("ds/a.tokens.json")).toEqual({ mtime: 5, size: 3 });
   });
 
+  it("read gives any picked file, beyond what scope reaches, with changes over it", async () => {
+    const host = await fromDirectoryInput(picked("brand-kit", { ...project, "starboard.yaml": "version: 1\n" }), { scope });
+    expect(await host.readAll()).not.toHaveProperty("starboard.yaml");
+    expect(await host.read("starboard.yaml")).toBe("version: 1\n");
+    expect(await host.read("missing.yaml")).toBeNull();
+    await host.write({ "ds/a.tokens.json": "{ }\n" });
+    expect(await host.read("ds/a.tokens.json")).toBe("{ }\n");
+    host.clearPending();
+    expect(await host.read("ds/a.tokens.json")).toBe("{ }\n");
+  });
+
   it("refuses to delete anything", async () => {
     const host = await fromDirectoryInput(picked("brand-kit", project), { scope });
     await expect(host.write({ "ds/a.tokens.json": null })).rejects.toBeInstanceOf(DeletionRefusedError);
