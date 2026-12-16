@@ -184,6 +184,12 @@ test.describe("Desktop design workbench", () => {
     await page.getByRole("button", { name: "Runtime Contract" }).click();
     await expect(page.getByRole("heading", { name: "Runtime contract" })).toBeVisible();
     await page.getByRole("button", { name: "Properties" }).click();
+    await page.getByRole("combobox", { name: "Property token" }).selectOption("button-bg");
+    const tokenEditor = page.getByRole("form", { name: "Edit token button-bg" });
+    await tokenEditor.getByRole("textbox", { name: /^Description/ }).fill("Saved by the visible token editor");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => text(page, "design-system/tokens/component.tokens.json")).toContain("Saved by the visible token editor");
+    expect(await text(page, "design-system/components/button.yaml")).not.toContain("App button");
     await page.getByRole("button", { name: "Inventory & Ownership" }).click();
     await expect(noun).toHaveValue("App button");
   });
@@ -207,3 +213,43 @@ test.describe("Desktop design workbench", () => {
     }
     expect(csp).toEqual([]);
   });
+});
+
+test.describe("Compare git refs", () => {
+  test("diffs two refs, and a ref against the working tree, read through Rust's git", async ({ page }) => {
+    const main = readTestdata("consumers");
+    const v1 = { ...main, [SEMANTIC]: (main[SEMANTIC] ?? "").replace('"{blue.500}"', '"{gray.900}"') };
+    await desktopOpen(page, { "refs/heads/main": main, "refs/tags/v1": v1 });
+    await page.evaluate(() => {
+      location.hash = "#/diff";
+    });
+    const form = page.getByRole("form", { name: "Compare git refs" });
+    await expect(form.getByLabel("Base")).toHaveValue("refs/heads/main");
+    await form.getByLabel("Head").selectOption({ label: "v1" });
+    await form.getByRole("button", { name: "Compare" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "From main to v1:" })).toContainText("2 changed");
+    // accent, and button-bg, its alias.
+    await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
+    await expect(page.getByText("Propagated via alias · accent")).toBeVisible();
+    // A ref against the working tree, which follows the project.
+    await form.getByLabel("Base").selectOption({ label: "v1" });
+    await form.getByLabel("Head").selectOption({ label: "Working tree" });
+    await form.getByRole("button", { name: "Compare" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "From v1 to the working tree:" })).toContainText("2 changed");
+    const sent = await calls(page);
+    expect(sent).toContain("git_refs");
+    expect(sent).toContain("git_list");
+    expect(sent).toContain("git_read");
+  });
+
+  test("the PWA says comparing refs is the CLI's or the desktop app's", async ({ page }) => {
+    await page.goto("./");
+    await page.getByRole("button", { name: "Open Example Project" }).click();
+    await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      location.hash = "#/diff";
+    });
+    await expect(page.getByRole("form", { name: "Compare git refs" })).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText("or the desktop app's");
+  });
+});

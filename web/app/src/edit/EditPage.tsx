@@ -232,6 +232,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   const revision = useRef(0);
   const request = useRef(0);
   const diffDialog = useRef<HTMLDialogElement>(null);
+  const editor = useRef<HTMLFormElement>(null);
   const mounted = useRef(true);
   const context = useRef({ what, source });
   context.current = { what, source };
@@ -363,7 +364,8 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   useEffect(() => {
     if (!studio || busy || draftCount === 0) return;
     const listen = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || diffDialog.current?.open ||
+      if (!editor.current || editor.current.closest("[hidden]") ||
+        event.defaultPrevented || event.repeat || diffDialog.current?.open ||
         !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
       void save();
@@ -379,7 +381,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   ];
   return (
     <>
-      <form class="edit__form" aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
+      <form ref={editor} class="edit__form" aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
         {groups.map((g) => {
           const list = fields.filter((f) => f.group === g.id && (!visibleFields || visibleFields.includes(f.key)));
           if (list.length === 0) return null;

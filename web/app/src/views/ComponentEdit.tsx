@@ -68,7 +68,7 @@ export function ComponentEdit({ route }: { route: Route }) {
             <option value="">Choose a property</option>
             {c.tokens.map((owned) => <option key={owned.name} value={owned.name}>{owned.name}</option>)}
           </select></label>
-          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} /> : null}
+          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} studio={studio} /> : null}
         </section>
         <div hidden={studio && tab === "properties"}>
         <h2>{studio && tab === "runtime" ? "Runtime contract" : "Component inventory"}</h2>
