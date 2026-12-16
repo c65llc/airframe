@@ -12,12 +12,14 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ContrastCell, Files, ShownToken, ValuesToken } from "@c65llc/airframe-core";
 
+import { RenameToken } from "./RenameToken.tsx";
 import { TokenHistory } from "./TokenHistory.tsx";
 import { TokenColourDraft } from "../edit/TokenColourDraft.tsx";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { hrefFor, navigate, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
+import { renameTarget } from "../token-rename.ts";
 
 interface Props {
   token: ValuesToken;
@@ -39,6 +41,8 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
   const heading = useRef<HTMLHeadingElement>(null);
   const files = app.files.value;
   const showUsages = app.host.value?.showUsages?.bind(app.host.value);
+  // The VS Code panel's core has no rename; the extension's editor is where it renames.
+  const canRename = app.host.value !== null && app.host.value.kind !== "vscode";
 
   // Focus moves within the page, never into it: the effect runs after the
   // inspector paints, and by then the person may be elsewhere. In the VS
@@ -81,6 +85,7 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
 
   const titleId = "inspector-title";
   return (
+    <>
     <aside
       class={studio ? "token-inspector token-inspector--studio" : "token-inspector"}
       aria-labelledby={titleId}
@@ -156,6 +161,11 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
           <a class="button button--small button--primary" href={hrefFor({ name: "tokenEdit", token: token.name })}>
             Edit<span class="visually-hidden"> {token.name}</span>
           </a>
+        )}
+        {token.layer || !canRename ? null : (
+          <button type="button" class="button button--small" onClick={() => (renameTarget.value = token.name)}>
+            Rename…<span class="visually-hidden"> {token.name}</span>
+          </button>
         )}
         {!studio && (routeAvailable("usages") ? (
           <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
@@ -250,5 +260,8 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       {studio && copyNotice && <p role="status">{copyNotice}</p>}
       </div>
     </aside>
+    {/* Outside the aside, whose Escape closes the inspector. */}
+    {canRename ? <RenameToken /> : null}
+    </>
   );
 }
