@@ -10,6 +10,8 @@
 // as the route, so repository docs keep their existing URLs.
 //
 //   docs/guides/<name>.md   -> guides/<name>/index.md (/guides/<name>/)
+//   docs/tutorials/<name>.md -> tutorials/<name>/index.md, and its index.mdx
+//                              -> tutorials/index.mdx (/tutorials/, cards)
 //   docs/rules/<id>.md      -> rules/<id>/index.md    (/rules/<id>/, diag.DocsURL)
 //   docs/specs/2026-11-27-airframe-design.md -> spec/index.md (/spec/)
 //   docs/releasing.md       -> releasing/index.md   (/releasing/)
@@ -59,6 +61,15 @@ export function takeTitle(body, source) {
   i += 1;
   while (i < lines.length && lines[i].trim() === '') i += 1;
   return { title: m[1].trim(), body: lines.slice(i).join('\n') };
+}
+
+/**
+ * The page's title and the text after it: front matter `title` when it has
+ * one (a tutorial), else its "# Title" line.
+ */
+export function pageTitle(data, body, source) {
+  if (typeof data.title === 'string' && data.title.trim() !== '') return { title: data.title.trim(), body: body.replace(/^\n+/, '') };
+  return takeTitle(body, source);
 }
 
 /** A YAML double-quoted string. */
@@ -270,24 +281,36 @@ function main() {
   const rules = walkMd(join(repoRoot, 'docs', 'rules')).map((f) => f.slice(repoRoot.length + 1));
   for (const g of guides) pages.set(g, `guides/${posix.basename(g, '.md')}`);
   for (const r of rules) pages.set(r, `rules/${posix.basename(r, '.md')}`);
+  // Tutorials, in their sidebar order; the index lists them as cards.
+  const tutorialsDir = join(repoRoot, 'docs', 'tutorials');
+  const tutorialOrder = (f) => splitFrontMatter(readFileSync(f, 'utf8').replace(/\r/g, '')).data.sidebar?.order ?? Infinity;
+  const tutorials = existsSync(tutorialsDir)
+    ? walkMd(tutorialsDir)
+        .sort((a, b) => tutorialOrder(a) - tutorialOrder(b))
+        .map((f) => f.slice(repoRoot.length + 1))
+    : [];
+  const TUTORIALS_INDEX = 'docs/tutorials/index.mdx';
+  for (const t of tutorials) pages.set(t, `tutorials/${posix.basename(t, '.md')}`);
+  if (existsSync(join(repoRoot, TUTORIALS_INDEX))) pages.set(TUTORIALS_INDEX, 'tutorials');
   pages.set(SPEC, 'spec');
   pages.set('docs/releasing.md', 'releasing');
   pages.set('README.md', 'start');
   pages.set('LICENSE', 'license');
 
   rmSync(contentDir, { recursive: true, force: true });
-  const write = (slug, text) => {
+  const write = (slug, text, extension = 'md') => {
     const directory = join(contentDir, slug);
     mkdirSync(directory, { recursive: true });
-    writeFileSync(join(directory, 'index.md'), text);
+    writeFileSync(join(directory, `index.${extension}`), text);
   };
   const edit = (source) => `${GITHUB}/edit/main/${source}`;
 
-  for (const source of [...guides, SPEC, 'docs/releasing.md']) {
+  const indexes = pages.has(TUTORIALS_INDEX) ? [TUTORIALS_INDEX] : [];
+  for (const source of [...guides, ...tutorials, ...indexes, SPEC, 'docs/releasing.md']) {
     const { data, body } = splitFrontMatter(readFileSync(join(repoRoot, source), 'utf8').replace(/\r/g, ''));
-    const { title, body: rest } = takeTitle(body, source);
+    const { title, body: rest } = pageTitle(data, body, source);
     const text = pinVersion(rewriteLinks(rest, linkMapper(source, pages, repoRoot)), version);
-    write(pages.get(source), frontMatter({ ...data, title, editUrl: edit(source) }) + text);
+    write(pages.get(source), frontMatter({ ...data, title, editUrl: edit(source) }) + text, source.endsWith('.mdx') ? 'mdx' : 'md');
   }
 
   const rulePages = new Map();
@@ -356,13 +379,14 @@ function main() {
   // requires each page to live in its own directory.
   const sidebar = {
     guides: guides.map((source) => pages.get(source)),
+    tutorials: [...(indexes.length ? [{ label: 'Overview', link: '/tutorials/' }] : []), ...tutorials.map((source) => pages.get(source))],
     rules: ['rules', ...rules.map((source) => pages.get(source))],
   };
   const generatedDir = join(websiteDir, 'src', 'generated');
   mkdirSync(generatedDir, { recursive: true });
   writeFileSync(join(generatedDir, 'docs-sidebar.json'), JSON.stringify(sidebar));
 
-  console.log(`[prepare-docs] ${guides.length} guides, ${rules.length} rule pages (${listed.length} listed by \`airframe rules\`), the spec, releasing, start, license and ${schemas.length} schemas`);
+  console.log(`[prepare-docs] ${guides.length} guides, ${tutorials.length} tutorials, ${rules.length} rule pages (${listed.length} listed by \`airframe rules\`), the spec, releasing, start, license and ${schemas.length} schemas`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

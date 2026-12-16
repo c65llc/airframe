@@ -49,6 +49,7 @@ import (
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/scaffold"
 	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
 	"github.com/c65llc/airframe/internal/treatment"
@@ -63,7 +64,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS", "init"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -265,6 +266,20 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return nil, err
 		}
 		return runImportCSS(a.Files, a.Sheets, a.Order)
+	},
+	// init is `airframe init --profile`'s files, for the app's New Project.
+	"init": func(arg []byte) (any, error) {
+		var a struct {
+			Profile string `json:"profile"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		files, err := scaffold.Init(a.Profile)
+		if err != nil {
+			return nil, err
+		}
+		return stringsOf(files), nil
 	},
 	"declareWidget": func(arg []byte) (any, error) {
 		var a struct {

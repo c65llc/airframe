@@ -8,6 +8,7 @@
 import type { ComponentType } from "preact";
 
 import { AppShell } from "./components/AppShell.tsx";
+import { NewProject, NewProjectStartAction } from "./components/NewProject.tsx";
 import { DeclareWidget } from "./components/DeclareWidget.tsx";
 import { RetireTreatment } from "./components/RetireTreatment.tsx";
 import { ImportCSS } from "./components/ImportCSS.tsx";
@@ -60,6 +61,8 @@ export function App() {
           <Open />
         )}
       </AppShell>
+      {inProject ? null : <NewProjectStartAction />}
+      <NewProject />
       {app.host.value !== null ? <DeclareWidget /> : null}
       {app.host.value !== null ? <RetireTreatment /> : null}
       {app.host.value !== null ? <ImportCSS /> : null}

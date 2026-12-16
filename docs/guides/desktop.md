@@ -1,3 +1,10 @@
+---
+art:
+  image: /showcase/editor.webp
+  tools: [airframe]
+  alt: "The Airframe desktop app."
+---
+
 # The desktop app
 
 The desktop app is the [web app](app.md) in a window of its own, with
@@ -141,6 +148,15 @@ that you chose before. Recent lists the last ten projects you opened, with
 their paths, newest first; **Open** reopens one in a click. They are kept
 in the app's own settings folder, never in a project.
 
+**New Project…** (on the start screen, and File → New Project…) is
+`airframe init`: pick a profile, then an empty folder in the system's own
+folder dialog. The page sends the new project's files; the app refuses
+any file a new project does not hold (only `airframe.yaml` and `README.md`
+at the root, and `.json`, `.yaml`, `.css` and `.md` files in folders that
+are not hidden), refuses a folder that holds anything, writes each file
+only if it does not exist yet, `airframe.yaml` last, and opens the
+project.
+
 **Open Example Project** opens the bundled example in memory, as in the web
 app.
 
@@ -160,7 +176,7 @@ as each platform expects:
 - **Airframe** (macOS only): About Airframe (the version), Check for
   Updates…, Settings… (Cmd+,; the agent's settings), Install Command Line
   Tools…, Hide and Quit.
-- **File**: Import CSS… (`airframe import css`, with a project open), Open Folder… (Cmd/Ctrl+O), Open Recent (the same recent
+- **File**: New Project…, Import CSS… (`airframe import css`, with a project open), Open Folder… (Cmd/Ctrl+O), Open Recent (the same recent
   projects as the start screen), Close Window and Close Project
   (Shift+Cmd/Ctrl+W), which goes back to the start screen, as **Close
   Project** in the toolbar's project menu does. On Windows and Linux,
@@ -243,7 +259,8 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
 - It **reaches files only inside the project you opened.** A path that
   tries to leave it, by `..`, an absolute path or a symbolic link that
   points out, is refused; so is anything inside `.git`.
-- It **writes only when you save**, and **never deletes a file**.
+- It **writes only when you save** (or when New Project writes a new
+  project into an empty folder you chose), and **never deletes a file**.
 - It **runs git only to compare refs**, and then only git's read-only
   commands (`for-each-ref`, `symbolic-ref`, `rev-parse`, `ls-tree`,
   `cat-file`), with no shell, `core.fsmonitor` off, optional locks off,
