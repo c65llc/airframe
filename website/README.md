@@ -27,6 +27,10 @@ The hero plays once, then replays on mouse/pen or keyboard entry. Reduced motion
 prevents playback and stops an active animation. The app screenshot remains a
 normal link if JavaScript is unavailable. No canvas content is simulated in CSS.
 
-The screenshots are marketing assets, not visual-test baselines. The checked-in Model shop captures come from UI Jig’s `public/walkthroughs/model-shop/` and its replayable tour.
+Capture the Airframe desktop Tokens view with Model Shop’s accent-soft
+selected for `public/showcase/editor.webp`. Use a Greenhouse demo copy
+with the failing dark-mode due badge to capture the Tokens inspector and
+its suggested contrast repair for
+`public/screens/tokens.webp`. Save each full desktop window at 1600 × 1075.
 
 Related: https://github.com/c65llc/airframe/issues/176

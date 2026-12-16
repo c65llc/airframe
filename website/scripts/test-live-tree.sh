@@ -110,9 +110,11 @@ for missing in wrangler.jsonc package.json pnpm-lock.yaml pnpm-workspace.yaml; d
 done
 w="$TMP/nonvmrc"; site "$w"; rm "$w/.nvmrc"
 expect_fail "no .nvmrc" "$w" "no .nvmrc"
-w="$TMP/scripts"; site "$w"; sed -i 's/"private": true,/"private": true,\n  "scripts": { "postinstall": "echo hi" },/' "$w/deploy/package.json"
+w="$TMP/scripts"; site "$w"
+sed 's/"private": true,/"scripts": { "postinstall": "echo hi" }, "private": true,/' "$DEPLOY/package.json" > "$w/deploy/package.json"
 expect_fail "a deploy package.json with scripts" "$w" "declares scripts"
-w="$TMP/dir"; site "$w"; sed -i 's#"directory": "./public"#"directory": "./dist"#' "$w/deploy/wrangler.jsonc"
+w="$TMP/dir"; site "$w"
+sed 's#"directory": "./public"#"directory": "./dist"#' "$DEPLOY/wrangler.jsonc" > "$w/deploy/wrangler.jsonc"
 expect_fail "wrangler.jsonc serving another directory" "$w" "does not serve ./public"
 
 w="$TMP/placeholder"; site "$w"
