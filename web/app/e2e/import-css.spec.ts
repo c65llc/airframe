@@ -65,6 +65,13 @@ test("Import CSS… lists a stylesheet's findings and imports nothing", async ({
   await dialog.getByLabel("Stylesheets").setInputFiles({ name: "bad.css", mimeType: "text/css", buffer: Buffer.from(":root { --a: var(--missing); }\n") });
   await expect(dialog.getByRole("list", { name: "Findings" })).toContainText("bad.css:1: error");
   await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
+
+  // Reopened, the dialog starts over: the input holds no pick, so choosing the same file again is seen.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  const again = await openDialog(page);
+  await expect(again.getByLabel("Stylesheets")).toHaveValue("");
+  await again.getByLabel("Stylesheets").setInputFiles({ name: "theme.css", mimeType: "text/css", buffer: Buffer.from(theme) });
+  await expect(again.getByRole("status")).toContainText(/equivalent/);
 });
 
 test("Import CSS… asks before replacing existing token files, and closes when another project opens", async ({ page }) => {

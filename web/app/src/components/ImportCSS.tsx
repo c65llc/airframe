@@ -24,6 +24,7 @@ type Preview = { sheets: Files; result: ImportCSSResult } | { error: string };
 export function ImportCSS() {
   const isOpen = importCSSOpen.value;
   const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const [sheets, setSheets] = useState<Files | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [replace, setReplace] = useState(false);
@@ -37,6 +38,8 @@ export function ImportCSS() {
       setSheets(null);
       setPreview(null);
       setReplace(false);
+      // The input keeps its last pick while the dialog stays mounted, and picking the same file again fires no change.
+      if (input.current) input.current.value = "";
       d.showModal();
     }
     if (!isOpen && d.open) d.close();
@@ -114,7 +117,7 @@ export function ImportCSS() {
         </p>
         <label class="import-css__field">
           <span>Stylesheets</span>
-          <input type="file" accept=".css,text/css" multiple onChange={choose} />
+          <input ref={input} type="file" accept=".css,text/css" multiple onChange={choose} />
         </label>
         {preview && "error" in preview ? <p role="alert">{preview.error}</p> : null}
         {sheets !== null && preview === null ? <p role="status">Checking the import…</p> : null}
