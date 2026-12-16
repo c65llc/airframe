@@ -4,6 +4,11 @@ description: What Airframe is for, what it does today, and how to try it on your
 date: 2026-12-11
 authors: c65
 excerpt: Design tokens as typed source files, a linter that enforces their structure, and generated outputs for every platform, kept in your repository and checked in CI.
+art:
+  image: /showcase/editor.webp
+  tools: [airframe]
+  alt: "The Airframe app."
+  kind: Blog
 ---
 
 Airframe turns a design system into a tool: design tokens as typed source

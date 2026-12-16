@@ -8,6 +8,7 @@ import (
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/scaffold"
 	"github.com/c65llc/airframe/internal/specimen"
 	"io/fs"
 	"maps"
@@ -73,7 +74,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "init"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -900,4 +901,62 @@ func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
 	require.NotNil(t, cell.Repair)
 	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
 	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
+
+// TestRetireTreatment: retireTreatment plans airframe retire --treatment:
+// retired.yaml with the entry added and the uses retired-used will report;
+// refusals are values.
+func TestRetireTreatment(t *testing.T) {
+	f := consumers(t)
+	var r RetireTreatmentResult
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "hairline-shadow", "ruling": "@ruling:x",
+		"spellings": []map[string]string{{"adapter": "css", "pattern": `0 0 0 1px`}}}, &r)
+	assert.Nil(t, r.Refused)
+	assert.Equal(t, "design-system/retired.yaml", r.File)
+	assert.Contains(t, r.Files[r.File], "- id: hairline-shadow\n  ruling: '@ruling:x'\n")
+	require.NotEmpty(t, r.Uses)
+	assert.Equal(t, "web/src/app.css", r.Uses[0].File)
+
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "t", "spellings": []map[string]string{{"adapter": "go", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Contains(t, *r.Refused, `unknown adapter "go"`)
+	assert.Empty(t, r.Files)
+
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "Bad_ID", "spellings": []map[string]string{{"adapter": "css", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Empty(t, *r.Refused)
+	assert.Contains(t, string(r.Diagnostics), "retired.yaml")
+
+	broken := maps.Clone(f)
+	broken["airframe.yaml"] = "version: 2\n"
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": broken, "id": "t", "spellings": []map[string]string{{"adapter": "css", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Equal(t, "the project does not load cleanly; fix it first", *r.Refused)
+
+	ok, _, msg := call(t, "retireTreatment", map[string]any{"files": map[string]string{"../x": ""}, "id": "t"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "not a path from the project root")
+	ok, _, _ = call(t, "retireTreatment", map[string]any{"files": f, "bogus": 1})
+	assert.False(t, ok)
+}
+
+// TestInit: init gives scaffold.Init's files as text; an unknown profile
+// is an error.
+func TestInit(t *testing.T) {
+	var got map[string]string
+	mustCall(t, "init", map[string]any{"profile": "base"}, &got)
+	want, err := scaffold.Init("base")
+	require.NoError(t, err)
+	assert.Equal(t, stringsOf(want), got)
+	got = nil
+	mustCall(t, "init", map[string]any{}, &got)
+	assert.Contains(t, got, "design-system/generated/css/tokens.css")
+	ok, _, msg := call(t, "init", map[string]any{"profile": "nope"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "unknown profile nope")
+	ok, _, _ = call(t, "init", map[string]any{"bogus": 1})
+	assert.False(t, ok)
 }

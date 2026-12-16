@@ -5,12 +5,14 @@
 // scripts/sync-content.sh. A rule page also carries its severity, the
 // release it came in and, once retired, the release that retired it; a blog
 // post (website/blog/, synced to docs/blog/) starlight-blog's front matter.
+// A tutorial, guide or post may also name its `art`.
 
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 import { docsLoader } from "@sagegrouse/docs/loaders";
 import { docsSchema } from "@sagegrouse/docs/schema";
 import { blogSchema } from "starlight-blog/schema";
+import { artSchema } from "@uijig/site-kit/docs-art";
 
 import { landingLocation, landingSchema } from "../sagegrouse.config";
 
@@ -37,6 +39,9 @@ export const collections = {
           severity: z.enum(["error", "warn"]).optional(),
           since: release.optional(),
           retired: release.optional(),
+          // The screenshot a page's header, thumbnail and link card are drawn
+          // from (@uijig/site-kit/docs-art; scripts/content-art.mjs draws them).
+          art: artSchema(z).optional(),
         }),
     }),
   }),

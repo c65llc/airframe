@@ -19,9 +19,10 @@ import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
 import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
+import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { app, canCreateProject, cliSetup, createProject, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, newProjectBlocker, newProjectOpen, openDesktopFolder, openDesktopRecent } from "./store.ts";
 import { connectGitAccess, gitAccess } from "./host/git-access.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
 
@@ -37,17 +38,23 @@ export function subtitleFor(r: Route, readonly: boolean): string {
 }
 
 /**
- * airframeCommands is Airframe's own commands for both menus: in Project,
+ * airframeCommands is Airframe's own commands for both menus: in File, New
+ * Project… (`airframe init`), where this window can write a folder; in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
- * Sheets (`airframe specimen`) and Declare Starboard Widget… (`airframe
- * widget declare`). The editor's panel in
+ * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
+ * widget declare`) and Retire Treatment… (`airframe retire --treatment`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
   const host = app.host.value;
-  if (!host || host.kind === "vscode") return [];
+  // New Project… (`airframe init`) shows with no project open too, where a folder can be written.
+  const creation: MenuCommand[] = canCreateProject()
+    ? [{ id: "new-project", label: "New Project…", menu: "file", enabled: newProjectBlocker() === null, run: () => (newProjectOpen.value = true) }]
+    : [];
+  if (!host || host.kind === "vscode") return creation;
   return [
+    ...creation,
     { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
@@ -56,6 +63,8 @@ export function airframeCommands(): MenuCommand[] {
     { id: "export-specimen", label: "Export Specimen Sheets", menu: "project", run: () => void exportSpecimens() },
     // Declare Starboard Widget… is `airframe widget declare` (widget-declare.ts).
     { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
+    // `airframe retire --treatment` (treatment-retire.ts); a token is retired from its edit form.
+    { id: "retire-treatment", label: "Retire Treatment…", menu: "project", run: () => (retireTreatmentOpen.value = true) },
   ];
 }
 
@@ -69,6 +78,9 @@ const afterOpen = (open: Promise<void>) =>
   open.finally(() => {
     recentsChanged.value++;
   });
+
+/** newProject runs New Project with profile, then has Recent read again, as opening does. */
+export const newProject = (profile: string) => afterOpen(createProject(profile));
 
 /** The desktop app's recents, from Rust; one object, so the start screen reads them once per change. */
 const desktopList = { recents: () => desktopRecents() };

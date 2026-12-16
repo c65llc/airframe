@@ -208,6 +208,38 @@ describe("airframe.wasm", () => {
     await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
   });
 
+  it("retireTreatment writes what airframe retire --treatment writes", async () => {
+    const dir = copy(consumersDir);
+    const out = run(dir, "retire", "--treatment", "hairline-shadow", "--spelling", "css=0 0 0 1px", "--spelling", "swift=\\.shadow\\(", "--ruling", "@ruling:x");
+    const res = await core.retireTreatment(files, {
+      id: "hairline-shadow",
+      spellings: [
+        { adapter: "css", pattern: "0 0 0 1px" },
+        { adapter: "swift", pattern: "\\.shadow\\(" },
+      ],
+      ruling: "@ruling:x",
+    });
+    expect(res.refused).toBeUndefined();
+    expect(res.files).toEqual({ [res.file]: readFileSync(join(dir, res.file), "utf8") });
+    for (const u of res.uses) expect(out).toContain(`  ${u.platform}  ${u.file}:${u.line}:${u.col}  ${u.raw}\n`);
+    expect(res.uses.length).toBeGreaterThan(0);
+
+    const refused = await core.retireTreatment(files, { id: "t", spellings: [{ adapter: "go", pattern: "x" }] });
+    expect(refused.refused).toContain('unknown adapter "go"');
+    expect(refused.files).toEqual({});
+  });
+
+  it("init gives every file airframe init writes, byte for byte", async () => {
+    for (const profile of ["minimal", "base"]) {
+      const dir = join(mkdtempSync(join(tmpdir(), "airframe-core-")), "p");
+      copies.push(dirname(dir));
+      execFileSync(cli, ["--root", dir, "init", "--profile", profile], { encoding: "utf8" });
+      expect(await core.init(profile)).toEqual(read(dir));
+    }
+    expect(await core.init()).toEqual(await core.init("minimal"));
+    await expect(core.init("nope")).rejects.toThrow("unknown profile nope");
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")

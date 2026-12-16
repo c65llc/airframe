@@ -59,6 +59,10 @@ export class FakeDesktop {
     switch (cmd) {
       case "open_dialog":
         return Promise.resolve(this.picked ? { rootId: 0, name: "proj" } : null);
+      case "initialize_project":
+        if (!this.picked) return Promise.resolve(null);
+        for (const [p, text] of Object.entries(args["files"] as Record<string, string>)) this.put(p, text);
+        return Promise.resolve({ rootId: 0, name: "proj" });
       case "open_recent":
         return this.recents.some((r) => r.path === path) ? Promise.resolve({ rootId: 0, name: "proj" }) : refuse("NotRecentError");
       case "recents":

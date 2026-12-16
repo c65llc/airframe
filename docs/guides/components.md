@@ -1,3 +1,10 @@
+---
+art:
+  image: /tutorials/components/component.webp
+  tools: [airframe]
+  alt: "A component’s page in the Airframe app: ruling, tokens, owners and implementations."
+---
+
 # Components and retired treatments
 
 A design system is more than its tokens. It is also the list of things
