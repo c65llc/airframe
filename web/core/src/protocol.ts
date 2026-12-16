@@ -28,7 +28,8 @@ export type FnName =
   | "triggers"
   | "agentTools"
   | "agentCall"
-  | "exportFigma";
+  | "exportFigma"
+  | "exportSpecimen";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {
