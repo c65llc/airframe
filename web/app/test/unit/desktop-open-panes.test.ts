@@ -15,8 +15,11 @@ vi.mock(import("../../src/agent/store.ts"), async (importOriginal) => ({
 }));
 
 import { agentOpen } from "../../src/agent/store.ts";
+import { AppShell } from "../../src/components/AppShell.tsx";
 import { ReviewActions } from "../../src/components/ReviewActions.tsx";
+import { InInspector, inShell } from "../../src/components/Slots.tsx";
 import { createMemoryHost } from "../../src/host/memory.ts";
+import { navigate } from "../../src/router.ts";
 import { type PaneTab, openPane, paneShows, resetStudioPaneChoices, studioPaneLayout, togglePane } from "../../src/shell.ts";
 import { enableStudio, shellHost } from "../../src/shell-adapter.ts";
 import { app } from "../../src/store.ts";
@@ -50,6 +53,7 @@ afterEach(async () => {
   app.files.value = originalFiles;
   agentOpen.value = false;
   studioPaneLayout.value = null;
+  inShell.value = false;
   resetStudioPaneChoices();
   history.replaceState(null, "", "#/");
   vi.clearAllMocks();
@@ -107,6 +111,7 @@ async function indexedToken() {
 
 it("reopens the Inspector for a token search result from either pane state", async () => {
   const token = await indexedToken();
+  navigate({ name: "tokens" });
   hidePane("inspector");
   await act(() => token.run());
   expect(location.hash).toBe("#/tokens/surface");
@@ -121,4 +126,25 @@ it("does not offer the previous project's tokens while the new catalog is loadin
   core.values.mockImplementationOnce(() => new Promise<ValuesResult>(() => {}));
   await act(() => { app.host.value = createMemoryHost({}, { name: "Next project" }); });
   expect(shellHost.studio?.entries()).toEqual([]);
+});
+
+it("reveals a searched token after crossing from another view in Presentation", async () => {
+  const token = await indexedToken();
+  navigate({ name: "modes" });
+  await act(() => render(h(AppShell, { inProject: true, children: h(InInspector, { children: "Token properties" }) }), document.body));
+  await act(() => button("Present").click());
+  expect(studioPaneLayout.value?.presenting).toBe(true);
+  expect(paneShows()).toBeNull();
+
+  await act(() => token.run());
+  expect(location.hash).toBe("#/tokens/surface");
+  await vi.waitFor(() => expect(paneShows()).toBe("inspector"));
+
+  await act(async () => {
+    navigate({ name: "modes" });
+    token.run();
+    navigate({ name: "components" });
+    await new Promise<void>((finish) => requestAnimationFrame(() => finish()));
+  });
+  expect(paneShows()).toBeNull();
 });

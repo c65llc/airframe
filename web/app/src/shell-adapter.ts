@@ -13,7 +13,7 @@ import { ExternalLink } from "./components/ExternalLink.tsx";
 import { getCore } from "./core.ts";
 import type { Host } from "./host/host.ts";
 import { ReadonlyHost } from "./host/readonly.ts";
-import { navigate } from "./router.ts";
+import { navigate, route } from "./router.ts";
 import type { Route } from "./router.ts";
 import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
@@ -80,8 +80,20 @@ function followStudioCatalog() {
           ...values.tokens.map((token): StudioEntry => ({
             app: "airframe", kind: "token", id: token.name, label: token.name, detail: token.description || token.type,
             run: () => {
+              if (app.host.peek() !== host) return;
+              const changesView = route.peek().name !== "tokens";
               navigate({ name: "tokens", token: token.name });
-              openPane("inspector");
+              if (!changesView) {
+                openPane("inspector");
+                return;
+              }
+              // A new view resets its pane choices during layout.
+              requestAnimationFrame(() => {
+                const destination = route.peek();
+                if (app.host.peek() === host && destination.name === "tokens" && destination.token === token.name) {
+                  openPane("inspector");
+                }
+              });
             },
           })),
           ...inventory.components.map((component): StudioEntry => ({

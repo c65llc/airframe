@@ -20,3 +20,6 @@ corresponding pane.
 Search tests also check that opening a token result reveals its Inspector
 and that a project switch clears results from the previous project while
 the new catalog loads.
+A mounted AppShell regression verifies that the Inspector opens when a token
+result changes views in Presentation and that intervening navigation discards
+the earlier pane request.
