@@ -40,6 +40,7 @@ fn main() {
             "acp_stop",
             "cli_offer",
             "cli_install",
+            "cli_run",
             "menu_commands",
         ]),
     ))

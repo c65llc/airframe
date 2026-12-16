@@ -72,6 +72,20 @@ export interface FilesChanged {
   truncated: boolean;
 }
 
+/** The CLI commands the desktop app runs for the page (src-tauri/src/cli_run.rs): `airframe extends` status, update --dry-run, vendor, update. */
+export const CLI_ACTIONS = ["extends-status", "extends-check", "extends-vendor", "extends-update"] as const;
+export type CliAction = (typeof CLI_ACTIONS)[number];
+
+/** What a CLI run printed and how it ended: code is null when it was stopped (timedOut) or ended by a signal. */
+export interface CliRan {
+  command: string;
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  truncated: boolean;
+  timedOut: boolean;
+}
+
 /** Each command's arguments, as the page sends them. */
 export interface Args {
   open_dialog: Record<string, never>;
@@ -93,6 +107,8 @@ export interface Args {
   git_list: { rootId: number; name: string };
   /** commit: one git_list resolved for this root. */
   git_read: { rootId: number; commit: string; paths: string[] };
+  /** Runs one fixed CLI command in the project, after Rust asks the user in its own dialog. The page names the action only. */
+  cli_run: { rootId: number; action: CliAction };
 }
 
 /** What each command answers. */
@@ -110,6 +126,8 @@ export interface Results {
   git_refs: GitRefs;
   git_list: GitTree;
   git_read: GitBlobs;
+  /** null: the user said no in Rust's dialog, and nothing ran. */
+  cli_run: CliRan | null;
 }
 
 export type Command = keyof Args;
@@ -128,6 +146,7 @@ export const COMMANDS: readonly Command[] = [
   "git_refs",
   "git_list",
   "git_read",
+  "cli_run",
 ];
 
 /**
@@ -234,6 +253,19 @@ function keysAre(v: Record<string, unknown>, keys: string[]): boolean {
   return have.length === keys.length && keys.every((k) => Object.hasOwn(v, k));
 }
 
+function isCliRan(v: unknown): v is CliRan {
+  if (!isObject(v) || !keysAre(v, ["command", "code", "stdout", "stderr", "truncated", "timedOut"])) return false;
+  const code = v["code"];
+  return (
+    typeof v["command"] === "string" &&
+    (code === null || (typeof code === "number" && Number.isSafeInteger(code))) &&
+    typeof v["stdout"] === "string" &&
+    typeof v["stderr"] === "string" &&
+    typeof v["truncated"] === "boolean" &&
+    typeof v["timedOut"] === "boolean"
+  );
+}
+
 function checkWriteArgs(a: Record<string, unknown>): string | undefined {
   const changes = a["changes"];
   if (!isObject(changes)) return "a write carries changes";
@@ -290,6 +322,8 @@ export function checkArgs<C extends Command>(cmd: C, args: unknown): Checked<Arg
       return shape(["rootId", "dirs", "files"], checkScopeArgs(a));
     case "git_refs":
       return shape(["rootId"]);
+    case "cli_run":
+      return shape(["rootId", "action"], (CLI_ACTIONS as readonly unknown[]).includes(a["action"]) ? undefined : `action is one of ${CLI_ACTIONS.join(", ")}`);
     case "git_list":
       return shape(["rootId", "name"], isRefName(a["name"]) ? undefined : `${JSON.stringify(a["name"])} is not a branch or tag`);
     case "git_read": {
@@ -330,6 +364,8 @@ export function checkResult<C extends Command>(cmd: C, value: unknown): Checked<
       return ok(value === null || isOpened(value), "a folder or nothing");
     case "open_recent":
       return ok(isOpened(value), "a folder");
+    case "cli_run":
+      return ok(value === null || isCliRan(value), "a run's output or nothing");
     case "recents":
       return ok(Array.isArray(value) && value.every(isRecent), "the recent checkouts");
     case "walk":

@@ -8,6 +8,7 @@
 import type { ComponentType } from "preact";
 
 import { AppShell } from "./components/AppShell.tsx";
+import { CliRun } from "./components/CliRun.tsx";
 import { NewProject, NewProjectStartAction } from "./components/NewProject.tsx";
 import { DeclareWidget } from "./components/DeclareWidget.tsx";
 import { ExtractPatterns } from "./components/ExtractPatterns.tsx";
@@ -66,6 +67,7 @@ export function App() {
       <NewProject />
       {app.host.value !== null ? <DeclareWidget /> : null}
       {app.host.value !== null ? <ExtractPatterns /> : null}
+      {app.host.value?.kind === "desktop" ? <CliRun /> : null}
       {app.host.value !== null ? <RetireTreatment /> : null}
       {app.host.value !== null ? <ImportCSS /> : null}
       <Toasts />

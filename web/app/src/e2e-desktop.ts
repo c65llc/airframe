@@ -129,6 +129,13 @@ export class StubDesktop {
           missing: paths.filter((p) => !(p in files)),
         });
       }
+      case "cli_run": {
+        // Rust's confirmation, then the CLI: status passes, update fails, and vendor is declined.
+        const ran = (code: number, stdout: string, stderr = "") => ({ command: `airframe ${String(a["action"]).replace("-", " ")}`, code, stdout, stderr, truncated: false, timedOut: false });
+        if (a["action"] === "extends-vendor") return Promise.resolve(null);
+        if (a["action"] === "extends-update") return Promise.resolve(ran(1, "", "airframe extends update: could not fetch the base\n"));
+        return Promise.resolve(ran(0, "base: pinned, vendored copy matches the lock\n"));
+      }
       default:
         return Promise.reject({ name: "UnknownCommand", message: `the stand-in has no command ${cmd}` });
     }
