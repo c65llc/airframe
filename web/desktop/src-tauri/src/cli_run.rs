@@ -67,6 +67,18 @@ impl Action {
         }
     }
 
+    /// git_action names the command for Settings' Git access: every
+    /// extends command runs git, so each is refused up front while git is
+    /// off, before the confirmation.
+    pub fn git_action(self) -> &'static str {
+        match self {
+            Action::Status => "Base Status",
+            Action::Vendor => "Vendor Base",
+            Action::Check => "Check Base for Updates",
+            Action::Update => "Update Base",
+        }
+    }
+
     /// command is the command as a person would type it.
     pub fn command(self) -> String {
         format!("airframe {}", self.args().join(" "))
@@ -320,6 +332,42 @@ mod tests {
             "1",
         ] {
             assert!(serde_json::from_str::<Action>(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn should_refuse_every_base_command_while_git_access_is_off() {
+        use crate::git_access::{check, APP};
+        use tarmac_desktop::git_access::GitAccess;
+        let file = std::env::temp_dir()
+            .join(format!("cli-run-git-{}", std::process::id()))
+            .join("settings.json");
+        let off = GitAccess::from_parts(APP, file.clone(), true);
+        let on = GitAccess::from_parts(APP, file, false);
+        for action in [
+            Action::Status,
+            Action::Vendor,
+            Action::Check,
+            Action::Update,
+        ] {
+            let refused = check(&off, action.git_action()).unwrap_err();
+            assert_eq!(refused.name, "GitAccessError");
+            assert!(
+                refused.message.contains(action.git_action()),
+                "{}",
+                refused.message
+            );
+            assert!(check(&on, action.git_action()).is_ok());
+            let env = |git: &GitAccess| {
+                let mut cmd =
+                    cli_command(Path::new("/app/airframe"), Path::new("/p"), action, None);
+                git.apply(&mut cmd);
+                cmd.get_envs()
+                    .find(|(k, _)| *k == "UIJIG_DENY_GIT")
+                    .map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
+            };
+            assert_eq!(env(&off), Some(Some("1".into())));
+            assert_eq!(env(&on), Some(None));
         }
     }
 

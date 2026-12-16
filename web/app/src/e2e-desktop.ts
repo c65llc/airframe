@@ -129,6 +129,9 @@ export class StubDesktop {
           missing: paths.filter((p) => !(p in files)),
         });
       }
+      case "git_access_state":
+      case "git_access_set":
+        return Promise.resolve({ denied: a["denied"] === true, locked: null, problem: null });
       case "cli_run": {
         // Rust's confirmation, then the CLI: status passes, update fails, and vendor is declined.
         const ran = (code: number, stdout: string, stderr = "") => ({ command: `airframe ${String(a["action"]).replace("-", " ")}`, code, stdout, stderr, truncated: false, timedOut: false });

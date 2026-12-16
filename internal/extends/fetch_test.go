@@ -17,6 +17,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/gitfs"
 	"github.com/c65llc/airframe/internal/gittest"
 )
 
@@ -341,4 +342,17 @@ func TestLocalOverride(t *testing.T) {
 	assert.Nil(t, fsys)
 	require.Len(t, ds, 1)
 	assert.Equal(t, "extends-unavailable", ds[0].Rule)
+}
+
+// UIJIG_DENY_GIT stops a fetch, a ref lookup and the cache check before
+// they run git.
+func TestDenyEnvStopsFetching(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv(gitfs.DenyEnv, "1")
+	commit := strings.Repeat("a", 40)
+	_, err := Fetch("https://example.com/x.git", commit)
+	assert.ErrorIs(t, err, gitfs.ErrDenied)
+	_, err = Resolve("https://example.com/x.git", "main")
+	assert.ErrorIs(t, err, gitfs.ErrDenied)
+	assert.False(t, Cached("https://example.com/x.git", commit))
 }

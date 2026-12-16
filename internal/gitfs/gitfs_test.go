@@ -153,6 +153,25 @@ func TestOpenOutsideWorkTree(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNotWorkTree)
 }
 
+// UIJIG_DENY_GIT turns every git command off, before git is even looked
+// up, as the desktop apps' Git access setting does for their CLI.
+func TestDenyEnvRefusesGit(t *testing.T) {
+	r := gittest.New(t) // skips when git is absent
+	for _, v := range []string{"", "0"} {
+		t.Setenv(DenyEnv, v)
+		assert.False(t, Denied(), "%q", v)
+	}
+	t.Setenv(DenyEnv, "1")
+	assert.True(t, Denied())
+	_, err := Open(r.Dir)
+	assert.ErrorIs(t, err, ErrDenied)
+	_, err = OpenBare(r.Dir)
+	assert.ErrorIs(t, err, ErrDenied)
+	_, err = Binary()
+	assert.ErrorIs(t, err, ErrDenied)
+	assert.Contains(t, ErrDenied.Error(), "turn Git access on in Settings")
+}
+
 func TestOpenNoGit(t *testing.T) {
 	gittest.New(t) // skips when git is absent
 	t.Setenv("PATH", "")

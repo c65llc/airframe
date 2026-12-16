@@ -105,9 +105,9 @@ func fetch(repo, commit string, offline bool) (string, error) {
 	if repo == "" || strings.HasPrefix(repo, "-") || strings.ContainsRune(repo, 0) {
 		return "", fmt.Errorf("repo %q is not a repository URL", repo)
 	}
-	bin, err := exec.LookPath("git")
+	bin, err := gitfs.Binary()
 	if err != nil {
-		return "", gitfs.ErrNoGit
+		return "", err
 	}
 	dir, err := CacheDir(repo)
 	if err != nil {

@@ -28,6 +28,7 @@ mod cli_run;
 mod confine;
 mod fsops;
 mod git;
+mod git_access;
 mod menu;
 mod new_project;
 mod recents;
@@ -514,26 +515,35 @@ async fn set_scope(
 }
 
 #[tauri::command]
-async fn git_refs(desktop: tauri::State<'_, Desktop>, root_id: u32) -> Reply<git::Refs> {
+async fn git_refs(
+    desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
+    root_id: u32,
+) -> Reply<git::Refs> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_refs(root_id)
 }
 
 #[tauri::command]
 async fn git_list(
     desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
     root_id: u32,
     name: String,
 ) -> Reply<git::Tree> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_list(root_id, &name)
 }
 
 #[tauri::command]
 async fn git_read(
     desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
     root_id: u32,
     commit: String,
     paths: Vec<String>,
 ) -> Reply<git::Blobs> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_read(root_id, &commit, &paths)
 }
 
@@ -810,13 +820,17 @@ async fn acp_stop(acp: tauri::State<'_, Arc<acp::Acp>>) -> Reply<()> {
 
 fn main() {
     let context = context();
+    let git = git_access::load();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
-        .manage(Arc::new(acp::Acp::new(acp::settings_file())))
+        .manage(git.clone())
+        .manage(Arc::new(
+            acp::Acp::new(acp::settings_file()).with_git_access(git),
+        ))
         .manage(Desktop::new(recents::recents_file()))
         .manage(studio_index::SuiteCatalogPublisher::default())
         // The window is made here (tauri.conf.json's has "create": false),
@@ -857,6 +871,8 @@ fn main() {
             open_dialog,
             initialize_project,
             studio::studio_branch,
+            git_access::git_access_state,
+            git_access::git_access_set,
             studio::studio_path,
             studio_index::studio_publish,
             studio_index::studio_read,
@@ -902,10 +918,14 @@ fn main() {
 async fn cli_run<R: Runtime>(
     app: tauri::AppHandle<R>,
     desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
     root_id: u32,
     action: cli_run::Action,
 ) -> Reply<Option<cli_run::Ran>> {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    // Refused before the dialog: asking to run what will be refused helps no one.
+    git_access::check(&git, action.git_action())?;
+    let git = Arc::clone(&git);
     let root = desktop.root(root_id)?;
     let exe = std::env::current_exe()
         .ok()
@@ -935,7 +955,8 @@ async fn cli_run<R: Runtime>(
     tauri::async_runtime::spawn_blocking(move || {
         // The login shell's PATH: an app opened from the Finder has a bare one.
         let path = acp::login_path();
-        let cmd = cli_run::cli_command(&exe, &root, action, path.as_deref());
+        let mut cmd = cli_run::cli_command(&exe, &root, action, path.as_deref());
+        git.apply(&mut cmd);
         cli_run::run(cmd, action.command(), cli_run::LIMITS)
     })
     .await
