@@ -135,6 +135,17 @@ with the app's name; the version is only in About.
   - A token's name opens the inspector (`#/tokens/<name>`): its mode keys
     with their alias chains and resolved values, the names each platform's
     emitter writes for it, and links to its usages and its edit page.
+  - **Rename…** in the inspector is `airframe rename`: give a new name (and
+    a dotted path when the name alone cannot say where it goes) and it
+    shows the plan, then writes the token files, `airframe.yaml`,
+    components, invariants, every platform's consumer files and the rebuilt
+    outputs as one change. It refuses what the command refuses. References
+    it cannot rewrite (a pattern wrapper's read) are listed, and it writes
+    the rest only once you check that you will finish those by hand, as
+    `--allow-manual`. A colorset the rename leaves stale is named for you to
+    delete, since the app deletes nothing. Following a base's rename
+    (`--base`) stays a command, run after `airframe extends update`. Not in
+    the VS Code panel.
 - **Contrast** (`#/contrast`): every contrast pair `invariants.yaml`
   declares, measured in each context it applies to (appearance under each
   accent value). Each cell gives the ratio as lint writes it, the minimum,

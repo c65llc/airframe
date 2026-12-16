@@ -32,7 +32,8 @@ export type FnName =
   | "exportSpecimen"
   | "declareWidget"
   | "retireTreatment"
-  | "init";
+  | "init"
+  | "rename";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {
