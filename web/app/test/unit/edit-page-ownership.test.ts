@@ -63,7 +63,8 @@ it("saves a desktop draft before the browser has painted it", async () => {
     expect(shortcut.defaultPrevented).toBe(true);
     expect(run).toHaveBeenCalledWith(app.files.value, { description: "First" });
   } finally {
-    options.requestAnimationFrame = animate;
+    if (animate) options.requestAnimationFrame = animate;
+    else delete options.requestAnimationFrame;
     for (const [finish] of afterPaint.mock.calls) finish();
   }
 });
