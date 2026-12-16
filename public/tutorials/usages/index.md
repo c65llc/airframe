@@ -1,0 +1,38 @@
+---
+title: "See where a token is used"
+description: "List every read of a token across platforms, the tokens that alias it, and what changes downstream before you rename or retire it."
+---
+
+# See where a token is used
+
+Before you change or remove a token, see who reads it. **Usages** opens from a token's inspector or at `#/usages/<token>`.
+
+## List the reads
+
+Each read is listed by platform with file, line and column, the text as written, and whether it reads the token directly or through a wrapper. Then the tokens that alias it.
+
+<figure class="shot">
+  <a href="/tutorials/usages/usages.webp"><img src="/tutorials/usages/usages.webp" width="1400" height="880" alt="The usages of accent: web/styles/base.css and button.css read --accent directly; button-bg aliases it." loading="lazy" decoding="async"></a>
+  <figcaption>Two reads on the web, one alias.</figcaption>
+</figure>
+
+## Show downstream impact
+
+Tick **Show downstream impact** to follow the aliases: for each appearance and density, which tokens depend on this one and which files read them.
+
+<figure class="shot">
+  <a href="/tutorials/usages/impact.webp"><img src="/tutorials/usages/impact.webp" width="1400" height="880" alt="The downstream impact of accent: button-bg in both appearances, read by web/styles/button.css." loading="lazy" decoding="async"></a>
+  <figcaption>Change accent and the button changes too, in both appearances.</figcaption>
+</figure>
+
+## Rename or retire from the command line
+
+Renaming rewrites the token files, `airframe.yaml`, components, invariants and every platform's consumer files, then rebuilds; it refuses a rename it cannot finish.
+
+```sh
+airframe usages --transitive accent
+airframe rename --dry-run accent brand
+airframe retire --dry-run accent
+```
+
+See [consumers](/guides/consumers/) for how reads are found.

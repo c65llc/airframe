@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "components/<id>.yaml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "description": "must equal the file's basename" },
+    "noun": { "type": "string" },
+    "description": { "type": "string", "description": "what the component is and when to use it, for show, find and the inventory" },
+    "ruling": {
+      "type": ["string", "array"],
+      "description": "the Gantry ruling the component answers to, \"@ruling:<id>\", or a list of them when more than one ruling governs it",
+      "items": { "type": "string" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "tokens": {
+      "type": "array",
+      "description": "the component-tier tokens this component owns",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "variants": {
+      "type": "array",
+      "description": "the component's named forms, such as a button's primary and plain: each an id, what it is, and the owned tokens it reads",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "kebab-case, unique in the component" },
+          "description": { "type": "string" },
+          "tokens": {
+            "type": "array",
+            "description": "the tokens this variant reads; each must be in the component's tokens",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "owners": {
+      "type": "array",
+      "description": "repo-relative globs of the files allowed to read the owned tokens; required and non-empty unless shared is true",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "shared": {
+      "type": "boolean"
+    },
+    "hostedBy": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "implementations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "contract": {
+      "$ref": "#/$defs/contract"
+    }
+  },
+  "$defs": {
+    "property": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "default"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "string",
+            "boolean",
+            "integer",
+            "enum"
+          ]
+        },
+        "default": {
+          "type": [
+            "string",
+            "boolean",
+            "number"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "minimum": {
+          "type": "number"
+        }
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "properties"
+      ],
+      "properties": {
+        "properties": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-zA-Z0-9]*$",
+            "not": {
+              "enum": [
+                "state",
+                "self"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/property"
+          }
+        },
+        "states": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "boolean",
+                "number"
+              ]
+            }
+          }
+        },
+        "events": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "contract"
+        ]
+      },
+      "then": {
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    }
+  ]
+}
