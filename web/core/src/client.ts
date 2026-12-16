@@ -61,7 +61,7 @@ export interface AirframeCore {
   /** Whether the consumer file (from the root) may read token, and why. */
   canRead(files: Files, file: string, token: string): Promise<CanReadResult>;
   /** Every declared contrast pair in each of its contexts, as contrast-below measures it. */
-  matrix(files: Files): Promise<ContrastCell[]>;
+  matrix(files: Files, repairs?: boolean): Promise<ContrastCell[]>;
   /** `airframe show --component --json` for every component, by ID, with the configured platforms. */
   components(files: Files): Promise<ComponentsResult>;
   /** How the tokens changed from base to head, as `airframe diff --format json`. */
@@ -259,7 +259,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),
     canRead: (files, file, token) => call("canRead", { files, file, token }),
-    matrix: (files) => call("matrix", { files }),
+    matrix: (files, repairs) => call("matrix", repairs ? { files, repairs } : { files }),
     components: (files) => call("components", { files }),
     diff: (base, head) => call("diff", { base, head }),
     specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),
