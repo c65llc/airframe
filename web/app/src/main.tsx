@@ -9,7 +9,7 @@ import { App } from "./App.tsx";
 import { startPwa } from "./pwa.ts";
 import { startRouter } from "./router.ts";
 import { closeProject } from "./shell.ts";
-import { shellHost } from "./shell-adapter.ts";
+import { enableStudio, shellHost } from "./shell-adapter.ts";
 import { checkFailedNotice } from "./state.ts";
 import { demoName } from "./demo.ts";
 import { app, desktop, openDemo } from "./store.ts";
@@ -43,6 +43,9 @@ if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) =
 // but for in full screen, where macOS hides them.
 if (desktop) {
   if (/Mac/.test(navigator.platform)) {
+    void import("./host/desktop.ts")
+      .then(module => enableStudio(module.tauriBridge(), host => host instanceof module.DesktopHost ? host.rootId : undefined))
+      .catch((error: unknown) => console.warn("Airframe could not start the suite workspace.", error));
     document.documentElement.dataset["chrome"] = "mac-overlay";
     void import("./host/window-chrome.ts")
       .then((m) => m.followMacChrome(m.tauriWindow(), document.documentElement))

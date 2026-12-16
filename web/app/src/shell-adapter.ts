@@ -6,15 +6,18 @@
 // This file is Airframe's own; the shell files are the same in Starboard
 // and Gantry, whose adapters say the same things of them.
 
-import { signal } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
 
 import { ExternalLink } from "./components/ExternalLink.tsx";
 import { getCore } from "./core.ts";
 import { ReadonlyHost } from "./host/readonly.ts";
+import { navigate } from "./router.ts";
 import type { Route } from "./router.ts";
 import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
-import type { ShellHost } from "./shell-host.ts";
+import type { ShellHost, ShellStudio } from "./shell-host.ts";
+import { SUITE_APPS } from "./studio.ts";
+import type { StudioEntry } from "./studio.ts";
 import { subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 
@@ -60,7 +63,100 @@ const afterOpen = (open: Promise<void>) =>
 /** The desktop app's recents, from Rust; one object, so the start screen reads them once per change. */
 const desktopList = { recents: () => desktopRecents() };
 
+
+const indexed = signal<{ files: object; entries: StudioEntry[] } | null>(null);
+
+function followStudioCatalog() {
+  return effect(() => {
+    const files = app.files.value;
+    if (!app.host.value) return;
+    let live = true;
+    void Promise.all([getCore().values(files), getCore().components(files)]).then(
+      ([values, inventory]) => {
+        if (!live) return;
+        const entries: StudioEntry[] = [
+          ...values.tokens.map((token): StudioEntry => ({
+            app: "airframe", kind: "token", id: token.name, label: token.name, detail: token.description || token.type,
+            run: () => navigate({ name: "tokens", token: token.name }),
+          })),
+          ...inventory.components.map((component): StudioEntry => ({
+            app: "airframe", kind: "component", id: component.id, label: component.noun || component.id, detail: component.description || component.id,
+            run: () => navigate({ name: "components", component: component.id }),
+          })),
+        ];
+        indexed.value = { files, entries };
+      },
+      (error: unknown) => {
+        if (!live) return;
+        indexed.value = { files, entries: [] };
+        console.warn("Airframe could not index this project's tokens and components.", error);
+      },
+    );
+    return () => { live = false; };
+  });
+}
+
+function studioEntries(): StudioEntry[] {
+  const current = indexed.value;
+  return current?.files === app.files.value ? current.entries : [];
+}
+
+function studioStatus() {
+  const errors = app.lint.value?.errors;
+  if (!errors?.length || !errors.every(item => item.rule === "contrast-below")) return undefined;
+  const text = errors.length + " contrast " + (errors.length === 1 ? "issue" : "issues");
+  return { text, label: text, tone: "error" };
+}
+
+interface StudioNativeBridge {
+  invoke(command: string, values: Record<string, unknown>): Promise<unknown>;
+}
+
+const studioBranch = signal<string | null>(null);
+const studioNative = signal<StudioNativeBridge | null>(null);
+
+export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown) => number | undefined): void {
+  studioNative.value = bridge;
+  effect(() => {
+    const rootId = rootOf(app.host.value);
+    studioBranch.value = null;
+    if (rootId === undefined) return;
+    let request = 0;
+    const refresh = () => {
+      const at = ++request;
+      void bridge.invoke("studio_branch", { rootId }).then(
+        value => { if (at === request) studioBranch.value = typeof value === "string" ? value : null; },
+        (error: unknown) => console.warn("Airframe could not read the opened project's branch.", error),
+      );
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      request++;
+      window.removeEventListener("focus", refresh);
+    };
+  });
+  followStudioCatalog();
+}
+
+const studio: ShellStudio = {
+  app: "airframe",
+  persistence: () => app.host.value?.kind === "memory"
+    ? { label: "Example Sandbox", detail: "Example edits are held in this session. Open a folder to save changes to disk." }
+    : { label: studioBranch.value ? "Disk · " + studioBranch.value : "Disk", detail: "Changes are written to the opened project folder." },
+  entries: studioEntries,
+  switchApp: target => {
+    void studioNative.value?.invoke("studio_activate", { app: target }).catch((error: unknown) => {
+      const detail = typeof error === "object" && error !== null && "message" in error ? String(error.message) : String(error);
+      app.notice.value = "Could not open " + SUITE_APPS[target] + ". Check Applications, then retry. " + detail;
+    });
+  },
+  wideStage: r => r.name === "specimen",
+  status: studioStatus,
+};
+
 export const shellHost: ShellHost = {
+  get studio() { return studioNative.value ? studio : undefined; },
   name: "Airframe",
   tagline: "Design tokens, as typed source files.",
   docs: "https://airframe.uijig.com/guides/app/",

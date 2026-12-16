@@ -29,6 +29,7 @@ mod fsops;
 mod git;
 mod menu;
 mod recents;
+mod studio;
 mod update;
 mod watch;
 
@@ -811,6 +812,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             open_dialog,
+            studio::studio_activate,
+            studio::studio_branch,
             open_recent,
             recents,
             walk,
