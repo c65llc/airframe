@@ -53,7 +53,9 @@ test("dimension guidance supports shared and platform/environment edits without 
   await page.setViewportSize({ width: 390, height: 844 });
   const close = page.getByRole("button", { name: "Close panel", exact: true });
   if (await close.isVisible()) await close.click();
-  await variation.scrollIntoViewIfNeeded();
+  // Edge-aligned scrolling can leave a fractional CSS pixel clipped on Linux
+  // Chromium. Center the real control before requiring complete visibility.
+  await variation.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
   await expect(variation).toBeInViewport({ ratio: 1 });
   await variation.click();
   await expect(variation).toBeFocused();

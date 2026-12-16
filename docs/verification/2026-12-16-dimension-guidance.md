@@ -35,7 +35,14 @@ dimension-guidance-e2e.json, dimension-guidance-rendered/ and
 dimension-guidance-go-design-gate.log under
 /private/tmp/corten-buildout.8CY781/native-contract-validation.
 
-Not verified: complete browser suite, packaged desktop/VS Code hosts, live Corten
+The first complete CI browser run passed 386 cases and failed this new Chromium
+case: edge-aligned scrolling left a fractional CSS pixel clipped (intersection
+ratio 0.9983786940574646). The test now uses native centered scrolling before
+requiring the same ratio of 1 and real pointer focus. All three focused engines
+pass again, with zero skips/flaky/unexpected results; lint passes. This changes
+only test positioning, not the visibility requirement or application layout.
+
+Not verified: a passing complete browser suite, packaged desktop/VS Code hosts, live Corten
 font propagation, every environment combination or full screen-reader navigation.
 No dependencies, new CI jobs, generated-file edits or validation bypasses. #106
 remains open for its wider acceptance.
