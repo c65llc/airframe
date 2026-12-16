@@ -778,6 +778,7 @@ fn main() {
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
         .manage(Arc::new(acp::Acp::new(acp::settings_file())))
         .manage(Desktop::new(recents::recents_file()))
+        .manage(studio_index::SuiteCatalogPublisher::default())
         // The window is made here (tauri.conf.json's has "create": false),
         // so it carries the navigation guard from its first page.
         .setup(|app| {
