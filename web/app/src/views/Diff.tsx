@@ -12,7 +12,7 @@
 // (scoped by core.scope, as any read is) for core.diff: "Compare git refs".
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { DiffChange, DiffReport, DiffToken } from "@c65llc/airframe-core";
+import type { DiffChange, DiffChanged, DiffReport, DiffToken } from "@c65llc/airframe-core";
 
 import { ReviewActions } from "../components/ReviewActions.tsx";
 import type { ReviewSource } from "../diff/review.ts";
@@ -23,7 +23,7 @@ import type { DesktopHost } from "../host/desktop.ts";
 import type { GitRefs } from "../host/desktop-messages.ts";
 import { fromDirectoryInput } from "../host/readonly.ts";
 import { hrefFor } from "../router.ts";
-import { app } from "../store.ts";
+import { app, desktop, openDesktopFolder } from "../store.ts";
 import "../edit/edit.css";
 import "./inventory.css";
 import "./tier-browser.css";
@@ -111,7 +111,48 @@ function Change({ c }: { c: DiffChange }) {
   );
 }
 
-function Report({ report, source, busy }: { report: DiffReport; source: Source; busy: boolean }) {
+function ChangedTokens({ changes, groupAliases }: { changes: DiffChanged[]; groupAliases: boolean }) {
+  const nodes = new Map(changes.map((change) => [change.name, change]));
+  const parents = new Map<string, string>();
+  if (groupAliases) {
+    for (const token of changes) {
+      const path = new Set([token.name]);
+      let next = token.propagatedFrom;
+      while (next && nodes.has(next) && !path.has(next)) {
+        path.add(next);
+        next = nodes.get(next)?.propagatedFrom;
+      }
+      if (token.propagatedFrom && nodes.has(token.propagatedFrom) && (!next || !path.has(next))) {
+        parents.set(token.name, token.propagatedFrom);
+      }
+    }
+  }
+  const children = new Map<string, DiffChanged[]>();
+  for (const token of changes) {
+    const parent = parents.get(token.name);
+    if (!parent) continue;
+    const items = children.get(parent) ?? [];
+    items.push(token);
+    children.set(parent, items);
+  }
+  const renderToken = (token: DiffChanged) => (
+    <section key={token.name} aria-labelledby={`changed-${token.name}`} class="diff__change">
+      <h3 id={`changed-${token.name}`}><code>{token.name}</code></h3>
+      {parents.has(token.name) && <p class="inventory__sub">Propagated via alias · {parents.get(token.name)}</p>}
+      <div class="inventory__scroll">
+        <table class="inventory__table">
+          <caption class="visually-hidden">How {token.name} changed</caption>
+          <thead><tr><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>{token.changes.map((change, index) => <Change key={index} c={change} />)}</tbody>
+        </table>
+      </div>
+      {(children.get(token.name) ?? []).map(renderToken)}
+    </section>
+  );
+  return <>{changes.filter((token) => !parents.has(token.name)).map(renderToken)}</>;
+}
+
+function Report({ report, source, busy, studio }: { report: DiffReport; source: Source; busy: boolean; studio: boolean }) {
   const empty = report.added.length + report.removed.length + report.changed.length === 0;
   return (
     <>
@@ -162,30 +203,7 @@ function Report({ report, source, busy }: { report: DiffReport; source: Source; 
           Changed <span class="inventory__sub">{report.changed.length}</span>
         </h2>
         {report.changed.length === 0 ? <p class="view__note">None.</p> : null}
-        {report.changed.map((t) => (
-          <section key={t.name} aria-labelledby={`changed-${t.name}`}>
-            <h3 id={`changed-${t.name}`}>
-              <code>{t.name}</code>
-            </h3>
-            <div class="inventory__scroll">
-              <table class="inventory__table">
-                <caption class="visually-hidden">How {t.name} changed</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Change</th>
-                    <th scope="col">Before</th>
-                    <th scope="col">After</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.changes.map((c, i) => (
-                    <Change key={i} c={c} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ))}
+        <ChangedTokens changes={report.changed} groupAliases={studio} />
       </section>
     </>
   );
@@ -275,6 +293,7 @@ function CompareRefs({ host, busy, compare }: { host: DesktopHost; busy: boolean
 export function Diff() {
   const files = app.files.value;
   const host = app.host.value;
+  const studio = desktop || host?.kind === "desktop";
   const request = useRef(0);
   const [pair, setPair] = useState<{ owner: typeof host; base: Record<string, string> | null; head: Record<string, string> | null; source: Source } | null>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -298,7 +317,7 @@ export function Diff() {
     setShown(null);
     setBusy(true);
     getCore()
-      .diff(pair.base ?? files, pair.head ?? files)
+      .diff(pair.base ?? files, pair.head ?? files, studio)
       .then(
         (report) => {
           if (!current()) return;
@@ -311,7 +330,7 @@ export function Diff() {
     return () => {
       live = false;
     };
-  }, [pair, files]);
+  }, [pair, files, studio]);
 
   async function compareRefs(h: DesktopHost, base: string, head: string, refs: GitRefs) {
     const sequence = ++request.current;
@@ -338,7 +357,7 @@ export function Diff() {
     setShown(null);
     setBusy(true);
     getCore()
-      .diff(base.files, files)
+      .diff(base.files, files, studio)
       .then(
         (report) => {
           if (!current()) return;
@@ -400,6 +419,11 @@ export function Diff() {
             compare={(b, h, refs) => void compareRefs(host as DesktopHost, b, h, refs)}
           />
         </>
+      ) : studio ? (
+        <>
+          <p class="view__note">This example is held in memory. Open a local Git repository to compare branches, tags, or your working tree.</p>
+          <button type="button" class="button button--primary" onClick={() => void openDesktopFolder()}>Open Git Repository…</button>
+        </>
       ) : (
         <p class="view__note">
           Compare this project with another version of it: open a second folder (a checkout of another branch or tag), read
@@ -442,7 +466,7 @@ export function Diff() {
         </p>
       ) : null}
       {busy ? <p role="status" class="view__note">Comparing…</p> : null}
-      {shown && shown.owner === host ? <Report report={shown.report} source={shown.source} busy={busy} /> : null}
+      {shown && shown.owner === host ? <Report report={shown.report} source={shown.source} busy={busy} studio={studio} /> : null}
       {!shown && !error && !busy ? (
         <p class="view__note">
           Nothing compared yet. The <a href={hrefFor({ name: "tokens" })}>tokens</a> show this project as it is.

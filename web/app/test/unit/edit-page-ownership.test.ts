@@ -2,7 +2,7 @@
 // Copyright 2026 C65 LLC
 // @vitest-environment jsdom
 
-import { h, render } from "preact";
+import { h, options, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import type { EditResult, Files } from "@c65llc/airframe-core";
@@ -31,10 +31,10 @@ afterEach(async () => {
   app.host.value = originalHost;
   vi.restoreAllMocks();
 });
-async function editor(run: () => Promise<EditResult>) {
+async function editor(run: () => Promise<EditResult>, studio = false) {
   app.files.value = { "component.yaml": "description: Original" };
   container = document.body.appendChild(document.createElement("div"));
-  const draw = () => render(h(EditPage, { what: "component outline-row", fields, source: null, run }), container);
+  const draw = () => render(h(EditPage, { what: "component outline-row", fields, source: null, run, studio }), container);
   await act(async () => { draw(); });
   const input = container.querySelector("input");
   const form = container.querySelector("form");
@@ -44,6 +44,30 @@ async function editor(run: () => Promise<EditResult>) {
   const preview = async () => act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
   return { input, save, change, preview, draw };
 }
+
+it("saves a desktop draft before the browser has painted it", async () => {
+  const run = vi.fn(() => deferred<EditResult>().promise);
+  const controls = await editor(run, true);
+  const animate = options.requestAnimationFrame;
+  const afterPaint = vi.fn<(callback: () => void) => void>();
+  options.requestAnimationFrame = afterPaint;
+  try {
+    controls.input.focus();
+    controls.input.value = "First";
+    controls.input.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+    expect(controls.save.disabled).toBe(false);
+
+    const shortcut = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true });
+    controls.input.dispatchEvent(shortcut);
+    expect(shortcut.defaultPrevented).toBe(true);
+    expect(run).toHaveBeenCalledWith(app.files.value, { description: "First" });
+  } finally {
+    if (animate) options.requestAnimationFrame = animate;
+    else delete options.requestAnimationFrame;
+    for (const [finish] of afterPaint.mock.calls) finish();
+  }
+});
 
 it("does not enable saving an old preview after a newer field edit", async () => {
   const pending = deferred<EditResult>();

@@ -315,6 +315,7 @@ export type DiffChange =
 export interface DiffChanged {
   name: string;
   changes: DiffChange[];
+  propagatedFrom?: string;
 }
 
 /** tokendiff.Report: `airframe diff --format json`. */

@@ -8,6 +8,8 @@
 // linted again as soon as the watcher reports it (one outside the scope is
 // not), and Diff compares two git refs, or a ref and the working tree.
 
+import { readFile } from "node:fs/promises";
+
 import type { Page } from "@playwright/test";
 
 import { cspViolations, EXAMPLE_LINT, expectNoAxeViolations, readTestdata } from "./helpers.ts";
@@ -155,6 +157,64 @@ test("keeps an unauthored contrast repair in its selected appearance after a sli
   await expect.poll(() => text(page, "design-system/tokens/primitive.tokens.json")).toContain('"appearance:dark"');
 });
 
+test.describe("Desktop design workbench", () => {
+  test("authors a mode value with a chip instead of raw JSON", async ({ page }) => {
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/modes"; });
+    await page.getByLabel("Existing axis").selectOption("density");
+    await page.getByRole("textbox", { name: "New value" }).fill("comfortable");
+    await page.getByRole("button", { name: "Add value" }).click();
+    await expect(page.getByRole("button", { name: "Remove comfortable" })).toBeVisible();
+    await page.getByRole("button", { name: "Preview Diff", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Preview axis density" })).toBeVisible();
+    await page.getByRole("button", { name: "Close Preview" }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    expect(await calls(page)).not.toContain("write");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => text(page, "airframe.yaml")).toContain("comfortable");
+  });
+
+  test("retains component inventory edits when switching through runtime and properties", async ({ page }) => {
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/components/button/edit"; });
+    await expect(page.getByRole("list", { name: "Owned tokens" })).toContainText("button-bg");
+    await page.getByRole("button", { name: "Inventory & Ownership" }).click();
+    const noun = page.getByRole("textbox", { name: "Noun", exact: true });
+    await noun.fill("App button");
+    await page.getByRole("button", { name: "Runtime Contract" }).click();
+    await expect(page.getByRole("heading", { name: "Runtime contract" })).toBeVisible();
+    await page.getByRole("button", { name: "Properties" }).click();
+    await page.getByRole("combobox", { name: "Property token" }).selectOption("button-bg");
+    const tokenEditor = page.getByRole("form", { name: "Edit token button-bg" });
+    await tokenEditor.getByRole("textbox", { name: /^Description/ }).fill("Saved by the visible token editor");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => text(page, "design-system/tokens/component.tokens.json")).toContain("Saved by the visible token editor");
+    expect(await text(page, "design-system/components/button.yaml")).not.toContain("App button");
+    await page.getByRole("button", { name: "Inventory & Ownership" }).click();
+    await expect(noun).toHaveValue("App button");
+  });
+
+  test("exports SVG, PNG and PDF from the real specimen sheet with no CSP violation", async ({ page }) => {
+    const csp = cspViolations(page);
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/specimen"; });
+    await expect(page.getByRole("img", { name: "Colours sheet" })).toBeVisible();
+    await page.getByRole("combobox", { name: "Zoom" }).selectOption("actual");
+    await page.getByRole("combobox", { name: "Backdrop" }).selectOption("light");
+    await expect(page.locator(".specimen__sheet")).toHaveAttribute("data-zoom", "actual");
+    await expect(page.locator(".specimen__sheet")).toHaveAttribute("data-backdrop", "light");
+    for (const [format, magic] of [["SVG", "<svg"], ["PNG", "89504e47"], ["PDF", "%PDF"]] as const) {
+      const downloaded = page.waitForEvent("download");
+      await page.getByRole("button", { name: `Export ${format}` }).click();
+      const download = await downloaded;
+      const path = await download.path();
+      const bytes = await readFile(path);
+      expect(bytes.subarray(0, 4).toString(format === "PNG" ? "hex" : "utf8")).toBe(magic);
+    }
+    expect(csp).toEqual([]);
+  });
+});
+
 test.describe("Compare git refs", () => {
   test("diffs two refs, and a ref against the working tree, read through Rust's git", async ({ page }) => {
     const main = readTestdata("consumers");
@@ -170,6 +230,7 @@ test.describe("Compare git refs", () => {
     await expect(page.getByRole("status").filter({ hasText: "From main to v1:" })).toContainText("2 changed");
     // accent, and button-bg, its alias.
     await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
+    await expect(page.getByText("Propagated via alias · accent")).toBeVisible();
     // A ref against the working tree, which follows the project.
     await form.getByLabel("Base").selectOption({ label: "v1" });
     await form.getByLabel("Head").selectOption({ label: "Working tree" });
