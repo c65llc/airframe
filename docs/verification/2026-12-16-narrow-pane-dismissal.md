@@ -13,8 +13,9 @@ click → main focus restored → edit text → Preview → Save → persisted h
 - Initial full-page Axe found the project menu obscuring the first navigation
   target in all three browsers. Native toolbar scrolling and retained control
   widths fixed this without disabling or filtering accessibility checks.
-- Shared AppShell and its manifest updated identically in Airframe, Starboard and
-  Gantry isolated worktrees; sibling validation remains separate.
+- Shared AppShell and its matching manifest entry updated identically in Airframe,
+  Starboard and Gantry isolated worktrees; unrelated newer Gantry manifest entries
+  are preserved; sibling validation remains separate.
 
 Evidence is under /private/tmp/corten-buildout.8CY781/native-contract-validation:
 `narrow-full-web-test.log`, `narrow-e2e-results.json` and
