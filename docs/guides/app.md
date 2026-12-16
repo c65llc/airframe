@@ -19,7 +19,7 @@ also run it from this repository (see
 ## Opening a project
 
 The start screen (`#/`) shows the app's icon, name and tagline, and
-offers three ways in:
+offers four ways in:
 
 - **Open Folder…** (Chromium browsers: Chrome, Edge, Arc, Brave). Choose
   the folder that holds `airframe.yaml`. The browser asks once whether
@@ -30,6 +30,15 @@ offers three ways in:
   folder), or drop the folder on the page. You can browse and edit, and
   your changes are collected for you to download (see
   [Saving](#saving-by-browser)).
+- **New Project…** (Chromium browsers and the desktop app; also File →
+  New Project…) is `airframe init`. Pick a profile, **App design system**
+  (`minimal`, the default) or **Shared base** (`base`, a project other
+  apps extend), then **Choose Empty Folder…**. Airframe writes the files
+  `airframe init --profile` writes, `airframe.yaml` last, so a folder it
+  could not finish never looks like a project, and opens the new project.
+  A folder that holds anything, hidden files included, is refused and
+  nothing is written. If a write fails part way, the message says to
+  delete what was written and retry in an empty folder.
 - **Open Example Project**: the `testdata/demo` project from this
   repository, held in memory: two platforms, appearance and density, a
   ruled component and two contrast invariants. It lints clean but for one

@@ -10,7 +10,7 @@ import type { ExportFigmaResult, ExportSpecimenResult, Files } from "@c65llc/air
 
 import { getCore } from "./core.ts";
 import { fetchDemo } from "./demo.ts";
-import { FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
+import { canOpenInPlace, createProjectFolder, FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
 import type { CliSetup } from "./components/CliPrompt.tsx";
 import type { NativeMenu } from "./menu-commands.ts";
@@ -122,6 +122,61 @@ export const openDesktopRecent = (path: string) => openDesktop((m, bridge) => m.
 
 /** openDesktopOn opens the folder bridge's dialog gives: the e2e hook's way into the desktop path, over a stand-in for Rust. */
 export const openDesktopOn = (bridge: Bridge) => openDesktop((m) => m.openDialog(bridge, { scope }), bridge);
+
+// --- New Project (`airframe init`) -------------------------------------------------
+
+/** The New Project dialog was asked for, from the File menu or the start screen. */
+export const newProjectOpen = signal(false);
+
+/**
+ * canCreateProject says whether this window can write a new project: the
+ * desktop app, or a browser that edits folders in place. VS Code's panel
+ * cannot; its own folder is the project.
+ */
+export function canCreateProject(): boolean {
+  if (app.host.value?.kind === "vscode") return false;
+  return desktop || canOpenInPlace();
+}
+
+/**
+ * newProjectBlocker is why New Project cannot run now, in words that say
+ * what to do; null when it can. Opening another project would drop changes
+ * not yet written or downloaded.
+ */
+export function newProjectBlocker(canCreate: boolean = canCreateProject()): string | null {
+  if (!canCreate) return "New Project needs the desktop app or a browser that edits folders in place (Chrome, Edge). Open Airframe there and retry.";
+  if (opening.value) return "A project is opening. Wait for it, then retry New Project.";
+  const host = app.host.value;
+  if (app.dirty.value.size > 0 || (host instanceof ReadonlyHost && host.summary().length > 0)) return "Save or download your changes, then retry New Project.";
+  return null;
+}
+
+/**
+ * createProject is New Project: it asks for an empty folder, writes the
+ * profile's starter files there (core.init, as `airframe init --profile`
+ * writes them) and opens the new project, as Open Folder… does. In the
+ * desktop app Rust asks for the folder (on bridge, the e2e hook's, when
+ * given); in a browser call it from a click, as its picker needs one. A
+ * failure says what to do next, on the start screen or as a notice.
+ */
+export async function createProject(profile: string, bridge?: Bridge): Promise<void> {
+  const blocker = newProjectBlocker(bridge !== undefined || canCreateProject());
+  if (blocker !== null) {
+    app.notice.value = blocker;
+    return;
+  }
+  const plan = () => getCore().init(profile);
+  if (desktop || bridge) {
+    await openDesktop(async (m, b) => m.createProject(b, await plan(), { scope }), bridge);
+  } else {
+    await openWith(() => createProjectFolder({ scope, plan }));
+  }
+  // The start screen shows openError; inside a project it is a notice.
+  if (openError.value !== null && app.host.value !== null) {
+    app.notice.value = openError.value;
+    openError.value = null;
+  }
+}
 
 /**
  * cliSetup is the desktop app's offer of the `airframe` command for the

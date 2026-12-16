@@ -12,7 +12,7 @@ import { hrefFor } from "../../src/router.ts";
 import { shellHost, subtitleFor } from "../../src/shell-adapter.ts";
 import { subtitle } from "../../src/shell.ts";
 import { createMemoryHost } from "../../src/host/memory.ts";
-import { app } from "../../src/store.ts";
+import { app, createProject, newProjectBlocker, newProjectOpen } from "../../src/store.ts";
 
 afterEach(() => {
   subtitle.value = "";
@@ -66,6 +66,28 @@ describe("Airframe's shell host", () => {
     app.host.value = null;
     expect(shellHost.nativeMenu).toBeNull();
     expect(shellHost.recentCounts({ errors: 1, warnings: 0 } as Parameters<typeof shellHost.recentCounts>[0])).toBeNull();
+  });
+
+  it("offers New Project… with no project open where a browser writes folders, and it opens the dialog", () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    g["showDirectoryPicker"] = () => Promise.reject(new DOMException("cancelled", "AbortError"));
+    try {
+      const commands = shellHost.commands();
+      expect(commands.map((c) => [c.id, c.label, c.menu, c.enabled])).toEqual([["new-project", "New Project…", "file", true]]);
+      commands[0]?.run();
+      expect(newProjectOpen.value).toBe(true);
+    } finally {
+      newProjectOpen.value = false;
+      delete g["showDirectoryPicker"];
+    }
+  });
+
+  it("says why New Project cannot run, and runs nothing then", async () => {
+    expect(newProjectBlocker()).toMatch(/needs the desktop app or a browser that edits folders in place/);
+    expect(newProjectBlocker(true)).toBeNull();
+    await createProject("minimal");
+    expect(app.notice.value).toMatch(/needs the desktop app/);
+    app.notice.value = null;
   });
 
   it("draws an external link with ExternalLink: a link in a browser, text in the desktop app", () => {
