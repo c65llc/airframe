@@ -4,6 +4,7 @@
 package emit
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	componentmodel "github.com/c65llc/airframe/internal/component"
@@ -77,9 +78,11 @@ func runNativeAssignmentConsumer(t *testing.T, p *project.Project, body string, 
 	if kotlin {
 		command = exec.Command("kotlin", "-classpath", binary, "MainKt")
 	}
-	output, err = command.CombinedOutput()
-	require.NoError(t, err, "%s", output)
-	require.Equal(t, "assignments-ok\n", string(output))
+	var diagnostics bytes.Buffer
+	command.Stderr = &diagnostics
+	output, err = command.Output()
+	require.NoError(t, err, "stdout: %s\nstderr: %s", output, diagnostics.String())
+	require.Equal(t, "assignments-ok", string(output))
 }
 
 func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
@@ -119,7 +122,7 @@ func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
 		}
 		body.WriteString(" }\n precondition(ComponentContracts.Row().count == 3)\n}\n")
 	}
-	body.WriteString("let plain = try ComponentContracts.Plain.resolveAssignments([])\nprecondition(plain.text == \"plain\")\nprint(\"assignments-ok\")\n")
+	body.WriteString("let plain = try ComponentContracts.Plain.resolveAssignments([])\nprecondition(plain.text == \"plain\")\nprint(\"assignments-ok\", terminator: \"\")\n")
 	p.Components["plain"] = &componentmodel.Component{Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: "plain"}}}}
 	runNativeAssignmentConsumer(t, p, body.String(), false)
 }
