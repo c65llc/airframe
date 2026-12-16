@@ -8,7 +8,7 @@
 // a run that writes has the folder checked again, and a run that ends
 // after the project changed is dropped.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cliRun, closeCliRun, outcome, runCli } from "../../src/cli-run.ts";
 import type { Bridge } from "../../src/host/desktop.ts";
@@ -70,14 +70,21 @@ describe("extends runs in the desktop app", () => {
     expect(declined.sent).toEqual(["cli_run"]);
   });
 
-  it("has the folder checked again after a run that writes", async () => {
+  it("reads the whole project again after a run that writes, so files it created show", async () => {
     const { host, sent, answer } = desktop();
     app.host.value = host;
-    const going = runCli("extends-update");
-    answer(ran({ command: "airframe extends update" }));
-    await going;
-    expect(sent).toEqual(["cli_run", "refresh"]);
-    expect(cliRun.value?.label).toBe("Update Base");
+    const reload = vi.spyOn(app, "reload").mockResolvedValue(undefined);
+    try {
+      const going = runCli("extends-vendor");
+      answer(ran({ command: "airframe extends vendor" }));
+      await going;
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(sent).toEqual(["cli_run"]);
+      expect(app.notice.value).toBe("Read the project again after Vendor Base.");
+      expect(cliRun.value?.label).toBe("Vendor Base");
+    } finally {
+      reload.mockRestore();
+    }
   });
 
   it("drops a run that ends after the project changed or its dialog closed, and says what failed otherwise", async () => {

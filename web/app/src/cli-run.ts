@@ -7,7 +7,7 @@
 // first in its own dialog and runs the CLI the app carries in the open
 // project (src-tauri/src/cli_run.rs). The output shows in a dialog
 // (components/CliRun.tsx); a run that may have changed files has the app
-// check the folder again.
+// read the project again.
 
 import { signal } from "@preact/signals";
 
@@ -46,7 +46,12 @@ export async function runCli(action: CliAction): Promise<void> {
   cliRun.value = { label, ran: null };
   try {
     const ran = await (host as DesktopHost).runCli(action);
-    if (ran !== null && WRITES.has(action)) await (host as DesktopHost).refresh().catch(() => undefined);
+    // Read the whole project again: a first vendor creates files the app
+    // never loaded, which a check of the loaded files' stamps cannot find.
+    if (ran !== null && WRITES.has(action) && app.host.value === host) {
+      await app.reload();
+      if (app.host.value === host) app.notice.value = `Read the project again after ${label}.`;
+    }
     if (request !== cliRunRequest || app.host.value !== host) return;
     cliRun.value = ran === null ? null : { label, ran };
   } catch (err) {
