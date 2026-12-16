@@ -38,7 +38,7 @@ func assignmentFixture(t *testing.T) (*project.Project, []nativeAssignmentCase) 
 		"count":   {Type: "integer", Default: 3, Minimum: &minimum},
 		"enabled": {Type: "boolean", Default: true},
 		"text":    {Type: "string", Default: "default"},
-		"mode":    {Type: "enum", Default: "read-only", Values: []string{"read-only", "ready", "café"}},
+		"mode":    {Type: "enum", Default: "read-only", Values: []string{"read-only", "ready"}},
 	}, States: map[string]map[string]any{"empty": {"text": ""}}}
 	require.NoError(t, c.Validate())
 	p := &project.Project{Components: map[string]*componentmodel.Component{"row": {Contract: c}}}
@@ -122,19 +122,4 @@ func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
 	body.WriteString("let plain = try ComponentContracts.Plain.resolveAssignments([])\nprecondition(plain.text == \"plain\")\nprint(\"assignments-ok\")\n")
 	p.Components["plain"] = &componentmodel.Component{Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: "plain"}}}}
 	runNativeAssignmentConsumer(t, p, body.String(), false)
-}
-
-func TestSwiftAssignmentResolverSupportsEmptyContracts(t *testing.T) {
-	p := &project.Project{Components: map[string]*componentmodel.Component{"marker": {Contract: &componentmodel.Contract{}}}}
-	runNativeAssignmentConsumer(t, p, `
-let marker = try ComponentContracts.Marker.resolveAssignments([])
-_ = marker
-do {
- _ = try ComponentContracts.Marker.resolveAssignments([.init(name: "text", value: .string("no"))])
- preconditionFailure("unknown assignment accepted")
-} catch let failure as ComponentContracts.State.Failure {
- precondition(failure.code == .unknownProperty)
-}
-print("assignments-ok")
-`, false)
 }

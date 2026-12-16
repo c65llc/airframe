@@ -56,11 +56,7 @@ func swiftAssignmentResolver(id string, c *componentmodel.Contract) string {
 		}
 		b.WriteString("                } ")
 	}
-	if len(c.Properties) == 0 {
-		fmt.Fprintf(&b, "                %s\n", refusal("unknownProperty"))
-	} else {
-		fmt.Fprintf(&b, "else { %s }\n", refusal("unknownProperty"))
-	}
+	fmt.Fprintf(&b, "else { %s }\n", refusal("unknownProperty"))
 	b.WriteString("            }\n            return _result\n        }\n")
 	return b.String()
 }
