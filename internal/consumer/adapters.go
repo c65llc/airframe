@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/css"
@@ -236,10 +237,11 @@ func isIdentByte(c byte) bool {
 // cssVar is one var( occurrence: the custom property and, when there is
 // one, the fallback after its comma up to the matching ")".
 type cssVar struct {
-	nameOff  int
-	name     string
-	fbOff    int // -1 with no fallback
-	fallback string
+	nameOff   int
+	name      string
+	fbOff     int // -1 with no fallback
+	fallback  string
+	truncated bool
 }
 
 // cssVars finds every var(--name …) in src, nested ones included: each
@@ -274,6 +276,9 @@ func cssVars(src string) []cssVar {
 			start := skipSpace(src, c+1)
 			end := fallbackEnd(src, start)
 			v.fbOff, v.fallback = start, strings.TrimSpace(src[start:end])
+			if end == fallbackLimit(src, start) && end < len(src) {
+				v.truncated = !strings.ContainsRune(");{}!\r\n", rune(src[end]))
+			}
 		}
 		out = append(out, v)
 	}
@@ -290,13 +295,26 @@ func skipSpace(s string, i int) int {
 // file of unclosed var( stays linear.
 const maxFallback = 4096
 
+// fallbackLimit keeps a diagnostic's source slice inside the byte budget without
+// cutting a valid UTF-8 character in half.
+func fallbackLimit(s string, start int) int {
+	limit := min(len(s), start+maxFallback)
+	for limit < len(s) && limit > start && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return limit
+}
+
 // fallbackEnd is the offset of the ")" that closes the var( whose fallback
 // starts at start. With none (a depth-0 ";", "{", "}" or "!" comes first,
 // or none within maxFallback bytes) the fallback is unclosed: see
 // unclosedEnd.
 func fallbackEnd(s string, start int) int {
 	depth := 0
-	limit := min(len(s), start+maxFallback)
+	limit := fallbackLimit(s, start)
+	// Recovery and quote helpers share this window; bounding only the loop
+	// lets either helper scan an unbounded line beyond the work budget (#305).
+	s = s[:limit]
 	for i := start; i < limit; i++ {
 		switch c := s[i]; c {
 		case '(':
@@ -408,7 +426,9 @@ func scanCSS(r *platformRun, f *file) error {
 			continue
 		}
 		detail := fmt.Sprintf("var(%s) has the literal fallback %s; a fallback hides a missing token, so read another var() or none", v.name, v.fallback)
-		if tok != "" && r.equalsToken(tok, v.name, v.fallback) {
+		if v.truncated {
+			detail += " (scan limit reached; shorten this fallback and rescan)"
+		} else if tok != "" && r.equalsToken(tok, v.name, v.fallback) {
 			detail += " (it equals the token's base value)"
 		}
 		r.problem(f, v.fbOff, FallbackLiteral, v.fallback, detail)
