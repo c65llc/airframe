@@ -142,9 +142,9 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await page.setViewportSize({ width: 390, height: 844 });
   await minimum.scrollIntoViewIfNeeded();
   const box = await minimum.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  if (!box) throw new Error("Minimum control could not be measured");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
   await test.info().attach("Minimum authoring narrow", { body: await page.screenshot(), contentType: "image/png" });
   await minimum.fill("");
   await form.getByRole("button", { name: "Preview", exact: true }).click();

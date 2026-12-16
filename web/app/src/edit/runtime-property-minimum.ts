@@ -40,10 +40,10 @@ export function runtimeMinimumFields(text: string): { name: string; text: string
 // Equivalent spelling is fine; a changed coefficient would silently lose digits
 // when the shared form serializes its numeric JSON value for Preview.
 function decimalKey(value: string): string {
-  const [mantissa, exponent = "0"] = value.toLowerCase().split("e");
-  const isNegative = mantissa!.startsWith("-");
-  const [whole, fraction = ""] = mantissa!.replace("-", "").split(".");
-  const digits = (whole! + fraction).replace(/^0+/, "");
+  const [mantissa = "", exponent = "0"] = value.toLowerCase().split("e");
+  const isNegative = mantissa.startsWith("-");
+  const [whole = "", fraction = ""] = mantissa.replace("-", "").split(".");
+  const digits = (whole + fraction).replace(/^0+/, "");
   if (!digits) return "0";
   const coefficient = digits.replace(/0+$/, "");
   return `${isNegative ? "-" : ""}${coefficient}e${Number(exponent) - fraction.length + digits.length - coefficient.length}`;
@@ -63,15 +63,19 @@ export function setRuntimeMinimum(text: string, name: string, input: string): st
   if (!members) return;
   if (input === "") {
     const spans: { from: number; to: number }[] = [];
-    for (let start = 0; start < members.length; start++) {
-      if (members[start]!.name !== "minimum") continue;
-      let end = start;
-      while (members[end + 1]?.name === "minimum") end++;
-      const following = members[end + 1];
-      spans.push(following ? { from: members[start]!.from, to: following.from }
-        : { from: start ? members[start - 1]!.to : members[start]!.from, to: members[end]!.to });
-      start = end;
+    let previous: Member | undefined;
+    let group: { from: number; to: number; previousEnd: number | undefined } | undefined;
+    for (const member of members) {
+      if (member.name === "minimum") {
+        if (group) group.to = member.to;
+        else group = { from: member.from, to: member.to, previousEnd: previous?.to };
+      } else if (group) {
+        spans.push({ from: group.from, to: member.from });
+        group = undefined;
+      }
+      previous = member;
     }
+    if (group) spans.push({ from: group.previousEnd ?? group.from, to: group.to });
     for (const span of spans.reverse()) text = text.slice(0, span.from) + text.slice(span.to);
     return text;
   }
@@ -80,6 +84,7 @@ export function setRuntimeMinimum(text: string, name: string, input: string): st
   const literal = canRoundTrip ? input : JSON.stringify(input);
   const member = members.findLast(member => member.name === "minimum");
   if (member) return text.slice(0, member.valueFrom) + literal + text.slice(member.valueTo);
-  const last = members.at(-1)!;
+  const last = members.at(-1);
+  if (!last) return;
   return text.slice(0, last.to) + `, "minimum": ${literal}` + text.slice(last.to);
 }

@@ -6,8 +6,8 @@ import { runtimeMinimumFields, setRuntimeMinimum } from "../../src/edit/runtime-
 const source = '{ "text":{"type":"string","default":"秘密"}, "depth": {"type":"integer", "default":0, "minimum":0}, "future":9007199254740993 }';
 function updated(text: string, input: string): string {
   const result = setRuntimeMinimum(text, "depth", input);
-  expect(result).toBeDefined();
-  return result!;
+  if (result === undefined) throw new Error("Expected an updated minimum draft");
+  return result;
 }
 
 describe("runtime minimum drafts", () => {
