@@ -4,6 +4,7 @@
 package emit
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -199,7 +200,7 @@ let failure = ComponentContracts.State.Failure(component: "row", property: "text
 precondition(failure.component == "row" && failure.property == "text")
 precondition(failure.code.rawValue == "wrong-type")
 precondition(failure.description.contains("retry") && failure.description.contains("text"))
-print("models-ok")
+print("models-ok", terminator: "")
 `, false},
 		{"kotlinc", ".kt", `
 fun main() {
@@ -210,7 +211,7 @@ fun main() {
  check(failure.component == "row" && failure.property == "text")
  check(failure.code.value == "wrong-type")
  check(failure.message!!.contains("retry") && failure.message!!.contains("text"))
- println("models-ok")
+ print("models-ok")
 }
 `, true},
 	}
@@ -240,9 +241,11 @@ fun main() {
 			} else {
 				run = exec.Command(binary)
 			}
-			output, err = run.CombinedOutput()
-			require.NoError(t, err, "%s", output)
-			require.Equal(t, "models-ok\n", string(output))
+			var diagnostics bytes.Buffer
+			run.Stderr = &diagnostics
+			output, err = run.Output()
+			require.NoError(t, err, "stdout: %s\nstderr: %s", output, diagnostics.String())
+			require.Equal(t, "models-ok", string(output))
 		})
 	}
 }
