@@ -23,3 +23,7 @@ the new catalog loads.
 A mounted AppShell regression verifies that the Inspector opens when a token
 result changes views in Presentation and that intervening navigation discards
 the earlier pane request.
+
+Airframe rebinds its consumed color aliases inside the workspace, including
+the toolbar, group boxes, and search field. A stylesheet regression checks
+the workspace declarations so they cannot retain the root palette.
