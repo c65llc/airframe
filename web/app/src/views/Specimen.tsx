@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Sheet } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
+import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { exportSpecimen } from "../specimen/export.ts";
 import type { SpecimenFormat } from "../specimen/export.ts";
 import { paneOpen, sidebarOpen } from "../shell.ts";
@@ -23,6 +24,12 @@ const SHEETS: { id: Sheet; label: string }[] = [
   { id: "spacing", label: "Spacing" },
 ];
 
+const BACKDROPS = [
+  { id: "dark", label: "Dark" },
+  { id: "mid", label: "Mid Gray" },
+  { id: "light", label: "Light" },
+] as const;
+
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -30,7 +37,7 @@ function message(err: unknown): string {
 export function Specimen() {
   const files = app.files.value;
   const studio = desktop || app.host.value?.kind === "desktop";
-  const [backdrop, setBackdrop] = useState("dark");
+  const [backdrop, setBackdrop] = useState<string>(BACKDROPS[0].id);
   const [zoom, setZoom] = useState("fit");
   const [exportError, setExportError] = useState("");
   useLayoutEffect(() => {
@@ -121,7 +128,12 @@ export function Specimen() {
   return (
     <main id="main" class={studio ? "view specimen specimen--studio" : "view specimen"} aria-labelledby="specimen-title">
       <h1 id="specimen-title">Specimen</h1>
-      <form class="specimen__pickers" aria-label="Sheet" onSubmit={(e) => e.preventDefault()}>
+      <form class="specimen__pickers" aria-label="Sheet" aria-keyshortcuts={studio ? "B" : undefined} onSubmit={(e) => e.preventDefault()}
+        onKeyDown={studio ? (event) => {
+          if (!matchesDesktopShortcut(event, "b")) return;
+          event.preventDefault();
+          setBackdrop((current) => BACKDROPS[BACKDROPS.findIndex((option) => option.id === current) + 1]?.id ?? BACKDROPS[0].id);
+        } : undefined}>
         <label class="field">
           <span>Sheet</span>
           <select value={sheet} onChange={(e) => setSheet(e.currentTarget.value as Sheet)}>
@@ -152,7 +164,7 @@ export function Specimen() {
           </label>
           <label class="field"><span>Backdrop</span>
             <select value={backdrop} onChange={(event) => setBackdrop(event.currentTarget.value)}>
-              <option value="dark">Dark</option><option value="mid">Mid Gray</option><option value="light">Light</option>
+              {BACKDROPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
           <div class="specimen__exports" role="group" aria-label="Export specimen">
