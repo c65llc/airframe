@@ -49,3 +49,6 @@ node_modules/
 !/.gantry/base/
 # The CLI the desktop app carries (make desktop-cli)
 /web/desktop/src-tauri/binaries/
+
+# Tutorial tours: projects pinned from other repositories (website/scripts/tutorial-tours.mjs)
+/.tours/

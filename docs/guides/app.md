@@ -1,3 +1,10 @@
+---
+art:
+  image: /tutorials/tokens/inspect.webp
+  tools: [airframe]
+  alt: "The Airframe web app with the Tokens view and a token in the Inspector."
+---
+
 # The web app
 
 Airframe's web app opens a project folder in the browser and lets you
@@ -82,6 +89,11 @@ does; in a view-only folder it waits with your other changes for download
 with the app's name; the version is only in About.
 
 ## The views
+
+<figure class="shot">
+  <a href="/tutorials/tokens/table.webp"><img src="/tutorials/tokens/table.webp" width="1400" height="880" alt="The Tokens view of the Greenhouse example: primitives with light and dark columns." loading="lazy" decoding="async"></a>
+  <figcaption>The Tokens view. The views across the top are listed below; the Inspector and Agent share the right pane.</figcaption>
+</figure>
 
 - **Tokens** (`#/tokens`): every token, in sections by tier (primitive,
   semantic, component) and grouped by the first segment of its path.

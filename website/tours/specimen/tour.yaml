@@ -1,0 +1,16 @@
+project: {repo: c65llc/ui-jig, commit: 89e52aa48872ca3066ad01b404379dcbd005c8d9, path: examples/greenhouse}
+viewport: {width: 1400, height: 880}
+shots:
+  - {id: colours, app: airframe, route: "#/specimen"}
+  - id: type
+    app: airframe
+    route: "#/specimen"
+    steps:
+      - select: {selector: "main select >> nth=0", value: type}
+      - wait: 500
+  - id: spacing
+    app: airframe
+    route: "#/specimen"
+    steps:
+      - select: {selector: "main select >> nth=0", value: spacing}
+      - wait: 500

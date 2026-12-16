@@ -1,3 +1,10 @@
+---
+art:
+  image: /showcase/editor.webp
+  tools: [airframe]
+  alt: "The Airframe desktop app."
+---
+
 # The desktop app
 
 The desktop app is the [web app](app.md) in a window of its own, with
