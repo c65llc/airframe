@@ -96,3 +96,28 @@ test("a rename with references to finish by hand waits for the checkbox", async 
   await openFiles(page, before, "other");
   await expect(again).toBeHidden();
 });
+
+test("a rename in a view-only folder opens the renamed token, waiting for download", async ({ page }) => {
+  const temporary = mkdtempSync(join(tmpdir(), "airframe-rename-view-only-"));
+  const folder = join(temporary, "consumers");
+  try {
+    cpSync(fileURLToPath(new URL("../../../testdata/consumers", import.meta.url)), folder, { recursive: true });
+    await page.addInitScript(() => {
+      delete (window as unknown as Record<string, unknown>)["showDirectoryPicker"];
+    });
+    await page.goto("./");
+    await page.locator('main.start input[type="file"]').setInputFiles(folder);
+    await expect(page.getByRole("banner")).toContainText("View only");
+    await page.evaluate(() => (location.hash = "#/tokens/gap"));
+    await page.getByRole("complementary", { name: "gap" }).getByRole("button", { name: "Rename… gap" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rename gap" });
+    await dialog.getByRole("textbox", { name: "New name" }).fill("spacing");
+    await expect(dialog.getByRole("status")).toContainText("gap → spacing:");
+    await dialog.getByRole("button", { name: "Rename" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(/#\/tokens\/spacing$/);
+    await expect(page.getByRole("complementary", { name: "spacing" })).toBeVisible();
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+});

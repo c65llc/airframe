@@ -90,7 +90,8 @@ export function RenameToken() {
     const done: RenameResult | null = result;
     if (done) app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
     close();
-    if (done && outcome === "saved") navigate({ name: "tokens", token: wanted });
+    // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
+    if (done && (outcome === "saved" || outcome === "pending")) navigate({ name: "tokens", token: wanted });
   }
 
   const shown = preview && preview.key === key ? preview : null;
