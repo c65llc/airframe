@@ -5,12 +5,19 @@ package lint
 
 import (
 	"math"
+	"slices"
 
 	"github.com/c65llc/airframe/internal/color"
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/project"
 )
 
 // ContrastRepair changes one OKLCH channel and leaves its chroma, hue and alpha as resolved.
 type ContrastRepair struct {
+	// AliasChain is resolved in the measured context, including mode-dependent intermediate aliases.
+	AliasChain []string `json:"aliasChain"`
+	// Target is the editable literal reached by a plain alias chain, if any.
+	Target    string  `json:"target,omitempty"`
 	Lightness float64 `json:"lightness"`
 	Chroma    float64 `json:"chroma"`
 	Hue       float64 `json:"hue"`
@@ -46,4 +53,29 @@ func nearestPassingLightness(foreground color.OKLCH, background color.RGB, minim
 		}
 	}
 	return nil
+}
+
+// setContext records the authored mode key and follows this context's aliases.
+// A calculated value or an inherited final target has no direct-edit choice.
+func (repair *ContrastRepair) setContext(p *project.Project, fg string, context config.Context) {
+	authored := config.Context{}
+	for _, axis := range p.Config.Axes {
+		if value, ok := context[axis.Name]; ok && (value != axis.Base || axis.AllowsBaseConstraint()) {
+			authored[axis.Name] = value
+		}
+	}
+	repair.ModeKey = fullKey(authored)
+	isPlainAlias := true
+	for name := fg; name != "" && !slices.Contains(repair.AliasChain, name); {
+		repair.AliasChain = append(repair.AliasChain, name)
+		value, _ := p.Tokens.ValueFor(name, context)
+		if value == nil {
+			return
+		}
+		isPlainAlias = isPlainAlias && value.Derive == nil && value.Calculate == nil
+		if value.Alias == "" && name != fg && isPlainAlias && p.LayerName(p.Tokens.Tokens[name]) == "" {
+			repair.Target = name
+		}
+		name = value.Alias
+	}
 }

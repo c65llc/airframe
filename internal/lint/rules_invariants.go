@@ -618,13 +618,7 @@ func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
 					foreground, _ := asColor(e.vals[0])
 					cell.Repair = nearestPassingLightness(foreground, e.bg, inv.Min)
 					if cell.Repair != nil {
-						authored := config.Context{}
-						for _, axis := range p.Config.Axes {
-							if value, ok := e.ctx[axis.Name]; ok && (value != axis.Base || axis.AllowsBaseConstraint()) {
-								authored[axis.Name] = value
-							}
-						}
-						cell.Repair.ModeKey = fullKey(authored)
+						cell.Repair.setContext(p, fg.Name, e.ctx)
 					}
 				}
 			}

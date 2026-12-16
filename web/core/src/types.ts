@@ -268,6 +268,8 @@ export interface ContrastCell {
   /** The nearest passing lightness at the editor's 0.001 increment. */
   repair?: {
     modeKey: string;
+    aliasChain: string[];
+    target?: string;
     lightness: number;
     chroma: number;
     hue: number;

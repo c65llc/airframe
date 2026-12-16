@@ -54,7 +54,11 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
   const revision = useRef(0);
   const previewFor = useRef<Draft | null>(null);
   const current = shown.values.find((candidate) => candidate.key === mode) ?? shown.values[0];
-  const inheritedTarget = staged?.current?.value.startsWith("var(") ? staged.current.chain.at(-1) : undefined;
+  const stagedRepair = staged?.check?.repair;
+  const aliasTarget = stagedRepair
+    ? stagedRepair.target
+    : staged?.current?.value.startsWith("var(") ? staged.current.chain.at(-1) : undefined;
+  const aliasChain = appliedCheck?.repair?.aliasChain ?? current?.chain ?? [];
   const repair = contrast?.repair;
 
   useEffect(() => () => { alive.current = false; onDraftFiles(null); }, [onDraftFiles]);
@@ -107,7 +111,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
 
   function propose(colour: StagedColour) {
     resetDraft();
-    if ((colour.current?.chain.length ?? 0) > 1) setStaged(colour);
+    if ((colour.check?.repair?.aliasChain.length ?? colour.current?.chain.length ?? 0) > 1) setStaged(colour);
     else queue(colour, token.name);
   }
 
@@ -190,10 +194,10 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
         setMode(event.currentTarget.value);
       }}>{availableModes.map((key) => <option key={key}>{key}</option>)}</select>
     </label>}
-    {current && current.chain.length > 1 && <>
+    {aliasChain.length > 1 && <>
       <h3>Alias chain</h3>
       <p class="token-colour-draft__chain">
-        {current.chain.map((name, index) => <span key={name}>{index > 0 && " → "}<code>{name}</code></span>)}
+        {aliasChain.map((name, index) => <span key={name}>{index > 0 && " → "}<code>{name}</code></span>)}
       </p>
     </>}
     <fieldset disabled={saving} class="token-colour-draft__picker">
@@ -210,8 +214,8 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     </section>}
     {staged && <div class="token-colour-draft__choices" role="group" aria-label="Alias edit choices">
       <p>Choose which token to change. Updating the target can affect every alias that reads it.</p>
-      {inheritedTarget && inheritedTarget !== token.name && <button type="button" class="button"
-        onClick={() => queue(staged, inheritedTarget)}>Update target {inheritedTarget}</button>}
+      {aliasTarget && aliasTarget !== token.name && <button type="button" class="button"
+        onClick={() => queue(staged, aliasTarget)}>Update target {aliasTarget}</button>}
       <button type="button" class="button" onClick={() => queue(staged, token.name)}>Detach alias to literal</button>
       <button type="button" class="button" onClick={() => { setStaged(null); setAppliedCheck(null); setPickerStart(null); setResetPicker((version) => version + 1); }}>Cancel</button>
     </div>}

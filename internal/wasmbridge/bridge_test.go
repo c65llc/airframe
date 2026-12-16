@@ -765,3 +765,33 @@ func TestMatrixCanSuggestPassingLightness(t *testing.T) {
 	}
 	t.Fatal("the fixture has no failing contrast check")
 }
+
+func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
+	files := readFiles(t, "testdata/demo")
+	const path = "design-system/tokens/semantic.tokens.json"
+	var tokenDocument map[string]map[string]any
+	require.NoError(t, json.Unmarshal([]byte(files[path]), &tokenDocument))
+	tokenDocument["faint-source"] = tokenDocument["ink-faint"]
+	tokenDocument["ink-faint"] = map[string]any{
+		"$type": "color", "$value": "{faint-source}",
+		"$extensions": map[string]any{"com.c65llc.airframe": map[string]any{"tier": "semantic"}},
+	}
+	encoded, err := json.Marshal(tokenDocument)
+	require.NoError(t, err)
+	files[path] = string(encoded)
+	var cells []struct {
+		Context string
+		Pass    bool
+		Repair  *struct {
+			AliasChain []string
+			Target     string
+		}
+	}
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	require.Len(t, cells, 4)
+	cell := cells[3]
+	assert.Equal(t, "appearance:dark", cell.Context)
+	require.NotNil(t, cell.Repair)
+	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
+	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
