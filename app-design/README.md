@@ -7,13 +7,12 @@ control-size scales, and the control components (button, segmented control,
 search field, select, source-list row, toolbar, sidebar, inspector form row
 and group box).
 
-The chrome carries **no colour accent**. The primary button is near-black in
-light and near-white in dark, selection and focus are grey, and links are
-underlined text. Only the error and warning glyphs, and error and warning
-text (`status-error-text`, `status-warn-text`, which hold 4.5:1 where the
-glyph colours do not), have a hue. Brand identity
-(app icon, name and tagline) is not here: it appears only on each app's start
-screen, and each app adds it as its own tokens.
+Structural chrome is achromatic. Browser and editor integrations keep the
+original light and dark roles. The desktop shell reads the `suite-*` roles
+for its dark stage and the two workspace bars. Desktop uses colour for
+16 px app glyphs, semantic status, and canvas focus and callouts. The app's
+full brand header lives on the start screen. User content keeps its own
+palette.
 
 This folder is three bases in one. It is an **Airframe** base (the tokens,
 components and invariants below), a **Gantry** base (the suite's `chrome-*`
@@ -56,6 +55,7 @@ Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 | `airframe.yaml` | The modes: `appearance` (light, dark: `prefers-color-scheme` or `data-theme`), `density` (standard, touch: `data-density` or `pointer: coarse`), `titlebar` (standard, mac-overlay: `data-chrome`) |
 | `design-system/tokens/primitive.tokens.json` | Zero-chroma greys, black and white alphas, the status reds and ambers, dimensions, font stacks, weights and shadows |
 | `design-system/tokens/semantic.tokens.json` | The roles the apps read, named as in the chrome stylesheet (`bg-window`, `label-secondary`, `fill-selected`, `accent`, `control-h`, …) |
+| `design-system/tokens/desktop.tokens.json` | Desktop surfaces, text, status, app glyphs, canvas focus, neutral backdrops and bar heights |
 | `design-system/tokens/component.tokens.json` | Each component's own sizes and colours |
 | `design-system/themes/` | The dark appearance and the macOS overlay title bar |
 | `design-system/components/` | The component inventory; each cites a `chrome-*` ruling |
@@ -63,7 +63,7 @@ Only `sidebar-w` and `pane-w` are `overridable`. Every colour is locked.
 | `design-system/retired.yaml` | The old per-app brand hues and self-hosted fonts, so they can't come back in an app. This project has no consumers, so its own lint searches none of these spellings (`retired-used` notes them n/a); each app's lint searches its own code for them |
 | `design-system/widgets/` | The tokens of the shared shell widgets (`button`, `group-box`, `inspector-form`, `right-pane`, `segmented`, `sidebar`, `source-list`, `window-toolbar`), one per style pick, as `airframe widget declare` writes them |
 | `dist/chrome.tokens.css`, `dist/chrome.tokens.json` | The generated CSS and JSON contract, which prove the base builds; `starboard.yaml` links the JSON. Apps generate their own. |
-| `gantry.yaml`, `docs/design/rulings/` | The suite's chrome rulings, which every app follows: the brand on the start screen only, no colour accent, no footer, the version in About, system fonts, and the toolbar, sidebar, source list, inspector form, push button, segmented control, search field, select and group box. `docs/design/generated/` is `gantry generate`'s. `base: true` in `gantry.yaml` makes it a Gantry base: the assertions name each app's own tests, so Gantry checks only their shape here, and each app's `gantry lint` resolves them against its tests |
+| `gantry.yaml`, `docs/design/rulings/` | The suite's chrome rulings, which every app follows: the brand header and desktop app glyphs, achromatic chrome, no footer, the version in About, system fonts, and the toolbar, sidebar, source list, inspector form, push button, segmented control, search field, select and group box. `docs/design/generated/` is `gantry generate`'s. `base: true` in `gantry.yaml` makes it a Gantry base: the assertions name each app's own tests, so Gantry checks only their shape here, and each app's `gantry lint` resolves them against its tests |
 | `starboard.yaml`, `screens.yaml` | The shared shell widgets, under `widgets:`: `button`, `group-box`, `inspector-form`, `right-pane`, `segmented`, `sidebar` and `source-list`. Their style picks name the tokens in `design-system/widgets/` |
 
 ## How to change it

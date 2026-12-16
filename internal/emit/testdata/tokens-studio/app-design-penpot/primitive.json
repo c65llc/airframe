@@ -1,4 +1,11 @@
 {
+  "airframe": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#f59e0b",
+      "$description": "Airframe suite-switcher and command-palette glyph."
+    }
+  },
   "amber": {
     "400": {
       "$type": "color",
@@ -51,6 +58,13 @@
       "$type": "color",
       "$value": "#000000e0",
       "$description": "Black at 88% opacity."
+    }
+  },
+  "canvas": {
+    "focus": {
+      "$type": "color",
+      "$value": "#3b82f6",
+      "$description": "Desktop canvas selection and walkthrough callouts."
     }
   },
   "dim": {
@@ -129,10 +143,20 @@
       "$value": "36px",
       "$description": "36px."
     },
+    "38": {
+      "$type": "dimension",
+      "$value": "38px",
+      "$description": "38px."
+    },
     "4": {
       "$type": "dimension",
       "$value": "4px",
       "$description": "4px."
+    },
+    "42": {
+      "$type": "dimension",
+      "$value": "42px",
+      "$description": "42px."
     },
     "52": {
       "$type": "dimension",
@@ -247,6 +271,18 @@
       "$description": "The lift of a selected segment off its track."
     }
   },
+  "failure": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#e5484d",
+      "$description": "Desktop failure indicator and failure glyph."
+    },
+    "text": {
+      "$type": "color",
+      "$value": "#ff9093",
+      "$description": "Desktop failure text on dark chrome."
+    }
+  },
   "font": {
     "system-mono": {
       "$type": "fontFamilies",
@@ -259,11 +295,38 @@
       "$description": "The platform's own UI typeface: San Francisco, Segoe UI, Ubuntu or Cantarell."
     }
   },
+  "gantry": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#60a5fa",
+      "$description": "Gantry suite-switcher and command-palette glyph."
+    }
+  },
   "gray": {
+    "118": {
+      "$type": "color",
+      "$value": "#767676",
+      "$description": "Neutral grey, sRGB 118/118/118. Zero chroma."
+    },
+    "144": {
+      "$type": "color",
+      "$value": "#909090",
+      "$description": "Neutral grey, sRGB 144/144/144. Zero chroma."
+    },
+    "160": {
+      "$type": "color",
+      "$value": "#a0a0a0",
+      "$description": "Neutral grey, sRGB 160/160/160. Zero chroma."
+    },
     "17": {
       "$type": "color",
       "$value": "#111111",
       "$description": "Neutral grey, sRGB 17/17/17. Zero chroma."
+    },
+    "18": {
+      "$type": "color",
+      "$value": "#121212",
+      "$description": "Neutral grey, sRGB 18/18/18. Zero chroma."
     },
     "21": {
       "$type": "color",
@@ -279,6 +342,11 @@
       "$type": "color",
       "$value": "#ebebeb",
       "$description": "Neutral grey, sRGB 235/235/235. Zero chroma."
+    },
+    "242": {
+      "$type": "color",
+      "$value": "#f2f2f2",
+      "$description": "Neutral grey, sRGB 242/242/242. Zero chroma."
     },
     "244": {
       "$type": "color",
@@ -300,10 +368,20 @@
       "$value": "#1a1a1a",
       "$description": "Neutral grey, sRGB 26/26/26. Zero chroma."
     },
+    "27": {
+      "$type": "color",
+      "$value": "#1b1b1b",
+      "$description": "Neutral grey, sRGB 27/27/27. Zero chroma."
+    },
     "30": {
       "$type": "color",
       "$value": "#1e1e1e",
       "$description": "Neutral grey, sRGB 30/30/30. Zero chroma."
+    },
+    "34": {
+      "$type": "color",
+      "$value": "#222222",
+      "$description": "Neutral grey, sRGB 34/34/34. Zero chroma."
     },
     "35": {
       "$type": "color",
@@ -315,15 +393,30 @@
       "$value": "#262626",
       "$description": "Neutral grey, sRGB 38/38/38. Zero chroma."
     },
+    "40": {
+      "$type": "color",
+      "$value": "#282828",
+      "$description": "Neutral grey, sRGB 40/40/40. Zero chroma."
+    },
     "44": {
       "$type": "color",
       "$value": "#2c2c2c",
       "$description": "Neutral grey, sRGB 44/44/44. Zero chroma."
     },
+    "46": {
+      "$type": "color",
+      "$value": "#2e2e2e",
+      "$description": "Neutral grey, sRGB 46/46/46. Zero chroma."
+    },
     "58": {
       "$type": "color",
       "$value": "#3a3a3a",
       "$description": "Neutral grey, sRGB 58/58/58. Zero chroma."
+    },
+    "66": {
+      "$type": "color",
+      "$value": "#424242",
+      "$description": "Neutral grey, sRGB 66/66/66. Zero chroma."
     },
     "68": {
       "$type": "color",
@@ -341,6 +434,18 @@
       "$type": "color",
       "$value": "#9a5001",
       "$description": "Warning orange for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet."
+    }
+  },
+  "pass": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#30a46c",
+      "$description": "Desktop success indicator and pass glyph."
+    },
+    "text": {
+      "$type": "color",
+      "$value": "#72d3a1",
+      "$description": "Desktop success text on dark chrome."
     }
   },
   "ratio": {
@@ -370,6 +475,25 @@
       "$type": "color",
       "$value": "#c31d11",
       "$description": "Error red for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet."
+    }
+  },
+  "starboard": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#2dd4bf",
+      "$description": "Starboard suite-switcher and command-palette glyph."
+    }
+  },
+  "warning": {
+    "glyph": {
+      "$type": "color",
+      "$value": "#e5a00d",
+      "$description": "Desktop warning indicator and warning glyph."
+    },
+    "text": {
+      "$type": "color",
+      "$value": "#ffca75",
+      "$description": "Desktop warning text on dark chrome."
     }
   },
   "weight": {

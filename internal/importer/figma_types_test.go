@@ -159,7 +159,7 @@ func TestFigmaTypeMappingAppDesign(t *testing.T) {
 	require.NoError(t, err)
 	records, err := normalizeFigmaMapping(loaded.Tokens, mapping, figmaNormalizationOptions{RemBase: 16})
 	require.NoError(t, err)
-	require.Len(t, records, 224)
+	require.Len(t, records, 272)
 	for _, record := range records {
 		assert.Equal(t, loaded.Tokens.Tokens[record.Token].Type, record.Type)
 		assert.False(t, record.IsTypeInferred)

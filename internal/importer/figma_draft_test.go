@@ -86,7 +86,7 @@ func TestFigmaValueDraftPreservesAppDesignWithoutValueEdits(t *testing.T) {
 	draft, err := importer.PlanFigmaValues(os.DirFS("../emit/testdata/figma/app-design"), p, config.Platform{Name: "figma"}, importer.FigmaValueOptions{}, ".")
 	require.NoError(t, err)
 	assert.Empty(t, draft.Edits)
-	assert.Len(t, draft.Mappings, 224)
+	assert.Len(t, draft.Mappings, 272)
 	for _, row := range draft.Mappings {
 		assert.False(t, row.IsTypeInferred)
 		assert.False(t, row.IsUnitInferred)
