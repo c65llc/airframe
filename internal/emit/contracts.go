@@ -319,6 +319,9 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 				b.WriteString("            return _result\n        }\n")
 			}
 		}
+		if !kotlin {
+			b.WriteString(swiftAssignmentResolver(id, c))
+		}
 		b.WriteString("    }\n")
 	}
 	b.WriteString("}\n")
