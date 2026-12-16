@@ -33,3 +33,17 @@ test("narrow inspector can be dismissed without losing access to edit and save",
   await testInfo.attach("narrow-saved", { body: await page.screenshot(), contentType: "image/png" });
   await expectNoAxeViolations(page);
 });
+
+
+test("narrow toolbar scrolling keeps project commands pointer reachable", async ({ page }) => {
+  for (const width of [900, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("./"); await openFiles(page, fixture);
+    const banner = page.getByRole("banner");
+    await banner.locator(".project-menu > button").click();
+    const close = page.getByRole("menuitem", { name: "Close Project", exact: true });
+    await expect(close).toBeInViewport();
+    await close.click();
+    await expect(page.getByRole("button", { name: /^Open Folder/ })).toBeVisible();
+  }
+});

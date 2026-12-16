@@ -10,3 +10,7 @@ across the three existing browser projects. The narrow toolbar uses native horiz
 its project menu must not overlap the first navigation link (the initial Axe
 check reproduced an obscured target in all three browsers). Native packaged
 desktop interaction remains separate.
+
+Review refinement: keep the project menu outside a controls-only scrollport, so
+its dropdown remains visible and pointer reachable at both 900px and 390px.
+The entire toolbar must retain visible vertical overflow.

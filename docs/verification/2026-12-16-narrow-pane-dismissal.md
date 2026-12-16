@@ -24,3 +24,17 @@ Screenshots are manual evidence, not locally regenerated snapshot baselines.
 
 Not verified: packaged native desktop windows, native file pickers, or the minimum
 constraint feature (it is a separate dependent layer). No full-suite E2E claim.
+
+## Review correction: project-menu clipping
+
+Automated review identified the whole-toolbar scrollport clipping its absolutely
+positioned project dropdown. The new regression failed with Close Project at
+viewport intersection ratio zero. Scrolling now belongs to a controls-only
+wrapper beside ProjectMenu; wide layout uses display: contents. The shared
+AppShell implementation and matching manifest entry remain identical. The added
+regression opens and pointer-activates Close Project at 900px and 390px.
+
+The corrected full web gate and 51 focused three-browser checks passed, with zero
+skipped/flaky/unexpected cases. Existing dismissal/focus/edit/Save/Axe assertions
+remain unchanged. Evidence: narrow-menu-red.json, narrow-menu-fixed-gates.log and
+narrow-e2e-results.json. Sibling gates run independently before publishing.
