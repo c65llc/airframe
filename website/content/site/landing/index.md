@@ -40,7 +40,7 @@ app:
   heading: Edit tokens
   continuation: in the app.
   summary: The web and desktop apps open a project folder and edit the same token files the CLI checks, through the same core. There is no account and no server.
-  shotAlt: "Airframe's Tokens view on a demo project: tokens grouped by tier in the sidebar, a table of each colour's swatch, hex and OKLCH value in light and dark, and the Inspector on the right with the selected token's alias chain and emitted names."
+  shotAlt: "Airframe’s desktop Tokens view showing light and dark values and a suggested contrast repair for the Greenhouse due badge."
   views:
     title: Tokens, contrast and components
     summary: Browse and edit tokens by tier and mode, see every contrast pair pass or fail, model components, diff two git refs and preview a specimen. The colour picker edits in OKLCH.
