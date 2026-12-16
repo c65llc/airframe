@@ -87,6 +87,25 @@ it("filters failing desktop rows on C and toggles empty mode columns on D while 
   await vi.waitFor(() => expect([...document.querySelectorAll("th")].some((cell) => cell.textContent === "compact")).toBe(true));
 });
 
+it("names token usage links with their visible singular and plural read count", async () => {
+  const surface = { ...token, name: "surface", path: ["surface"] };
+  core.values.mockResolvedValue({
+    axes: [],
+    sheets: [],
+    tokens: [token, surface],
+    usageCounts: { ink: 1, surface: 2 },
+  });
+  core.matrix.mockResolvedValue([]);
+  await act(() => render(h(Tokens, { route: { name: "tokens" } }), document.body));
+
+  const oneRead = await vi.waitFor(() => control<HTMLAnchorElement>('a[href="#/usages/ink"]'));
+  expect(oneRead.textContent).toBe("1 read");
+  expect(oneRead.getAttribute("aria-label")).toBe("1 read of ink");
+  const twoReads = control<HTMLAnchorElement>('a[href="#/usages/surface"]');
+  expect(twoReads.textContent).toBe("2 reads");
+  expect(twoReads.getAttribute("aria-label")).toBe("2 reads of surface");
+});
+
 it("stages an inspector repair, copies a focused emitted name, and opens its usages", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

@@ -167,6 +167,7 @@ function Row({
   usage: number | undefined;
   open(name: string): void;
 }) {
+  const readLabel = usage !== undefined && usage > 0 ? `${usage} ${usage === 1 ? "read" : "reads"}` : undefined;
   return (
     <tr class={selected ? "tokens__row tokens__row--selected" : "tokens__row"} onClick={studio ? (event) => {
       if (event.target instanceof Element && !event.target.closest("a, button")) open(token.name);
@@ -198,9 +199,9 @@ function Row({
       )}
       {studio && <>
         <td>{contrast ? contrastBadge(contrast) : <span aria-label="No contrast check">—</span>}</td>
-        <td>{usage !== undefined && usage > 0 ? (
-          <a href={hrefFor({ name: "usages", token: token.name })} aria-label={`${usage} reads of ${token.name}`}>
-            {usage} {usage === 1 ? "read" : "reads"}
+        <td>{readLabel ? (
+          <a href={hrefFor({ name: "usages", token: token.name })} aria-label={`${readLabel} of ${token.name}`}>
+            {readLabel}
           </a>
         ) : <span aria-label={usage === undefined ? "Read count unavailable" : "No consumer reads"}>—</span>}</td>
       </>}

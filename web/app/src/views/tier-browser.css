@@ -443,7 +443,7 @@
 
 .tokens--studio .tokens__row--selected,
 .tokens--studio .tokens__row--selected:hover {
-  background: var(--suite-surface-active, var(--fill-selected));
+  background: var(--fill-selected);
 }
 
 .tokens--studio .tokens__table td {
@@ -473,12 +473,14 @@
 }
 
 .tokens__guard--pass {
-  color: var(--suite-status-pass-text, var(--status-ok-text));
-  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--status-ok-text);
 }
 
 .tokens__guard--fail {
-  color: var(--suite-status-fail-text, var(--status-error-text));
+  color: var(--status-error-text);
+}
+
+.window--studio .tokens__guard {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
@@ -517,7 +519,7 @@
 }
 
 .token-colour-draft__repair {
-  border-color: color-mix(in srgb, var(--suite-status-warn-text, var(--status-warn-text)) 45%, transparent);
+  border-color: color-mix(in srgb, var(--status-warn-text) 45%, transparent);
 }
 
 .token-colour-draft__commit {

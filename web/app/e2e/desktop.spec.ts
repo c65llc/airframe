@@ -94,6 +94,7 @@ test.describe("The desktop app's path", () => {
 test.describe("Desktop token matrix", () => {
   test("filters the matrix, restores empty mode columns, and opens a token from its swatch", async ({ page }) => {
     const csp = cspViolations(page);
+    await page.emulateMedia({ colorScheme: "light" });
     await desktopOpen(page);
     const search = page.getByRole("searchbox", { name: "Find" });
     await search.fill("surface");
@@ -111,6 +112,7 @@ test.describe("Desktop token matrix", () => {
   });
 
   test("stages an alias-aware contrast repair and only writes after an explicit save", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("./");
     await hook(page);
     const files = readTestdata("consumers");
@@ -121,7 +123,10 @@ test.describe("Desktop token matrix", () => {
     );
     const row = page.locator('tr:has(button[data-token="accent"])');
     await expect(row).toContainText(/fail/i, { timeout: 30_000 });
-    await row.getByRole("button", { name: "accent", exact: true }).click();
+    const token = row.getByRole("button", { name: "accent", exact: true });
+    await token.click();
+    await expect(token).toHaveAttribute("aria-expanded", "true");
+    await expectNoAxeViolations(page);
     await page.getByRole("button", { name: "Apply Suggested Fix" }).click();
     await expect(page.getByRole("group", { name: "Alias edit choices" })).toBeVisible();
     await page.getByRole("button", { name: "Update target blue-500" }).click();

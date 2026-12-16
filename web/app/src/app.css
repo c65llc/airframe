@@ -138,7 +138,9 @@ code {
   --source-list-row-bg-hover: var(--fill-hover);
   --source-list-row-bg-selected: var(--fill-selected);
   --source-list-row-glyph: var(--label-secondary);
-  --status-ok-text: var(--label-secondary);
+  --status-error-text: var(--status-error);
+  --status-ok-text: var(--status-ok);
+  --status-warn-text: var(--status-warn);
   --toolbar-bg: var(--bg-toolbar);
 }
 
