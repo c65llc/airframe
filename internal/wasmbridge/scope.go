@@ -150,8 +150,10 @@ func scope(f Files) (Scope, error) {
 		}
 		for _, href := range extract.LinkedSheets([]byte(text)) {
 			sheet, err := extract.SheetPath(name, href)
-			if err != nil {
-				continue // extract reports it as a sheet it cannot read
+			if err != nil || !fsValid(sheet) {
+				// extract reports it as a sheet it cannot read; a path the
+				// desktop host refuses to watch must not stop the project opening.
+				continue
 			}
 			named.add(sheet)
 			if _, ok := f[sheet]; ok {

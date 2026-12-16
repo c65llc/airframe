@@ -226,3 +226,18 @@ func TestScopeReadsTheSheetsACompsBoardLinks(t *testing.T) {
 	assert.Equal(t, "pill", r.Report.Patterns[0].Class)
 	assert.Len(t, r.Report.Problems, 2, "the remote sheet and the missing one, as the CLI reports them")
 }
+
+// A board linking a stylesheet by a backslash path names nothing the desktop
+// host would refuse to watch: extract reports the sheet it cannot read, and
+// the project still opens.
+func TestScopeLeavesOutASheetPathTheHostWouldRefuse(t *testing.T) {
+	all := scopeProject(t)
+	all["airframe.yaml"] += "comps: [docs/boards/*.html]\n"
+	all["docs/boards/home.html"] = `<link rel="stylesheet" href="assets\board.css"><link rel="stylesheet" href="assets%5Cother.css">` +
+		`<span class="pill">a</span><span class="pill">b</span>`
+	var s Scope
+	mustCall(t, "scope", map[string]any{"files": all}, &s)
+	for _, name := range append(append([]string{}, s.Named...), s.Read...) {
+		assert.True(t, fsValid(name), "scope names %q, which the desktop host refuses", name)
+	}
+}
