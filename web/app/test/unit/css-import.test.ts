@@ -23,9 +23,17 @@ describe("Import CSS", () => {
   it("reads the picked stylesheets by name, and refuses ones over the limits", async () => {
     const a = new File([":root { --a: 1px; }"], "a.css");
     const b = new File([":root { --b: 2px; }"], "b.css");
-    expect(await readSheets([a, b])).toEqual({ "a.css": ":root { --a: 1px; }", "b.css": ":root { --b: 2px; }" });
+    expect(await readSheets([b, a])).toEqual({ text: { "a.css": ":root { --a: 1px; }", "b.css": ":root { --b: 2px; }" }, order: ["b.css", "a.css"] });
     const big = new File(["x".repeat(CSS_IMPORT_LIMITS.each + 1)], "big.css");
     await expect(readSheets([big])).rejects.toThrow("big.css is too large to import here (1 MB each, 2 MB in all). Run airframe import css in a terminal instead.");
+  });
+
+  it("refuses two stylesheets with one name rather than dropping one", async () => {
+    const first = new File([":root { --a: 1px; }"], "theme.css");
+    const second = new File([":root { --b: 2px; }"], "theme.css");
+    await expect(readSheets([first, second])).rejects.toThrow(
+      "Two of the stylesheets are named theme.css, and findings could not tell them apart. Rename one, then choose them again.",
+    );
   });
 
   it("says why a planned import cannot be written: errors, a stale file, or files to replace", () => {
@@ -41,11 +49,19 @@ describe("Import CSS", () => {
 
   it("writes only the token files that change, and refuses a blocked import", async () => {
     const result = clean();
-    const core = { importCSS: () => Promise.resolve(result) };
+    const orders: (readonly string[] | undefined)[] = [];
+    const core = {
+      importCSS: (_f: unknown, _s: unknown, order?: readonly string[]) => {
+        orders.push(order);
+        return Promise.resolve(result);
+      },
+    };
     const files = { "airframe.yaml": "version: 1\n", "ds/tokens/semantic.tokens.json": "{}\n" };
-    expect((await importChanges(core, files, { "a.css": "" }, false)).changes).toEqual({ "ds/tokens/primitive.tokens.json": "{\"a\":1}\n" });
+    const sheets = { text: { "a.css": "", "b.css": "" }, order: ["b.css", "a.css"] };
+    expect((await importChanges(core, files, sheets, false)).changes).toEqual({ "ds/tokens/primitive.tokens.json": "{\"a\":1}\n" });
+    expect(orders).toEqual([["b.css", "a.css"]]);
     const failing = { importCSS: () => Promise.resolve(clean({ failed: true })) };
-    await expect(importChanges(failing, files, { "a.css": "" }, true)).rejects.toThrow(/has errors/);
+    await expect(importChanges(failing, files, sheets, true)).rejects.toThrow(/has errors/);
   });
 
   it("says where the tokens went once saved, or that they wait for download", () => {

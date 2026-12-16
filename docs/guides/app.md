@@ -96,7 +96,9 @@ and the dialog shows what the import makes of them (its findings, the
 summary line the CLI prints, and the token files it writes); **Import**
 writes `<content>/tokens/primitive.tokens.json` and
 `semantic.tokens.json` once the CSS Airframe would generate is proved to
-match the stylesheets. Existing token files are replaced only when you
+match the stylesheets. Stylesheets are read in the order you picked them,
+a later one's declaration winning, as with the CLI's arguments; two with
+the same name are refused. Existing token files are replaced only when you
 tick **Replace**; an import that would leave an earlier import's file
 behind is refused, as the app never deletes a file (delete it yourself,
 or run `airframe import css --force`). The start screen is the only screen

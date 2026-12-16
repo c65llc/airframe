@@ -257,13 +257,14 @@ var funcs = map[string]func(arg []byte) (any, error){
 	"exportSpecimen": filesOnly(runExportSpecimen),
 	"importCSS": func(arg []byte) (any, error) {
 		var a struct {
-			Files  Files `json:"files"`
-			Sheets Files `json:"sheets"`
+			Files  Files    `json:"files"`
+			Sheets Files    `json:"sheets"`
+			Order  []string `json:"order"`
 		}
 		if err := decode(arg, &a); err != nil {
 			return nil, err
 		}
-		return runImportCSS(a.Files, a.Sheets)
+		return runImportCSS(a.Files, a.Sheets, a.Order)
 	},
 	"declareWidget": func(arg []byte) (any, error) {
 		var a struct {

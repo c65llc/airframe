@@ -68,3 +68,28 @@ func TestImportCSSRefusesWithoutStylesheetsOrProject(t *testing.T) {
 	require.False(t, ok)
 	assert.Contains(t, msg, "no airframe.yaml")
 }
+
+func TestImportCSSKeepsThePickedOrderSoLaterSheetsWin(t *testing.T) {
+	project := Files{"airframe.yaml": readFiles(t, "testdata/import")["airframe.yaml"]}
+	sheets := Files{"base.css": ":root { --space: 4px; }", "adjust.css": ":root { --space: 8px; }"}
+	primitive := func(order []string) string {
+		var r cssImportResult
+		mustCall(t, "importCSS", map[string]any{"files": project, "sheets": sheets, "order": order}, &r)
+		require.False(t, r.Failed, r.Summary)
+		return r.Files["design-system/tokens/primitive.tokens.json"]
+	}
+	assert.Contains(t, primitive([]string{"base.css", "adjust.css"}), `"value": 8,`)
+	assert.Contains(t, primitive([]string{"adjust.css", "base.css"}), `"value": 4,`)
+	// Without an order the sheets go in name order: base.css last.
+	assert.Equal(t, primitive([]string{"adjust.css", "base.css"}), primitive(nil))
+}
+
+func TestImportCSSRefusesAnOrderThatDoesNotNameEachSheetOnce(t *testing.T) {
+	project := Files{"airframe.yaml": "version: 1\n"}
+	sheets := Files{"a.css": "", "b.css": ""}
+	for _, order := range [][]string{{"a.css"}, {"a.css", "a.css"}, {"a.css", "c.css"}} {
+		ok, _, msg := call(t, "importCSS", map[string]any{"files": project, "sheets": sheets, "order": order})
+		require.False(t, ok, order)
+		assert.Contains(t, msg, "choose the stylesheets again")
+	}
+}

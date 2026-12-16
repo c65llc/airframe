@@ -6,6 +6,7 @@ package wasmbridge
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -30,11 +31,18 @@ type cssImported struct {
 }
 
 // runImportCSS is importCSS: sheets are the stylesheets by name (the name
-// is only how findings cite them), in name order, as `airframe import css`
-// takes them; files is the project.
-func runImportCSS(files, sheets Files) (any, error) {
+// is only how findings cite them) and files is the project. order is the
+// sheets' names in the order they were picked, which matters because a
+// later sheet's declaration wins, as with the paths `airframe import css`
+// takes; it must name every sheet once. Without it the sheets go in name
+// order.
+func runImportCSS(files, sheets Files, order []string) (any, error) {
 	if len(sheets) == 0 {
 		return nil, errors.New("choose one or more stylesheets to import")
+	}
+	names, err := sheetOrder(sheets, order)
+	if err != nil {
+		return nil, err
 	}
 	cfgText, ok := files[config.File]
 	if !ok {
@@ -49,7 +57,7 @@ func runImportCSS(files, sheets Files) (any, error) {
 	}
 	var parsed []*css.Sheet
 	var parseDiags []diag.Diagnostic
-	for _, name := range slices.Sorted(maps.Keys(sheets)) {
+	for _, name := range names {
 		sh, pds := css.Parse(name, []byte(sheets[name]))
 		parsed = append(parsed, sh)
 		parseDiags = append(parseDiags, pds...)
@@ -67,4 +75,26 @@ func runImportCSS(files, sheets Files) (any, error) {
 	out.Existing = append(out.Existing, existing...)
 	out.Stale = append(out.Stale, stale...)
 	return out, nil
+}
+
+// sheetOrder is the order the sheets are parsed in: order when it names
+// each sheet exactly once, else name order when order is empty.
+func sheetOrder(sheets Files, order []string) ([]string, error) {
+	if len(order) == 0 {
+		return slices.Sorted(maps.Keys(sheets)), nil
+	}
+	seen := make(map[string]bool, len(order))
+	for _, name := range order {
+		if _, ok := sheets[name]; !ok {
+			return nil, fmt.Errorf("the stylesheet order names %s, which is not among the stylesheets; choose the stylesheets again", name)
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("the stylesheet order names %s twice; choose the stylesheets again", name)
+		}
+		seen[name] = true
+	}
+	if len(order) != len(sheets) {
+		return nil, errors.New("the stylesheet order leaves out some of the stylesheets; choose the stylesheets again")
+	}
+	return order, nil
 }

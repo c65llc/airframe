@@ -245,6 +245,18 @@ describe("airframe.wasm", () => {
     for (const [name, text] of Object.entries(res.files)) expect(text).toBe(written[name]);
     expect(res.existing).toEqual([]);
 
+    // Later stylesheets win, in the CLI's argument order and in order here.
+    const ordered = mkdtempSync(join(tmpdir(), "airframe-core-"));
+    copies.push(ordered);
+    writeFileSync(join(ordered, "airframe.yaml"), fixture["airframe.yaml"] ?? "");
+    writeFileSync(join(ordered, "base.css"), ":root { --space: 4px; }");
+    writeFileSync(join(ordered, "adjust.css"), ":root { --space: 8px; }");
+    run(ordered, "import", "css", join(ordered, "adjust.css"), join(ordered, "base.css"));
+    const sheets = { "base.css": ":root { --space: 4px; }", "adjust.css": ":root { --space: 8px; }" };
+    const picked = await core.importCSS(project, sheets, ["adjust.css", "base.css"]);
+    for (const [name, text] of Object.entries(picked.files)) expect(text).toBe(read(ordered)[name]);
+    expect(Object.values(picked.files).join("")).toContain('"value": 4,');
+
     const bad = await core.importCSS(project, { "bad.css": ":root { --a: var(--missing); }" });
     expect(bad.failed).toBe(true);
     expect(bad.files).toEqual({});

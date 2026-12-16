@@ -18,18 +18,29 @@ export const importCSSOpen = signal(false);
 /** The most a stylesheet, and all of them together, may hold. */
 export const CSS_IMPORT_LIMITS = { each: 1_000_000, total: 2_000_000 } as const;
 
-/** readSheets reads the picked stylesheets as text, by name, refusing ones over the limits. */
-export async function readSheets(picked: readonly File[]): Promise<Files> {
+/** Picked stylesheets: their text by name, and the names in the order picked, since a later sheet's declaration wins. */
+export interface Sheets {
+  text: Files;
+  order: string[];
+}
+
+/** readSheets reads the picked stylesheets as text, by name, refusing ones over the limits and two with one name. */
+export async function readSheets(picked: readonly File[]): Promise<Sheets> {
   let total = 0;
-  const sheets: Files = {};
+  const text: Files = {};
+  const order: string[] = [];
   for (const file of picked) {
     total += file.size;
     if (file.size > CSS_IMPORT_LIMITS.each || total > CSS_IMPORT_LIMITS.total) {
       throw new Error(`${file.name} is too large to import here (1 MB each, 2 MB in all). Run airframe import css in a terminal instead.`);
     }
-    sheets[file.name] = await file.text();
+    if (Object.hasOwn(text, file.name)) {
+      throw new Error(`Two of the stylesheets are named ${file.name}, and findings could not tell them apart. Rename one, then choose them again.`);
+    }
+    text[file.name] = await file.text();
+    order.push(file.name);
   }
-  return sheets;
+  return { text, order };
 }
 
 /** blocker is why the planned import cannot be written as it stands, in words that say what to do; null when it can. */
@@ -43,8 +54,8 @@ export function blocker(result: ImportCSSResult, replace: boolean): string | nul
 }
 
 /** importChanges is what importing sheets writes over files: the token files that change, or why not as an Error. */
-export async function importChanges(core: Pick<AirframeCore, "importCSS">, files: Files, sheets: Files, replace: boolean): Promise<{ result: ImportCSSResult; changes: Record<string, string> }> {
-  const result = await core.importCSS(files, sheets);
+export async function importChanges(core: Pick<AirframeCore, "importCSS">, files: Files, sheets: Sheets, replace: boolean): Promise<{ result: ImportCSSResult; changes: Record<string, string> }> {
+  const result = await core.importCSS(files, sheets.text, sheets.order);
   const why = blocker(result, replace);
   if (why !== null) throw new Error(why);
   const changes = Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));

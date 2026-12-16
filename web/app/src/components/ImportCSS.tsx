@@ -6,10 +6,10 @@
 // token files it writes), and import them.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Diagnostic, Files, ImportCSSResult } from "@c65llc/airframe-core";
+import type { Diagnostic, ImportCSSResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
-import { blocker, importChanges, importCSSOpen, importedNotice, readSheets } from "../css-import.ts";
+import { blocker, importChanges, importCSSOpen, importedNotice, readSheets, type Sheets } from "../css-import.ts";
 import { app } from "../store.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
@@ -19,13 +19,15 @@ const SHOWN = 8;
 
 const where = (d: Diagnostic) => (d.line ? `${d.file}:${d.line}` : d.file);
 
-type Preview = { sheets: Files; result: ImportCSSResult } | { error: string };
+type Preview = { sheets: Sheets; result: ImportCSSResult } | { error: string };
 
 export function ImportCSS() {
   const isOpen = importCSSOpen.value;
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [sheets, setSheets] = useState<Files | null>(null);
+  const [sheets, setSheets] = useState<Sheets | null>(null);
+  // Bumped by each pick and each open or close, so a slow read of an earlier pick cannot land over a later one.
+  const picking = useRef(0);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [replace, setReplace] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -34,6 +36,7 @@ export function ImportCSS() {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
+    picking.current++;
     if (isOpen && !d.open) {
       setSheets(null);
       setPreview(null);
@@ -55,7 +58,7 @@ export function ImportCSS() {
     if (!isOpen || sheets === null) return;
     let live = true;
     getCore()
-      .importCSS(files, sheets)
+      .importCSS(files, sheets.text, sheets.order)
       .then(
         (result) => live && setPreview({ sheets, result }),
         (err: unknown) => live && setPreview({ error: message(err) }),
@@ -68,16 +71,15 @@ export function ImportCSS() {
   async function choose(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
     const picked = [...(input.files ?? [])];
+    const pick = ++picking.current;
     setPreview(null);
-    if (picked.length === 0) {
-      setSheets(null);
-      return;
-    }
+    setSheets(null);
+    if (picked.length === 0) return;
     try {
-      setSheets(await readSheets(picked));
+      const read = await readSheets(picked);
+      if (pick === picking.current) setSheets(read);
     } catch (err) {
-      setSheets(null);
-      setPreview({ error: message(err) });
+      if (pick === picking.current) setPreview({ error: message(err) });
     }
   }
 
@@ -123,6 +125,7 @@ export function ImportCSS() {
         {sheets !== null && preview === null ? <p role="status">Checking the import…</p> : null}
         {shown ? (
           <div role="status" class="import-css__result">
+            {sheets !== null && sheets.order.length > 1 ? <p>Read in the order picked, later ones winning: {sheets.order.join(", ")}.</p> : null}
             <p>{shown.summary}.</p>
             {findings.length > 0 ? (
               <ul class="import-css__findings" aria-label="Findings">
