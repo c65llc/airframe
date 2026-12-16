@@ -101,10 +101,10 @@ func runRename(inv *invocation) int {
 	}
 	if dry {
 		for _, s := range remove {
-			_, _ = fmt.Fprintln(inv.stdout, "would remove", s.dir)
+			_, _ = fmt.Fprintln(inv.stdout, "would remove", s.Dir)
 		}
 		for _, s := range keep {
-			_, _ = fmt.Fprintln(inv.stdout, "would keep", s.kept())
+			_, _ = fmt.Fprintln(inv.stdout, "would keep", kept(s))
 		}
 		return ExitOK
 	}
@@ -156,15 +156,15 @@ func runRename(inv *invocation) int {
 	// warned about, and the outputs are still regenerated.
 	failed := false
 	for _, s := range remove {
-		if err := removeStale(root, s.dir, s.files); err != nil {
-			_, _ = fmt.Fprintf(inv.stderr, "airframe rename: remove stale colorset %s: %v; delete it by hand\n", s.dir, err)
+		if err := removeStale(root, s.Dir, s.Files); err != nil {
+			_, _ = fmt.Fprintf(inv.stderr, "airframe rename: remove stale colorset %s: %v; delete it by hand\n", s.Dir, err)
 			failed = true
 			continue
 		}
-		_, _ = fmt.Fprintln(inv.stdout, "removed", s.dir)
+		_, _ = fmt.Fprintln(inv.stdout, "removed", s.Dir)
 	}
 	for _, s := range keep {
-		_, _ = fmt.Fprintf(inv.stderr, "airframe rename: kept %s\n", s.kept())
+		_, _ = fmt.Fprintf(inv.stderr, "airframe rename: kept %s\n", kept(s))
 	}
 	code := inv.build(dir, p, ds, nil, false)
 	if len(pl.Manual) > 0 {
@@ -176,55 +176,16 @@ func runRename(inv *invocation) int {
 	return code
 }
 
-// staleDir is a stale colorset folder: files are the entries airframe may
-// remove with it (its Contents.json, when airframe wrote it, and any
-// dotfile, such as Finder's .DS_Store), foreign the entries it did not
-// write.
-type staleDir struct {
-	dir            string
-	files, foreign []string
+// staleDir is a stale colorset folder (emit.SortStaleColorsets).
+type staleDir = emit.StaleColorset
+
+// kept says why build and rename keep s: the files airframe did not write.
+func kept(s staleDir) string {
+	return fmt.Sprintf("%s: it holds files airframe did not write (%s)", s.Dir, strings.Join(s.Foreign, ", "))
 }
 
-func (s staleDir) kept() string {
-	return fmt.Sprintf("%s: it holds files airframe did not write (%s)", s.dir, strings.Join(s.foreign, ", "))
-}
-
-// planRemovals reads each stale colorset folder before anything is
-// written. One holding only the Contents.json airframe wrote and dotfiles
-// is to be removed; one holding anything else is kept, untouched. A
-// Contents.json airframe did not write (Xcode's, for a colour added by
-// hand to the catalog folder) is the user's, so it keeps its folder.
-func planRemovals(fsys fs.FS, dirs []string) (remove, keep []staleDir, err error) {
-	for _, d := range dirs {
-		entries, err := fs.ReadDir(fsys, d)
-		if err != nil {
-			return nil, nil, err
-		}
-		s := staleDir{dir: d}
-		for _, e := range entries {
-			n := e.Name()
-			ours := e.Type().IsRegular() && strings.HasPrefix(n, ".")
-			if e.Type().IsRegular() && n == "Contents.json" {
-				b, err := fs.ReadFile(fsys, d+"/"+n)
-				if err != nil {
-					return nil, nil, err
-				}
-				ours = emit.AuthoredByAirframe(b)
-			}
-			if ours {
-				s.files = append(s.files, n)
-			} else {
-				s.foreign = append(s.foreign, n)
-			}
-		}
-		if len(s.foreign) > 0 {
-			keep = append(keep, s)
-		} else {
-			remove = append(remove, s)
-		}
-	}
-	return remove, keep, nil
-}
+// planRemovals is emit.SortStaleColorsets.
+var planRemovals = emit.SortStaleColorsets
 
 // staleByRename lists the colorset folders the rename makes stale: those
 // no token makes once it is applied (pl.After, read over the disk) that

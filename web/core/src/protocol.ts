@@ -33,7 +33,8 @@ export type FnName =
   | "declareWidget"
   | "retireTreatment"
   | "importCSS"
-  | "init";
+  | "init"
+  | "rename";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

@@ -1488,3 +1488,67 @@ code {
   justify-content: flex-end;
   margin-top: var(--space-4);
 }
+
+/* --- Rename Token -------------------------------------------------------- */
+
+.rename-token {
+  width: min(520px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-window);
+  box-shadow: var(--shadow-popover);
+  color: var(--label-primary);
+}
+
+.rename-token::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+
+.rename-token h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.rename-token p,
+.rename-token__manual {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.rename-token__note,
+.rename-token__hint {
+  color: var(--label-secondary);
+}
+
+.rename-token__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.rename-token__manual {
+  max-height: 160px;
+  padding-left: var(--space-4);
+  overflow: auto;
+}
+
+.rename-token__check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.rename-token__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
