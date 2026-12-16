@@ -23,6 +23,7 @@ import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
+import { extractOpen } from "./pattern-extract.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -39,8 +40,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
- * Sheets (`airframe specimen`) and Declare Starboard Widget… (`airframe
- * widget declare`). The editor's panel in
+ * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
+ * widget declare`) and Extract Patterns… (`airframe extract`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -55,6 +56,8 @@ export function airframeCommands(): MenuCommand[] {
     { id: "export-specimen", label: "Export Specimen Sheets", menu: "project", run: () => void exportSpecimens() },
     // Declare Starboard Widget… is `airframe widget declare` (widget-declare.ts).
     { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
+    // Extract Patterns… is `airframe extract` on a comps board (pattern-extract.ts).
+    { id: "extract-patterns", label: "Extract Patterns…", menu: "project", run: () => (extractOpen.value = true) },
   ];
 }
 
