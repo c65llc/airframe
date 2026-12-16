@@ -30,7 +30,8 @@ export type FnName =
   | "agentCall"
   | "exportFigma"
   | "exportSpecimen"
-  | "declareWidget";
+  | "declareWidget"
+  | "extract";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

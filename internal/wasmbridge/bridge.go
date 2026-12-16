@@ -62,7 +62,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "extract"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -264,6 +264,16 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return nil, err
 		}
 		return runDeclareWidget(a.Files, a.Starboard, a.ID)
+	},
+	"extract": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files  `json:"files"`
+			Board string `json:"board"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return runExtract(a.Files, a.Board)
 	},
 	"gamut": gamut,
 	// agentTools and agentCall are the app's agent chat panel's tools: the

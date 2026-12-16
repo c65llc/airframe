@@ -6,8 +6,6 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
-	"path"
 	"strings"
 
 	"github.com/c65llc/airframe/internal/diag"
@@ -15,24 +13,12 @@ import (
 	"github.com/c65llc/airframe/internal/lint"
 )
 
-// extractReport is extract --json.
-type extractReport struct {
-	Board    string           `json:"board"`
-	Patterns []extractPattern `json:"patterns"`
-	Problems []string         `json:"problems"`
-}
-
-type extractPattern struct {
-	extract.Pattern
-	Modelled bool `json:"modelled"`
-}
-
 // runExtract lists the patterns an HTML board repeats.
 func runExtract(inv *invocation) int {
 	if len(inv.args) != 1 {
 		return inv.usageError("extract takes one board")
 	}
-	if ext := strings.ToLower(path.Ext(inv.args[0])); ext != ".html" && ext != ".htm" {
+	if !lint.IsHTMLBoard(inv.args[0]) {
 		return inv.usageError("extract reads HTML boards (.html, .htm); export the comp as HTML, or compare an image comp by eye")
 	}
 	dir, p, ds, err := inv.load()
@@ -47,20 +33,11 @@ func runExtract(inv *invocation) int {
 	if err != nil {
 		return inv.fail(fmt.Errorf("the board %s is outside the project root %s", inv.args[0], dir))
 	}
-	src, err := fs.ReadFile(p.FS, rel)
+	rep, err := lint.Extract(p, rel)
 	if err != nil {
 		return inv.fail(err)
 	}
-	patterns, problems := extract.BoardWithSheets(src, lint.CSSTokenOf(p), extract.LocalSheets(p.FS, rel))
-	modelled := lint.ModelledKinds(p)
-	rep := extractReport{Board: rel, Patterns: []extractPattern{}, Problems: problems}
-	if rep.Problems == nil {
-		rep.Problems = []string{}
-	}
-	for _, pt := range patterns {
-		rep.Patterns = append(rep.Patterns, extractPattern{pt, pt.Kind != "" && modelled[pt.Kind]})
-	}
-	for _, pr := range problems {
+	for _, pr := range rep.Problems {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe extract: %s: %s\n", rel, pr)
 	}
 	if *inv.bools["json"] {
@@ -96,7 +73,7 @@ func runExtract(inv *invocation) int {
 
 // describe is a pattern's header: its kind, uses, line and whether a
 // component models it.
-func describe(pt extractPattern) string {
+func describe(pt lint.ExtractPattern) string {
 	s := fmt.Sprintf("%d uses from line %d", pt.Uses, pt.Line)
 	switch {
 	case pt.Kind == "":

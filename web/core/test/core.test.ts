@@ -208,6 +208,17 @@ describe("airframe.wasm", () => {
     await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
   });
 
+  it("extract lists the comps boards and reports one as airframe extract --json does", async () => {
+    const dir = join(repo, "internal", "selftest", "fixtures", "flag", "comp-pattern-unmodelled");
+    const fixture = read(dir);
+    const listed = await core.extract(fixture);
+    expect(listed.boards).toEqual(["design/home.html"]);
+    expect(listed.report).toBeUndefined();
+    const res = await core.extract(fixture, "design/home.html");
+    expect(res.report).toEqual(json(dir, "extract", "--json", join(dir, "design", "home.html")));
+    expect(res.report?.patterns.length).toBeGreaterThan(0);
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")
