@@ -86,7 +86,7 @@ warning count, linking to the lint findings) and the Agent and Inspector
 toggles. The **right pane** shows the Inspector or the Agent panel. There
 is no footer.
 
-The project menu has Open Folder…, the recent projects, **Format Files**
+The project menu has **Import CSS…**, Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
 Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, About Airframe (the
@@ -106,7 +106,18 @@ Retire Treatment… is `airframe retire --treatment`: give the treatment's
 id, its spellings (an adapter and an RE2 pattern each) and optionally the
 ruling and the exemption marker; it lists the uses lint's `retired-used`
 will then report, and adds the entry to `retired.yaml`. A token is retired
-from its edit form. The start screen is the only screen
+from its edit form.
+Import CSS… is `airframe import css`: choose one or more stylesheets
+and the dialog shows what the import makes of them (its findings, the
+summary line the CLI prints, and the token files it writes); **Import**
+writes `<content>/tokens/primitive.tokens.json` and
+`semantic.tokens.json` once the CSS Airframe would generate is proved to
+match the stylesheets. Stylesheets are read in the order you picked them,
+a later one's declaration winning, as with the CLI's arguments; two with
+the same name are refused. Existing token files are replaced only when you
+tick **Replace**; an import that would leave an earlier import's file
+behind is refused, as the app never deletes a file (delete it yourself,
+or run `airframe import css --force`). The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views
