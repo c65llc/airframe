@@ -240,6 +240,17 @@ describe("airframe.wasm", () => {
     expect(res.report?.patterns.length).toBeGreaterThan(0);
   });
 
+  it("init gives every file airframe init writes, byte for byte", async () => {
+    for (const profile of ["minimal", "base"]) {
+      const dir = join(mkdtempSync(join(tmpdir(), "airframe-core-")), "p");
+      copies.push(dirname(dir));
+      execFileSync(cli, ["--root", dir, "init", "--profile", profile], { encoding: "utf8" });
+      expect(await core.init(profile)).toEqual(read(dir));
+    }
+    expect(await core.init()).toEqual(await core.init("minimal"));
+    await expect(core.init("nope")).rejects.toThrow("unknown profile nope");
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")

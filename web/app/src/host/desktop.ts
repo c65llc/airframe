@@ -249,6 +249,17 @@ export async function openDialog(bridge: Bridge, options: DesktopHostOptions): P
   return opened === null ? null : new DesktopHost(bridge, opened, options);
 }
 
+/**
+ * createProject has Rust ask for an empty folder (its own dialog), write
+ * files (core.init's) into it and open it; null when the user cancels.
+ * Rust refuses a folder that holds anything and any file outside a new
+ * project's layout.
+ */
+export async function createProject(bridge: Bridge, files: Record<string, string>, options: DesktopHostOptions): Promise<DesktopHost | null> {
+  const opened = await call(bridge, "initialize_project", { files });
+  return opened === null ? null : new DesktopHost(bridge, opened, options);
+}
+
 /** openRecentCheckout reopens a recent checkout by the path recentCheckouts gave. */
 export async function openRecentCheckout(bridge: Bridge, path: string, options: DesktopHostOptions): Promise<DesktopHost> {
   return new DesktopHost(bridge, await call(bridge, "open_recent", { path }), options);

@@ -76,6 +76,8 @@ export interface FilesChanged {
 export interface Args {
   open_dialog: Record<string, never>;
   open_recent: { path: string };
+  /** New Project: core.init's files, which Rust writes into the empty folder its own dialog picks. The page names no folder. */
+  initialize_project: { files: Record<string, string> };
   recents: Record<string, never>;
   /** dir: "." for the whole root, or a folder in it. */
   walk: { rootId: number; dir: string };
@@ -97,6 +99,7 @@ export interface Args {
 export interface Results {
   open_dialog: Opened | null;
   open_recent: Opened;
+  initialize_project: Opened | null;
   recents: RecentCheckout[];
   walk: string[];
   read_text: string | null;
@@ -114,6 +117,7 @@ export type Command = keyof Args;
 export const COMMANDS: readonly Command[] = [
   "open_dialog",
   "open_recent",
+  "initialize_project",
   "recents",
   "walk",
   "read_text",
@@ -268,6 +272,11 @@ export function checkArgs<C extends Command>(cmd: C, args: unknown): Checked<Arg
       return shape([]);
     case "open_recent":
       return shape(["path"], typeof a["path"] === "string" && a["path"] !== "" ? undefined : "path is a recent checkout's path");
+    case "initialize_project": {
+      const files = a["files"];
+      const good = isObject(files) && Object.entries(files).every(([path, text]) => isPath(path) && typeof text === "string");
+      return shape(["files"], good ? undefined : "files maps paths inside the project to text");
+    }
     case "refresh":
       return shape(["rootId"]);
     case "walk":
@@ -317,6 +326,7 @@ export function checkResult<C extends Command>(cmd: C, value: unknown): Checked<
     good ? { ok: true, value: v as Results[C] } : refuse(`${cmd} did not answer ${what}`);
   switch (cmd) {
     case "open_dialog":
+    case "initialize_project":
       return ok(value === null || isOpened(value), "a folder or nothing");
     case "open_recent":
       return ok(isOpened(value), "a folder");

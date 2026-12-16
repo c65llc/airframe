@@ -18,7 +18,7 @@ import type { Files } from "@c65llc/airframe-core";
 import { getCore } from "./core.ts";
 import { StubDesktop } from "./e2e-desktop.ts";
 import { MemoryHost } from "./host/memory.ts";
-import { app, openDesktopOn, openMemory } from "./store.ts";
+import { app, createProject, openDesktopOn, openMemory } from "./store.ts";
 
 export interface E2EHook {
   open(files: Files, name: string): Promise<void>;
@@ -33,6 +33,8 @@ export interface E2EHook {
   desktopText(path: string): string | null;
   /** The commands the page sent the desktop stand-in. */
   desktopCalls(): string[];
+  /** Runs New Project in the desktop app's host, over a stand-in for Rust whose dialog picks an empty folder called name. */
+  newDesktopProject(profile: string, name: string): Promise<void>;
 }
 
 let desktop: StubDesktop | null = null;
@@ -58,6 +60,10 @@ export function install(): void {
     desktopChange: (path, text) => desktop?.change(path, text),
     desktopText: (path) => desktop?.text(path) ?? null,
     desktopCalls: () => desktop?.calls.map(([c]) => c) ?? [],
+    newDesktopProject: (profile, name) => {
+      desktop = new StubDesktop({}, name);
+      return createProject(profile, desktop.bridge());
+    },
   };
   (globalThis as unknown as { __airframeE2E: E2EHook }).__airframeE2E = hook;
 }
