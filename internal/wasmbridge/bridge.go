@@ -39,6 +39,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
@@ -51,6 +52,7 @@ import (
 	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
 	"github.com/c65llc/airframe/internal/treatment"
+	"github.com/c65llc/airframe/internal/widget"
 )
 
 // baseSource is the bridge's project.BaseSource. The WASM core has no git,
@@ -61,7 +63,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "retireTreatment"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -253,6 +255,17 @@ var funcs = map[string]func(arg []byte) (any, error){
 	"scope":          filesOnly(func(f Files) (any, error) { return scope(f) }),
 	"exportFigma":    filesOnly(runExportFigma),
 	"exportSpecimen": filesOnly(runExportSpecimen),
+	"declareWidget": func(arg []byte) (any, error) {
+		var a struct {
+			Files     Files  `json:"files"`
+			Starboard Files  `json:"starboard"`
+			ID        string `json:"id"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return runDeclareWidget(a.Files, a.Starboard, a.ID)
+	},
 	"retireTreatment": func(arg []byte) (any, error) {
 		var a struct {
 			Files Files `json:"files"`
@@ -537,6 +550,98 @@ func runExportSpecimen(f Files) (any, error) {
 		files[path.Join(dir, name)] = string(data)
 	}
 	return result{Dir: dir, Files: files, Diagnostics: lintReport(ds)}, nil
+}
+
+// widgetRef is a Starboard widget as declareWidget lists it.
+type widgetRef struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// mintedToken is one token a widget declaration writes: its name, the
+// token it aliases and, for a component's token, the component.
+type mintedToken struct {
+	Name      string `json:"name"`
+	Target    string `json:"target"`
+	Component string `json:"component,omitempty"`
+}
+
+// declared is declareWidget's result. Needs, when set, is a file of the
+// Starboard project to read and pass in starboard (starboard.yaml, then its
+// screens.yaml); nothing else is set then. Widgets lists the widgets. With
+// an id, File, Files, Minted and Diagnostics are widget.Plan's, and Refused
+// says the files must not be written.
+type declared struct {
+	Needs       []string          `json:"needs,omitempty"`
+	Widgets     []widgetRef       `json:"widgets"`
+	File        string            `json:"file,omitempty"`
+	Files       map[string]string `json:"files,omitempty"`
+	Minted      []mintedToken     `json:"minted,omitempty"`
+	Diagnostics json.RawMessage   `json:"diagnostics,omitempty"`
+	Refused     bool              `json:"refused,omitempty"`
+}
+
+// runDeclareWidget is `airframe widget declare` on files, with the
+// Starboard project in the same folder given as starboard, writing
+// nothing. A Starboard file starboard lacks is asked for in Needs; the host
+// that cannot read it has no Starboard project. Without id it lists the
+// widgets; with one it plans the declaration. The CLI's refusals (no such
+// widget, picks the design system lacks, a name clash, a component that
+// cannot list a token, a project with errors) are errors.
+func runDeclareWidget(files, starboard Files, id string) (any, error) {
+	sb, err := starboard.fs("starboard")
+	if err != nil {
+		return nil, err
+	}
+	widgets, err := widget.ReadStarboard(sb)
+	var missing *fs.PathError
+	if errors.As(err, &missing) && errors.Is(err, fs.ErrNotExist) {
+		return declared{Needs: []string{missing.Path}, Widgets: []widgetRef{}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := declared{Widgets: []widgetRef{}}
+	var w *widget.Widget
+	for _, c := range widgets {
+		out.Widgets = append(out.Widgets, widgetRef{ID: c.ID, Title: c.Title})
+		if c.ID == id {
+			w = c
+		}
+	}
+	if id == "" {
+		return out, nil
+	}
+	if w == nil {
+		ids := make([]string, len(widgets))
+		for i, c := range widgets {
+			ids[i] = c.ID
+		}
+		if len(ids) == 0 {
+			return nil, errors.New("the Starboard project defines no widgets")
+		}
+		return nil, fmt.Errorf("no widget %s; the Starboard project defines %s", id, strings.Join(ids, ", "))
+	}
+	m, err := files.fs("files")
+	if err != nil {
+		return nil, err
+	}
+	p, ds, err := project.LoadWith(m, baseSource, "")
+	if err != nil {
+		return nil, err
+	}
+	if p == nil || hasErrors(ds) {
+		return nil, errors.New("the project has errors; fix what lint reports, then declare the widget")
+	}
+	d, err := widget.Plan(p, w)
+	if err != nil {
+		return nil, err
+	}
+	out.File, out.Files, out.Diagnostics, out.Refused = d.File, stringsOf(d.Files), lintReport(d.Diagnostics), d.Refused()
+	for _, t := range d.Minted {
+		out.Minted = append(out.Minted, mintedToken{Name: t.Name, Target: t.Target, Component: t.Component})
+	}
+	return out, nil
 }
 
 // runDiff is diff: how the tokens changed from base to head, as diff

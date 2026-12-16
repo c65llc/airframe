@@ -23,6 +23,7 @@ import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { declareWidgetOpen } from "./widget-declare.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -39,8 +40,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
- * Sheets (`airframe specimen`) and Retire Treatment… (`airframe retire
- * --treatment`). The editor's panel in
+ * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
+ * widget declare`) and Retire Treatment… (`airframe retire --treatment`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -53,6 +54,8 @@ export function airframeCommands(): MenuCommand[] {
     { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
     // Export Specimen Sheets writes what `airframe specimen` does (store.ts exportSpecimens).
     { id: "export-specimen", label: "Export Specimen Sheets", menu: "project", run: () => void exportSpecimens() },
+    // Declare Starboard Widget… is `airframe widget declare` (widget-declare.ts).
+    { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
     // `airframe retire --treatment` (treatment-retire.ts); a token is retired from its edit form.
     { id: "retire-treatment", label: "Retire Treatment…", menu: "project", run: () => (retireTreatmentOpen.value = true) },
   ];

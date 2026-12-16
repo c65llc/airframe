@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/c65llc/airframe/internal/diag"
-	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/widget"
 )
 
@@ -89,40 +88,19 @@ func runWidget(inv *invocation) int {
 		}
 		_, _ = fmt.Fprintf(inv.stderr, "airframe widget declare: note: widget %s has the id of component %s%s, so its tokens are named %s-<region>-<role> beside the component's; if the two are not one thing, rename the widget in Starboard\n", id, id, from, id)
 	}
-	data, minted, err := widget.Declare(p, w)
-	if errors.Is(err, widget.ErrUnknownTokens) || errors.Is(err, widget.ErrNameClash) {
+	d, err := widget.Plan(p, w)
+	if errors.Is(err, widget.ErrUnknownTokens) || errors.Is(err, widget.ErrNameClash) || errors.Is(err, widget.ErrComponent) {
 		return refuse("%v", err)
 	}
 	if err != nil {
 		return inv.fail(err)
 	}
-	out, err := format.Tokens(data)
-	if err != nil {
-		return inv.fail(err)
-	}
-	file := widget.File(p, id)
-	files, err := widget.ComponentFiles(p, minted)
-	if errors.Is(err, widget.ErrComponent) {
-		return refuse("%v", err)
-	}
-	if err != nil {
-		return inv.fail(err)
-	}
-	comps := slices.Sorted(maps.Keys(files))
-	files[file] = out
-	np, nds, err := reloadWith(p, files)
-	if err != nil {
-		return inv.fail(err)
-	}
-	if np != nil && np.Tokens != nil {
-		// Load parses; aliases are checked apart. A token the new file
-		// drops may still be aliased, and picks can alias each other.
-		nds = append(nds, np.Tokens.Check()...)
-	}
-	if np == nil || hasErrors(nds) {
-		diag.WriteText(inv.stderr, nds, nil)
+	if d.Refused() {
+		diag.WriteText(inv.stderr, d.Diagnostics, nil)
 		return ExitFindings
 	}
+	files, file, minted, out := d.Files, d.File, d.Minted, d.Files[d.File]
+	comps := slices.DeleteFunc(slices.Sorted(maps.Keys(files)), func(f string) bool { return f == file })
 	if c := inv.refuseLinks(dir, files); c != ExitOK {
 		return c
 	}

@@ -175,7 +175,9 @@ as each platform expects:
   only the files it changes and says how many. Build Outputs writes
   nothing while the build has errors. **Export for Figma** writes the
   folder Figma's variables import reads ([Figma](figma.md)), and **Export
-  Specimen Sheets** is `airframe specimen`. **Retire Treatment…** is
+  Specimen Sheets** is `airframe specimen`. **Declare
+  Starboard Widget…** is `airframe widget declare` for the Starboard
+  project in the same folder. **Retire Treatment…** is
   `airframe retire --treatment`. The toolbar's
   project menu has them too, in the browser as well.
 - **Window**: Minimize and Zoom (macOS and Windows).
