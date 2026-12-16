@@ -89,7 +89,7 @@ is no footer.
 The project menu has **Import CSS…**, Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
-Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, About Airframe (the
+Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, **Extract Patterns…**, About Airframe (the
 version, the license, and the docs and source) and **Close Project**,
 which goes back to the start screen. Export for Figma writes the folder
 Figma's variables import reads into the project, at the out of the
@@ -106,7 +106,11 @@ Retire Treatment… is `airframe retire --treatment`: give the treatment's
 id, its spellings (an adapter and an RE2 pattern each) and optionally the
 ruling and the exemption marker; it lists the uses lint's `retired-used`
 will then report, and adds the entry to `retired.yaml`. A token is retired
-from its edit form.
+from its edit form. Extract Patterns… is `airframe extract`: it lists the HTML boards the
+`comps:` globs in `airframe.yaml` match and, for the one you pick, each class
+the board repeats, its kind, whether a component models it, and what each of
+its properties reads (a token, a custom property that is not a token, or a
+hardcoded value). It writes nothing.
 Import CSS… is `airframe import css`: choose one or more stylesheets
 and the dialog shows what the import makes of them (its findings, the
 summary line the CLI prints, and the token files it writes); **Import**

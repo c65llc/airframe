@@ -1552,3 +1552,131 @@ code {
   justify-content: flex-end;
   margin-top: var(--space-4);
 }
+
+/* --- Extract Patterns --------------------------------------------------- */
+
+.extract-patterns {
+  width: min(640px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-window);
+  box-shadow: var(--shadow-popover);
+  color: var(--label-primary);
+}
+
+.extract-patterns::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+
+.extract-patterns h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.extract-patterns p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.extract-patterns__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.extract-patterns__report {
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.extract-patterns__problem {
+  color: var(--label-secondary);
+}
+
+.extract-patterns__pattern h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.extract-patterns__pattern h3 span {
+  font-weight: normal;
+  color: var(--label-secondary);
+}
+
+.extract-patterns__pattern table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-small);
+}
+
+.extract-patterns__pattern th,
+.extract-patterns__pattern td {
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.extract-patterns__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* --- CLI runs (components/CliRun.tsx) ----------------------------------- */
+
+.cli-run {
+  width: min(48rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-window);
+  box-shadow: var(--shadow-popover);
+  color: var(--label-primary);
+}
+
+.cli-run::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+
+.cli-run h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.cli-run p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.cli-run__output {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
+.cli-run__note {
+  color: var(--label-secondary);
+}
+
+.cli-run__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}

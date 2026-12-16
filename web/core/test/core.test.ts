@@ -229,6 +229,17 @@ describe("airframe.wasm", () => {
     expect(refused.files).toEqual({});
   });
 
+  it("extract lists the comps boards and reports one as airframe extract --json does", async () => {
+    const dir = join(repo, "internal", "selftest", "fixtures", "flag", "comp-pattern-unmodelled");
+    const fixture = read(dir);
+    const listed = await core.extract(fixture);
+    expect(listed.boards).toEqual(["design/home.html"]);
+    expect(listed.report).toBeUndefined();
+    const res = await core.extract(fixture, "design/home.html");
+    expect(res.report).toEqual(json(dir, "extract", "--json", join(dir, "design", "home.html")));
+    expect(res.report?.patterns.length).toBeGreaterThan(0);
+  });
+
   it("importCSS writes what airframe import css writes", async () => {
     const fixture = read(join(repo, "testdata", "import"));
     const dir = mkdtempSync(join(tmpdir(), "airframe-core-"));
@@ -692,7 +703,8 @@ describe("size budget", () => {
   // consumer codemod (internal/rename) and took it to 2.107 MB: the gate is
   // now 2.2 MB, leaving room for the rest of the CLI commands the app gains.
   // Import CSS… then linked the CSS importer and its equivalence check
-  // (internal/importer) as well, taking it to 2.180 MB, close to the gate.
+  // (internal/importer) as well, taking it to 2.180 MB, and Extract
+  // Patterns… (internal/lint extract) to 2.182 MB: close to the gate.
   it("airframe.wasm is at most 12 MB raw and 2.2 MB with brotli", () => {
     const bytes = readFileSync(wasm);
     expect(bytes.length).toBeLessThanOrEqual(12_000_000);

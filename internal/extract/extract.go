@@ -384,20 +384,9 @@ func baseMedia(m string) bool {
 // assets beside it. A remote or data: href is not read.
 func LocalSheets(fsys fs.FS, board string) SheetLoader {
 	return func(href string) ([]byte, error) {
-		lower := strings.ToLower(href)
-		if strings.Contains(lower, "://") || strings.HasPrefix(lower, "//") || strings.HasPrefix(lower, "data:") {
-			return nil, errors.New("only a file in the project is read")
-		}
-		if i := strings.IndexAny(href, "?#"); i >= 0 {
-			href = href[:i]
-		}
-		href, err := url.PathUnescape(href)
+		name, err := SheetPath(board, href)
 		if err != nil {
-			return nil, fmt.Errorf("its path is not a valid URL path: %w", err)
-		}
-		name := path.Join(path.Dir(board), strings.TrimPrefix(href, "/"))
-		if !fs.ValidPath(name) {
-			return nil, errors.New("it is outside the project")
+			return nil, err
 		}
 		// As lint's other reads, a symlink is never followed, on the
 		// sheet or any folder above it, so no link leads out of the
@@ -411,6 +400,43 @@ func LocalSheets(fsys fs.FS, board string) SheetLoader {
 		}
 		return fs.ReadFile(fsys, name)
 	}
+}
+
+// SheetPath is the path from the project root of the stylesheet a board's
+// href names, as LocalSheets reads it: a relative href from the board's
+// folder, a root-relative one from the board's folder too, any query or
+// fragment dropped. A remote or data: href, one that is not a valid URL
+// path, and one that leads outside the project are errors.
+func SheetPath(board, href string) (string, error) {
+	lower := strings.ToLower(href)
+	if strings.Contains(lower, "://") || strings.HasPrefix(lower, "//") || strings.HasPrefix(lower, "data:") {
+		return "", errors.New("only a file in the project is read")
+	}
+	if i := strings.IndexAny(href, "?#"); i >= 0 {
+		href = href[:i]
+	}
+	href, err := url.PathUnescape(href)
+	if err != nil {
+		return "", fmt.Errorf("its path is not a valid URL path: %w", err)
+	}
+	name := path.Join(path.Dir(board), strings.TrimPrefix(href, "/"))
+	if !fs.ValidPath(name) {
+		return "", errors.New("it is outside the project")
+	}
+	return name, nil
+}
+
+// LinkedSheets are the hrefs of the stylesheets the board src links and
+// BoardWithSheets would load, in document order: what a host must read
+// beside the board for extract to see the whole of it.
+func LinkedSheets(src []byte) []string {
+	var hrefs []string
+	for _, st := range scan(src).styles {
+		if st.href != "" {
+			hrefs = append(hrefs, st.href)
+		}
+	}
+	return hrefs
 }
 
 // endTag is the offset in lower of the end tag </name, followed by

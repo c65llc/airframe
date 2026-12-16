@@ -39,6 +39,8 @@ describe("checkArgs (page → Rust)", () => {
       ["git_list", { rootId: 0, name: "refs/tags/v1.2.0" }],
       ["git_list", { rootId: 0, name: "refs/heads/feat/x" }],
       ["git_read", { rootId: 0, commit: "0123456789abcdef0123456789abcdef01234567", paths: ["airframe.yaml"] }],
+      ["cli_run", { rootId: 0, action: "extends-status" }],
+      ["cli_run", { rootId: 0, action: "extends-update" }],
     ];
     for (const [cmd, args] of good) expect(checkArgs(cmd, args).ok, cmd).toBe(true);
   });
@@ -49,6 +51,8 @@ describe("checkArgs (page → Rust)", () => {
     expect(checkArgs("walk", { rootId: 0, dir: ".", extra: 1 }).ok).toBe(false);
     for (const rootId of [-1, 1.5, "0", 2 ** 32, null]) expect(checkArgs("refresh", { rootId }).ok, String(rootId)).toBe(false);
     expect(checkArgs("read_text", "x").ok).toBe(false);
+    // A CLI run names one fixed action, never a program or an argument.
+    for (const action of ["extends", "extends update --to x", "rm -rf /", "Extends-Status", 1]) expect(checkArgs("cli_run", { rootId: 0, action }).ok, String(action)).toBe(false);
   });
 
   it("refuses every path that is not project-relative, wherever it rides", () => {
@@ -120,6 +124,9 @@ describe("checkResult (Rust → page)", () => {
       ["git_refs", { branches: [{ name: "refs/heads/main", short: "main" }], tags: [], current: null }],
       ["git_list", { commit: "0123456789abcdef0123456789abcdef01234567", files: [{ path: "airframe.yaml", size: 3 }] }],
       ["git_read", { files: { "airframe.yaml": "x" }, missing: ["a.json"] }],
+      ["cli_run", null],
+      ["cli_run", { command: "airframe extends status", code: 0, stdout: "ok", stderr: "", truncated: false, timedOut: false }],
+      ["cli_run", { command: "airframe extends update", code: null, stdout: "", stderr: "", truncated: true, timedOut: true }],
     ];
     for (const [cmd, value] of good) expect(checkResult(cmd, value).ok, `${cmd} ${JSON.stringify(value)}`).toBe(true);
   });
@@ -140,6 +147,9 @@ describe("checkResult (Rust → page)", () => {
       ["git_list", { commit: "HEAD", files: [] }],
       ["git_list", { commit: "0123456789abcdef0123456789abcdef01234567", files: [{ path: "../x", size: 1 }] }],
       ["git_read", { files: { "/etc/hosts": "x" }, missing: [] }],
+      ["cli_run", { command: "x", code: 1.5, stdout: "", stderr: "", truncated: false, timedOut: false }],
+      ["cli_run", { command: "x", code: 0, stdout: "", stderr: "", truncated: false }],
+      ["cli_run", "ok"],
     ];
     for (const [cmd, value] of bad) expect(checkResult(cmd, value).ok, `${cmd} ${JSON.stringify(value)}`).toBe(false);
   });

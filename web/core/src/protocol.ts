@@ -33,6 +33,7 @@ export type FnName =
   | "declareWidget"
   | "retireTreatment"
   | "importCSS"
+  | "extract"
   | "init"
   | "rename";
 

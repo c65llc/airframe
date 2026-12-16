@@ -175,8 +175,8 @@ Settings… (Cmd+, on macOS; File → Settings… on Windows and Linux) has an
 project, and is kept in the app's settings file in your config folder.
 
 Turned off, Airframe runs no `git` and reads nothing in a project's `.git`
-folder: it shows no branch, and actions that need git (such as fetching or
-pulling) are refused before they start, with a message naming the setting.
+folder: it shows no branch, and actions that need git (Compare's git refs, and
+Base Status…, Check Base for Updates…, Vendor Base… and Update Base…) are refused before they start, with a message naming the setting.
 Every program the app starts, its command line tool and a local agent, gets
 `UIJIG_DENY_GIT=1`, and the `airframe` command then runs no git either. (A
 local agent's own use of git is up to the agent.)
@@ -212,7 +212,9 @@ as each platform expects:
   Starboard Widget…** is `airframe widget declare` for the Starboard
   project in the same folder. **Retire Treatment…** is
   `airframe retire --treatment`. The toolbar's
-  project menu has them too, in the browser as well.
+  project menu has them too, in the browser as well. In the desktop app
+  alone, when `airframe.yaml` extends a base, it also has the extends
+  runs ([The base airframe.yaml](#the-base-airframeyaml-extends)).
 - **Window**: Minimize and Zoom (macOS and Windows).
 - **Help**: Airframe Help, Release Notes, Report an Issue and Source
   Code, which open in your browser. On Windows and Linux it also has
@@ -260,6 +262,24 @@ out once is enough), then compare again.
 Comparing with a second folder, or importing a diff JSON, works as in the
 web app.
 
+## The base airframe.yaml (extends)
+
+When the project's `airframe.yaml` extends a base, the Project menu has
+**Base Status…**, **Check Base for Updates…**, **Vendor Base…** and
+**Update Base…**. Each runs the command line tool the app carries in the
+open project: `airframe extends status`, `airframe extends update
+--dry-run`, `airframe extends vendor` and `airframe extends update`. These
+fetch the base's repository with git, which the page cannot, so the app
+asks first in its own dialog, naming the command and the folder, and runs
+it only when you choose **Run**. It runs with no shell and no input, with
+your login shell's `PATH` (so git and its credential helpers are found as
+in a terminal), for at most 15 minutes, and shows what it printed (up to
+1 MB of each stream) and how it ended. After Vendor Base and Update Base
+the app reads the project again, so the vendored copy, the lock and the new
+pin take effect. The page can name only these four commands; it never
+sends a program or an argument. The browser app and VS Code don't offer
+them: run the commands in a terminal there.
+
 ## The colour picker
 
 A colour token's value fields have **Pick a colour**: OKLCH lightness,
@@ -278,7 +298,7 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
   points out, is refused; so is anything inside `.git`.
 - It **writes only when you save** (or when New Project writes a new
   project into an empty folder you chose), and **never deletes a file**.
-- It **runs git only to compare refs**, and then only git's read-only
+- It **runs git itself only to compare refs**, and then only git's read-only
   commands (`for-each-ref`, `symbolic-ref`, `rev-parse`, `ls-tree`,
   `cat-file`), with no shell, `core.fsmonitor` off, optional locks off,
   lazy fetching off, every transport refused (`GIT_ALLOW_PROTOCOL=none`,
@@ -287,13 +307,15 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
   variables that could point git at another repository or config removed. It takes only a branch or tag the repository lists, so a ref
   such as `--output=x`, a path inside a tree, or a ref that does not exist
   never reaches git. It writes nothing to `.git`. Opening a project runs
-  nothing. The only other processes it starts are an update's installer
+  nothing. The extends commands above run git through the command line
+  tool, only after you confirm each run. The only other processes it starts are an update's installer
   and, when you install the command line tools, `osascript` (macOS, for
   the password prompt) or PowerShell (Windows, for your PATH).
-- It **makes no network request.** Its page security policy allows none,
+- It **makes no network request** of its own. Its page security policy allows none,
   its window cannot leave the app's own page (a navigation anywhere else
   is refused); only the update check, made by the app itself and not the
-  page, reaches GitHub. Links to the web (the docs, the
+  page, reaches GitHub, and an extends run you confirm fetches the base's
+  repository through git. Links to the web (the docs, the
   source, each finding's rule page) show as their address in plain text,
   for you to open in your browser; the app opens nothing itself.
 
