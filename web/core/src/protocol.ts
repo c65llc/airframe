@@ -31,7 +31,8 @@ export type FnName =
   | "exportFigma"
   | "exportSpecimen"
   | "declareWidget"
-  | "retireTreatment";
+  | "retireTreatment"
+  | "init";
 
 /** The first message to a new worker: where to load the module from. */
 export interface InitMessage {

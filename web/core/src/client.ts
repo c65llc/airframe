@@ -59,6 +59,12 @@ export interface AirframeCore {
   /** Every sheet `airframe specimen` writes, at <content>/generated/specimen/. */
   exportSpecimen(files: Files): Promise<ExportSpecimenResult>;
   /**
+   * The files `airframe init --profile` leaves in an empty folder, for New
+   * Project: the profile's files and the outputs its first build writes.
+   * No profile is "minimal"; an unknown one rejects.
+   */
+  init(profile?: string): Promise<Files>;
+  /**
    * `airframe widget declare` as a pure call: starboard holds the Starboard
    * project's files read so far; needs names the next to read. Without id it
    * lists the widgets, with one it plans the declaration (nothing is written).
@@ -270,6 +276,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     build: (files) => call("build", { files }),
     exportFigma: (files) => call("exportFigma", { files }),
     exportSpecimen: (files) => call("exportSpecimen", { files }),
+    init: (profile = "") => call("init", { profile }),
     declareWidget: (files, starboard, id = "") => call("declareWidget", { files, starboard, id }),
     retireTreatment: (files, request) => call("retireTreatment", { ...request, files }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
