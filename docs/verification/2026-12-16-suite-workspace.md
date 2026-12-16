@@ -13,3 +13,7 @@ behavior. The native tests verify fixed suite application identities,
 Git HEAD parsing and command permissions on the local main window.
 Cross-app record jumps, editor details and published marketing are
 tracked as later acceptance steps.
+
+The pane regression tests close the desktop Inspector and Agent views, then
+verify that selecting a token or preparing a review request reopens the
+corresponding pane.

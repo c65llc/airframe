@@ -26,9 +26,8 @@ import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle } from "../tokens/browse.ts";
 import type { Column, Selection } from "../tokens/browse.ts";
-import { agentOpen } from "../agent/store.ts";
 import { replaceRoute } from "../router.ts";
-import { paneOpen } from "../shell.ts";
+import { openPane } from "../shell.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
 import "./tier-browser.css";
@@ -275,8 +274,7 @@ export function Tokens({ route }: { route: Route }) {
 
   function open(name: string) {
     // The inspector is the right pane's: a row shows it there.
-    paneOpen.value = true;
-    agentOpen.value = false;
+    openPane("inspector");
     replaceRoute(selected === name ? { name: "tokens" } : { name: "tokens", token: name });
   }
 

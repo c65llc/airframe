@@ -13,7 +13,15 @@ vi.mock("../../src/core.ts", () => ({ getCore: () => ({ lint: mocks.lint, diff: 
 vi.mock("../../src/host/readonly.ts", () => ({ fromDirectoryInput: mocks.folder }));
 vi.mock("../../src/shell.ts", async () => {
   const { signal } = await import("@preact/signals");
-  return { paneOpen: signal(false) };
+  const { agentOpen } = await import("../../src/agent/store.ts");
+  const paneOpen = signal(false);
+  return {
+    paneOpen,
+    openPane: (tab: "inspector" | "agent") => {
+      paneOpen.value = true;
+      agentOpen.value = tab === "agent";
+    },
+  };
 });
 vi.mock("../../src/store.ts", async () => {
   const { signal } = await import("@preact/signals");
