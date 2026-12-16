@@ -87,6 +87,29 @@ describe("extends runs in the desktop app", () => {
     }
   });
 
+  it("will not start a writing run over unsaved changes, and keeps changes made while it ran", async () => {
+    const first = desktop();
+    app.host.value = first.host;
+    app.dirty.value = new Set(["tokens/a.tokens.json"]);
+    const reload = vi.spyOn(app, "reload").mockResolvedValue(undefined);
+    try {
+      await runCli("extends-update");
+      expect(first.sent).toEqual([]);
+      expect(cliRun.value).toBeNull();
+      expect(app.notice.value).toBe("Save your changes first: Update Base reads the project again afterwards, which would drop changes not yet on disk.");
+      app.dirty.value = new Set();
+      const going = runCli("extends-vendor");
+      app.dirty.value = new Set(["tokens/a.tokens.json"]);
+      first.answer(ran({ command: "airframe extends vendor" }));
+      await going;
+      expect(reload).not.toHaveBeenCalled();
+      expect(first.sent).toEqual(["cli_run", "refresh"]);
+    } finally {
+      reload.mockRestore();
+      app.dirty.value = new Set();
+    }
+  });
+
   it("drops a run that ends after the project changed or its dialog closed, and says what failed otherwise", async () => {
     const { host, answer } = desktop();
     app.host.value = host;

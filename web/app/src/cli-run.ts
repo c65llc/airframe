@@ -41,16 +41,26 @@ const message = (err: unknown) => (err instanceof Error && err.message ? err.mes
 export async function runCli(action: CliAction): Promise<void> {
   const host = app.host.value;
   if (host?.kind !== "desktop") return;
-  const request = ++cliRunRequest;
   const label = CLI_RUN_LABELS[action];
+  // Reading the project again after a writing run would drop edits not yet on disk.
+  if (WRITES.has(action) && app.dirty.value.size > 0) {
+    app.notice.value = `Save your changes first: ${label} reads the project again afterwards, which would drop changes not yet on disk.`;
+    return;
+  }
+  const request = ++cliRunRequest;
   cliRun.value = { label, ran: null };
   try {
     const ran = await (host as DesktopHost).runCli(action);
     // Read the whole project again: a first vendor creates files the app
     // never loaded, which a check of the loaded files' stamps cannot find.
     if (ran !== null && WRITES.has(action) && app.host.value === host) {
-      await app.reload();
-      if (app.host.value === host) app.notice.value = `Read the project again after ${label}.`;
+      if (app.dirty.value.size > 0) {
+        // Edited while it ran: keep the edits, and only check the loaded files.
+        await (host as DesktopHost).refresh().catch(() => undefined);
+      } else {
+        await app.reload();
+        if (app.host.value === host) app.notice.value = `Read the project again after ${label}.`;
+      }
     }
     if (request !== cliRunRequest || app.host.value !== host) return;
     cliRun.value = ran === null ? null : { label, ran };
