@@ -127,7 +127,10 @@ function Rows({ result }: { result: GamutResult }) {
   );
 }
 
-export function ColorPicker({ id, text, resolved, files, use }: { id: string; text: string; resolved: string | undefined; files: Files; use(text: string): void }) {
+export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
+  id: string; text: string; resolved: string | undefined; files: Files;
+  use?(text: string): void; onDraft?(value: ColorInput): void;
+}) {
   const [color, setColor] = useState<ColorInput>(() => startColor(text, resolved));
   const [result, setResult] = useState<GamutResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -159,7 +162,9 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
     if (!base) return;
     const next = { ...base, ...patch };
     asked.current = next;
-    setColor(asInput(next));
+    const input = asInput(next);
+    setColor(input);
+    onDraft?.(input);
   };
   // A colour from anywhere but the channels (the start, the system picker)
   // is the core's to convert: the channels follow its answer again.
@@ -171,7 +176,7 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
   return (
     <div class="picker" role="group" aria-labelledby={`${id}-title`}>
       <p id={`${id}-title`} class="picker__title">
-        Colour picker
+        {onDraft ? "OKLCH values" : "Colour picker"}
       </p>
       {problem ? (
         <p class="alert" role="alert">
@@ -188,10 +193,10 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
               <span>
                 {result.inSRGB ? "In sRGB" : result.inP3 ? "Outside sRGB, in Display P3" : "Outside sRGB and Display P3"}
               </span>
-              <label class="picker__system">
+              {!onDraft && <label class="picker__system">
                 From the system picker (sRGB){" "}
                 <input type="color" onChange={(e) => take(e.currentTarget.value)} />
-              </label>
+              </label>}
             </div>
           </div>
           <Slider id={`${id}-l`} label="Lightness" min={0} max={1} step={0.001} value={v.l} set={(l) => set({ l })} />
@@ -203,10 +208,10 @@ export function ColorPicker({ id, text, resolved, files, use }: { id: string; te
               ? "Every platform writes this colour as it is."
               : `Out of gamut on ${clipped.map((r) => `${r.platform} (${r.format})`).join(", ")}: mapped into gamut there.`}
           </p>
-          <Rows result={result} />
-          <button type="button" class="button button--small" onClick={() => use(JSON.stringify(result.value))}>
+          {onDraft ? <details><summary>Platform outputs</summary><Rows result={result} /></details> : <Rows result={result} />}
+          {use && <button type="button" class="button button--small" onClick={() => use(JSON.stringify(result.value))}>
             Use this colour
-          </button>
+          </button>}
         </>
       ) : !problem ? (
         <p class="view__note">Reading the colour…</p>

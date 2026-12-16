@@ -3,13 +3,15 @@
 import { useState } from "preact/hooks";
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
+import { ModeValues, SelectorMappings } from "../edit/ModeAxisFields.tsx";
 import type { Field } from "../edit/form.ts";
-import { app } from "../store.ts";
+import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 
 /** Mode definitions use the same project transaction/conflict guard as record edits. */
 export function Modes() {
   const files = app.files.value;
+  const studio = desktop || app.host.value?.kind === "desktop";
   const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
   const [selected, select] = useState("");
   const [name, setName] = useState("");
@@ -44,7 +46,20 @@ export function Modes() {
       : axis.isOverride
       ? `Overrides ${axis.inheritedFrom}. Reset restores the shared definition.`
       : `Inherited from ${axis.inheritedFrom}. Changes create a local override.`}</p> : null}
-    {selected ? <EditPage key={selected} what={`axis ${selected}`} source="airframe.yaml" fields={fields}
+    {selected ? <EditPage key={selected} what={`axis ${selected}`} source="airframe.yaml" fields={fields} studio={studio}
+      {...(studio ? {
+        sourceLabel: "Raw airframe.yaml",
+        renderField: (field: Field, text: string, set: (value: string) => void) =>
+          field.key === "values" ? <ModeValues key={field.key} text={text} set={set} />
+          : field.key === "web" ? <SelectorMappings key={field.key} text={text} set={set} />
+          : field.key === "binding" ? <label key={field.key} class="field">
+              <span>Binding</span>
+              <select value={text || "runtime"} onChange={(event) => set(event.currentTarget.value)}>
+                <option value="runtime">Runtime</option><option value="build">Build</option>
+              </select>
+            </label>
+          : undefined,
+      } : {})}
       run={(current, changes) => {
         let updated: Record<string, unknown> = { ...definition };
         for (const [key, value] of Object.entries(changes)) {

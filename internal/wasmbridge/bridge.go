@@ -182,13 +182,23 @@ var funcs = map[string]func(arg []byte) (any, error){
 		}
 		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.CanRead(m, a.CanReadArgs) })
 	},
-	"matrix": filesOnly(func(f Files) (any, error) {
-		p, _, err := f.load()
+	"matrix": func(arg []byte) (any, error) {
+		var a struct {
+			Files   Files `json:"files"`
+			Repairs bool  `json:"repairs"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		p, _, err := a.Files.load()
 		if err != nil {
 			return nil, err
 		}
+		if a.Repairs {
+			return lint.MatrixWithRepairs(p), nil
+		}
 		return lint.Matrix(p), nil
-	}),
+	},
 	"components": filesOnly(func(f Files) (any, error) {
 		p, _, err := f.load()
 		if err != nil {
@@ -211,13 +221,14 @@ var funcs = map[string]func(arg []byte) (any, error){
 	}),
 	"diff": func(arg []byte) (any, error) {
 		var a struct {
-			Base Files `json:"base"`
-			Head Files `json:"head"`
+			Base             Files `json:"base"`
+			Head             Files `json:"head"`
+			AliasPropagation bool  `json:"aliasPropagation"`
 		}
 		if err := decode(arg, &a); err != nil {
 			return nil, err
 		}
-		return runDiff(a.Base, a.Head)
+		return runDiff(a.Base, a.Head, a.AliasPropagation)
 	},
 	"specimen": func(arg []byte) (any, error) {
 		var a struct {
@@ -271,9 +282,10 @@ var funcs = map[string]func(arg []byte) (any, error){
 	},
 	"values": func(arg []byte) (any, error) {
 		var a struct {
-			Files    Files            `json:"files"`
-			Contexts []config.Context `json:"contexts"`
-			File     *string          `json:"file"`
+			Files       Files            `json:"files"`
+			Contexts    []config.Context `json:"contexts"`
+			File        *string          `json:"file"`
+			UsageCounts bool             `json:"usageCounts"`
 		}
 		if err := decode(arg, &a); err != nil {
 			return nil, err
@@ -289,7 +301,19 @@ var funcs = map[string]func(arg []byte) (any, error){
 		if err != nil {
 			return nil, err
 		}
-		return report.Values(p, a.Contexts, a.File)
+		values, err := report.Values(p, a.Contexts, a.File)
+		if err != nil {
+			return nil, err
+		}
+		if a.UsageCounts {
+			counts, scanErr := report.UsageCounts(p)
+			if scanErr == nil {
+				values.UsageCounts = &counts
+			} else {
+				values.UsageError = scanErr.Error()
+			}
+		}
+		return values, nil
 	},
 	"refs": func(arg []byte) (any, error) {
 		var a struct {
@@ -473,7 +497,7 @@ func runExportFigma(f Files) (any, error) {
 // as working trees. A side with no airframe.yaml is an empty token set, as
 // a ref from before the project was adopted is; a side that does not load
 // cleanly is refused.
-func runDiff(base, head Files) (any, error) {
+func runDiff(base, head Files, aliasPropagation bool) (any, error) {
 	projects := make([]*project.Project, 2)
 	missing := 0
 	for i, side := range []struct {
@@ -500,8 +524,12 @@ func runDiff(base, head Files) (any, error) {
 	if missing == 2 {
 		return nil, fmt.Errorf("neither side has %s: open the project's root", config.File)
 	}
+	diff := tokendiff.Compare(projects[0], projects[1])
+	if aliasPropagation {
+		diff = tokendiff.MarkAliasPropagation(diff, projects[0], projects[1])
+	}
 	var b bytes.Buffer
-	_ = tokendiff.WriteJSON(&b, tokendiff.Compare(projects[0], projects[1]), tokendiff.Side{}, tokendiff.Side{}) // a bytes.Buffer never fails a write
+	_ = tokendiff.WriteJSON(&b, diff, tokendiff.Side{}, tokendiff.Side{}) // a bytes.Buffer never fails a write
 	return json.RawMessage(b.Bytes()), nil
 }
 

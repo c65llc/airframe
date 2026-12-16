@@ -546,17 +546,18 @@ func RatioText(ratio float64) string { return fmt.Sprintf("%.2f:1", ratio) }
 // as #rrggbb. Problem says why a cell has no ratio (its bottom layer is
 // translucent there); such a cell has ratio 0 and does not pass.
 type ContrastCell struct {
-	Invariant string   `json:"invariant"`
-	FG        string   `json:"fg"`
-	BG        string   `json:"bg"`
-	Stack     []string `json:"stack,omitempty"`
-	Composite string   `json:"composite,omitempty"`
-	Context   string   `json:"context"`
-	Ratio     float64  `json:"ratio"`
-	RatioText string   `json:"ratioText"`
-	Min       float64  `json:"min"`
-	Pass      bool     `json:"pass"`
-	Problem   string   `json:"problem,omitempty"`
+	Invariant string          `json:"invariant"`
+	FG        string          `json:"fg"`
+	BG        string          `json:"bg"`
+	Stack     []string        `json:"stack,omitempty"`
+	Composite string          `json:"composite,omitempty"`
+	Context   string          `json:"context"`
+	Ratio     float64         `json:"ratio"`
+	RatioText string          `json:"ratioText"`
+	Min       float64         `json:"min"`
+	Pass      bool            `json:"pass"`
+	Problem   string          `json:"problem,omitempty"`
+	Repair    *ContrastRepair `json:"repair,omitempty"`
 }
 
 // OnText names the cell's background as its contrast-below finding does:
@@ -575,7 +576,13 @@ func (c ContrastCell) OnText() string {
 // evaluation contrast-below runs. An invariant lint finds schema-invalid
 // has no cells, nor does a context where a token does not resolve to a
 // colour. It is never nil.
-func Matrix(p *project.Project) []ContrastCell {
+func Matrix(p *project.Project) []ContrastCell { return contrastMatrix(p, false) }
+
+// MatrixWithRepairs adds a lightness-only suggestion to failing cells where
+// an opaque backdrop supports WCAG contrast and a passing value is possible.
+func MatrixWithRepairs(p *project.Project) []ContrastCell { return contrastMatrix(p, true) }
+
+func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
 	out := []ContrastCell{}
 	if p == nil || p.Tokens == nil {
 		return out
@@ -603,8 +610,17 @@ func Matrix(p *project.Project) []ContrastCell {
 			}
 			if e.translucent() {
 				cell.RatioText, cell.Pass, cell.Problem = "", false, translucentText(bg, e.open)
-			} else if stack != nil {
-				cell.Composite = e.bg.Hex()
+			} else {
+				if stack != nil {
+					cell.Composite = e.bg.Hex()
+				}
+				if repairs && !cell.Pass {
+					foreground, _ := asColor(e.vals[0])
+					cell.Repair = nearestPassingLightness(foreground, e.bg, inv.Min)
+					if cell.Repair != nil {
+						cell.Repair.setContext(p, fg.Name, e.ctx)
+					}
+				}
 			}
 			out = append(out, cell)
 		}

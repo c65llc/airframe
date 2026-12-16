@@ -10,24 +10,32 @@
 // rendered as text.
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ShownToken, ValuesToken } from "@c65llc/airframe-core";
+import type { ContrastCell, Files, ShownToken, ValuesToken } from "@c65llc/airframe-core";
 
+import { TokenHistory } from "./TokenHistory.tsx";
+import { TokenColourDraft } from "../edit/TokenColourDraft.tsx";
 import { getCore } from "../core.ts";
-import { hrefFor, routeAvailable } from "../router.ts";
+import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
+import { hrefFor, navigate, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
 
 interface Props {
   token: ValuesToken;
   close(): void;
+  studio?: boolean;
+  contrast?: ContrastCell | undefined;
+  draft?(files: Files | null): void;
 }
 
 function variantLabel(key: string): string {
   return key === "" ? "base" : key;
 }
 
-export function TokenInspector({ token, close }: Props) {
+export function TokenInspector({ token, close, studio, contrast, draft }: Props) {
   const [shown, setShown] = useState<ShownToken | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"properties" | "history">("properties");
+  const [copyNotice, setCopyNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const files = app.files.value;
   const showUsages = app.host.value?.showUsages?.bind(app.host.value);
@@ -60,13 +68,35 @@ export function TokenInspector({ token, close }: Props) {
     };
   }, [files, token.name]);
 
+  function copyName(name: string) {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) {
+      setCopyNotice(`Clipboard unavailable. Select and copy ${name} from the name column.`);
+      return;
+    }
+    void clipboard.writeText(name)
+      .then(() => setCopyNotice(`Copied ${name}.`))
+      .catch(() => setCopyNotice(`Could not copy ${name}. Select it from the name column.`));
+  }
+
   const titleId = "inspector-title";
   return (
     <aside
-      class="token-inspector"
+      class={studio ? "token-inspector token-inspector--studio" : "token-inspector"}
       aria-labelledby={titleId}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
+        if (!studio) return;
+        if (routeAvailable("usages") && matchesDesktopShortcut(e, "u")) {
+          e.preventDefault();
+          navigate({ name: "usages", token: token.name });
+        } else if (tab === "properties" && matchesDesktopShortcut(e, "f", true)) {
+          const repair = e.currentTarget.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Shift+F"]');
+          if (repair && !repair.disabled) {
+            e.preventDefault();
+            repair.click();
+          }
+        }
       }}
     >
       <div class="token-inspector__head">
@@ -77,6 +107,13 @@ export function TokenInspector({ token, close }: Props) {
           Close<span class="visually-hidden"> the inspector</span>
         </button>
       </div>
+      {studio && <nav class="token-inspector__tabs" aria-label="Token inspector views">
+        <button type="button" class="button button--small" aria-pressed={tab === "properties"} onClick={() => setTab("properties")}>Properties</button>
+        {routeAvailable("usages") && <a class="button button--small" aria-keyshortcuts="U" href={hrefFor({ name: "usages", token: token.name })}>Usages</a>}
+        <button type="button" class="button button--small" aria-pressed={tab === "history"} onClick={() => setTab("history")}>History</button>
+      </nav>}
+      {studio && tab === "history" && <TokenHistory key={token.name} token={token.name} />}
+      <div class="token-inspector__properties" hidden={studio && tab === "history"}>
       {token.description ? <p class="token-inspector__description">{token.description}</p> : null}
       <dl class="token-inspector__facts">
         <dt>Type</dt>
@@ -120,7 +157,7 @@ export function TokenInspector({ token, close }: Props) {
             Edit<span class="visually-hidden"> {token.name}</span>
           </a>
         )}
-        {routeAvailable("usages") ? (
+        {!studio && (routeAvailable("usages") ? (
           <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
             Usages<span class="visually-hidden"> of {token.name}</span>
           </a>
@@ -129,9 +166,11 @@ export function TokenInspector({ token, close }: Props) {
           <button type="button" class="button button--small" onClick={() => showUsages(token.name)}>
             Usages<span class="visually-hidden"> of {token.name}</span>
           </button>
-        ) : null}
+        ) : null)}
       </div>
 
+      {studio && draft && shown && !token.layer && token.type === "color" &&
+        <TokenColourDraft key={token.name} token={token} shown={shown} contrast={contrast} onDraftFiles={draft} />}
       <h3 class="token-inspector__subtitle">Mode keys</h3>
       {error ? (
         <p class="token-inspector__note" role="alert">
@@ -195,13 +234,21 @@ export function TokenInspector({ token, close }: Props) {
                   <code>{variantLabel(n.key)}</code>
                 </td>
                 <td>
-                  <code>{n.name}</code>
+                  {studio ? <button type="button" class="link-button" aria-label={`Copy ${n.name}`} aria-keyshortcuts="Meta+C Control+C"
+                    onClick={() => copyName(n.name)} onKeyDown={(event) => {
+                      if (event.key.toLowerCase() !== "c" || event.metaKey === event.ctrlKey || event.altKey || event.shiftKey ||
+                          event.defaultPrevented || event.repeat || event.isComposing || window.getSelection()?.isCollapsed === false) return;
+                      event.preventDefault();
+                      copyName(n.name);
+                    }}><code>{n.name}</code></button> : <code>{n.name}</code>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {studio && copyNotice && <p role="status">{copyNotice}</p>}
+      </div>
     </aside>
   );
 }

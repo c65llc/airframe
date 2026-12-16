@@ -16,20 +16,22 @@
 // Every value is the core's: the values bridge call resolves each token in
 // each column's context. This view only lays the answers out.
 
-import { useEffect, useMemo, useState } from "preact/hooks";
-import type { ValuesResult, ValuesToken } from "@c65llc/airframe-core";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { ContrastCell, Files, ValuesResult, ValuesToken } from "@c65llc/airframe-core";
 
 import { Icon } from "../components/icons.tsx";
 import { InInspector, InSidebar } from "../components/Slots.tsx";
 import { TokenInspector } from "../components/TokenInspector.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
-import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle } from "../tokens/browse.ts";
-import type { Column, Selection } from "../tokens/browse.ts";
-import { replaceRoute } from "../router.ts";
+import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
+import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle, visibleColumns } from "../tokens/browse.ts";
+import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
+import { hrefFor, replaceRoute } from "../router.ts";
 import { openPane } from "../shell.ts";
 import type { Route } from "../router.ts";
-import { app } from "../store.ts";
+import { app, desktop } from "../store.ts";
+import { useCoreCall } from "../use-core.ts";
 import "./tier-browser.css";
 
 function message(err: unknown): string {
@@ -37,21 +39,21 @@ function message(err: unknown): string {
 }
 
 /** The project's axes and tokens, without values: what the columns and the switcher are laid out from. */
-function useMeta(): { meta: ValuesResult | null; error: string | null } {
+function useMeta(studio: boolean): { meta: ValuesResult | null; error: string | null } {
   const files = app.files.value;
   const [state, setState] = useState<{ meta: ValuesResult | null; error: string | null }>({ meta: null, error: null });
   useEffect(() => {
     let live = true;
-    getCore()
-      .values(files)
-      .then(
-        (meta) => live && setState({ meta, error: null }),
-        (err: unknown) => live && setState({ meta: null, error: message(err) }),
-      );
+    // The VS Code bridge distinguishes an omitted options argument from an explicit undefined.
+    const result = studio ? getCore().values(files, { usageCounts: true }) : getCore().values(files);
+    result.then(
+      (meta) => live && setState({ meta, error: null }),
+      (err: unknown) => live && setState({ meta: null, error: message(err) }),
+    );
     return () => {
       live = false;
     };
-  }, [files]);
+  }, [files, studio]);
   return state;
 }
 
@@ -84,7 +86,7 @@ function Switcher({
   );
 }
 
-function Header({ columns, why }: { columns: Column[]; why: boolean }) {
+function Header({ columns, why, studio }: { columns: Column[]; why: boolean; studio: boolean }) {
   const groups: { axis: string; span: number }[] = [];
   for (const c of columns) {
     const last = groups[groups.length - 1];
@@ -102,6 +104,7 @@ function Header({ columns, why }: { columns: Column[]; why: boolean }) {
               {c.label}
             </th>
           ))}
+          {studio && <><th scope="col">Contrast Guard</th><th scope="col">Usages</th></>}
           {why ? <th scope="col">Readable?</th> : null}
         </tr>
       </thead>
@@ -118,6 +121,7 @@ function Header({ columns, why }: { columns: Column[]; why: boolean }) {
             {g.axis}
           </th>
         ))}
+        {studio && <><th scope="col" rowSpan={2}>Contrast Guard</th><th scope="col" rowSpan={2}>Usages</th></>}
         {why ? (
           <th scope="col" rowSpan={2}>
             Readable?
@@ -135,21 +139,38 @@ function Header({ columns, why }: { columns: Column[]; why: boolean }) {
   );
 }
 
+function contrastBadge(cell: ContrastCell) {
+  const level = cell.pass ? (cell.ratio >= 7 ? "AAA" : cell.ratio >= 4.5 ? "AA" : "Pass") : "Fail";
+  return <span class={`tokens__guard tokens__guard--${cell.pass ? "pass" : "fail"}`} title={cell.problem ?? `${cell.invariant}, ${cell.context || "base"}`}>
+    {cell.ratioText && `${cell.ratioText} `}<span aria-hidden="true">{cell.pass ? "✓" : "✗"}</span> {level}
+  </span>;
+}
+
 function Row({
   token,
   columns,
   why,
   selected,
+  studio,
+  mainAxis,
+  contrast,
+  usage,
   open,
 }: {
   token: ValuesToken;
-  columns: Column[];
+  columns: IndexedColumn[];
   why: boolean;
   selected: boolean;
+  studio: boolean;
+  mainAxis: string | undefined;
+  contrast: ContrastCell | undefined;
+  usage: number | undefined;
   open(name: string): void;
 }) {
   return (
-    <tr class={selected ? "tokens__row tokens__row--selected" : "tokens__row"}>
+    <tr class={selected ? "tokens__row tokens__row--selected" : "tokens__row"} onClick={studio ? (event) => {
+      if (event.target instanceof Element && !event.target.closest("a, button")) open(token.name);
+    } : undefined}>
       <th scope="row" class="tokens__name">
         <button type="button" class="link-button" aria-expanded={selected} onClick={() => open(token.name)} data-token={token.name}>
           <code>{token.name}</code>
@@ -163,18 +184,26 @@ function Row({
         ) : null}
         {token.description ? <span class="tokens__description">{token.description}</span> : null}
       </th>
-      {columns.map((c, i) =>
-        c.group !== "" && c.axis !== columns[0]?.axis && !token.varies.includes(c.axis) ? (
+      {columns.map(({ column: c, index }) =>
+        c.group !== "" && c.axis !== mainAxis && !token.varies.includes(c.axis) ? (
           <td key={c.id} class="tokens__same">
             <span aria-hidden="true">—</span>
             <span class="visually-hidden">same in every {c.axis}</span>
           </td>
         ) : (
           <td key={c.id}>
-            <ValueCell value={token.values[i]} />
+            <ValueCell value={token.values[index]} />
           </td>
         ),
       )}
+      {studio && <>
+        <td>{contrast ? contrastBadge(contrast) : <span aria-label="No contrast check">—</span>}</td>
+        <td>{usage !== undefined && usage > 0 ? (
+          <a href={hrefFor({ name: "usages", token: token.name })} aria-label={`${usage} reads of ${token.name}`}>
+            {usage} {usage === 1 ? "read" : "reads"}
+          </a>
+        ) : <span aria-label={usage === undefined ? "Read count unavailable" : "No consumer reads"}>—</span>}</td>
+      </>}
       {why ? (
         <td class={token.readable?.allowed ? "tokens__why tokens__why--ok" : "tokens__why tokens__why--no"}>
           <strong>{token.readable?.allowed ? "May read" : "May not read"}</strong>: {token.readable?.why}
@@ -186,7 +215,28 @@ function Row({
 
 export function Tokens({ route }: { route: Route }) {
   const files = app.files.value;
-  const { meta, error: metaError } = useMeta();
+  const studio = desktop || app.host.value?.kind === "desktop";
+  const { meta, error: metaError } = useMeta(studio);
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [onlyContrastFailures, setOnlyContrastFailures] = useState(false);
+  const contrastToggle = useRef<HTMLInputElement>(null);
+  const [draftFiles, setDraftFiles] = useState<Files | null>(null);
+  const matrixFiles = draftFiles ?? files;
+  const draftContrast = useCoreCall(async () => draftFiles
+    ? { files: draftFiles, cells: await getCore().matrix(draftFiles) }
+    : null, [draftFiles]);
+  const contrastAnswer = useCoreCall(() => studio ? getCore().matrix(files, true) : Promise.resolve([]), [files, studio]);
+  const contrast = useMemo(() => {
+    const guards = new Map<string, ContrastCell>();
+    const cells = draftContrast.value?.files === draftFiles ? draftContrast.value.cells : contrastAnswer.value;
+    for (const cell of cells ?? []) {
+      const previous = guards.get(cell.fg);
+      if (!previous || (previous.pass && !cell.pass) || (previous.pass === cell.pass && cell.ratio < previous.ratio)) {
+        guards.set(cell.fg, cell);
+      }
+    }
+    return guards;
+  }, [draftFiles, draftContrast.value, contrastAnswer.value]);
   const layout = useMemo(() => layoutAxes(meta?.axes ?? []), [meta]);
   const [selection, setSelection] = useState<Selection>({});
   const [query, setQuery] = useState("");
@@ -197,7 +247,7 @@ export function Tokens({ route }: { route: Route }) {
   const [file, setFile] = useState<string | null>(null);
   const [onlyReadable, setOnlyReadable] = useState(true);
   // The sidebar's group: the tables narrowed to one tier's group, or null for all.
-  const [only, setOnly] = useState<{ tier: string; group: string } | null>(null);
+  const [only, setOnly] = useState<{ tier: string; group?: string } | null>(null);
   const [grid, setGrid] = useState<{ result: ValuesResult; columns: Column[] } | null>(null);
   const [gridError, setGridError] = useState<string | null>(null);
   // The inspected token is the route's (#/tokens/<name>), so a link from
@@ -210,14 +260,14 @@ export function Tokens({ route }: { route: Route }) {
     if (!sameSelection(sel, selection)) setSelection(sel);
   }, [sel, selection]);
 
-  const columns = useMemo(() => (meta ? columnsFor(layout, sel, meta.tokens) : []), [meta, layout, sel]);
+  const columns = useMemo(() => (meta ? columnsFor(layout, sel, meta.tokens, studio && showEmpty) : []), [meta, layout, sel, studio, showEmpty]);
 
   useEffect(() => {
     if (!meta) return;
     let live = true;
     const opts = file === null ? { contexts: columns.map((c) => c.context) } : { contexts: columns.map((c) => c.context), file };
     getCore()
-      .values(files, opts)
+      .values(matrixFiles, opts)
       .then(
         (result) => {
           if (!live) return;
@@ -231,7 +281,7 @@ export function Tokens({ route }: { route: Route }) {
     return () => {
       live = false;
     };
-  }, [files, meta, columns, file]);
+  }, [matrixFiles, meta, columns, file]);
 
   // Find runs on submit, and again when the project changes under it.
   useEffect(() => {
@@ -287,27 +337,53 @@ export function Tokens({ route }: { route: Route }) {
   }
 
   const error = metaError ?? gridError;
-  const shownColumns = grid?.columns ?? [];
   const why = file !== null && grid !== null && grid.result.tokens.some((t) => t.readable !== undefined);
   const rows = grid ? filterRows(grid.result.tokens, { hits: hits?.names ?? null, readable: why && onlyReadable }) : [];
-  const all = groupRows(rows);
+  const filteredRows = onlyContrastFailures ? rows.filter((token) => contrast.get(token.name)?.pass === false) : rows;
+  const all = groupRows(filteredRows);
   const sections = only
-    ? all.filter((s) => s.tier === only.tier).map((s) => ({ ...s, groups: s.groups.filter((g) => g.name === only.group) })).filter((s) => s.groups.length > 0)
+    ? all.filter((s) => s.tier === only.tier).map((s) => ({ ...s, groups: s.groups.filter((g) => only.group === undefined || g.name === only.group) })).filter((s) => s.groups.length > 0)
     : all;
+  const visible = sections.flatMap((section) => section.groups.flatMap((group) => group.tokens));
   const total = grid?.result.tokens.length ?? 0;
+  const indexedColumns = visibleColumns(grid?.columns ?? [], visible, !studio || showEmpty);
+  const shownColumns = indexedColumns.map(({ column }) => column);
+  const optionalColumns = meta ? columnsFor(layout, sel, meta.tokens, true) : [];
+  const hiddenColumns = optionalColumns.length - visibleColumns(optionalColumns, visible, false).length;
   const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
+  function handleShortcuts(event: KeyboardEvent) {
+    if (contrastAnswer.value && matchesDesktopShortcut(event, "c")) {
+      event.preventDefault();
+      contrastToggle.current?.focus();
+      setOnlyContrastFailures((active) => !active);
+    } else if (hiddenColumns > 0 && matchesDesktopShortcut(event, "d")) {
+      event.preventDefault();
+      setShowEmpty((active) => !active);
+    }
+  }
+
   return (
-    <main id="main" class="view tokens" aria-labelledby="tokens-title">
+    <main id="main" class={studio ? "view tokens tokens--studio" : "view tokens"} aria-labelledby="tokens-title"
+      onKeyDown={studio ? handleShortcuts : undefined}>
       <div class="subbar">
         <h1 id="tokens-title">Tokens</h1>
         {grid ? (
           <span class="subbar__tag">
-            {total} {total === 1 ? "token" : "tokens"} · {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
+            {studio && visible.length !== total ? `Showing ${visible.length} of ` : ""}{total} {total === 1 ? "token" : "tokens"} · {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
           </span>
         ) : null}
         <span class="toolbar__spacer" />
+        {studio && contrastAnswer.value && <label class="radio">
+          <input ref={contrastToggle} type="checkbox" aria-keyshortcuts="C" checked={onlyContrastFailures}
+            onChange={(event) => setOnlyContrastFailures(event.currentTarget.checked)} />
+          Failing contrast only
+        </label>}
+        {studio && hiddenColumns > 0 && <label class="radio">
+          <input type="checkbox" aria-keyshortcuts="D" checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
+          {showEmpty ? "Showing" : "Hiding"} {hiddenColumns} empty mode {hiddenColumns === 1 ? "column" : "columns"}
+        </label>}
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />
       </div>
       <InSidebar>
@@ -323,6 +399,12 @@ export function Tokens({ route }: { route: Route }) {
             <span class="src-row__text">All tokens</span>
             <span class="src-row__badge">{total}</span>
           </button>
+          {studio && <div class="tokens-nav__tiers" role="group" aria-label="Token tiers">
+            {tiers.map((tier) => <button key={tier.tier} type="button" class="button button--small"
+              aria-pressed={only?.tier === tier.tier} onClick={() => setOnly(only?.tier === tier.tier ? null : { tier: tier.tier })}>
+              {tierTitle(tier.tier)}
+            </button>)}
+          </div>}
           {tiers.map((t) => (
             <section key={t.tier} aria-labelledby={`nav-tier-${t.tier || "untiered"}`}>
               <p id={`nav-tier-${t.tier || "untiered"}`} class="src-head">
@@ -387,6 +469,10 @@ export function Tokens({ route }: { route: Route }) {
         </label>
       ) : null}
 
+      {studio && (contrastAnswer.error || meta?.usageError) && <p class="alert" role="status">
+        {contrastAnswer.error && `Contrast could not be measured: ${contrastAnswer.error}. Check project validation and reopen Tokens. `}
+        {meta?.usageError && `Consumer reads could not be counted: ${meta?.usageError}. Check the configured consumer paths and reopen Tokens.`}
+      </p>}
       {error ? (
         <p class="alert" role="alert">
           {error}
@@ -401,7 +487,7 @@ export function Tokens({ route }: { route: Route }) {
       <div class="tokens__body">
         <div class="tokens__tables">
           {!grid && !error ? <p class="view__note">Resolving…</p> : null}
-          {grid && rows.length === 0 ? <p class="view__note">No tokens to show.</p> : null}
+          {grid && visible.length === 0 ? <p class="view__note">No tokens to show.</p> : null}
           {sections.map((s) => (
             <section key={s.tier} class="tokens__section" aria-labelledby={`tier-${s.tier || "untiered"}`}>
               <h2 id={`tier-${s.tier || "untiered"}`} class="tokens__tier">
@@ -409,18 +495,20 @@ export function Tokens({ route }: { route: Route }) {
               </h2>
               <div class="tokens__scroll">
                 <table class="tokens__table" aria-labelledby={`tier-${s.tier || "untiered"}`}>
-                  <Header columns={shownColumns} why={why} />
+                  <Header columns={shownColumns} why={why} studio={studio} />
                   {s.groups.map((g) => (
                     <tbody key={g.name}>
                       {g.heading ? (
                         <tr>
-                          <th scope="rowgroup" colSpan={shownColumns.length + 1 + (why ? 1 : 0)} class="tokens__group">
+                          <th scope="rowgroup" colSpan={shownColumns.length + 1 + (why ? 1 : 0) + (studio ? 2 : 0)} class="tokens__group">
                             {g.name}
                           </th>
                         </tr>
                       ) : null}
                       {g.tokens.map((t) => (
-                        <Row key={t.name} token={t} columns={shownColumns} why={why} selected={t.name === inspected?.name} open={open} />
+                        <Row key={t.name} token={t} columns={indexedColumns} why={why} selected={t.name === inspected?.name}
+                          studio={studio} mainAxis={grid?.columns[0]?.axis} contrast={contrast.get(t.name)}
+                          usage={meta?.usageCounts ? meta?.usageCounts[t.name] ?? 0 : undefined} open={open} />
                       ))}
                     </tbody>
                   ))}
@@ -429,7 +517,9 @@ export function Tokens({ route }: { route: Route }) {
             </section>
           ))}
         </div>
-        <InInspector>{inspected ? <TokenInspector token={inspected} close={close} /> : null}</InInspector>
+        <InInspector>{inspected ? <TokenInspector token={inspected} close={close} studio={studio}
+          contrast={contrastAnswer.value?.find((cell) => cell.fg === inspected.name && !cell.pass && cell.repair)}
+          draft={setDraftFiles} /> : null}</InInspector>
       </div>
     </main>
   );

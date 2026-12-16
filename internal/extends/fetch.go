@@ -27,6 +27,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rogpeppe/go-internal/lockedfile"
+
 	"github.com/c65llc/airframe/internal/gitfs"
 )
 
@@ -122,6 +124,16 @@ func fetch(repo, commit string, offline bool) (string, error) {
 	}
 	if err := initCache(bin, dir); err != nil {
 		return "", err
+	}
+	// Git changes the shallow boundary and writes pin refs in this shared
+	// cache. Other invocations may be opening the same base at the same time.
+	unlock, err := lockedfile.MutexAt(filepath.Join(dir, "airframe-fetch.lock")).Lock()
+	if err != nil {
+		return "", fmt.Errorf("lock base cache %s: %w", dir, err)
+	}
+	defer unlock()
+	if has(bin, dir, commit) {
+		return dir, nil
 	}
 	_, ferr := gitNet(bin, dir, "fetch", "--depth=1", "--no-tags", "--", repo, commit)
 	if ferr == nil && has(bin, dir, commit) {

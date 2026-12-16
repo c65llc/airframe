@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
-import { columnsFor, defaultSelection, describeValue, filterRows, groupRows, layoutAxes, sameSelection } from "../../src/tokens/browse.ts";
+import { columnsFor, defaultSelection, describeValue, filterRows, groupRows, layoutAxes, sameSelection, visibleColumns } from "../../src/tokens/browse.ts";
 
 const appearance: ValuesAxis = { name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime" };
 const density: ValuesAxis = { name: "density", values: ["compact", "standard", "relaxed"], base: "standard", binding: "runtime" };
@@ -184,5 +184,23 @@ describe("describeValue", () => {
       text: 'token "x" has no value for this context',
     });
     expect(describeValue(undefined)).toEqual({ kind: "error", text: "no value" });
+  });
+});
+
+describe("visible column indexes", () => {
+  it("hides unused density columns for a filtered browse while retaining each value index", () => {
+    const layout = layoutAxes([appearance, density]);
+    const gap = tok("gap", { varies: ["density"] });
+    const surface = tok("surface", { varies: ["appearance"] });
+    const columns = columnsFor(layout, {}, [gap, surface], true);
+
+    expect(visibleColumns(columns, [surface], false).map(({ index }) => index)).toEqual([0, 1]);
+    expect(visibleColumns(columns, [gap], false).map(({ index }) => index)).toEqual([0, 1, 2, 3, 4]);
+    expect(visibleColumns(columns, [surface], true).map(({ index }) => index)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it("lets the operator reveal extra axes used by none of the project’s tokens", () => {
+    const layout = layoutAxes([appearance, density]);
+    expect(columnsFor(layout, {}, [tok("surface")], true)).toHaveLength(5);
   });
 });

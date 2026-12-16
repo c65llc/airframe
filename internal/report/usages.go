@@ -88,6 +88,21 @@ func DescribeUsages(p *project.Project, t *tokens.Token, platform string) (Usage
 	return u, nil
 }
 
+// UsageCounts counts direct consumer reads with one project scan.
+func UsageCounts(p *project.Project) (map[string]int, error) {
+	res, err := consumer.Scan(p)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	for _, r := range res.Refs {
+		if p.Tokens != nil && p.Tokens.Tokens[r.Token] != nil {
+			counts[r.Token]++
+		}
+	}
+	return counts, nil
+}
+
 func usageReference(p *project.Project, t *tokens.Token, r consumer.Reference) UsageRef {
 	u := UsageRef{Platform: r.Platform, File: r.File, Line: r.Line, Col: r.Col, Raw: r.Raw, Via: r.Via}
 	if t == nil || t.Tier != "component" {

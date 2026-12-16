@@ -40,7 +40,7 @@ function isChange(v: unknown): boolean {
   return TEXT_KINDS.includes(v["kind"] as string) && isStr(v["before"]) && isStr(v["after"]);
 }
 
-const isChanged = (v: unknown) => isObj(v) && isStr(v["name"]) && listOf(v["changes"], isChange);
+const isChanged = (v: unknown) => isObj(v) && isStr(v["name"]) && listOf(v["changes"], isChange) && optStr(v, "propagatedFrom");
 
 /**
  * parseImported reads an imported report, checking every part of it has

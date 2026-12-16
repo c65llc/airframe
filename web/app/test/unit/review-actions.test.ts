@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DiffReport } from "@c65llc/airframe-core";
 import type { Host } from "../../src/host/host.ts";
 import { createMemoryHost } from "../../src/host/memory.ts";
-const mocks = vi.hoisted(() => ({ lint: vi.fn(), local: vi.fn(), request: vi.fn(), diff: vi.fn(), folder: vi.fn() }));
+const mocks = vi.hoisted(() => ({ lint: vi.fn(), local: vi.fn(), request: vi.fn(), diff: vi.fn(), folder: vi.fn(), desktop: false, openDesktopFolder: vi.fn() }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({ lint: mocks.lint, diff: mocks.diff }) }));
 vi.mock("../../src/host/readonly.ts", () => ({ fromDirectoryInput: mocks.folder }));
 vi.mock("../../src/shell.ts", async () => {
@@ -25,7 +25,11 @@ vi.mock("../../src/shell.ts", async () => {
 });
 vi.mock("../../src/store.ts", async () => {
   const { signal } = await import("@preact/signals");
-  return { app: { host: signal<Host | null>(null), files: signal({}), notice: signal<string | null>(null) } };
+  return {
+    app: { host: signal<Host | null>(null), files: signal({}), notice: signal<string | null>(null) },
+    get desktop() { return mocks.desktop; },
+    openDesktopFolder: mocks.openDesktopFolder,
+  };
 });
 vi.mock("../../src/agent/store.ts", async () => {
   const { signal } = await import("@preact/signals");
@@ -44,6 +48,8 @@ const button = (text: string) => [...document.querySelectorAll("button")].find((
 
 beforeEach(() => {
   vi.useFakeTimers(); mocks.lint.mockReset().mockResolvedValue(lint); mocks.local.mockReturnValue(false); mocks.request.mockClear(); mocks.diff.mockReset(); mocks.folder.mockReset();
+  mocks.desktop = false;
+  mocks.openDesktopFolder.mockReset();
   app.host.value = createMemoryHost({}, { name: "Example" }); app.files.value = {}; agentOpen.value = false; paneOpen.value = false;
   URL.createObjectURL = vi.fn(() => "blob:review"); URL.revokeObjectURL = vi.fn();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
@@ -81,6 +87,14 @@ it("preserves the lint failure cause and gives a retry action", async () => {
   await act(draw); await act(async () => { button("Download review notes").click(); });
   expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/source could not be read.*Retry/);
   expect(URL.createObjectURL).not.toHaveBeenCalled();
+});
+
+it("offers the native folder dialog when a desktop sandbox has no Git history", async () => {
+  const { Diff } = await import("../../src/views/Diff.tsx");
+  mocks.desktop = true;
+  await act(() => render(h(Diff, {}), document.body));
+  await act(() => button("Open Git Repository…").click());
+  expect(mocks.openDesktopFolder).toHaveBeenCalledOnce();
 });
 
 it("keeps the newest imported comparison when file reads finish out of order", async () => {

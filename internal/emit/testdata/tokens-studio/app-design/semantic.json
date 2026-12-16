@@ -9,6 +9,16 @@
     "$value": "{gray.17}",
     "$description": "The neutral accent under the pointer."
   },
+  "backdrop-light": {
+    "$type": "color",
+    "$value": "{gray.235}",
+    "$description": "Light evidence and specimen backdrop."
+  },
+  "backdrop-mid": {
+    "$type": "color",
+    "$value": "{gray.118}",
+    "$description": "Mid-gray evidence and specimen backdrop."
+  },
   "bg-canvas": {
     "$type": "color",
     "$value": "{gray.235}",
@@ -145,6 +155,11 @@
     "$type": "color",
     "$value": "{black.a090}",
     "$description": "A selected row, pressed toolbar button or selected table row. Selection is grey, never a hue."
+  },
+  "focus-canvas": {
+    "$type": "color",
+    "$value": "{canvas.focus}",
+    "$description": "Desktop canvas selection and walkthrough callouts."
   },
   "focus-ring": {
     "$type": "color",
@@ -489,6 +504,121 @@
     "$type": "color",
     "$value": "{orange.700}",
     "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only."
+  },
+  "suite-action-primary-bg": {
+    "$type": "color",
+    "$value": "{suite-text-primary}",
+    "$description": "Desktop primary action fill."
+  },
+  "suite-action-primary-ink": {
+    "$type": "color",
+    "$value": "{suite-surface-canvas}",
+    "$description": "Desktop primary action text and glyphs."
+  },
+  "suite-border-hairline": {
+    "$type": "color",
+    "$value": "{gray.46}",
+    "$description": "Desktop panel and table dividers."
+  },
+  "suite-border-strong": {
+    "$type": "color",
+    "$value": "{gray.66}",
+    "$description": "Desktop popover frames and hover borders."
+  },
+  "suite-glyph-airframe": {
+    "$type": "color",
+    "$value": "{airframe.glyph}",
+    "$description": "Airframe suite-switcher and command-palette glyph."
+  },
+  "suite-glyph-gantry": {
+    "$type": "color",
+    "$value": "{gantry.glyph}",
+    "$description": "Gantry suite-switcher and command-palette glyph."
+  },
+  "suite-glyph-size": {
+    "$type": "dimension",
+    "$value": "{dim.16}",
+    "$description": "Size of app identity glyphs in the desktop switcher and command palette."
+  },
+  "suite-glyph-starboard": {
+    "$type": "color",
+    "$value": "{starboard.glyph}",
+    "$description": "Starboard suite-switcher and command-palette glyph."
+  },
+  "suite-status-fail": {
+    "$type": "color",
+    "$value": "{failure.glyph}",
+    "$description": "Desktop failure indicator and failure glyph."
+  },
+  "suite-status-fail-text": {
+    "$type": "color",
+    "$value": "{failure.text}",
+    "$description": "Desktop failure text on dark chrome."
+  },
+  "suite-status-pass": {
+    "$type": "color",
+    "$value": "{pass.glyph}",
+    "$description": "Desktop success indicator and pass glyph."
+  },
+  "suite-status-pass-text": {
+    "$type": "color",
+    "$value": "{pass.text}",
+    "$description": "Desktop success text on dark chrome."
+  },
+  "suite-status-warn": {
+    "$type": "color",
+    "$value": "{warning.glyph}",
+    "$description": "Desktop warning indicator and warning glyph."
+  },
+  "suite-status-warn-text": {
+    "$type": "color",
+    "$value": "{warning.text}",
+    "$description": "Desktop warning text on dark chrome."
+  },
+  "suite-surface-active": {
+    "$type": "color",
+    "$value": "{gray.40}",
+    "$description": "Desktop selected rows, tabs and pressed controls."
+  },
+  "suite-surface-canvas": {
+    "$type": "color",
+    "$value": "{gray.18}",
+    "$description": "Desktop canvas around editable or inspected content."
+  },
+  "suite-surface-elevated": {
+    "$type": "color",
+    "$value": "{gray.34}",
+    "$description": "Desktop inputs, cards and transient surfaces."
+  },
+  "suite-surface-panel": {
+    "$type": "color",
+    "$value": "{gray.27}",
+    "$description": "Desktop titlebar, workspace bar, navigators, inspectors and table surfaces."
+  },
+  "suite-text-muted": {
+    "$type": "color",
+    "$value": "{gray.144}",
+    "$description": "Desktop placeholders and section labels, with a 4.5:1 floor on active surfaces."
+  },
+  "suite-text-primary": {
+    "$type": "color",
+    "$value": "{gray.242}",
+    "$description": "Desktop headings and primary labels."
+  },
+  "suite-text-secondary": {
+    "$type": "color",
+    "$value": "{gray.160}",
+    "$description": "Desktop metadata and secondary labels."
+  },
+  "suite-titlebar-height": {
+    "$type": "dimension",
+    "$value": "{dim.38}",
+    "$description": "Height of the desktop titlebar containing the suite switcher and command palette trigger."
+  },
+  "suite-workspace-height": {
+    "$type": "dimension",
+    "$value": "{dim.42}",
+    "$description": "Height of the desktop workspace bar containing project context, navigation and validation."
   },
   "text-body": {
     "$type": "dimension",

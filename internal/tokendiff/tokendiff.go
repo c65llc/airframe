@@ -79,8 +79,9 @@ type Change struct {
 // first, by context (base first, then by pair count and key), then the
 // other kinds in Kind order.
 type Changed struct {
-	Name    string   `json:"name"`
-	Changes []Change `json:"changes"`
+	Name           string   `json:"name"`
+	Changes        []Change `json:"changes"`
+	PropagatedFrom string   `json:"propagatedFrom,omitempty"`
 }
 
 // Diff is how project b's tokens differ from project a's. Every list is
@@ -118,6 +119,34 @@ func Compare(a, b *project.Project) Diff {
 		}
 	}
 	d.Renamed = renames(as, bs, d.Removed, d.Added)
+	return d
+}
+
+// MarkAliasPropagation annotates changes that come entirely from the same
+// unchanged alias across the affected contexts. Edits to the alias itself,
+// its non-value properties, or mixed upstreams remain independent changes.
+func MarkAliasPropagation(d Diff, a, b *project.Project) Diff {
+	as, bs := tokensOf(a), tokensOf(b)
+	changed := map[string]bool{}
+	for _, token := range d.Changed {
+		changed[token.Name] = true
+	}
+	for i, token := range d.Changed {
+		var parent string
+		for _, change := range token.Changes {
+			old, _ := as.ValueFor(token.Name, change.Context.Context())
+			next, _ := bs.ValueFor(token.Name, change.Context.Context())
+			if change.Kind != KindValue || old == nil || next == nil || old.Alias != next.Alias ||
+				!changed[next.Alias] || (parent != "" && parent != next.Alias) ||
+				emit.CSSValue(old) != emit.CSSValue(next) ||
+				resolve(as, next.Alias, change.Context) == resolve(bs, next.Alias, change.Context) {
+				parent = ""
+				break
+			}
+			parent = next.Alias
+		}
+		d.Changed[i].PropagatedFrom = parent
+	}
 	return d
 }
 
