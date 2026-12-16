@@ -170,7 +170,7 @@ func TestKotlinAssignmentResolverExecutesSharedCases(t *testing.T) {
 		}
 		body.WriteString(" }\n check(ComponentContracts.Row().count == 3L)\n}\n")
 	}
-	body.WriteString("check(ComponentContracts.Plain.resolveAssignments(emptyList()).text == \"plain\")\nprintln(\"assignments-ok\")\n}\n")
+	body.WriteString("check(ComponentContracts.Plain.resolveAssignments(emptyList()).text == \"plain\")\nprint(\"assignments-ok\")\n}\n")
 	p.Components["plain"] = &componentmodel.Component{Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: "plain"}}}}
 	runNativeAssignmentConsumer(t, p, body.String(), true)
 }
