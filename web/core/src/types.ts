@@ -137,6 +137,48 @@ export interface RetireTreatmentResult {
   diagnostics: LintReport;
 }
 
+/**
+ * importCSS: `airframe import css` planned. files are the token files it
+ * writes (none when failed); existing the targets the project already has,
+ * which the CLI overwrites only with --force; stale those of them it does
+ * not write, which --force removes. summary is the CLI's last line, and
+ * diagnostics its findings (parse, import, then the equivalence check).
+ */
+export interface ImportCSSResult {
+  files: Files;
+  existing: string[];
+  stale: string[];
+  summary: string;
+  failed: boolean;
+  diagnostics: LintReport;
+}
+
+/**
+ * rename: `airframe rename old new [--path]`'s plan (no --base) and every
+ * file it would write: the changed sources, the edited consumer files and
+ * the rebuilt outputs that differ. stale is the colorset folders it leaves
+ * stale that hold only what airframe wrote, which the CLI removes and an
+ * app host cannot. A refused rename
+ * has refused (the CLI's message), its diagnostics and no files; manual
+ * items are references left to finish by hand, which the CLI writes only
+ * with --allow-manual.
+ */
+export interface RenameResult {
+  old: string;
+  new: string;
+  oldPath?: string;
+  newPath?: string;
+  edits: { file: string; line: number; col: number; old: string; new: string }[];
+  moves: { file: string; line: number; from: string; to: string; reordered: boolean }[];
+  manual: { file: string; line: number; message: string }[];
+  files: Files;
+  stale: string[];
+  /** Stale colorsets the CLI keeps: they hold files airframe did not write (foreign), so they are the user's to look at, not to delete. */
+  kept: { dir: string; foreign: string[] }[];
+  refused?: string;
+  diagnostics: LintReport;
+}
+
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;

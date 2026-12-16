@@ -962,18 +962,18 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 		return output.fail(err)
 	}
 	for _, s := range remove {
-		if err := removeStale(root, s.dir, s.files); err != nil {
-			output.failure(fmt.Sprintf("remove stale colorset %s: %v; delete it by hand", s.dir, err))
+		if err := removeStale(root, s.Dir, s.Files); err != nil {
+			output.failure(fmt.Sprintf("remove stale colorset %s: %v; delete it by hand", s.Dir, err))
 			code = ExitUsage
 			continue
 		}
-		output.removed(s.dir)
+		output.removed(s.Dir)
 	}
 	for _, s := range keep {
 		warns = append(warns, diag.Diagnostic{
-			Rule: "emitted-stale", Severity: diag.Warn, File: s.dir,
+			Rule: "emitted-stale", Severity: diag.Warn, File: s.Dir,
 			Message: fmt.Sprintf("%s is stale: no token makes this colorset, but it holds files airframe did not write (%s), so build keeps it — delete it by hand",
-				s.dir, strings.Join(s.foreign, ", ")),
+				s.Dir, strings.Join(s.Foreign, ", ")),
 			Docs: diag.DocsURL("emitted-stale"),
 		})
 	}
