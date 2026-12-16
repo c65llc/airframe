@@ -25,9 +25,9 @@ One row per pattern. Read its row before changing the UI it names.
 
 ### Brand on the start screen only
 
-- Web: The start screen shows the full brand header. Desktop project windows use compact app glyphs with names in the suite switcher and command palette. Close Project (Shift+Cmd+W) returns to the start screen.
+- Web: The start screen shows the full brand header. Each desktop app has its own project window. The palette can identify a linked record with its app glyph. Close Project (Shift+Cmd+W) returns to the start screen.
 
-Latest amendment 2026-12-15: Allow compact app identity glyphs and names for suite navigation.
+Latest amendment 2026-12-15: Keep one window per desktop app and reserve app glyphs for contextual links and related search results.
 
 ### Group boxes
 
@@ -77,9 +77,9 @@ Latest amendment 2026-12-15: Reserve hue for desktop glyphs, paired status, focu
 
 ### The window toolbar
 
-- Web: The desktop titlebar hosts the suite switcher and Search or Jump. The workspace bar below it hosts project context and persistence, the active app's views, validation, and Inspector and Agent controls. The browser keeps a single toolbar.
+- Web: Each desktop app owns its window. The titlebar shows the open project folder path and Search or Jump. The workspace bar below holds project context and persistence, the app's views, validation, and Inspector and Agent controls. The browser keeps one toolbar.
 
-Latest amendment 2026-12-15: Give desktop suite controls and project controls separate bars.
+Latest amendment 2026-12-15: Show the open folder path in the titlebar and search the active app first.
 
 ### Version in About
 
