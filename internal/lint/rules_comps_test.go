@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/project"
 )
 
 const compBoard = `<style>
@@ -60,4 +61,36 @@ func TestCompPatternUnmodelledNotApplicable(t *testing.T) {
 	res = lintLoaded(t, componentFS(consumerConfig+"comps: [design/*]\n", nil, map[string]string{"design/a.png": "x", "design/b.jpg": "x"}))
 	assert.Equal(t, "the comps globs match no HTML board (2 other files, which extract cannot read)",
 		tallyOf(res, "comp-pattern-unmodelled").NotApplicable)
+}
+
+func TestExtractShouldListTheBoardsPatternsWithWhatModelsThem(t *testing.T) {
+	cfg := consumerConfig + "comps: [design/**/*.html, design/*.png]\n"
+	p, _, err := project.Load(componentFS(cfg, map[string]string{"chip": ""}, map[string]string{
+		"design/board.html":  compBoard,
+		"design/hero.png":    "png",
+		"design/broken.html": "<style>.x { color: red</style><i class=x></i><i class=x></i>",
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"design/board.html", "design/broken.html"}, CompBoards(p))
+
+	rep, err := Extract(p, "design/board.html")
+	require.NoError(t, err)
+	assert.Equal(t, "design/board.html", rep.Board)
+	assert.Equal(t, []string{}, rep.Problems)
+	byClass := map[string]ExtractPattern{}
+	for _, pt := range rep.Patterns {
+		byClass[pt.Class] = pt
+	}
+	assert.True(t, byClass["chip"].Modelled, "a chip component models chips")
+	assert.False(t, byClass["toolbar"].Modelled, "nothing models a toolbar")
+	assert.False(t, byClass["hero"].Modelled, "a class that names no kind is never modelled")
+
+	rep, err = Extract(p, "design/broken.html")
+	require.NoError(t, err)
+	assert.NotEmpty(t, rep.Problems)
+
+	_, err = Extract(p, "design/hero.png")
+	assert.ErrorContains(t, err, "design/hero.png is not an HTML board (.html, .htm)")
+	_, err = Extract(p, "design/gone.html")
+	assert.ErrorContains(t, err, "design/gone.html")
 }

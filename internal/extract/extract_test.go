@@ -254,3 +254,23 @@ func TestLocalSheetsFollowsNoSymlink(t *testing.T) {
 	_, err = load("assets/x.css")
 	assert.ErrorContains(t, err, "site/assets is a symlink; not followed")
 }
+
+func TestLinkedSheetsShouldListTheSheetsExtractWouldLoadInOrder(t *testing.T) {
+	src := []byte(`<link rel="stylesheet" href="a.css"><style>.x{}</style>
+<link rel="stylesheet alternate" href="alt.css"><link rel="stylesheet" href="print.css" media="print">
+<link rel="stylesheet" href="/b.css?v=1">`)
+	assert.Equal(t, []string{"a.css", "/b.css?v=1"}, LinkedSheets(src))
+	assert.Empty(t, LinkedSheets([]byte(`<style>.x{}</style>`)))
+}
+
+func TestSheetPathShouldResolveFromTheBoardsFolder(t *testing.T) {
+	for href, want := range map[string]string{"a.css": "design/a.css", "/b.css?v=1": "design/b.css", "../c%20d.css#x": "c d.css"} {
+		got, err := SheetPath("design/board.html", href)
+		assert.NoError(t, err, href)
+		assert.Equal(t, want, got, href)
+	}
+	for href, want := range map[string]string{"https://x/a.css": "only a file in the project", "../../a.css": "outside the project", "%zz.css": "not a valid URL path"} {
+		_, err := SheetPath("design/board.html", href)
+		assert.ErrorContains(t, err, want, href)
+	}
+}

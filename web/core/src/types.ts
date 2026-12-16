@@ -137,6 +137,43 @@ export interface RetireTreatmentResult {
   diagnostics: LintReport;
 }
 
+/** extract: one property a pattern's rules set, as written last. */
+export interface ExtractProp {
+  name: string;
+  value: string;
+  /** The Airframe tokens the value reads through var(), by token name. */
+  tokens?: string[];
+  /** Custom properties it reads that are not tokens, without "--". */
+  unknown?: string[];
+}
+
+/** extract: one class the board repeats; kind is "" when its name says none. */
+export interface ExtractPattern {
+  class: string;
+  kind: string;
+  uses: number;
+  line: number;
+  props: ExtractProp[];
+  /** Whether a component models the pattern's kind. */
+  modelled: boolean;
+}
+
+/** extract: what airframe extract --json prints for one board. */
+export interface ExtractReport {
+  board: string;
+  patterns: ExtractPattern[];
+  problems: string[];
+}
+
+/**
+ * extract: boards are the HTML boards the comps globs match; report, when a
+ * board was named, is what airframe extract --json prints for it.
+ */
+export interface ExtractResult {
+  boards: string[];
+  report?: ExtractReport;
+}
+
 /**
  * importCSS: `airframe import css` planned. files are the token files it
  * writes (none when failed); existing the targets the project already has,

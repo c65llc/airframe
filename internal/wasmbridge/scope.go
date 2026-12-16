@@ -15,6 +15,8 @@ import (
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/emit"
+	"github.com/c65llc/airframe/internal/extract"
+	"github.com/c65llc/airframe/internal/lint"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/rulingref"
 )
@@ -93,7 +95,8 @@ func scope(f Files) (Scope, error) {
 			globs = append(globs, g)
 		}
 	}
-	// The design boards comp-pattern-unmodelled reads.
+	// The design boards comp-pattern-unmodelled and extract read.
+	var comps []string
 	for _, g := range cfg.Comps {
 		base, _ := doublestar.SplitPattern(g)
 		if !underRoot(base) {
@@ -101,6 +104,7 @@ func scope(f Files) (Scope, error) {
 		}
 		walk.add(path.Clean(base))
 		globs = append(globs, g)
+		comps = append(comps, g)
 	}
 	gantry := cmp.Or(cfg.Gantry, rulingref.DefaultFile)
 	named.add(gantry)
@@ -138,6 +142,25 @@ func scope(f Files) (Scope, error) {
 		}
 	}
 
+	// The stylesheets a comps board links, which extract reads beside it
+	// wherever they are in the project, once the board itself is read.
+	for name, text := range f {
+		if text == "" || !lint.IsHTMLBoard(name) || !slices.ContainsFunc(comps, func(g string) bool { ok, _ := doublestar.Match(g, name); return ok }) {
+			continue
+		}
+		for _, href := range extract.LinkedSheets([]byte(text)) {
+			sheet, err := extract.SheetPath(name, href)
+			if err != nil || !fsValid(sheet) {
+				// extract reports it as a sheet it cannot read; a path the
+				// desktop host refuses to watch must not stop the project opening.
+				continue
+			}
+			named.add(sheet)
+			if _, ok := f[sheet]; ok {
+				read.add(sheet)
+			}
+		}
+	}
 	// What the project, as far as it is read, names: its outputs and the
 	// components' implementations.
 	p, _, err := project.LoadWith(m, baseSource, "")
