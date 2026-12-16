@@ -192,7 +192,7 @@ func TestFigmaProjectionEmptyAndAppDesign(t *testing.T) {
 	require.Empty(t, ds)
 	baseline, err := projectFigmaValues(p, config.Platform{Name: "figma"})
 	require.NoError(t, err)
-	require.Len(t, baseline.records, 224)
+	require.Len(t, baseline.records, 272)
 	records, err := reconcileFigmaProjection(baseline, baseline.records)
 	require.NoError(t, err)
 	for _, record := range records {
