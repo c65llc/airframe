@@ -24,6 +24,8 @@ import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
+import { CLI_RUN_LABELS, runCli } from "./cli-run.ts";
+import { CLI_ACTIONS } from "./host/desktop-messages.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -36,12 +38,18 @@ export function subtitleFor(r: Route, readonly: boolean): string {
   return what ? `${state} · ${what}` : state;
 }
 
+/** extendsBase reports whether the open project's airframe.yaml has an extends block, which the extends commands need. */
+const extendsBase = () => /^extends\s*:/m.test(app.files.value["airframe.yaml"] ?? "");
+
 /**
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
  * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
- * widget declare`) and Retire Treatment… (`airframe retire --treatment`). The editor's panel in
+ * widget declare`) and Retire Treatment… (`airframe retire --treatment`), and
+ * in the desktop app Base Status…, Check Base for Updates…, Vendor Base… and
+ * Update Base… (`airframe extends`), enabled when airframe.yaml extends a
+ * base. The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -58,6 +66,10 @@ export function airframeCommands(): MenuCommand[] {
     { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
     // `airframe retire --treatment` (treatment-retire.ts); a token is retired from its edit form.
     { id: "retire-treatment", label: "Retire Treatment…", menu: "project", run: () => (retireTreatmentOpen.value = true) },
+    // The desktop app runs the CLI it carries for these, asking first (cli-run.ts, src-tauri/src/cli_run.rs).
+    ...(host.kind === "desktop"
+      ? CLI_ACTIONS.map((action, i): MenuCommand => ({ id: `cli-${action}`, label: `${CLI_RUN_LABELS[action]}…`, menu: "project", separator: i === 0, enabled: extendsBase(), run: () => void runCli(action) }))
+      : []),
   ];
 }
 

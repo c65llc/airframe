@@ -21,7 +21,7 @@ import { checkChanges, checkPath, CONFIG_FILE, NoProjectError, selectFiles } fro
 import type { Files, Host, ScopeFn, Stamp } from "./host.ts";
 import type { NativeMenu } from "../menu-commands.ts";
 import { checkArgs, checkFilesChanged, checkMenuCommand, checkMenuOpen, checkRefusal, checkResult, FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "./desktop-messages.ts";
-import type { Args, Command, FilesChanged, GitRefs, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
+import type { Args, CliAction, CliRan, Command, FilesChanged, GitRefs, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
 
 /** The two ends of Tauri the host needs: a command call, and an event to listen to. */
 export interface Bridge {
@@ -187,6 +187,14 @@ export class DesktopHost implements Host {
   }
 
   /** refresh asks Rust for files-changed, which runs the app's check of the files on disk. */
+  /**
+   * runCli runs one of the `airframe extends` commands the app carries in
+   * this project; Rust asks the user first, and null is their no.
+   */
+  runCli(action: CliAction): Promise<CliRan | null> {
+    return this.call("cli_run", { action });
+  }
+
   async refresh(): Promise<void> {
     await this.call("refresh", {});
   }
