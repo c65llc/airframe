@@ -140,7 +140,10 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await expectNoAxeViolations(page);
   await test.info().attach("Minimum authoring desktop", { body: await page.screenshot(), contentType: "image/png" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Close panel", exact: true }).click();
+  await expect(page.locator(".pane")).toBeHidden();
   await minimum.scrollIntoViewIfNeeded();
+  await minimum.click();
   const box = await minimum.boundingBox();
   if (!box) throw new Error("Minimum control could not be measured");
   expect(box.x).toBeGreaterThanOrEqual(0);
