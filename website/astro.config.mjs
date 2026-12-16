@@ -58,7 +58,10 @@ export default defineConfig({
       logo: { dark: './src/assets/airframe-logo.svg', light: './src/assets/airframe-logo-light.svg', alt: 'Airframe', replacesTitle: true },
       favicon: '/favicon.svg',
       // The default footer and, under it, the C65 credit (src/components/C65Credit.astro).
-      components: { Footer: './src/components/Footer.astro' },
+      // PageTitle: a page's header art above its title (art front matter).
+      components: { Footer: './src/components/Footer.astro', PageTitle: '@uijig/site-kit/components/ArtPageTitle.astro' },
+      // og:image and twitter:image from a page's art card.
+      routeMiddleware: './src/route-middleware.ts',
       social: [
         { icon: 'github', label: 'GitHub', href: github },
         { icon: 'rss', label: 'RSS feed', href: `${site}/blog/rss.xml` },
@@ -81,6 +84,9 @@ export default defineConfig({
       sidebar: [
         // The README's install, quick start and GitHub Action.
         { label: 'Start', items: ['start'] },
+        // One tutorial per feature of the app (docs/tutorials/), each with
+        // screenshots replayed by scripts/tutorial-tours.mjs.
+        { label: 'Tutorials', items: docsSidebar.tutorials },
         { label: 'Guides', items: docsSidebar.guides },
         { label: 'Rules', collapsed: true, items: docsSidebar.rules },
         { label: 'Reference', items: [{ label: 'Design spec', slug: 'spec' }, 'schemas'] },

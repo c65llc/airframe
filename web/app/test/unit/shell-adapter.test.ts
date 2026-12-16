@@ -61,6 +61,7 @@ describe("Airframe's shell host", () => {
       ["export-figma", "Export for Figma", "project"],
       ["export-specimen", "Export Specimen Sheets", "project"],
       ["declare-widget", "Declare Starboard Widget…", "project"],
+      ["retire-treatment", "Retire Treatment…", "project"],
     ]);
     app.host.value = Object.assign(host, { kind: "vscode" as const });
     expect(shellHost.commands()).toEqual([]);

@@ -1,3 +1,10 @@
+---
+art:
+  image: /tutorials/colour/picker.webp
+  tools: [airframe]
+  alt: "The colour picker in OKLCH, with what each platform writes."
+---
+
 # Colours: hex input and relative colours
 
 Airframe holds every colour in OKLCH and writes each platform's own

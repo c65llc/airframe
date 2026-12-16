@@ -1272,6 +1272,85 @@ code {
   -webkit-user-select: text;
 }
 
+/* --- Retire Treatment ---------------------------------------------------- */
+
+.retire-treatment {
+  width: min(540px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-5);
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg-window);
+  box-shadow: var(--shadow-popover);
+  color: var(--label-primary);
+}
+
+.retire-treatment::backdrop {
+  background: rgb(0 0 0 / 20%);
+}
+
+.retire-treatment h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-title);
+  font-weight: var(--weight-semibold);
+}
+
+.retire-treatment p,
+.retire-treatment__uses {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.retire-treatment__note,
+.retire-treatment__hint {
+  color: var(--label-secondary);
+}
+
+.retire-treatment__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.retire-treatment__spellings {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  font-size: var(--text-small);
+}
+
+.retire-treatment__spellings legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.retire-treatment__spelling {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.retire-treatment__spelling input {
+  flex: 1;
+  min-width: 0;
+}
+
+.retire-treatment__uses {
+  max-height: 160px;
+  padding-left: var(--space-4);
+  overflow: auto;
+}
+
+.retire-treatment__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
 /* --- Rename Token -------------------------------------------------------- */
 
 .rename-token {

@@ -1,0 +1,36 @@
+project: {repo: c65llc/ui-jig, commit: 89e52aa48872ca3066ad01b404379dcbd005c8d9, path: examples/greenhouse}
+viewport: {width: 1400, height: 880}
+# Each shot replays the steps before it on a fresh copy of the project.
+shots:
+  - {id: edit, app: airframe, route: "#/tokens/leaf-600/edit"}
+  - id: picker
+    app: airframe
+    route: "#/tokens/leaf-600/edit"
+    steps: &picker
+      - click: "role=button[name='Pick a colour for Value']"
+      - fill: {selector: "role=spinbutton[name='Lightness, exactly']", value: "0.44"}
+      - press: Tab
+      - fill: {selector: "role=spinbutton[name='Chroma, exactly']", value: "0.14"}
+      - press: Tab
+      - wait: 300
+  - id: preview
+    app: airframe
+    route: "#/tokens/leaf-600/edit"
+    steps: &preview
+      - *picker
+      - click: "role=button[name='Use this colour']"
+      - click: "role=button[name='Preview']"
+      - wait: 800
+      - eval: "(() => { const el = [...document.querySelectorAll('main h2, main h3, main legend')].find((h) => h.textContent.trim() === 'Preview'); let p = el?.parentElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; if (el && p) p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 16; })()"
+      - wait: 300
+  - id: saved
+    app: airframe
+    route: "#/tokens/leaf-600/edit"
+    steps:
+      - *preview
+      - click: "role=button[name='Save']"
+      - wait: 800
+      - goto: "#/tokens"
+      - wait: 600
+      - click: "role=button[name='leaf-600']"
+      - wait: 300
