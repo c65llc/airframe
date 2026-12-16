@@ -78,14 +78,7 @@ test("native default controls round-trip all kinds and emit both platform defaul
   await expect(form.locator('[id="field-contract.events"]')).toHaveValue(events);
   await expectNoAxeViolations(page);
   expect(errors).toEqual([]); expect(csp).toEqual([]);
-  // WebKit screenshot synchronization injects a stylesheet; capture only after
-  // the entire functional flow has passed its unchanged strict CSP assertions.
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await minimum.scrollIntoViewIfNeeded();
-  await test.info().attach("Minimum authoring desktop", { body: await page.screenshot(), contentType: "image/png" });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await minimum.scrollIntoViewIfNeeded();
-  await test.info().attach("Minimum authoring narrow", { body: await page.screenshot(), contentType: "image/png" });
+
 });
 
 test("unfinished, unsafe and below-minimum integers refuse Preview without writes", async ({ page }) => {
