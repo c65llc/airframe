@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+import { test, expect } from "./test.ts";
+import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+
+const component = "design-system/components/outline-row.yaml";
+const fixture = {
+  "airframe.yaml": "version: 1\ncontent: design-system\nplatforms:\n  macos: {emit: [swift], out: {swift: generated/Tokens.swift}}\n  android: {emit: [kotlin], out: {kotlin: generated/Tokens.kt}, options: {package: example}}\n",
+  "design-system/tokens/gap.tokens.json": '{"gap":{"$type":"number","$value":8}}',
+  [component]: 'id: outline-row\nnoun: Outline row\nshared: true\ncontract:\n  properties:\n    text: {type: string, default: ""}\n',
+};
+
+test("narrow inspector can be dismissed without losing access to edit and save", async ({ page }, testInfo) => {
+  await page.goto("./"); await openFiles(page, fixture);
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  const close = page.getByRole("button", { name: "Close panel", exact: true });
+  await expect(close).toBeHidden();
+  await testInfo.attach("wide-pane", { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(close).toBeVisible();
+  await testInfo.attach("narrow-close", { body: await page.screenshot(), contentType: "image/png" });
+  await close.click();
+  await expect(page.locator(".pane")).toBeHidden();
+  await expect(page.locator(".window-main")).toBeFocused();
+  const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  const text = form.getByLabel("Default for text", { exact: true });
+  await text.click(); await text.fill("Edited in a narrow window");
+  await form.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  expect((await hostFiles(page))[component]).toContain("Edited in a narrow window");
+  await testInfo.attach("narrow-saved", { body: await page.screenshot(), contentType: "image/png" });
+  await expectNoAxeViolations(page);
+});
