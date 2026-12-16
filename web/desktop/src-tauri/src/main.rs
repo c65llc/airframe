@@ -30,6 +30,8 @@ mod git;
 mod menu;
 mod recents;
 mod studio;
+mod studio_index;
+mod suite_index;
 mod update;
 mod watch;
 
@@ -776,6 +778,7 @@ fn main() {
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
         .manage(Arc::new(acp::Acp::new(acp::settings_file())))
         .manage(Desktop::new(recents::recents_file()))
+        .manage(studio_index::SuiteCatalogPublisher::default())
         // The window is made here (tauri.conf.json's has "create": false),
         // so it carries the navigation guard from its first page.
         .setup(|app| {
@@ -814,6 +817,10 @@ fn main() {
             open_dialog,
             studio::studio_branch,
             studio::studio_path,
+            studio_index::studio_publish,
+            studio_index::studio_read,
+            studio_index::studio_send,
+            studio_index::studio_take,
             open_recent,
             recents,
             walk,
