@@ -177,7 +177,8 @@ as each platform expects:
   folder Figma's variables import reads ([Figma](figma.md)), and **Export
   Specimen Sheets** is `airframe specimen`. **Declare
   Starboard Widget…** is `airframe widget declare` for the Starboard
-  project in the same folder. The toolbar's
+  project in the same folder. **Retire Treatment…** is
+  `airframe retire --treatment`. The toolbar's
   project menu has them too, in the browser as well.
 - **Window**: Minimize and Zoom (macOS and Windows).
 - **Help**: Airframe Help, Release Notes, Report an Issue and Source

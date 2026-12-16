@@ -15,6 +15,8 @@ import type {
   ImportCSSResult,
   ExportFigmaResult,
   ExportSpecimenResult,
+  RetireTreatmentRequest,
+  RetireTreatmentResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -63,6 +65,8 @@ export interface AirframeCore {
    * lists the widgets, with one it plans the declaration (nothing is written).
    */
   declareWidget(files: Files, starboard: Files, id?: string): Promise<DeclareWidgetResult>;
+  /** `airframe retire --treatment` planned: retired.yaml with the treatment, and what lint will report. */
+  retireTreatment(files: Files, request: RetireTreatmentRequest): Promise<RetireTreatmentResult>;
   /** `airframe import css` planned: sheets are the stylesheets by name, which findings cite. Nothing is written. */
   importCSS(files: Files, sheets: Files): Promise<ImportCSSResult>;
   /** A token, or with component a component, as airframe_show returns it. */
@@ -270,6 +274,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     exportFigma: (files) => call("exportFigma", { files }),
     exportSpecimen: (files) => call("exportSpecimen", { files }),
     declareWidget: (files, starboard, id = "") => call("declareWidget", { files, starboard, id }),
+    retireTreatment: (files, request) => call("retireTreatment", { ...request, files }),
     importCSS: (files, sheets) => call("importCSS", { files, sheets }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),

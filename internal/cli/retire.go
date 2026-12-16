@@ -9,14 +9,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
-	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/format"
@@ -24,8 +19,8 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/rename"
 	"github.com/c65llc/airframe/internal/report"
-	"github.com/c65llc/airframe/internal/retired"
 	"github.com/c65llc/airframe/internal/tokens"
+	"github.com/c65llc/airframe/internal/treatment"
 )
 
 // retireCommand is the retire command; Commands lists it.
@@ -229,104 +224,35 @@ func writeRetireConsequences(b *strings.Builder, u report.Usages) {
 	}
 }
 
-func scalar(v string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v} }
-
 func retireTreatment(inv *invocation, id string) int {
-	refuse := func(format string, a ...any) int {
-		_, _ = fmt.Fprintf(inv.stderr, "airframe retire: "+format+"\n", a...)
+	refuse := func(err error) int {
+		var r *treatment.Refusal
+		if !errors.As(err, &r) {
+			return inv.fail(err)
+		}
+		if r.Msg != "" {
+			_, _ = fmt.Fprintf(inv.stderr, "airframe retire: %s\n", r.Msg)
+		}
+		diag.WriteText(inv.stderr, r.Diagnostics, nil)
 		return ExitFindings
 	}
-	var adapters []string
-	spellings := map[string][]string{}
+	req := treatment.Request{ID: id, Ruling: inv.value("ruling"), Marker: inv.value("marker")}
 	for _, s := range *inv.lists["spelling"] {
-		adapter, re, ok := strings.Cut(s, "=")
-		if !ok || re == "" {
-			return refuse("spelling %q is not ADAPTER=RE2", s)
+		sp, err := treatment.ParseSpelling(s)
+		if err != nil {
+			return refuse(err)
 		}
-		if !slices.Contains(config.AdapterNames, adapter) {
-			return refuse("unknown adapter %q in spelling %q; the adapters are %s", adapter, s, strings.Join(config.AdapterNames, ", "))
-		}
-		if _, err := regexp.Compile(re); err != nil {
-			return refuse("spelling %q is not a valid RE2 pattern: %v", re, err)
-		}
-		if _, seen := spellings[adapter]; !seen {
-			adapters = append(adapters, adapter)
-		}
-		spellings[adapter] = append(spellings[adapter], re)
+		req.Spellings = append(req.Spellings, sp)
 	}
 	dir, p, code := inv.loadForRetire()
 	if p == nil {
 		return code
 	}
-	file := path.Join(p.Config.Content, retired.File)
-	for _, t := range p.Retired {
-		if t.ID == id {
-			return refuse("treatment %s is already retired (%s:%d)", id, t.File, t.Line)
-		}
-	}
-	// Append the entry to the file's list, keeping what is there.
-	var doc yaml.Node
-	if src, ok := p.Sources[file]; ok {
-		if err := yaml.Unmarshal(src, &doc); err != nil {
-			return inv.fail(fmt.Errorf("%s: %w", file, err))
-		}
-	}
-	if doc.Kind == 0 {
-		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.SequenceNode, Tag: "!!seq"}}}
-	}
-	seq := doc.Content[0]
-	if seq.Kind != yaml.SequenceNode {
-		return refuse("%s is not a list of treatments", file)
-	}
-	entry := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	add := func(k string, v *yaml.Node) { entry.Content = append(entry.Content, scalar(k), v) }
-	add("id", scalar(id))
-	if v := inv.value("ruling"); v != "" {
-		add("ruling", scalar(v))
-	}
-	if v := inv.value("marker"); v != "" {
-		add("marker", scalar(v))
-	}
-	sp := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
-	for _, a := range adapters {
-		list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-		for _, re := range spellings[a] {
-			list.Content = append(list.Content, scalar(re))
-		}
-		sp.Content = append(sp.Content, scalar(a), list)
-	}
-	add("spellings", sp)
-	seq.Content = append(seq.Content, entry)
-	var buf bytes.Buffer
-	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
-	if err := enc.Encode(&doc); err != nil {
-		return inv.fail(err)
-	}
-	if err := enc.Close(); err != nil {
-		return inv.fail(err)
-	}
-	out, err := format.YAML(buf.Bytes())
+	pl, err := treatment.Retire(p, req)
 	if err != nil {
-		return inv.fail(err)
+		return refuse(err)
 	}
-	files := map[string][]byte{file: out}
-	np, nds, err := reloadWith(p, files)
-	if err != nil {
-		return inv.fail(err)
-	}
-	if np == nil || hasErrors(nds) {
-		diag.WriteText(inv.stderr, nds, nil)
-		return ExitFindings
-	}
-	if !slices.ContainsFunc(np.Retired, func(t retired.Treatment) bool { return t.ID == id }) {
-		return inv.fail(errors.New(file + ": the new treatment did not load"))
-	}
-	res, err := consumer.Scan(np)
-	if err != nil {
-		return inv.fail(fmt.Errorf("scan consumers: %w", err))
-	}
-	if c := inv.refuseLinks(dir, files); c != ExitOK {
+	if c := inv.refuseLinks(dir, pl.Files); c != ExitOK {
 		return c
 	}
 	verb := "retired"
@@ -334,23 +260,18 @@ func retireTreatment(inv *invocation, id string) int {
 		verb = "would retire"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s treatment %s in %s\n", verb, id, file)
-	n := 0
-	for _, pr := range res.Problems {
-		if pr.Kind != consumer.RetiredSpelling || pr.Treatment != id {
-			continue
-		}
-		if n == 0 {
+	fmt.Fprintf(&b, "%s treatment %s in %s\n", verb, id, pl.File)
+	for i, u := range pl.Uses {
+		if i == 0 {
 			b.WriteString("retired-used will report:\n")
 		}
-		n++
-		fmt.Fprintf(&b, "  %s  %s:%d:%d  %s\n", pr.Platform, pr.File, pr.Line, pr.Col, pr.Raw)
+		fmt.Fprintf(&b, "  %s  %s:%d:%d  %s\n", u.Platform, u.File, u.Line, u.Col, u.Raw)
 	}
-	if n == 0 {
+	if len(pl.Uses) == 0 {
 		b.WriteString("no consumer code spells it: lint will report nothing\n")
 	}
 	if !*inv.bools["dry-run"] {
-		if c := writeAll(inv, dir, files); c != ExitOK {
+		if c := writeAll(inv, dir, pl.Files); c != ExitOK {
 			return c
 		}
 	}

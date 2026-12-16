@@ -73,7 +73,7 @@ is no footer.
 The project menu has **Import CSS…**, Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
-Sheets**, **Declare Starboard Widget…**, About Airframe (the
+Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, About Airframe (the
 version, the license, and the docs and source) and **Close Project**,
 which goes back to the start screen. Export for Figma writes the folder
 Figma's variables import reads into the project, at the out of the
@@ -85,7 +85,13 @@ SVG to `<content>/generated/specimen/`, each only when it changed.
 Declare Starboard Widget… is `airframe widget declare`: it reads the Starboard project in the same folder, lists its
 widgets, shows the tokens declaring one would mint, and saves the widget's
 token file and component, refusing while that would leave the project with
-errors. Import CSS… is `airframe import css`: choose one or more stylesheets
+errors.
+Retire Treatment… is `airframe retire --treatment`: give the treatment's
+id, its spellings (an adapter and an RE2 pattern each) and optionally the
+ruling and the exemption marker; it lists the uses lint's `retired-used`
+will then report, and adds the entry to `retired.yaml`. A token is retired
+from its edit form.
+Import CSS… is `airframe import css`: choose one or more stylesheets
 and the dialog shows what the import makes of them (its findings, the
 summary line the CLI prints, and the token files it writes); **Import**
 writes `<content>/tokens/primitive.tokens.json` and

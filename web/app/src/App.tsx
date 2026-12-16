@@ -9,6 +9,7 @@ import type { ComponentType } from "preact";
 
 import { AppShell } from "./components/AppShell.tsx";
 import { DeclareWidget } from "./components/DeclareWidget.tsx";
+import { RetireTreatment } from "./components/RetireTreatment.tsx";
 import { ImportCSS } from "./components/ImportCSS.tsx";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
@@ -60,6 +61,7 @@ export function App() {
         )}
       </AppShell>
       {app.host.value !== null ? <DeclareWidget /> : null}
+      {app.host.value !== null ? <RetireTreatment /> : null}
       {app.host.value !== null ? <ImportCSS /> : null}
       <Toasts />
     </>
