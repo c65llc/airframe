@@ -185,6 +185,7 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 	} else {
 		b.WriteString("\npublic enum ComponentContracts {\n")
 	}
+	b.WriteString(runtimeAssignmentModels(kotlin))
 	for _, id := range ids {
 		c := p.Components[id].Contract
 		names := contractKeys(c.Properties)
