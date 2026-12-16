@@ -229,6 +229,56 @@ describe("airframe.wasm", () => {
     expect(refused.files).toEqual({});
   });
 
+  it("importCSS writes what airframe import css writes", async () => {
+    const fixture = read(join(repo, "testdata", "import"));
+    const dir = mkdtempSync(join(tmpdir(), "airframe-core-"));
+    copies.push(dir);
+    writeFileSync(join(dir, "airframe.yaml"), fixture["airframe.yaml"] ?? "");
+    writeFileSync(join(dir, "theme.css"), fixture["theme.css"] ?? "");
+    const out = run(dir, "import", "css", join(dir, "theme.css"));
+    const project = { "airframe.yaml": fixture["airframe.yaml"] ?? "" };
+    const res = await core.importCSS(project, { "theme.css": fixture["theme.css"] ?? "" });
+    expect(res.failed).toBe(false);
+    expect(out).toContain(`${res.summary}\n`);
+    const written = read(dir);
+    expect(Object.keys(res.files).sort()).toEqual(Object.keys(written).filter((p) => p.endsWith(".tokens.json")).sort());
+    for (const [name, text] of Object.entries(res.files)) expect(text).toBe(written[name]);
+    expect(res.existing).toEqual([]);
+
+    // Later stylesheets win, in the CLI's argument order and in order here.
+    const ordered = mkdtempSync(join(tmpdir(), "airframe-core-"));
+    copies.push(ordered);
+    writeFileSync(join(ordered, "airframe.yaml"), fixture["airframe.yaml"] ?? "");
+    writeFileSync(join(ordered, "base.css"), ":root { --space: 4px; }");
+    writeFileSync(join(ordered, "adjust.css"), ":root { --space: 8px; }");
+    run(ordered, "import", "css", join(ordered, "adjust.css"), join(ordered, "base.css"));
+    const sheets = { "base.css": ":root { --space: 4px; }", "adjust.css": ":root { --space: 8px; }" };
+    const picked = await core.importCSS(project, sheets, ["adjust.css", "base.css"]);
+    for (const [name, text] of Object.entries(picked.files)) expect(text).toBe(read(ordered)[name]);
+    expect(Object.values(picked.files).join("")).toContain('"value": 4,');
+
+    const bad = await core.importCSS(project, { "bad.css": ":root { --a: var(--missing); }" });
+    expect(bad.failed).toBe(true);
+    expect(bad.files).toEqual({});
+    expect(bad.diagnostics.errors.length).toBeGreaterThan(0);
+  });
+
+  it("rename writes what airframe rename writes", async () => {
+    const dir = copy(consumersDir);
+    run(dir, "rename", "gap", "spacing");
+    const after = read(dir);
+    const changed = Object.keys(after).filter((p) => after[p] !== files[p]).sort();
+    const res = await core.rename(files, "gap", "spacing");
+    expect(res.refused).toBeUndefined();
+    expect(Object.keys(res.files).sort()).toEqual(changed);
+    for (const name of changed) expect(res.files[name]).toBe(after[name]);
+    expect(res.stale).toEqual([]);
+
+    const refused = await core.rename(files, "gap", "hairline");
+    expect(refused.refused).toBe("rename: token hairline already exists");
+    expect(refused.files).toEqual({});
+  });
+
   it("init gives every file airframe init writes, byte for byte", async () => {
     for (const profile of ["minimal", "base"]) {
       const dir = join(mkdtempSync(join(tmpdir(), "airframe-core-")), "p");
@@ -638,9 +688,14 @@ describe("size budget", () => {
   // Go's classic implementation and not the one over json/v2, took it to
   // 9.80 MB and 1.869 MB (#31). What is left is mostly the Go runtime, the
   // emitters, YAML, generic slices code, config, lint, tokens and mcp.
-  it("airframe.wasm is at most 12 MB raw and 2.1 MB with brotli", () => {
+  // On 2026-12-16 the app's Rename Token… linked the rename planner and its
+  // consumer codemod (internal/rename) and took it to 2.107 MB: the gate is
+  // now 2.2 MB, leaving room for the rest of the CLI commands the app gains.
+  // Import CSS… then linked the CSS importer and its equivalence check
+  // (internal/importer) as well, taking it to 2.180 MB, close to the gate.
+  it("airframe.wasm is at most 12 MB raw and 2.2 MB with brotli", () => {
     const bytes = readFileSync(wasm);
     expect(bytes.length).toBeLessThanOrEqual(12_000_000);
-    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_100_000);
+    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_200_000);
   }, 180_000); // brotli at its default quality 11 takes about a minute on this size
 });

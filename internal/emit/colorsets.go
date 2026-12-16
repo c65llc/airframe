@@ -500,3 +500,49 @@ func AuthoredByAirframe(b []byte) bool {
 	}
 	return json.Unmarshal(b, &doc) == nil && doc.Info.Author == "airframe"
 }
+
+// StaleColorset is a stale colorset folder as SortStaleColorsets reads
+// it: Files are the entries airframe may remove with it (the Contents.json
+// airframe wrote, and dotfiles such as Finder's .DS_Store), Foreign the
+// entries it did not write.
+type StaleColorset struct {
+	Dir            string
+	Files, Foreign []string
+}
+
+// SortStaleColorsets reads each stale colorset folder in dirs. One holding
+// only the Contents.json airframe wrote and dotfiles is removable; one
+// holding anything else is kept, untouched. A Contents.json airframe did
+// not write (Xcode's, for a colour added by hand to the catalog folder) is
+// the user's, so it keeps its folder.
+func SortStaleColorsets(fsys fs.FS, dirs []string) (remove, keep []StaleColorset, err error) {
+	for _, d := range dirs {
+		entries, err := fs.ReadDir(fsys, d)
+		if err != nil {
+			return nil, nil, err
+		}
+		s := StaleColorset{Dir: d}
+		for _, e := range entries {
+			n := e.Name()
+			ours := e.Type().IsRegular() && strings.HasPrefix(n, ".")
+			if e.Type().IsRegular() && n == "Contents.json" {
+				b, err := fs.ReadFile(fsys, d+"/"+n)
+				if err != nil {
+					return nil, nil, err
+				}
+				ours = AuthoredByAirframe(b)
+			}
+			if ours {
+				s.Files = append(s.Files, n)
+			} else {
+				s.Foreign = append(s.Foreign, n)
+			}
+		}
+		if len(s.Foreign) > 0 {
+			keep = append(keep, s)
+		} else {
+			remove = append(remove, s)
+		}
+	}
+	return remove, keep, nil
+}
