@@ -51,6 +51,7 @@ import (
 	"github.com/c65llc/airframe/internal/report"
 	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
+	"github.com/c65llc/airframe/internal/treatment"
 	"github.com/c65llc/airframe/internal/widget"
 )
 
@@ -62,7 +63,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -264,6 +265,16 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return nil, err
 		}
 		return runDeclareWidget(a.Files, a.Starboard, a.ID)
+	},
+	"retireTreatment": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			treatment.Request
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return runRetireTreatment(a.Files, a.Request)
 	},
 	"gamut": gamut,
 	// agentTools and agentCall are the app's agent chat panel's tools: the
