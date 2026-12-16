@@ -8,6 +8,7 @@ import (
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/scaffold"
 	"github.com/c65llc/airframe/internal/specimen"
 	"io/fs"
 	"maps"
@@ -73,7 +74,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "init"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -835,4 +836,22 @@ func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
 	require.NotNil(t, cell.Repair)
 	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
 	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
+
+// TestInit: init gives scaffold.Init's files as text; an unknown profile
+// is an error.
+func TestInit(t *testing.T) {
+	var got map[string]string
+	mustCall(t, "init", map[string]any{"profile": "base"}, &got)
+	want, err := scaffold.Init("base")
+	require.NoError(t, err)
+	assert.Equal(t, stringsOf(want), got)
+	got = nil
+	mustCall(t, "init", map[string]any{}, &got)
+	assert.Contains(t, got, "design-system/generated/css/tokens.css")
+	ok, _, msg := call(t, "init", map[string]any{"profile": "nope"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "unknown profile nope")
+	ok, _, _ = call(t, "init", map[string]any{"bogus": 1})
+	assert.False(t, ok)
 }

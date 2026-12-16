@@ -55,6 +55,12 @@ export interface AirframeCore {
   exportFigma(files: Files): Promise<ExportFigmaResult>;
   /** Every sheet `airframe specimen` writes, at <content>/generated/specimen/. */
   exportSpecimen(files: Files): Promise<ExportSpecimenResult>;
+  /**
+   * The files `airframe init --profile` leaves in an empty folder, for New
+   * Project: the profile's files and the outputs its first build writes.
+   * No profile is "minimal"; an unknown one rejects.
+   */
+  init(profile?: string): Promise<Files>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
@@ -259,6 +265,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     build: (files) => call("build", { files }),
     exportFigma: (files) => call("exportFigma", { files }),
     exportSpecimen: (files) => call("exportSpecimen", { files }),
+    init: (profile = "") => call("init", { profile }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),

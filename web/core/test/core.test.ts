@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import type { Worker } from "node:worker_threads";
@@ -185,6 +185,17 @@ describe("airframe.wasm", () => {
     expect(Object.keys(res.files).sort()).toEqual(wrote);
     expect(wrote.length).toBeGreaterThan(0);
     for (const name of wrote) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
+  });
+
+  it("init gives every file airframe init writes, byte for byte", async () => {
+    for (const profile of ["minimal", "base"]) {
+      const dir = join(mkdtempSync(join(tmpdir(), "airframe-core-")), "p");
+      copies.push(dirname(dir));
+      execFileSync(cli, ["--root", dir, "init", "--profile", profile], { encoding: "utf8" });
+      expect(await core.init(profile)).toEqual(read(dir));
+    }
+    expect(await core.init()).toEqual(await core.init("minimal"));
+    await expect(core.init("nope")).rejects.toThrow("unknown profile nope");
   });
 
   it("build is what airframe build writes", async () => {
