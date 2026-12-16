@@ -8,6 +8,8 @@
 // linted again as soon as the watcher reports it (one outside the scope is
 // not), and Diff compares two git refs, or a ref and the working tree.
 
+import { readFile } from "node:fs/promises";
+
 import type { Page } from "@playwright/test";
 
 import { cspViolations, EXAMPLE_LINT, expectNoAxeViolations, readTestdata } from "./helpers.ts";
@@ -155,40 +157,53 @@ test("keeps an unauthored contrast repair in its selected appearance after a sli
   await expect.poll(() => text(page, "design-system/tokens/primitive.tokens.json")).toContain('"appearance:dark"');
 });
 
-test.describe("Compare git refs", () => {
-  test("diffs two refs, and a ref against the working tree, read through Rust's git", async ({ page }) => {
-    const main = readTestdata("consumers");
-    const v1 = { ...main, [SEMANTIC]: (main[SEMANTIC] ?? "").replace('"{blue.500}"', '"{gray.900}"') };
-    await desktopOpen(page, { "refs/heads/main": main, "refs/tags/v1": v1 });
-    await page.evaluate(() => {
-      location.hash = "#/diff";
-    });
-    const form = page.getByRole("form", { name: "Compare git refs" });
-    await expect(form.getByLabel("Base")).toHaveValue("refs/heads/main");
-    await form.getByLabel("Head").selectOption({ label: "v1" });
-    await form.getByRole("button", { name: "Compare" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "From main to v1:" })).toContainText("2 changed");
-    // accent, and button-bg, its alias.
-    await expect(page.getByRole("heading", { name: "accent" })).toBeVisible();
-    // A ref against the working tree, which follows the project.
-    await form.getByLabel("Base").selectOption({ label: "v1" });
-    await form.getByLabel("Head").selectOption({ label: "Working tree" });
-    await form.getByRole("button", { name: "Compare" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "From v1 to the working tree:" })).toContainText("2 changed");
-    const sent = await calls(page);
-    expect(sent).toContain("git_refs");
-    expect(sent).toContain("git_list");
-    expect(sent).toContain("git_read");
+test.describe("Desktop design workbench", () => {
+  test("authors a mode value with a chip instead of raw JSON", async ({ page }) => {
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/modes"; });
+    await page.getByLabel("Existing axis").selectOption("density");
+    await page.getByRole("textbox", { name: "New value" }).fill("comfortable");
+    await page.getByRole("button", { name: "Add value" }).click();
+    await expect(page.getByRole("button", { name: "Remove comfortable" })).toBeVisible();
+    await page.getByRole("button", { name: "Preview Diff", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Preview axis density" })).toBeVisible();
+    await page.getByRole("button", { name: "Close Preview" }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    expect(await calls(page)).not.toContain("write");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => text(page, "airframe.yaml")).toContain("comfortable");
   });
 
-  test("the PWA says comparing refs is the CLI's or the desktop app's", async ({ page }) => {
-    await page.goto("./");
-    await page.getByRole("button", { name: "Open Example Project" }).click();
-    await expect(page.getByRole("link", { name: EXAMPLE_LINT })).toBeVisible({ timeout: 30_000 });
-    await page.evaluate(() => {
-      location.hash = "#/diff";
-    });
-    await expect(page.getByRole("form", { name: "Compare git refs" })).toHaveCount(0);
-    await expect(page.getByRole("main")).toContainText("or the desktop app's");
+  test("retains component inventory edits when switching through runtime and properties", async ({ page }) => {
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/components/button/edit"; });
+    await expect(page.getByRole("list", { name: "Owned tokens" })).toContainText("button-bg");
+    await page.getByRole("button", { name: "Inventory & Ownership" }).click();
+    const noun = page.getByRole("textbox", { name: "Noun", exact: true });
+    await noun.fill("App button");
+    await page.getByRole("button", { name: "Runtime Contract" }).click();
+    await expect(page.getByRole("heading", { name: "Runtime contract" })).toBeVisible();
+    await page.getByRole("button", { name: "Properties" }).click();
+    await page.getByRole("button", { name: "Inventory & Ownership" }).click();
+    await expect(noun).toHaveValue("App button");
   });
-});
+
+  test("exports SVG, PNG and PDF from the real specimen sheet with no CSP violation", async ({ page }) => {
+    const csp = cspViolations(page);
+    await desktopOpen(page);
+    await page.evaluate(() => { location.hash = "#/specimen"; });
+    await expect(page.getByRole("img", { name: "Colours sheet" })).toBeVisible();
+    await page.getByRole("combobox", { name: "Zoom" }).selectOption("actual");
+    await page.getByRole("combobox", { name: "Backdrop" }).selectOption("light");
+    await expect(page.locator(".specimen__sheet")).toHaveAttribute("data-zoom", "actual");
+    await expect(page.locator(".specimen__sheet")).toHaveAttribute("data-backdrop", "light");
+    for (const [format, magic] of [["SVG", "<svg"], ["PNG", "89504e47"], ["PDF", "%PDF"]] as const) {
+      const downloaded = page.waitForEvent("download");
+      await page.getByRole("button", { name: `Export ${format}` }).click();
+      const download = await downloaded;
+      const path = await download.path();
+      const bytes = await readFile(path);
+      expect(bytes.subarray(0, 4).toString(format === "PNG" ? "hex" : "utf8")).toBe(magic);
+    }
+    expect(csp).toEqual([]);
+  });

@@ -25,3 +25,49 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
+
+.specimen--studio {
+  padding: 0;
+}
+
+.specimen--studio > h1,
+.specimen--studio .specimen__pickers {
+  margin: var(--space-3) var(--space-4);
+}
+
+.specimen--studio .specimen__pickers,
+.specimen__exports {
+  align-items: end;
+}
+
+.specimen__exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.specimen--studio .specimen__sheet {
+  min-height: calc(100dvh - 13rem);
+  padding: var(--space-4);
+  background: var(--suite-surface-canvas, #121212);
+}
+
+.specimen--studio .specimen__sheet[data-backdrop="mid"] {
+  background: var(--backdrop-mid, #767676);
+}
+
+.specimen--studio .specimen__sheet[data-backdrop="light"] {
+  background: var(--backdrop-light, #ebebeb);
+}
+
+.specimen--studio .specimen__sheet svg {
+  margin: 0 auto;
+}
+
+.specimen--studio .specimen__sheet[data-zoom="actual"] svg {
+  max-width: none;
+}
+
+.specimen--studio .specimen__sheet[data-zoom="fit"] svg {
+  max-height: calc(100dvh - 15rem);
+}

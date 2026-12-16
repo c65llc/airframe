@@ -178,7 +178,7 @@ export const DIFF_VALUE: Fields<DiffValue> = { value: false, hex: false, error: 
 
 export const DIFF_RENAME: Fields<DiffRename> = { from: true, to: true };
 
-export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
+export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true, propagatedFrom: false };
 
 export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
 

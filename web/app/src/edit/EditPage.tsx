@@ -12,6 +12,7 @@
 // the outputs through the host. A view-only host keeps them for download.
 // Every string from the project is rendered as text.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
@@ -31,6 +32,10 @@ interface Props {
   fields: Field[];
   /** The record's source file, shown read-only. */
   source: string | null;
+  visibleFields?: string[] | undefined;
+  renderField?(field: Field, value: string, set: (value: string) => void): ComponentChildren;
+  sourceLabel?: string;
+  studio?: boolean;
   /** The core's edit of files with set, computed and not written. */
   run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
 }
@@ -216,7 +221,7 @@ export function Preview({ result }: { result: EditResult }) {
   );
 }
 
-export function EditPage({ what, fields, source, run }: Props) {
+export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, run }: Props) {
   const files = app.files.value;
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ result: EditResult; base: Record<string, string | null>; set: Record<string, unknown> } | null>(null);
@@ -226,6 +231,7 @@ export function EditPage({ what, fields, source, run }: Props) {
 
   const revision = useRef(0);
   const request = useRef(0);
+  const diffDialog = useRef<HTMLDialogElement>(null);
   const mounted = useRef(true);
   const context = useRef({ what, source });
   context.current = { what, source };
@@ -257,10 +263,12 @@ export function EditPage({ what, fields, source, run }: Props) {
     setStatus(null);
   };
 
-  async function doPreview(e: Event) {
-    e.preventDefault();
+  const inspectDraft = () => changedSet(fields.filter(field => !isDiscardedByReset(field)), texts);
+  const draftCount = Object.keys(inspectDraft().set).length;
+
+  async function prepare() {
     const owner = ownership();
-    const changed = changedSet(fields.filter(field => !isDiscardedByReset(field)), texts);
+    const changed = inspectDraft();
     setProblems(changed.problems);
     setStatus(null);
     setPreview(null);
@@ -281,7 +289,9 @@ export function EditPage({ what, fields, source, run }: Props) {
       }
       const base: Record<string, string | null> = {};
       for (const p of Object.keys(result.files)) base[p] = Object.hasOwn(at, p) ? (at[p] as string) : null;
-      setPreview({ result, base, set: changed.set });
+      const prepared = { result, base, set: changed.set };
+      setPreview(prepared);
+      return prepared;
     } catch (err) {
       if (owner.current() && sameFiles(at, app.files.value)) setStatus(message(err));
     } finally {
@@ -289,22 +299,29 @@ export function EditPage({ what, fields, source, run }: Props) {
     }
   }
 
+  async function doPreview(event: Event) {
+    event.preventDefault();
+    const prepared = await prepare();
+    if (studio && prepared) diffDialog.current?.showModal();
+  }
+
   async function save() {
-    if (!preview || preview.result.refused) return;
+    const plan = preview ?? (studio ? await prepare() : undefined);
+    if (!plan || plan.result.refused) return;
     const createdSources = new Set<string>();
     const owner = ownership(createdSources);
     setBusy(true);
     setStatus(null);
     try {
-      const outcome = await app.applyRecordEdit(preview.base, async (f) => {
-        const r = await run(f, preview.set);
+      const outcome = await app.applyRecordEdit(plan.base, async (f) => {
+        const r = await run(f, plan.set);
         if (r.refused) throw new Error(r.refused);
         // A first inherited edit gains its local source before the host write returns.
         for (const path of Object.keys(r.files)) if (!Object.hasOwn(f, path)) createdSources.add(path);
         return { ...r.files, ...r.generated };
       });
       if (!owner.current()) return;
-      const n = Object.keys(preview.result.files).length + Object.keys(preview.result.generated).length;
+      const n = Object.keys(plan.result.files).length + Object.keys(plan.result.generated).length;
       const files = `${n} ${n === 1 ? "file" : "files"}`;
       switch (outcome) {
         case "saved":
@@ -343,6 +360,18 @@ export function EditPage({ what, fields, source, run }: Props) {
     }
   }
 
+  useEffect(() => {
+    if (!studio || busy || draftCount === 0) return;
+    const listen = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || diffDialog.current?.open ||
+        !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
+      event.preventDefault();
+      void save();
+    };
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  });
+
   const groups: { id: Field["group"]; title: string }[] = [
     { id: "fields", title: "Fields" },
     { id: "density", title: "Density values" },
@@ -352,12 +381,12 @@ export function EditPage({ what, fields, source, run }: Props) {
     <>
       <form class="edit__form" aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
         {groups.map((g) => {
-          const list = fields.filter((f) => f.group === g.id);
+          const list = fields.filter((f) => f.group === g.id && (!visibleFields || visibleFields.includes(f.key)));
           if (list.length === 0) return null;
           return (
             <fieldset key={g.id} class="edit__group">
               <legend>{g.title}</legend>
-              {list.map((f) => (
+              {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v)) ?? (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
                   disabled={isDiscardedByReset(f)} />
               ))}
@@ -371,14 +400,15 @@ export function EditPage({ what, fields, source, run }: Props) {
             ))}
           </ul>
         ) : null}
-        <div class="edit__actions">
+        <div class={studio ? "edit__actions edit__actions--sticky" : "edit__actions"}>
+          {studio && <span>{draftCount} pending {draftCount === 1 ? "change" : "changes"}</span>}
           <button type="submit" class="button" disabled={busy}>
-            Preview
+            {studio ? "Preview Diff" : "Preview"}
           </button>
           <button
             type="button"
             class="button button--primary"
-            disabled={busy || !preview || preview.result.refused !== undefined}
+            disabled={busy || (!studio && !preview) || (studio && draftCount === 0) || preview?.result.refused !== undefined}
             onClick={() => void save()}
           >
             {app.host.value?.kind === "vscode" ? "Apply" : "Save"}
@@ -388,11 +418,14 @@ export function EditPage({ what, fields, source, run }: Props) {
       <p role="status" class="edit__status">
         {status}
       </p>
-      {preview ? <Preview result={preview.result} /> : null}
+      {studio ? <dialog ref={diffDialog} class="token-colour-draft__dialog" aria-label={`Preview ${what}`}>
+        <form method="dialog"><button type="submit" class="button">Close Preview</button></form>
+        {preview && <Preview result={preview.result} />}
+      </dialog> : preview ? <Preview result={preview.result} /> : null}
       {source && Object.hasOwn(files, source) ? (
         <details class="edit__source">
           <summary>
-            Source: <code>{source}</code>
+            {sourceLabel ?? <>Source: <code>{source}</code></>}
           </summary>
           <SourceEditor path={source} text={files[source] ?? ""} editable={false} onSave={() => undefined} />
         </details>

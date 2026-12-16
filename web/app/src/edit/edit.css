@@ -297,3 +297,61 @@
   font-family: inherit;
   resize: vertical;
 }
+
+.mode-axis__chips,
+.mode-axis__mapping {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.component-edit__tabs,
+.component-edit__owned,
+.component-edit__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.component-edit__owned {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+}
+
+.component-edit__owned li {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.component-edit__tabs [aria-pressed="true"],
+.component-edit__badge {
+  background: var(--fill-selected);
+}
+
+.component-edit__badge {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.edit__actions--sticky {
+  z-index: 1;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-window);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.edit__actions--sticky span {
+  margin-inline-end: auto;
+}
+
+.mode-axis__chips button,
+.mode-axis__mapping button {
+  min-height: 24px;
+}
