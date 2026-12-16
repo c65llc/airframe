@@ -20,9 +20,12 @@ import (
 // it would write. Files holds the changed sources, the edited consumer
 // files and the outputs the renamed project builds that differ from the
 // files sent, as rename then build writes them. Stale lists the colorset
-// folders the rename leaves stale, which the CLI removes and the app
-// cannot (no host deletes): they are left to delete by hand. A plan the
-// CLI refuses has Refused (its message) and Diagnostics, and no files.
+// folders left stale that the CLI removes (each holds only what airframe
+// wrote), which the app cannot (no host deletes): they are left to delete
+// by hand. Kept lists the stale ones the CLI keeps, as they hold files
+// airframe did not write (Foreign): those are for the user to look at,
+// not to delete. A plan the CLI refuses has Refused (its message) and
+// Diagnostics, and no files.
 type RenameResult struct {
 	Old         string            `json:"old"`
 	New         string            `json:"new"`
@@ -33,8 +36,16 @@ type RenameResult struct {
 	Manual      []RenameManual    `json:"manual"`
 	Files       map[string]string `json:"files"`
 	Stale       []string          `json:"stale"`
+	Kept        []KeptColorset    `json:"kept"`
 	Refused     string            `json:"refused,omitempty"`
 	Diagnostics json.RawMessage   `json:"diagnostics"`
+}
+
+// KeptColorset is a stale colorset folder the CLI keeps: Foreign are its
+// entries airframe did not write.
+type KeptColorset struct {
+	Dir     string   `json:"dir"`
+	Foreign []string `json:"foreign"`
 }
 
 // RenameEdit is a rename.Edit.
@@ -72,7 +83,7 @@ func runRename(f Files, old, new, dotted string) (any, error) {
 		return nil, err
 	}
 	res := RenameResult{Old: old, New: new, Edits: []RenameEdit{}, Moves: []RenameMove{}, Manual: []RenameManual{},
-		Files: map[string]string{}, Stale: []string{}, Diagnostics: lintReport(nil)}
+		Files: map[string]string{}, Stale: []string{}, Kept: []KeptColorset{}, Diagnostics: lintReport(nil)}
 	p, ds, err := project.LoadWith(m, baseSource, "")
 	if err != nil {
 		return nil, err
@@ -117,6 +128,15 @@ func runRename(f Files, old, new, dotted string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	res.Stale = append(res.Stale, stale...)
+	remove, keep, err := emit.SortStaleColorsets(m, stale)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range remove {
+		res.Stale = append(res.Stale, s.Dir)
+	}
+	for _, s := range keep {
+		res.Kept = append(res.Kept, KeptColorset{s.Dir, s.Foreign})
+	}
 	return res, nil
 }

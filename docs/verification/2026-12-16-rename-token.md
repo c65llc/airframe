@@ -4,7 +4,7 @@ Part of #197. Puts `airframe rename` in the app, as **Rename…** in a token's i
 
 ## What changed
 
-- The wasm bridge has `rename` ({files, old, new, path}). It runs `rename.Codemod` over the files sent, as the CLI does without `--base`, and returns the plan (edits, moves, manual items), every file the CLI would write (changed sources, edited consumer files, rebuilt outputs that differ) and the colorsets left stale. A refusal is a value with the CLI's message and diagnostics.
+- The wasm bridge has `rename` ({files, old, new, path}). It runs `rename.Codemod` over the files sent, as the CLI does without `--base`, and returns the plan (edits, moves, manual items), every file the CLI would write (changed sources, edited consumer files, rebuilt outputs that differ) and the colorsets left stale, split as the CLI splits them: ones holding only what airframe wrote (to delete by hand, since hosts delete nothing) and ones holding the user's files (to check, not delete). A refusal is a value with the CLI's message and diagnostics.
 - The app's dialog previews the plan as the name is typed, writes through `applyEdit` (which replans over the files as they are at save time), holds manual items until the person checks "Rename anyway, and finish these by hand", and opens the renamed token's inspector after a save.
 - The wasm brotli budget is now 2.2 MB: linking the rename planner took it from under 2.1 MB to 2.107 MB.
 
@@ -19,4 +19,4 @@ Part of #197. Puts `airframe rename` in the app, as **Rename…** in a token's i
 
 - The e2e spec was not run in Firefox or WebKit here (those browsers are not installed in this environment); CI runs them.
 - The desktop app and the File System Access host were not exercised by hand; both write through the same `applyEdit` as the memory host.
-- A rename that leaves a stale colorset was covered only by the unit test of the notice text, not end to end.
+- Stale colorsets are covered by bridge `TestRenameStaleColorsets` (one to delete, one kept for holding a foreign file, using the CLI's own ownership check, now `emit.SortStaleColorsets`) and the app's unit tests, not end to end in a browser. A dotfile the browser host does not read (such as Finder's `.DS_Store`) is not seen by the app, so it cannot mark a folder kept.

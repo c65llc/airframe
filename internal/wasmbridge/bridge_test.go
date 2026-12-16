@@ -901,3 +901,30 @@ func TestRename(t *testing.T) {
 	ok, _, _ = call(t, "rename", map[string]any{"files": f, "bogus": 1})
 	assert.False(t, ok)
 }
+
+// TestRenameStaleColorsets: a colorset the rename leaves stale is listed to
+// delete when it holds only what airframe wrote, and as kept when it holds
+// anything else, as the CLI removes or keeps it.
+func TestRenameStaleColorsets(t *testing.T) {
+	f := consumers(t)
+	var b struct {
+		Files map[string]string `json:"files"`
+	}
+	mustCall(t, "build", map[string]any{"files": f}, &b)
+	built := maps.Clone(f)
+	maps.Copy(built, b.Files)
+	const dir = "apple/Generated/Assets.xcassets/Tokens/Accent.colorset"
+	require.Contains(t, built, dir+"/Contents.json")
+
+	var r RenameResult
+	mustCall(t, "rename", map[string]any{"files": built, "old": "accent", "new": "brand"}, &r)
+	require.Empty(t, r.Refused)
+	assert.Equal(t, []string{dir}, r.Stale)
+	assert.Empty(t, r.Kept)
+
+	built[dir+"/notes.txt"] = "mine\n"
+	r = RenameResult{}
+	mustCall(t, "rename", map[string]any{"files": built, "old": "accent", "new": "brand"}, &r)
+	assert.Empty(t, r.Stale)
+	assert.Equal(t, []KeptColorset{{Dir: dir, Foreign: []string{"notes.txt"}}}, r.Kept)
+}

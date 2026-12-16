@@ -19,6 +19,7 @@ function result(over: Partial<RenameResult> = {}): RenameResult {
     manual: [],
     files: { "a.json": "new\n", "same.css": "same\n" },
     stale: [],
+    kept: [],
     diagnostics: report(),
     ...over,
   };
@@ -61,8 +62,9 @@ describe("planSummary", () => {
       moves: [{ file: "a", line: 1, from: "a", to: "b", reordered: false }],
       manual: [{ file: "x", line: 1, message: "m" }, { file: "y", line: 2, message: "m" }],
       stale: ["apple/Ink.colorset"],
+      kept: [{ dir: "apple/Mine.colorset", foreign: ["notes.txt"] }],
     });
-    expect(planSummary(all, 1)).toBe("0 edits and 1 move in 1 file, outputs included; 2 references to finish by hand; 1 stale colorset to delete.");
+    expect(planSummary(all, 1)).toBe("0 edits and 1 move in 1 file, outputs included; 2 references to finish by hand; 1 stale colorset to delete; 1 stale colorset holding your own files to check.");
   });
 });
 
@@ -73,6 +75,8 @@ describe("renamedNotice", () => {
     expect(renamedNotice("saved", left)).toBe(
       "Renamed gap to spacing. Next: finish 1 reference by hand (Button.tsx:9); delete apple/Ink.colorset, which the build no longer writes.",
     );
+    const kept = result({ kept: [{ dir: "apple/Mine.colorset", foreign: ["notes.txt"] }] });
+    expect(renamedNotice("saved", kept)).toBe("Renamed gap to spacing. Next: check apple/Mine.colorset (it holds notes.txt), which the build no longer writes but holds files Airframe did not write.");
     expect(renamedNotice("pending", result())).toBe("Renaming gap to spacing is ready to download with your other changes.");
     expect(renamedNotice("failed", result())).toBeNull();
   });

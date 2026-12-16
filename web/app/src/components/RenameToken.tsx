@@ -10,19 +10,11 @@ import type { RenameResult } from "@c65llc/airframe-core";
 import { getCore } from "../core.ts";
 import { navigate } from "../router.ts";
 import { app } from "../store.ts";
-import {
-  planSummary,
-  renameChanges,
-  renamedNotice,
-  renameTarget,
-} from "../token-rename.ts";
+import { planSummary, renameChanges, renamedNotice, renameTarget } from "../token-rename.ts";
 
-const message = (err: unknown) =>
-  err instanceof Error && err.message ? err.message : String(err);
+const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
-type Preview =
-  | { key: string; result: RenameResult; changes: number }
-  | { key: string; error: string };
+type Preview = { key: string; result: RenameResult; changes: number } | { key: string; error: string };
 
 export function RenameToken() {
   const old = renameTarget.value;
@@ -59,15 +51,8 @@ export function RenameToken() {
     let live = true;
     // The preview always shows manual items; whether to write them is the checkbox's.
     const timer = setTimeout(() => {
-      renameChanges(getCore(), files, {
-        old,
-        new: wanted,
-        path: path.trim(),
-        allowManual: true,
-      }).then(
-        ({ result, changes }) =>
-          live &&
-          setPreview({ key, result, changes: Object.keys(changes).length }),
+      renameChanges(getCore(), files, { old, new: wanted, path: path.trim(), allowManual: true }).then(
+        ({ result, changes }) => live && setPreview({ key, result, changes: Object.keys(changes).length }),
         (err: unknown) => live && setPreview({ key, error: message(err) }),
       );
     }, 200);
@@ -103,62 +88,34 @@ export function RenameToken() {
       return;
     }
     const done: RenameResult | null = result;
-    if (done)
-      app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
+    if (done) app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
     close();
-    if (done && outcome === "saved")
-      navigate({ name: "tokens", token: wanted });
+    if (done && outcome === "saved") navigate({ name: "tokens", token: wanted });
   }
 
   const shown = preview && preview.key === key ? preview : null;
   const plan = shown && "result" in shown ? shown : null;
   const manual = plan?.result.manual ?? [];
-  const ready =
-    plan !== null &&
-    plan.changes > 0 &&
-    (manual.length === 0 || allowManual) &&
-    !saving;
+  const ready = plan !== null && plan.changes > 0 && (manual.length === 0 || allowManual) && !saving;
   return (
-    <dialog
-      ref={dialog}
-      class="rename-token"
-      aria-labelledby="rename-token-title"
-      onClose={close}
-    >
+    <dialog ref={dialog} class="rename-token" aria-labelledby="rename-token-title" onClose={close}>
       <form class="rename-token__form" onSubmit={rename}>
         <h2 id="rename-token-title">
           Rename <code>{old}</code>
         </h2>
         <p class="rename-token__note">
-          Updates every reference: aliases, <code>airframe.yaml</code>,
-          components, invariants and each platform&rsquo;s consumer files, then
+          Updates every reference: aliases, <code>airframe.yaml</code>, components, invariants and each platform&rsquo;s consumer files, then
           rebuilds the outputs.
         </p>
         <label class="rename-token__field">
           <span>New name</span>
-          <input
-            type="text"
-            value={name}
-            spellcheck={false}
-            autocomplete="off"
-            onInput={(e) => setName(e.currentTarget.value)}
-          />
+          <input type="text" value={name} spellcheck={false} autocomplete="off" onInput={(e) => setName(e.currentTarget.value)} />
         </label>
         <label class="rename-token__field">
           <span>
-            Path{" "}
-            <span class="rename-token__hint">
-              (optional; dotted, as in the token file)
-            </span>
+            Path <span class="rename-token__hint">(optional; dotted, as in the token file)</span>
           </span>
-          <input
-            type="text"
-            value={path}
-            spellcheck={false}
-            autocomplete="off"
-            placeholder="from the name"
-            onInput={(e) => setPath(e.currentTarget.value)}
-          />
+          <input type="text" value={path} spellcheck={false} autocomplete="off" placeholder="from the name" onInput={(e) => setPath(e.currentTarget.value)} />
         </label>
         {wanted === "" || wanted === old ? null : shown === null ? (
           <p role="status">Planning the rename…</p>
@@ -167,8 +124,7 @@ export function RenameToken() {
         ) : (
           <div role="status" class="rename-token__plan">
             <p>
-              {plan?.result.oldPath} → {plan?.result.newPath}:{" "}
-              {plan ? planSummary(plan.result, plan.changes) : null}
+              {plan?.result.oldPath} → {plan?.result.newPath}: {plan ? planSummary(plan.result, plan.changes) : null}
             </p>
             {manual.length > 0 ? (
               <>
@@ -183,23 +139,26 @@ export function RenameToken() {
                   ))}
                 </ul>
                 <label class="rename-token__check">
-                  <input
-                    type="checkbox"
-                    checked={allowManual}
-                    onChange={(e) => setAllowManual(e.currentTarget.checked)}
-                  />
+                  <input type="checkbox" checked={allowManual} onChange={(e) => setAllowManual(e.currentTarget.checked)} />
                   Rename anyway, and finish these by hand
                 </label>
               </>
             ) : null}
             {plan && plan.result.stale.length > 0 ? (
               <p>
+                The build will no longer write {plan.result.stale.map((s) => <code key={s}>{s} </code>)}; Airframe deletes nothing, so delete it yourself
+                after the rename.
+              </p>
+            ) : null}
+            {plan && plan.result.kept.length > 0 ? (
+              <p>
                 The build will no longer write{" "}
-                {plan.result.stale.map((s) => (
-                  <code key={s}>{s} </code>
+                {plan.result.kept.map((k) => (
+                  <span key={k.dir}>
+                    <code>{k.dir}</code> (it holds {k.foreign.join(", ")}){" "}
+                  </span>
                 ))}
-                ; Airframe deletes nothing, so delete it yourself after the
-                rename.
+                but it holds files Airframe did not write, so check it by hand rather than delete it.
               </p>
             ) : null}
           </div>
@@ -208,11 +167,7 @@ export function RenameToken() {
           <button type="button" class="button" onClick={close}>
             Cancel
           </button>
-          <button
-            type="submit"
-            class="button button--primary"
-            disabled={!ready}
-          >
+          <button type="submit" class="button button--primary" disabled={!ready}>
             Rename
           </button>
         </div>
