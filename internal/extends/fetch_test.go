@@ -89,6 +89,33 @@ func TestFetchByCommit(t *testing.T) {
 	assert.NoError(t, err, out)
 }
 
+func TestFetchConcurrentPins(t *testing.T) {
+	base := newBase(t)
+	isolate(t)
+	const readers = 12
+	start := make(chan struct{})
+	results := make(chan error, readers)
+	for index := range readers {
+		commit := []string{base.first, base.second}[index%2]
+		go func() {
+			<-start
+			_, err := Fetch(base.url, commit)
+			results <- err
+		}()
+	}
+	close(start)
+	for range readers {
+		assert.NoError(t, <-results)
+	}
+	dir, err := CacheDir(base.url)
+	require.NoError(t, err)
+	for _, commit := range []string{base.first, base.second} {
+		out, err := gitIn(t, dir, "rev-parse", "refs/airframe/pins/"+commit)
+		require.NoError(t, err, out)
+		assert.Equal(t, commit, out)
+	}
+}
+
 func TestFetchSecondTimeOffline(t *testing.T) {
 	b := newBase(t)
 	isolate(t)
