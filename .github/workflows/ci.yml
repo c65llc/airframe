@@ -34,13 +34,15 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Keep Linux on a supported explicit baseline: the rolling 26.04 image's
+# Microsoft APT feed returned 403 before bundle installation (issue #316).
 jobs:
   test:
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +70,7 @@ jobs:
         run: ./scripts/test-winui.ps1
 
   design:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,7 +93,7 @@ jobs:
   # and Firefox. pnpm comes from corepack, at web/package.json's
   # packageManager pin; node from web/.nvmrc.
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -207,7 +209,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -276,7 +278,7 @@ jobs:
             kind: exe
             made: nsis/*-setup.exe
             name: Airframe_0.0.0_x64-setup.exe
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             bundles: appimage
             kind: appimage
             made: appimage/*.AppImage
@@ -365,7 +367,7 @@ jobs:
   # PWA it embeds, the workspace, the script that checks them, or the
   # workflows that build them).
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       site: ${{ steps.diff.outputs.site }}
@@ -421,7 +423,7 @@ jobs:
     name: CI Gate
     needs: [test, design, web, vscode, desktop, desktop-bundle, changes, site]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
