@@ -13,7 +13,7 @@
 // Every string from the project is rendered as text.
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
@@ -361,7 +361,8 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     }
   }
 
-  useEffect(() => {
+  // The next keystroke can arrive before effects scheduled after paint.
+  useLayoutEffect(() => {
     if (!studio || busy || draftCount === 0) return;
     const listen = (event: KeyboardEvent) => {
       if (!editor.current || editor.current.closest("[hidden]") ||
