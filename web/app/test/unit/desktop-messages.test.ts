@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, checkMenuCommand, checkMenuOpen, CLI_COMMANDS, COMMANDS, inDesktop, MAX_SCOPE, MENU_COMMANDS } from "../../src/host/desktop-messages.ts";
+import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, checkMenuCommand, checkMenuOpen, CLI_COMMANDS, COMMANDS, inDesktop, MAX_SCOPE, MENU_COMMANDS, STUDIO_COMMANDS } from "../../src/host/desktop-messages.ts";
 import type { Command } from "../../src/host/desktop-messages.ts";
 
 describe("inDesktop", () => {
@@ -138,7 +138,7 @@ describe("checkResult (Rust → page)", () => {
   });
 
   it("knows every command Rust registers", () => {
-    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS, ...MENU_COMMANDS].sort();
+    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS, ...MENU_COMMANDS, ...STUDIO_COMMANDS].sort();
     // build.rs lists the commands, each needing a permission; capabilities/default.json grants them.
     const crate = new URL("../../../desktop/src-tauri/", import.meta.url);
     const build = readFileSync(new URL("build.rs", crate), "utf8");

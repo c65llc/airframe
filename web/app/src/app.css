@@ -115,6 +115,33 @@ code {
   position: relative;
 }
 
+/* Chrome aliases inherit the colors computed at the document root. Bind the
+   aliases used by Airframe's views to their desktop workspace colors here. */
+.window--studio {
+  --button-plain-bg-hover: var(--fill-hover);
+  --button-plain-label: var(--label-secondary);
+  --color-accent-ink: var(--label-primary);
+  --color-error-bg: var(--fill-quiet);
+  --color-nav-bg: var(--fill-selected);
+  --color-nav-ink: var(--label-primary);
+  --color-ok: var(--status-ok);
+  --color-ok-bg: var(--fill-quiet);
+  --color-warn-bg: var(--fill-quiet);
+  --group-box-bg: var(--bg-window);
+  --group-box-border: var(--separator);
+  --inspector-form-row-label: var(--label-secondary);
+  --search-field-bg: var(--fill-quiet);
+  --search-field-glyph: var(--label-secondary);
+  --search-field-placeholder: var(--label-tertiary);
+  --sidebar-heading: var(--label-secondary);
+  --source-list-row-badge: var(--label-secondary);
+  --source-list-row-bg-hover: var(--fill-hover);
+  --source-list-row-bg-selected: var(--fill-selected);
+  --source-list-row-glyph: var(--label-secondary);
+  --status-ok-text: var(--label-secondary);
+  --toolbar-bg: var(--bg-toolbar);
+}
+
 .window--no-sidebar {
   grid-template-columns: 0 minmax(0, 1fr) auto;
 }
