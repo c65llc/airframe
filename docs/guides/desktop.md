@@ -174,7 +174,8 @@ as each platform expects:
   is `airframe fmt` and **Build Outputs** is `airframe build`; each writes
   only the files it changes and says how many. Build Outputs writes
   nothing while the build has errors. **Export for Figma** writes the
-  folder Figma's variables import reads ([Figma](figma.md)). The toolbar's
+  folder Figma's variables import reads ([Figma](figma.md)). **Retire
+  Treatment…** is `airframe retire --treatment`. The toolbar's
   project menu has them too, in the browser as well.
 - **Window**: Minimize and Zoom (macOS and Windows).
 - **Help**: Airframe Help, Release Notes, Report an Issue and Source

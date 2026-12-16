@@ -8,6 +8,7 @@
 import type { ComponentType } from "preact";
 
 import { AppShell } from "./components/AppShell.tsx";
+import { RetireTreatment } from "./components/RetireTreatment.tsx";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route, routeAvailable } from "./router.ts";
@@ -57,6 +58,7 @@ export function App() {
           <Open />
         )}
       </AppShell>
+      {app.host.value !== null ? <RetireTreatment /> : null}
       <Toasts />
     </>
   );

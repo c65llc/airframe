@@ -19,9 +19,19 @@ import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
 import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
+import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
-import { app, cliSetup, desktop, desktopRecents, exportForFigma, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import {
+  app,
+  cliSetup,
+  desktop,
+  desktopRecents,
+  exportForFigma,
+  nativeMenu,
+  openDesktopFolder,
+  openDesktopRecent,
+} from "./store.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -29,7 +39,11 @@ import { app, cliSetup, desktop, desktopRecents, exportForFigma, nativeMenu, ope
  * selection as the current view says it (shell.ts subtitle).
  */
 export function subtitleFor(r: Route, readonly: boolean): string {
-  const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : "Saved";
+  const state = readonly
+    ? "View only"
+    : app.dirty.value.size > 0
+      ? "Saving…"
+      : "Saved";
   const what = r.name === "tokens" && r.token ? r.token : subtitle.value;
   return what ? `${state} · ${what}` : state;
 }
@@ -37,17 +51,42 @@ export function subtitleFor(r: Route, readonly: boolean): string {
 /**
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
- * project, each writing only the files it changes, and Export for Figma. The editor's panel in
+ * project, each writing only the files it changes, Export for Figma and
+ * Retire Treatment… (`airframe retire --treatment`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
   const host = app.host.value;
   if (!host || host.kind === "vscode") return [];
   return [
-    { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
-    { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
+    {
+      id: "format",
+      label: "Format Files",
+      menu: "project",
+      run: () =>
+        void app.applyTidy("formatted", (f) => formatted(getCore(), f)),
+    },
+    {
+      id: "build",
+      label: "Build Outputs",
+      menu: "project",
+      run: () => void app.applyTidy("built", (f) => built(getCore(), f)),
+    },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
-    { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
+    {
+      id: "export-figma",
+      label: "Export for Figma",
+      menu: "project",
+      separator: true,
+      run: () => void exportForFigma(),
+    },
+    // `airframe retire --treatment` (treatment-retire.ts); a token is retired from its edit form.
+    {
+      id: "retire-treatment",
+      label: "Retire Treatment…",
+      menu: "project",
+      run: () => (retireTreatmentOpen.value = true),
+    },
   ];
 }
 
@@ -65,8 +104,11 @@ const afterOpen = (open: Promise<void>) =>
 /** The desktop app's recents, from Rust; one object, so the start screen reads them once per change. */
 const desktopList = { recents: () => desktopRecents() };
 
-
-const indexed = signal<{ host: Host; files: Files; entries: StudioEntry[] } | null>(null);
+const indexed = signal<{
+  host: Host;
+  files: Files;
+  entries: StudioEntry[];
+} | null>(null);
 
 function followStudioCatalog() {
   return effect(() => {
@@ -74,55 +116,87 @@ function followStudioCatalog() {
     if (!host) return;
     const files = app.files.value;
     let live = true;
-    void Promise.all([getCore().values(files), getCore().components(files)]).then(
+    void Promise.all([
+      getCore().values(files),
+      getCore().components(files),
+    ]).then(
       ([values, inventory]) => {
         if (!live) return;
         const entries: StudioEntry[] = [
-          ...values.tokens.map((token): StudioEntry => ({
-            app: "airframe", kind: "token", id: token.name, label: token.name, detail: token.description || token.type,
-            run: () => {
-              if (app.host.peek() !== host) return;
-              const changesView = route.peek().name !== "tokens";
-              navigate({ name: "tokens", token: token.name });
-              if (!changesView) {
-                openPane("inspector");
-                return;
-              }
-              // A new view resets its pane choices during layout.
-              requestAnimationFrame(() => {
-                const destination = route.peek();
-                if (app.host.peek() === host && destination.name === "tokens" && destination.token === token.name) {
+          ...values.tokens.map(
+            (token): StudioEntry => ({
+              app: "airframe",
+              kind: "token",
+              id: token.name,
+              label: token.name,
+              detail: token.description || token.type,
+              run: () => {
+                if (app.host.peek() !== host) return;
+                const changesView = route.peek().name !== "tokens";
+                navigate({ name: "tokens", token: token.name });
+                if (!changesView) {
                   openPane("inspector");
+                  return;
                 }
-              });
-            },
-          })),
-          ...inventory.components.map((component): StudioEntry => ({
-            app: "airframe", kind: "component", id: component.id, label: component.noun || component.id, detail: component.description || component.id,
-            run: () => navigate({ name: "components", component: component.id }),
-          })),
+                // A new view resets its pane choices during layout.
+                requestAnimationFrame(() => {
+                  const destination = route.peek();
+                  if (
+                    app.host.peek() === host &&
+                    destination.name === "tokens" &&
+                    destination.token === token.name
+                  ) {
+                    openPane("inspector");
+                  }
+                });
+              },
+            }),
+          ),
+          ...inventory.components.map(
+            (component): StudioEntry => ({
+              app: "airframe",
+              kind: "component",
+              id: component.id,
+              label: component.noun || component.id,
+              detail: component.description || component.id,
+              run: () =>
+                navigate({ name: "components", component: component.id }),
+            }),
+          ),
         ];
         indexed.value = { host, files, entries };
       },
       (error: unknown) => {
         if (!live) return;
         indexed.value = { host, files, entries: [] };
-        console.warn("Airframe could not index this project's tokens and components.", error);
+        console.warn(
+          "Airframe could not index this project's tokens and components.",
+          error,
+        );
       },
     );
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   });
 }
 
 function studioEntries(): StudioEntry[] | null {
   const current = indexed.value;
-  return current?.host === app.host.value && current.files === app.files.value ? current.entries : null;
+  return current?.host === app.host.value && current.files === app.files.value
+    ? current.entries
+    : null;
 }
 
 function studioStatus() {
   const errors = app.lint.value?.errors;
-  if (!errors?.length || !errors.every(item => item.rule === "contrast-below")) return undefined;
-  const text = errors.length + " contrast " + (errors.length === 1 ? "issue" : "issues");
+  if (
+    !errors?.length ||
+    !errors.every((item) => item.rule === "contrast-below")
+  )
+    return undefined;
+  const text =
+    errors.length + " contrast " + (errors.length === 1 ? "issue" : "issues");
   return { text, label: text, tone: "error" };
 }
 
@@ -136,14 +210,19 @@ const studioNative = signal<StudioNativeBridge | null>(null);
 const suiteLinks = createSuiteLinks();
 export const { hasSuiteRecord, jumpToSuiteRecord } = suiteLinks;
 
-export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown) => number | undefined): void {
+export function enableStudio(
+  bridge: StudioNativeBridge,
+  rootOf: (host: unknown) => number | undefined,
+): void {
   studioNative.value = bridge;
   suiteLinks.start({
     app: "airframe",
     invoke: (command, args) => bridge.invoke(command, args),
     root: () => rootOf(app.host.value),
     localEntries: studioEntries,
-    notice: message => { app.notice.value = message; },
+    notice: (message) => {
+      app.notice.value = message;
+    },
   });
   effect(() => {
     const rootId = rootOf(app.host.value);
@@ -154,12 +233,26 @@ export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown)
     const refresh = () => {
       const at = ++request;
       void bridge.invoke("studio_path", { rootId }).then(
-        value => { if (at === request) studioPath.value = typeof value === "string" ? value : null; },
-        (error: unknown) => console.warn("Airframe could not read the opened project’s folder path.", error),
+        (value) => {
+          if (at === request)
+            studioPath.value = typeof value === "string" ? value : null;
+        },
+        (error: unknown) =>
+          console.warn(
+            "Airframe could not read the opened project’s folder path.",
+            error,
+          ),
       );
       void bridge.invoke("studio_branch", { rootId }).then(
-        value => { if (at === request) studioBranch.value = typeof value === "string" ? value : null; },
-        (error: unknown) => console.warn("Airframe could not read the opened project's branch.", error),
+        (value) => {
+          if (at === request)
+            studioBranch.value = typeof value === "string" ? value : null;
+        },
+        (error: unknown) =>
+          console.warn(
+            "Airframe could not read the opened project's branch.",
+            error,
+          ),
       );
     };
     refresh();
@@ -175,16 +268,26 @@ export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown)
 const studio: ShellStudio = {
   app: "airframe",
   projectPath: () => studioPath.value,
-  persistence: () => app.host.value?.kind === "memory"
-    ? { label: "Example Sandbox", detail: "Example edits are held in this session. Open a folder to save changes to disk." }
-    : { label: studioBranch.value ? "Disk · " + studioBranch.value : "Disk", detail: "Changes are written to the opened project folder." },
+  persistence: () =>
+    app.host.value?.kind === "memory"
+      ? {
+          label: "Example Sandbox",
+          detail:
+            "Example edits are held in this session. Open a folder to save changes to disk.",
+        }
+      : {
+          label: studioBranch.value ? "Disk · " + studioBranch.value : "Disk",
+          detail: "Changes are written to the opened project folder.",
+        },
   entries: () => [...(studioEntries() ?? []), ...suiteLinks.entries()],
-  wideStage: r => r.name === "specimen",
+  wideStage: (r) => r.name === "specimen",
   status: studioStatus,
 };
 
 export const shellHost: ShellHost = {
-  get studio() { return studioNative.value ? studio : undefined; },
+  get studio() {
+    return studioNative.value ? studio : undefined;
+  },
   name: "Airframe",
   tagline: "Design tokens, as typed source files.",
   docs: "https://airframe.uijig.com/guides/app/",
@@ -193,10 +296,18 @@ export const shellHost: ShellHost = {
   projectFile: "airframe.yaml",
 
   views: [
-    { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit", "usages"] },
+    {
+      label: "Tokens",
+      to: { name: "tokens" },
+      match: ["tokens", "tokenEdit", "usages"],
+    },
     { label: "Modes", to: { name: "modes" }, match: ["modes"] },
     { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
-    { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
+    {
+      label: "Components",
+      to: { name: "components" },
+      match: ["components", "componentEdit"],
+    },
     { label: "Diff", to: { name: "diff" }, match: ["diff"] },
     { label: "Specimen", to: { name: "specimen" }, match: ["specimen"] },
   ],
