@@ -15,6 +15,8 @@ import type {
   ExtractResult,
   ExportFigmaResult,
   ExportSpecimenResult,
+  RetireTreatmentRequest,
+  RetireTreatmentResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -65,6 +67,8 @@ export interface AirframeCore {
   declareWidget(files: Files, starboard: Files, id?: string): Promise<DeclareWidgetResult>;
   /** The comps boards, and with a board the patterns it repeats (airframe extract --json). */
   extract(files: Files, board?: string): Promise<ExtractResult>;
+  /** `airframe retire --treatment` planned: retired.yaml with the treatment, and what lint will report. */
+  retireTreatment(files: Files, request: RetireTreatmentRequest): Promise<RetireTreatmentResult>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
@@ -271,6 +275,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     exportSpecimen: (files) => call("exportSpecimen", { files }),
     declareWidget: (files, starboard, id = "") => call("declareWidget", { files, starboard, id }),
     extract: (files, board = "") => call("extract", { files, board }),
+    retireTreatment: (files, request) => call("retireTreatment", { ...request, files }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),

@@ -1,3 +1,10 @@
+---
+art:
+  image: /tutorials/tokens/inspect.webp
+  tools: [airframe]
+  alt: "The Airframe web app with the Tokens view and a token in the Inspector."
+---
+
 # The web app
 
 Airframe's web app opens a project folder in the browser and lets you
@@ -73,7 +80,7 @@ is no footer.
 The project menu has Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
-Sheets**, **Declare Starboard Widget…**, **Extract Patterns…**, About Airframe (the
+Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, **Extract Patterns…**, About Airframe (the
 version, the license, and the docs and source) and **Close Project**,
 which goes back to the start screen. Export for Figma writes the folder
 Figma's variables import reads into the project, at the out of the
@@ -85,7 +92,12 @@ SVG to `<content>/generated/specimen/`, each only when it changed.
 Declare Starboard Widget… is `airframe widget declare`: it reads the Starboard project in the same folder, lists its
 widgets, shows the tokens declaring one would mint, and saves the widget's
 token file and component, refusing while that would leave the project with
-errors. Extract Patterns… is `airframe extract`: it lists the HTML boards the
+errors.
+Retire Treatment… is `airframe retire --treatment`: give the treatment's
+id, its spellings (an adapter and an RE2 pattern each) and optionally the
+ruling and the exemption marker; it lists the uses lint's `retired-used`
+will then report, and adds the entry to `retired.yaml`. A token is retired
+from its edit form. Extract Patterns… is `airframe extract`: it lists the HTML boards the
 `comps:` globs in `airframe.yaml` match and, for the one you pick, each class
 the board repeats, its kind, whether a component models it, and what each of
 its properties reads (a token, a custom property that is not a token, or a
@@ -93,6 +105,11 @@ hardcoded value). It writes nothing. The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views
+
+<figure class="shot">
+  <a href="/tutorials/tokens/table.webp"><img src="/tutorials/tokens/table.webp" width="1400" height="880" alt="The Tokens view of the Greenhouse example: primitives with light and dark columns." loading="lazy" decoding="async"></a>
+  <figcaption>The Tokens view. The views across the top are listed below; the Inspector and Agent share the right pane.</figcaption>
+</figure>
 
 - **Tokens** (`#/tokens`): every token, in sections by tier (primitive,
   semantic, component) and grouped by the first segment of its path.

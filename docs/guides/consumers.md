@@ -1,3 +1,10 @@
+---
+art:
+  image: /tutorials/usages/usages.webp
+  tools: [airframe]
+  alt: "The usages of a token: every read by file, line and column."
+---
+
 # Consumers: checking where tokens are read
 
 The token files say what each token is and who may read it. The consumer

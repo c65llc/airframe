@@ -208,6 +208,27 @@ describe("airframe.wasm", () => {
     await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
   });
 
+  it("retireTreatment writes what airframe retire --treatment writes", async () => {
+    const dir = copy(consumersDir);
+    const out = run(dir, "retire", "--treatment", "hairline-shadow", "--spelling", "css=0 0 0 1px", "--spelling", "swift=\\.shadow\\(", "--ruling", "@ruling:x");
+    const res = await core.retireTreatment(files, {
+      id: "hairline-shadow",
+      spellings: [
+        { adapter: "css", pattern: "0 0 0 1px" },
+        { adapter: "swift", pattern: "\\.shadow\\(" },
+      ],
+      ruling: "@ruling:x",
+    });
+    expect(res.refused).toBeUndefined();
+    expect(res.files).toEqual({ [res.file]: readFileSync(join(dir, res.file), "utf8") });
+    for (const u of res.uses) expect(out).toContain(`  ${u.platform}  ${u.file}:${u.line}:${u.col}  ${u.raw}\n`);
+    expect(res.uses.length).toBeGreaterThan(0);
+
+    const refused = await core.retireTreatment(files, { id: "t", spellings: [{ adapter: "go", pattern: "x" }] });
+    expect(refused.refused).toContain('unknown adapter "go"');
+    expect(refused.files).toEqual({});
+  });
+
   it("extract lists the comps boards and reports one as airframe extract --json does", async () => {
     const dir = join(repo, "internal", "selftest", "fixtures", "flag", "comp-pattern-unmodelled");
     const fixture = read(dir);

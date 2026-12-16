@@ -19,6 +19,7 @@ import type { MenuCommand } from "./menu-commands.ts";
 import { built, formatted } from "./project-commands.ts";
 import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
+import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
@@ -41,7 +42,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
  * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
- * widget declare`) and Extract Patterns… (`airframe extract`). The editor's panel in
+ * widget declare`), Retire Treatment… (`airframe retire --treatment`) and
+ * Extract Patterns… (`airframe extract`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -56,6 +58,8 @@ export function airframeCommands(): MenuCommand[] {
     { id: "export-specimen", label: "Export Specimen Sheets", menu: "project", run: () => void exportSpecimens() },
     // Declare Starboard Widget… is `airframe widget declare` (widget-declare.ts).
     { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
+    // `airframe retire --treatment` (treatment-retire.ts); a token is retired from its edit form.
+    { id: "retire-treatment", label: "Retire Treatment…", menu: "project", run: () => (retireTreatmentOpen.value = true) },
     // Extract Patterns… is `airframe extract` on a comps board (pattern-extract.ts).
     { id: "extract-patterns", label: "Extract Patterns…", menu: "project", run: () => (extractOpen.value = true) },
   ];
