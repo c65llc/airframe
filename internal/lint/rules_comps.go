@@ -17,6 +17,61 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 )
 
+// CompBoards are the HTML boards airframe.yaml's comps globs match, sorted
+// and each once: the boards the app's Extract Patterns… offers.
+func CompBoards(p *project.Project) []string {
+	boards, _ := compFiles(p)
+	return boards
+}
+
+// IsHTMLBoard reports whether name is a board extract can read: an .html
+// or .htm file.
+func IsHTMLBoard(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".html", ".htm":
+		return true
+	}
+	return false
+}
+
+// ExtractReport is what airframe extract --json prints for one board, and
+// what the app's Extract Patterns… shows.
+type ExtractReport struct {
+	Board    string           `json:"board"`
+	Patterns []ExtractPattern `json:"patterns"`
+	Problems []string         `json:"problems"`
+}
+
+// ExtractPattern is one pattern the board repeats and whether a
+// component models its kind.
+type ExtractPattern struct {
+	extract.Pattern
+	Modelled bool `json:"modelled"`
+}
+
+// Extract reads the board at the root-relative path board in p and lists
+// the patterns it repeats, each with the tokens its properties read. The
+// CLI and the app share it so they report a board the same way.
+func Extract(p *project.Project, board string) (ExtractReport, error) {
+	if !IsHTMLBoard(board) {
+		return ExtractReport{}, fmt.Errorf("%s is not an HTML board (.html, .htm); export the comp as HTML, or compare an image comp by eye", board)
+	}
+	src, err := fs.ReadFile(p.FS, board)
+	if err != nil {
+		return ExtractReport{}, err
+	}
+	patterns, problems := extract.BoardWithSheets(src, CSSTokenOf(p), extract.LocalSheets(p.FS, board))
+	modelled := ModelledKinds(p)
+	rep := ExtractReport{Board: board, Patterns: []ExtractPattern{}, Problems: problems}
+	if rep.Problems == nil {
+		rep.Problems = []string{}
+	}
+	for _, pt := range patterns {
+		rep.Patterns = append(rep.Patterns, ExtractPattern{pt, pt.Kind != "" && modelled[pt.Kind]})
+	}
+	return rep, nil
+}
+
 // compFiles are the HTML boards airframe.yaml's comps globs match, sorted
 // and each once, and how many other files they matched (images, which
 // extract cannot read).
@@ -31,10 +86,9 @@ func compFiles(p *project.Project) (boards []string, skipped int) {
 				continue
 			}
 			seen[m] = true
-			switch strings.ToLower(path.Ext(m)) {
-			case ".html", ".htm":
+			if IsHTMLBoard(m) {
 				boards = append(boards, m)
-			default:
+			} else {
 				skipped++
 			}
 		}

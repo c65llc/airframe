@@ -199,3 +199,45 @@ func TestScopeReadsTheComps(t *testing.T) {
 	assert.JSONEq(t, string(want), string(got))
 	assert.Contains(t, string(got), "comp-pattern-unmodelled")
 }
+
+// A stylesheet a comps board links, outside every glob, is read once the
+// board is, so the host's extract sees the whole board as the CLI does.
+func TestScopeReadsTheSheetsACompsBoardLinks(t *testing.T) {
+	all := scopeProject(t)
+	all["airframe.yaml"] += "comps: [docs/boards/*.html]\n"
+	all["docs/boards/home.html"] = `<link rel="stylesheet" href="../assets/board.css?v=2"><link rel="stylesheet" href="https://cdn.test/x.css"><link rel="stylesheet" href="gone.css">` +
+		`<span class="pill">a</span><span class="pill">b</span>`
+	all["docs/assets/board.css"] = ".pill { color: red; padding: 4px; }"
+	all["docs/assets/other.css"] = ".unused {}"
+	files, full := hostSelect(t, all)
+	assert.Contains(t, full, "docs/assets/board.css")
+	assert.NotContains(t, full, "docs/assets/other.css")
+	assert.NotContains(t, full, "docs/boards/gone.css")
+	var r struct {
+		Report struct {
+			Patterns []struct {
+				Class string `json:"class"`
+			} `json:"patterns"`
+			Problems []string `json:"problems"`
+		} `json:"report"`
+	}
+	mustCall(t, "extract", map[string]any{"files": files, "board": "docs/boards/home.html"}, &r)
+	require.Len(t, r.Report.Patterns, 1)
+	assert.Equal(t, "pill", r.Report.Patterns[0].Class)
+	assert.Len(t, r.Report.Problems, 2, "the remote sheet and the missing one, as the CLI reports them")
+}
+
+// A board linking a stylesheet by a backslash path names nothing the desktop
+// host would refuse to watch: extract reports the sheet it cannot read, and
+// the project still opens.
+func TestScopeLeavesOutASheetPathTheHostWouldRefuse(t *testing.T) {
+	all := scopeProject(t)
+	all["airframe.yaml"] += "comps: [docs/boards/*.html]\n"
+	all["docs/boards/home.html"] = `<link rel="stylesheet" href="assets\board.css"><link rel="stylesheet" href="assets%5Cother.css">` +
+		`<span class="pill">a</span><span class="pill">b</span>`
+	var s Scope
+	mustCall(t, "scope", map[string]any{"files": all}, &s)
+	for _, name := range append(append([]string{}, s.Named...), s.Read...) {
+		assert.True(t, fsValid(name), "scope names %q, which the desktop host refuses", name)
+	}
+}

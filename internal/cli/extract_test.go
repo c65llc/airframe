@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/c65llc/airframe/internal/lint"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,7 +72,7 @@ func TestExtractJSON(t *testing.T) {
 	dir := extractProject(t)
 	code, out, _ := run("--root", dir, "extract", "--json", filepath.Join(dir, "design", "board.html"))
 	require.Equal(t, ExitOK, code)
-	var rep extractReport
+	var rep lint.ExtractReport
 	require.NoError(t, json.Unmarshal([]byte(out), &rep), out)
 	assert.Equal(t, "design/board.html", rep.Board)
 	require.Len(t, rep.Patterns, 3)
