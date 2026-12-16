@@ -22,6 +22,7 @@ import type { StudioEntry } from "./studio.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { importCSSOpen } from "./css-import.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
 
 /**
@@ -40,13 +41,15 @@ export function subtitleFor(r: Route, readonly: boolean): string {
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
  * project, each writing only the files it changes, Export for Figma, Export Specimen
  * Sheets (`airframe specimen`) and Declare Starboard Widget… (`airframe
- * widget declare`). The editor's panel in
+ * widget declare`), and in File, Import CSS… (`airframe import css`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
   const host = app.host.value;
   if (!host || host.kind === "vscode") return [];
   return [
+    // Import CSS… is `airframe import css` (css-import.ts).
+    { id: "import-css", label: "Import CSS…", menu: "file", run: () => (importCSSOpen.value = true) },
     { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).

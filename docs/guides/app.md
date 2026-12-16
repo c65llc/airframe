@@ -70,7 +70,7 @@ warning count, linking to the lint findings) and the Agent and Inspector
 toggles. The **right pane** shows the Inspector or the Agent panel. There
 is no footer.
 
-The project menu has Open Folder…, the recent projects, **Format Files**
+The project menu has **Import CSS…**, Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
 Sheets**, **Declare Starboard Widget…**, About Airframe (the
@@ -85,7 +85,15 @@ SVG to `<content>/generated/specimen/`, each only when it changed.
 Declare Starboard Widget… is `airframe widget declare`: it reads the Starboard project in the same folder, lists its
 widgets, shows the tokens declaring one would mint, and saves the widget's
 token file and component, refusing while that would leave the project with
-errors. The start screen is the only screen
+errors. Import CSS… is `airframe import css`: choose one or more stylesheets
+and the dialog shows what the import makes of them (its findings, the
+summary line the CLI prints, and the token files it writes); **Import**
+writes `<content>/tokens/primitive.tokens.json` and
+`semantic.tokens.json` once the CSS Airframe would generate is proved to
+match the stylesheets. Existing token files are replaced only when you
+tick **Replace**; an import that would leave an earlier import's file
+behind is refused, as the app never deletes a file (delete it yourself,
+or run `airframe import css --force`). The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views
