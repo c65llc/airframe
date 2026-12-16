@@ -146,6 +146,42 @@ payload properties; the host supplies those values to its own event handler. The
 records do not replace native text input or implement document commands.
 
 
+For assignments received from a runtime, use the throwing `resolveAssignments`
+API before mutating views. It starts from generated defaults, applies an optional
+typed `state`, then validates the complete explicit assignment list. An empty list
+restores defaults. Keep the list in the host to distinguish explicit defaults from
+omission. Do not reuse the unchecked typed constructor for untrusted assignments.
+
+```swift
+let row = try ComponentContracts.OutlineRow.resolveAssignments([
+    .init(name: "depth", value: .integer(2)),
+    .init(name: "text", value: .string("Hello"))
+])
+```
+
+```kotlin
+val row = ComponentContracts.OutlineRow.resolveAssignments(listOf(
+    ComponentContracts.State.Assignment("depth", ComponentContracts.State.Value.Integer(2L)),
+    ComponentContracts.State.Assignment("text", ComponentContracts.State.Value.Text("Hello"))
+))
+```
+
+Use the generated component type for your component ID. Shared input and error
+models live in `ComponentContracts.State`; each component's nested `State` remains
+its preset enum. Enum assignments have their own tag (`.enumeration` on Swift,
+`Value.Enumeration` on Kotlin). Unknown/duplicate properties, wrong tags, enum
+nonmembers, unsafe integers and authored minimum violations throw a typed
+`ComponentContracts.State.Failure` naming `component`, `property` and `code`.
+Swift uses `code.rawValue`; Kotlin uses `code.value`. Correct the named assignment
+against the authored contract and retry. The failed call returns no partial record.
+Environment-dependent token references must be resolved by the host before this
+API; they do not add contract property types.
+
+The native consumer tests require `swiftc`, `kotlinc` and `kotlin` on macOS `PATH`;
+they compile and execute exports from Go tests. Airframe's existing macOS CI image
+provides these tools. Other OS jobs retain portable emission assertions and execute
+consumers when compilers are present. No new native runtime dependency is needed.
+
 ## 3. Rulings and Gantry
 
 `ruling` is always checked for its shape: `@ruling:` followed by an id of

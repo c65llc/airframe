@@ -310,7 +310,9 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 				for _, name := range names {
 					fmt.Fprintf(&b, "                    %s = %s ?: _preset.%s,\n", KotlinIdent(name), KotlinIdent(name), KotlinIdent(name))
 				}
-				b.WriteString("                )\n            }\n        }\n")
+				b.WriteString("                )\n            }\n")
+				b.WriteString(kotlinAssignmentResolver(id, c))
+				b.WriteString("        }\n")
 			} else {
 				fmt.Fprintf(&b, "        public static func resolved(state: State? = nil, %s) -> Self {\n            var _result = state.map { Self().applying($0) } ?? Self()\n", strings.Join(args, ", "))
 				for _, name := range names {
@@ -318,6 +320,11 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 				}
 				b.WriteString("            return _result\n        }\n")
 			}
+		}
+		if kotlin && len(c.States) == 0 {
+			b.WriteString("        public companion object {\n")
+			b.WriteString(kotlinAssignmentResolver(id, c))
+			b.WriteString("        }\n")
 		}
 		if !kotlin {
 			b.WriteString(swiftAssignmentResolver(id, c))

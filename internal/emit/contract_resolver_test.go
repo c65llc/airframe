@@ -9,6 +9,7 @@ import (
 	"fmt"
 	componentmodel "github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/schema"
 	"github.com/stretchr/testify/require"
 	"os"
 	"os/exec"
@@ -42,6 +43,11 @@ func assignmentFixture(t *testing.T) (*project.Project, []nativeAssignmentCase) 
 		"mode":    {Type: "enum", Default: "read-only", Values: []string{"read-only", "ready"}},
 	}, States: map[string]map[string]any{"empty": {"text": ""}}}
 	require.NoError(t, c.Validate())
+	document, err := json.Marshal(map[string]any{"id": "row", "contract": c})
+	require.NoError(t, err)
+	var authored any
+	require.NoError(t, json.Unmarshal(document, &authored))
+	require.Empty(t, schema.Validate("component", authored), "native fixture must be authorable")
 	p := &project.Project{Components: map[string]*componentmodel.Component{"row": {Contract: c}}}
 	data, err := os.ReadFile("testdata/native-assignments.json")
 	require.NoError(t, err)
@@ -125,4 +131,46 @@ func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
 	body.WriteString("let plain = try ComponentContracts.Plain.resolveAssignments([])\nprecondition(plain.text == \"plain\")\nprint(\"assignments-ok\", terminator: \"\")\n")
 	p.Components["plain"] = &componentmodel.Component{Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: "plain"}}}}
 	runNativeAssignmentConsumer(t, p, body.String(), false)
+}
+func TestKotlinAssignmentResolverExecutesSharedCases(t *testing.T) {
+	p, cases := assignmentFixture(t)
+	require.Contains(t, runtimeContracts(p, true), "public fun resolveAssignments(")
+	var body strings.Builder
+	body.WriteString("fun main() {\n")
+	for _, c := range cases {
+		assignments := []string{}
+		for _, a := range c.Assignments {
+			tag := map[string]string{"enum": "Enumeration", "string": "Text", "boolean": "BooleanValue", "integer": "Integer"}[a.Kind]
+			value := contractLiteral(a.Value, true)
+			if a.Kind == "integer" {
+				value = a.Value.(string) + "L"
+				if a.Value == "-9223372036854775808" {
+					value = "kotlin.Long.MIN_VALUE"
+				}
+			}
+			assignments = append(assignments, fmt.Sprintf("ComponentContracts.State.Assignment(%s, ComponentContracts.State.Value.%s(%s))", contractLiteral(a.Name, true), tag, value))
+		}
+		state := "null"
+		if c.State != "" {
+			state = "ComponentContracts.Row.State." + KotlinIdent(Pascal(c.State))
+		}
+		fmt.Fprintf(&body, "run {\n val inputs = listOf<ComponentContracts.State.Assignment>(%s)\n", strings.Join(assignments, ","))
+		fmt.Fprintf(&body, " try {\n val value = ComponentContracts.Row.resolveAssignments(inputs, state = %s)\n", state)
+		if c.Error != nil {
+			fmt.Fprintf(&body, " error(%s)\n", contractLiteral(c.Name+": expected refusal", true))
+		} else {
+			fmt.Fprintf(&body, " check(value.count == %sL && value.enabled == %t)\n", c.Want.Count, c.Want.Enabled)
+			fmt.Fprintf(&body, " check(value.text == %s && value.mode == ComponentContracts.Row.ModeValue.%s)\n", contractLiteral(c.Want.Text, true), KotlinIdent(Pascal(c.Want.Mode)))
+		}
+		body.WriteString(" } catch (failure: ComponentContracts.State.Failure) {\n")
+		if c.Error == nil {
+			body.WriteString(" throw failure\n")
+		} else {
+			fmt.Fprintf(&body, " check(failure.component == \"row\" && failure.property == %s && failure.code.value == %s)\n", contractLiteral(c.Error.Property, true), contractLiteral(c.Error.Code, true))
+		}
+		body.WriteString(" }\n check(ComponentContracts.Row().count == 3L)\n}\n")
+	}
+	body.WriteString("check(ComponentContracts.Plain.resolveAssignments(emptyList()).text == \"plain\")\nprint(\"assignments-ok\")\n}\n")
+	p.Components["plain"] = &componentmodel.Component{Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: "plain"}}}}
+	runNativeAssignmentConsumer(t, p, body.String(), true)
 }
