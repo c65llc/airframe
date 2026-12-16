@@ -62,6 +62,19 @@ export class ReadonlyHost implements Host {
     return { ...files, ...this.downloaded, ...this.pending };
   }
 
+  /**
+   * read is one file as the app sees it: a change not yet downloaded or
+   * already downloaded, else the file as picked. Every picked file can be
+   * read, not only what core.scope reaches: Declare Starboard Widget reads
+   * the Starboard project beside Airframe's, which readAll leaves out.
+   */
+  async read(path: string): Promise<string | null> {
+    const changed = this.pending[path] ?? this.downloaded[path];
+    if (changed !== undefined) return changed;
+    const file = this.files.get(path);
+    return file ? file.text() : null;
+  }
+
   /** The stamp of the file as picked: pending changes are not on disk. */
   stat(path: string): Promise<Stamp | null> {
     const file = this.files.get(path);
