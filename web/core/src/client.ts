@@ -13,6 +13,7 @@ import type {
   BuildResult,
   DeclareWidgetResult,
   ExtractResult,
+  ImportCSSResult,
   ExportFigmaResult,
   ExportSpecimenResult,
   RenameResult,
@@ -78,6 +79,11 @@ export interface AirframeCore {
   rename(files: Files, old: string, newName: string, path?: string): Promise<RenameResult>;
   /** `airframe retire --treatment` planned: retired.yaml with the treatment, and what lint will report. */
   retireTreatment(files: Files, request: RetireTreatmentRequest): Promise<RetireTreatmentResult>;
+  /**
+   * `airframe import css` planned: sheets are the stylesheets by name, which findings cite. order is their names in the order
+   * picked, since a later sheet's declaration wins, and must name each once; without it they go in name order. Nothing is written.
+   */
+  importCSS(files: Files, sheets: Files, order?: readonly string[]): Promise<ImportCSSResult>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
@@ -287,6 +293,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     extract: (files, board = "") => call("extract", { files, board }),
     rename: (files, old, newName, path = "") => call("rename", { files, old, new: newName, path }),
     retireTreatment: (files, request) => call("retireTreatment", { ...request, files }),
+    importCSS: (files, sheets, order) => call("importCSS", { files, sheets, order }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),

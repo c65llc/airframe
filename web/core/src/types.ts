@@ -175,6 +175,22 @@ export interface ExtractResult {
 }
 
 /**
+ * importCSS: `airframe import css` planned. files are the token files it
+ * writes (none when failed); existing the targets the project already has,
+ * which the CLI overwrites only with --force; stale those of them it does
+ * not write, which --force removes. summary is the CLI's last line, and
+ * diagnostics its findings (parse, import, then the equivalence check).
+ */
+export interface ImportCSSResult {
+  files: Files;
+  existing: string[];
+  stale: string[];
+  summary: string;
+  failed: boolean;
+  diagnostics: LintReport;
+}
+
+/**
  * rename: `airframe rename old new [--path]`'s plan (no --base) and every
  * file it would write: the changed sources, the edited consumer files and
  * the rebuilt outputs that differ. stale is the colorset folders it leaves

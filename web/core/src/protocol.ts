@@ -32,6 +32,7 @@ export type FnName =
   | "exportSpecimen"
   | "declareWidget"
   | "retireTreatment"
+  | "importCSS"
   | "extract"
   | "init"
   | "rename";

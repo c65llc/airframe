@@ -12,6 +12,7 @@ import { NewProject, NewProjectStartAction } from "./components/NewProject.tsx";
 import { DeclareWidget } from "./components/DeclareWidget.tsx";
 import { ExtractPatterns } from "./components/ExtractPatterns.tsx";
 import { RetireTreatment } from "./components/RetireTreatment.tsx";
+import { ImportCSS } from "./components/ImportCSS.tsx";
 import { Toasts } from "./components/Toasts.tsx";
 import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route, routeAvailable } from "./router.ts";
@@ -66,6 +67,7 @@ export function App() {
       {app.host.value !== null ? <DeclareWidget /> : null}
       {app.host.value !== null ? <ExtractPatterns /> : null}
       {app.host.value !== null ? <RetireTreatment /> : null}
+      {app.host.value !== null ? <ImportCSS /> : null}
       <Toasts />
     </>
   );

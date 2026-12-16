@@ -50,12 +50,13 @@ describe("Airframe's shell host", () => {
     expect(subtitleFor({ name: "tokens", token: "color.bg" }, true)).toBe("View only · color.bg");
   });
 
-  it("offers Format Files, Build Outputs, Export for Figma, Export Specimen Sheets, Declare Starboard Widget…, Retire Treatment… and Extract Patterns… on an open project, not in VS Code, and a recent row says only how it lints", () => {
+  it("offers Import CSS…, Format Files, Build Outputs, Export for Figma, Export Specimen Sheets, Declare Starboard Widget…, Retire Treatment… and Extract Patterns… on an open project, not in VS Code, and a recent row says only how it lints", () => {
     expect(shellHost.commands()).toEqual([]);
     // The host alone, not opened: opening lints, through a worker jsdom lacks.
     const host = createMemoryHost({ "airframe.yaml": "version: 1\n" }, { name: "p" });
     app.host.value = host;
     expect(shellHost.commands().map((c) => [c.id, c.label, c.menu])).toEqual([
+      ["import-css", "Import CSS…", "file"],
       ["format", "Format Files", "project"],
       ["build", "Build Outputs", "project"],
       ["export-figma", "Export for Figma", "project"],

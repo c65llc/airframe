@@ -176,7 +176,7 @@ as each platform expects:
 - **Airframe** (macOS only): About Airframe (the version), Check for
   Updates…, Settings… (Cmd+,; the agent's settings), Install Command Line
   Tools…, Hide and Quit.
-- **File**: New Project…, Open Folder… (Cmd/Ctrl+O), Open Recent (the same recent
+- **File**: New Project…, Import CSS… (`airframe import css`, with a project open), Open Folder… (Cmd/Ctrl+O), Open Recent (the same recent
   projects as the start screen), Close Window and Close Project
   (Shift+Cmd/Ctrl+W), which goes back to the start screen, as **Close
   Project** in the toolbar's project menu does. On Windows and Linux,

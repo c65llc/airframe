@@ -23,6 +23,7 @@ import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, canCreateProject, cliSetup, createProject, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, newProjectBlocker, newProjectOpen, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { importCSSOpen } from "./css-import.ts";
 import { declareWidgetOpen } from "./widget-declare.ts";
 import { extractOpen } from "./pattern-extract.ts";
 
@@ -44,7 +45,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
  * project, each writing only the files it changes, Export for Figma, Export Specimen
  * Sheets (`airframe specimen`), Declare Starboard Widget… (`airframe
  * widget declare`), Retire Treatment… (`airframe retire --treatment`) and
- * Extract Patterns… (`airframe extract`). The editor's panel in
+ * Extract Patterns… (`airframe extract`), and in File, Import CSS… (`airframe
+ * import css`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -56,6 +58,8 @@ export function airframeCommands(): MenuCommand[] {
   if (!host || host.kind === "vscode") return creation;
   return [
     ...creation,
+    // Import CSS… is `airframe import css` (css-import.ts).
+    { id: "import-css", label: "Import CSS…", menu: "file", run: () => (importCSSOpen.value = true) },
     { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
