@@ -82,6 +82,18 @@ export interface ExportFigmaResult {
   diagnostics: LintReport;
 }
 
+/**
+ * exportSpecimen: every sheet `airframe specimen` writes (colors, type and
+ * spacing, one set per fan-out value), at dir, <content>/generated/specimen
+ * from the project root. A project that does not load cleanly gives no
+ * files, and its findings.
+ */
+export interface ExportSpecimenResult {
+  dir: string;
+  files: Files;
+  diagnostics: LintReport;
+}
+
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;
