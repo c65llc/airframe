@@ -8,7 +8,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -185,6 +185,48 @@ describe("airframe.wasm", () => {
     expect(Object.keys(res.files).sort()).toEqual(wrote);
     expect(wrote.length).toBeGreaterThan(0);
     for (const name of wrote) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
+  });
+
+  it("declareWidget asks for the Starboard files, lists the widgets and plans what the CLI writes", async () => {
+    const dir = copy(minimalDir);
+    const minimal = read(minimalDir);
+    const starboard: Record<string, string> = {};
+    expect((await core.declareWidget(minimal, starboard)).needs).toEqual(["starboard.yaml"]);
+    starboard["starboard.yaml"] = "version: 1\n";
+    expect((await core.declareWidget(minimal, starboard)).needs).toEqual(["docs/flows/screens.yaml"]);
+    starboard["docs/flows/screens.yaml"] = "widgets:\n  card:\n    title: Card\n    layout: [{region: box, kind: section, style: {surface: surface}}]\n";
+    expect((await core.declareWidget(minimal, starboard)).widgets).toEqual([{ id: "card", title: "Card" }]);
+    const res = await core.declareWidget(minimal, starboard, "card");
+    expect(res.refused).toBeFalsy();
+    for (const [name, text] of Object.entries(starboard)) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    }
+    run(dir, "widget", "declare", "card");
+    expect(res.file).toBe("design-system/widgets/card.tokens.json");
+    expect(res.files?.[res.file ?? ""]).toBe(readFileSync(join(dir, res.file ?? ""), "utf8"));
+    await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
+  });
+
+  it("retireTreatment writes what airframe retire --treatment writes", async () => {
+    const dir = copy(consumersDir);
+    const out = run(dir, "retire", "--treatment", "hairline-shadow", "--spelling", "css=0 0 0 1px", "--spelling", "swift=\\.shadow\\(", "--ruling", "@ruling:x");
+    const res = await core.retireTreatment(files, {
+      id: "hairline-shadow",
+      spellings: [
+        { adapter: "css", pattern: "0 0 0 1px" },
+        { adapter: "swift", pattern: "\\.shadow\\(" },
+      ],
+      ruling: "@ruling:x",
+    });
+    expect(res.refused).toBeUndefined();
+    expect(res.files).toEqual({ [res.file]: readFileSync(join(dir, res.file), "utf8") });
+    for (const u of res.uses) expect(out).toContain(`  ${u.platform}  ${u.file}:${u.line}:${u.col}  ${u.raw}\n`);
+    expect(res.uses.length).toBeGreaterThan(0);
+
+    const refused = await core.retireTreatment(files, { id: "t", spellings: [{ adapter: "go", pattern: "x" }] });
+    expect(refused.refused).toContain('unknown adapter "go"');
+    expect(refused.files).toEqual({});
   });
 
   it("init gives every file airframe init writes, byte for byte", async () => {

@@ -94,6 +94,49 @@ export interface ExportSpecimenResult {
   diagnostics: LintReport;
 }
 
+/**
+ * declareWidget: needs, when set, is the Starboard file to read next and
+ * pass back in starboard (starboard.yaml, then its screens.yaml); widgets
+ * lists the widgets. With an id, file is the widget's token file, files
+ * every file the declaration writes (the token file and the components
+ * that list its tokens), minted its tokens, and refused whether the project
+ * would have errors with them written, which diagnostics says.
+ */
+export interface DeclareWidgetResult {
+  needs?: string[];
+  widgets: { id: string; title: string }[];
+  file?: string;
+  files?: Files;
+  minted?: { name: string; target: string; component?: string }[];
+  diagnostics?: LintReport;
+  refused?: boolean;
+}
+
+/** A treatment to retire, as `airframe retire --treatment` takes it. */
+export interface RetireTreatmentRequest {
+  /** Kebab-case, as retired.yaml's schema requires. */
+  id: string;
+  /** Patterns (RE2) consumer files of each adapter (css, swift, kotlin, xaml, cs) must no longer use. */
+  spellings: { adapter: string; pattern: string }[];
+  ruling?: string;
+  marker?: string;
+}
+
+/**
+ * retireTreatment: `airframe retire --treatment` planned: retired.yaml
+ * (file) with the treatment added, in files, and the uses retired-used
+ * will then report. A refused retirement has refused (the CLI's message,
+ * empty when the project would no longer load and diagnostics says why)
+ * and no files.
+ */
+export interface RetireTreatmentResult {
+  file: string;
+  files: Files;
+  uses: { platform: string; file: string; line: number; col: number; raw: string }[];
+  refused?: string;
+  diagnostics: LintReport;
+}
+
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;

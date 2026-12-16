@@ -74,7 +74,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "init"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "init"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -735,6 +735,71 @@ func TestExportSpecimen(t *testing.T) {
 	assert.Contains(t, msg, "not a path from the project root")
 }
 
+// TestDeclareWidget: declareWidget asks for the Starboard files it lacks,
+// lists the widgets, and plans a declaration as `airframe widget declare`
+// does, refusing what the CLI refuses.
+func TestDeclareWidget(t *testing.T) {
+	files := readFiles(t, "testdata/minimal")
+	type result struct {
+		Needs   []string `json:"needs"`
+		Widgets []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"widgets"`
+		File   string            `json:"file"`
+		Files  map[string]string `json:"files"`
+		Minted []struct {
+			Name, Target, Component string
+		} `json:"minted"`
+		Refused bool `json:"refused"`
+	}
+	var r result
+	mustCall(t, "declareWidget", map[string]any{"files": files, "starboard": map[string]string{}}, &r)
+	assert.Equal(t, []string{"starboard.yaml"}, r.Needs)
+	starboard := map[string]string{"starboard.yaml": "version: 1\ncontent: flows\n"}
+	r = result{}
+	mustCall(t, "declareWidget", map[string]any{"files": files, "starboard": starboard}, &r)
+	assert.Equal(t, []string{"flows/screens.yaml"}, r.Needs)
+
+	starboard["flows/screens.yaml"] = "widgets:\n  price-card:\n    title: Price card\n    layout:\n      - region: card\n        kind: section\n" +
+		"        style: {surface: surface, border: accent}\n  plain:\n    layout: [{region: box, kind: section}]\n"
+	r = result{}
+	mustCall(t, "declareWidget", map[string]any{"files": files, "starboard": starboard}, &r)
+	assert.Empty(t, r.Needs)
+	require.Len(t, r.Widgets, 2)
+	assert.Equal(t, "price-card", r.Widgets[0].ID)
+	assert.Equal(t, "Price card", r.Widgets[0].Title)
+	assert.Empty(t, r.Files)
+
+	r = result{}
+	mustCall(t, "declareWidget", map[string]any{"files": files, "starboard": starboard, "id": "price-card"}, &r)
+	assert.Equal(t, "design-system/widgets/price-card.tokens.json", r.File)
+	assert.Contains(t, r.Files, r.File)
+	assert.False(t, r.Refused)
+	require.Len(t, r.Minted, 2)
+	assert.Equal(t, "price-card-card-border", r.Minted[0].Name)
+	assert.Equal(t, "accent", r.Minted[0].Target)
+
+	for name, tc := range map[string]struct {
+		files, starboard map[string]string
+		id, want         string
+	}{
+		"unknown widget": {files, starboard, "nope", "no widget nope; the Starboard project defines price-card, plain"},
+		"no widgets":     {files, map[string]string{"starboard.yaml": "version: 1\n", "docs/flows/screens.yaml": "screens: {}\n"}, "x", "defines no widgets"},
+		"bad screens":    {files, map[string]string{"starboard.yaml": "version: 1\n", "docs/flows/screens.yaml": "widgets: ["}, "", "docs/flows/screens.yaml"},
+		"bad starboard":  {files, map[string]string{"../x": ""}, "", "not a path from the project root"},
+		"bad files":      {map[string]string{"../x": ""}, starboard, "plain", "not a path from the project root"},
+		"project errors": {map[string]string{"airframe.yaml": "version: 2\n"}, starboard, "plain", "the project has errors"},
+		"unknown picks":  {files, map[string]string{"starboard.yaml": "version: 1\n", "docs/flows/screens.yaml": "widgets:\n  w:\n    layout: [{region: a, kind: text, style: {text: no-such-token}}]\n"}, "w", "tokens the design system does not have"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ok, _, msg := call(t, "declareWidget", map[string]any{"files": tc.files, "starboard": tc.starboard, "id": tc.id})
+			assert.False(t, ok)
+			assert.Contains(t, msg, tc.want)
+		})
+	}
+}
+
 func TestUsageCountsMatchConsumerReferences(t *testing.T) {
 	files := readFiles(t, "testdata/consumers")
 	var values report.ValuesReport
@@ -836,6 +901,46 @@ func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
 	require.NotNil(t, cell.Repair)
 	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
 	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
+
+// TestRetireTreatment: retireTreatment plans airframe retire --treatment:
+// retired.yaml with the entry added and the uses retired-used will report;
+// refusals are values.
+func TestRetireTreatment(t *testing.T) {
+	f := consumers(t)
+	var r RetireTreatmentResult
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "hairline-shadow", "ruling": "@ruling:x",
+		"spellings": []map[string]string{{"adapter": "css", "pattern": `0 0 0 1px`}}}, &r)
+	assert.Nil(t, r.Refused)
+	assert.Equal(t, "design-system/retired.yaml", r.File)
+	assert.Contains(t, r.Files[r.File], "- id: hairline-shadow\n  ruling: '@ruling:x'\n")
+	require.NotEmpty(t, r.Uses)
+	assert.Equal(t, "web/src/app.css", r.Uses[0].File)
+
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "t", "spellings": []map[string]string{{"adapter": "go", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Contains(t, *r.Refused, `unknown adapter "go"`)
+	assert.Empty(t, r.Files)
+
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": f, "id": "Bad_ID", "spellings": []map[string]string{{"adapter": "css", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Empty(t, *r.Refused)
+	assert.Contains(t, string(r.Diagnostics), "retired.yaml")
+
+	broken := maps.Clone(f)
+	broken["airframe.yaml"] = "version: 2\n"
+	r = RetireTreatmentResult{}
+	mustCall(t, "retireTreatment", map[string]any{"files": broken, "id": "t", "spellings": []map[string]string{{"adapter": "css", "pattern": "x"}}}, &r)
+	require.NotNil(t, r.Refused)
+	assert.Equal(t, "the project does not load cleanly; fix it first", *r.Refused)
+
+	ok, _, msg := call(t, "retireTreatment", map[string]any{"files": map[string]string{"../x": ""}, "id": "t"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "not a path from the project root")
+	ok, _, _ = call(t, "retireTreatment", map[string]any{"files": f, "bogus": 1})
+	assert.False(t, ok)
 }
 
 // TestInit: init gives scaffold.Init's files as text; an unknown profile

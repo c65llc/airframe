@@ -82,7 +82,7 @@ is no footer.
 The project menu has Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
 only the files they change, **Export for Figma**, **Export Specimen
-Sheets**, About Airframe (the
+Sheets**, **Declare Starboard Widget…**, **Retire Treatment…**, About Airframe (the
 version, the license, and the docs and source) and **Close Project**,
 which goes back to the start screen. Export for Figma writes the folder
 Figma's variables import reads into the project, at the out of the
@@ -90,8 +90,16 @@ platform that emits `figma` or at `<content>/generated/figma/` when none
 does; in a view-only folder it waits with your other changes for download
 ([Figma](figma.md)). Export Specimen Sheets is `airframe specimen`: it
 writes the colour, type and spacing sheets, one set per fan-out value, as
-SVG to `<content>/generated/specimen/`, each only when it changed. The
-start screen is the only screen
+SVG to `<content>/generated/specimen/`, each only when it changed.
+Declare Starboard Widget… is `airframe widget declare`: it reads the Starboard project in the same folder, lists its
+widgets, shows the tokens declaring one would mint, and saves the widget's
+token file and component, refusing while that would leave the project with
+errors.
+Retire Treatment… is `airframe retire --treatment`: give the treatment's
+id, its spellings (an adapter and an RE2 pattern each) and optionally the
+ruling and the exemption marker; it lists the uses lint's `retired-used`
+will then report, and adds the entry to `retired.yaml`. A token is retired
+from its edit form. The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views
