@@ -12,6 +12,7 @@
 // checkout by the path Rust itself listed (open_recent).
 
 import { checkPath } from "./host.ts";
+import { STUDIO_CATALOG_COMMANDS } from "./suite-catalog.ts";
 
 /** inDesktop reports whether the page runs in the desktop app's window (Tauri's own global, feature detection). */
 export function inDesktop(win: object = globalThis): boolean {
@@ -156,8 +157,8 @@ export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
  */
 export const MENU_COMMANDS: readonly string[] = ["menu_commands"];
 
-/** The workspace header reads project metadata through the shell adapter. */
-export const STUDIO_COMMANDS: readonly string[] = ["studio_branch", "studio_path"];
+/** Workspace metadata and optional same-project link commands. */
+export const STUDIO_COMMANDS = ["studio_branch", "studio_path", ...STUDIO_CATALOG_COMMANDS] as const;
 
 /** The event the menu sends for File → Open Folder… and a checkout chosen in Open Recent. */
 export const MENU_OPEN = "menu-open";
