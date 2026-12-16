@@ -5,12 +5,9 @@
 // app (design-system/generated/tokens.json, web/app/airframe.yaml), in
 // light and dark: text labels hold 4.5:1 on every chrome surface, a
 // selected row's label too (its translucent fill composited over the
-// sidebar, as app-design's stacked contrast invariants now hold it in the
-// base as well), and the status glyphs
-// 3:1 (WCAG 1.4.11). The chrome has no hue but the status glyphs'
-// (@ruling:chrome-no-accent). It replaces the old tokens.test.ts, which tied
-// the app's colours to the website's (site/style.css): the app's chrome no
-// longer carries the brand.
+// sidebar, as app-design's stacked contrast invariants require), and the
+// status glyphs hold 3:1. Structural chrome is achromatic. The desktop
+// ruling permits hue for app glyphs, status, and canvas focus.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -106,6 +103,13 @@ function on(fg: string, stack: string[], appearance: Appearance): number {
 }
 
 const APPEARANCES: Appearance[] = ["light", "dark"];
+const APP_GLYPHS = ["starboard", "gantry", "airframe"];
+const DESKTOP_HUE_ROLES = new Set([
+  ...APP_GLYPHS.flatMap(name => [`${name}-glyph`, `suite-glyph-${name}`]),
+  "canvas-focus",
+  "focus-canvas",
+]);
+const STATUS_HUE_ROLES = /^(status-|suite-status-|red-|orange-|amber-|(?:pass|warning|failure)-(?:glyph|text)$)/;
 const SURFACES = [["bg-window"], ["bg-sidebar"], ["bg-toolbar"], ["bg-control"], ["bg-sidebar", "fill-selected"], ["bg-window", "fill-selected"], ["bg-sidebar", "fill-hover"]];
 
 describe("chrome contrast", () => {
@@ -134,9 +138,15 @@ describe("chrome contrast", () => {
     expect(opaque(colour("bg-window", "dark"))).toBe("#1e1e1e");
   });
 
-  it("has no hue but the status colours", () => {
+  for (const app of APP_GLYPHS) {
+    it(`desktop: the ${app} glyph is at least 3:1 on the suite panel`, () => {
+      expect(on(`suite-glyph-${app}`, ["suite-surface-panel"], "dark")).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it("keeps structural chrome achromatic", () => {
     for (const [name, t] of Object.entries(contract.tokens)) {
-      if (t.type !== "color" || name.startsWith("status-") || /^(red|orange|amber)-/.test(name)) continue;
+      if (t.type !== "color" || STATUS_HUE_ROLES.test(name) || DESKTOP_HUE_ROLES.has(name)) continue;
       for (const appearance of APPEARANCES) expect(colour(name, appearance).components[1], `${name} (${appearance})`).toBeLessThan(0.02);
     }
   });
