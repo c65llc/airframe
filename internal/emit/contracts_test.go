@@ -4,9 +4,11 @@
 package emit
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	componentmodel "github.com/c65llc/airframe/internal/component"
@@ -169,5 +171,94 @@ func TestNativeComponentTypesRejectInvalidConvertedIdentifiers(t *testing.T) {
 			require.ErrorContains(t, err, "contract")
 			require.ErrorContains(t, err, "component ID")
 		})
+	}
+}
+
+func TestRuntimeAssignmentModelsAreAdditive(t *testing.T) {
+	p := &project.Project{Components: map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}}
+	for _, kotlin := range []bool{false, true} {
+		output := runtimeContracts(p, kotlin)
+		for _, name := range []string{"State", "Value", "Assignment", "Failure", "unknown-property", "duplicate-property", "wrong-type", "integer-range", "below-minimum", "invalid-enum"} {
+			require.Contains(t, output, name)
+		}
+	}
+	require.Empty(t, runtimeContracts(&project.Project{}, false))
+	require.Empty(t, runtimeContracts(&project.Project{}, true))
+}
+
+func TestGeneratedAssignmentModelsExecute(t *testing.T) {
+	p := &project.Project{Components: map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}}
+	consumers := []struct {
+		compiler, extension, source string
+		kotlin                      bool
+	}{
+		{"swiftc", ".swift", `
+let assignments = [ComponentContracts.State.Assignment(name: "text", value: .string("Café 🐟"))]
+precondition(assignments[0].name == "text")
+if case .string(let value) = assignments[0].value { precondition(value == "Café 🐟") } else { fatalError("wrong tag") }
+let failure = ComponentContracts.State.Failure(component: "row", property: "text", code: .wrongType)
+precondition(failure.component == "row" && failure.property == "text")
+precondition(failure.code.rawValue == "wrong-type")
+precondition(failure.description.contains("retry") && failure.description.contains("text"))
+print("models-ok", terminator: "")
+`, false},
+		{"kotlinc", ".kt", `
+fun main() {
+ val assignments = listOf(ComponentContracts.State.Assignment("text", ComponentContracts.State.Value.Text("Café 🐟")))
+ check(assignments[0].name == "text")
+ check((assignments[0].value as ComponentContracts.State.Value.Text).value == "Café 🐟")
+ val failure = ComponentContracts.State.Failure("row", "text", ComponentContracts.State.FailureCode.WrongType)
+ check(failure.component == "row" && failure.property == "text")
+ check(failure.code.value == "wrong-type")
+ check(failure.message!!.contains("retry") && failure.message!!.contains("text"))
+ print("models-ok")
+}
+`, true},
+	}
+	for _, consumer := range consumers {
+		t.Run(consumer.compiler, func(t *testing.T) {
+			compiler, err := exec.LookPath(consumer.compiler)
+			if err != nil {
+				if runtime.GOOS == "darwin" {
+					require.NoError(t, err, "macOS native consumer compiler is required")
+				}
+				t.Log("native compiler unavailable on this platform; portable emission tests run separately")
+				return
+			}
+			dir := t.TempDir()
+			file := filepath.Join(dir, "Main"+consumer.extension)
+			require.NoError(t, os.WriteFile(file, []byte(runtimeContracts(p, consumer.kotlin)+consumer.source), 0600))
+			binary := filepath.Join(dir, "consumer")
+			args := []string{file, "-o", binary}
+			if consumer.kotlin {
+				args = []string{file, "-d", binary}
+			}
+			output, err := exec.Command(compiler, args...).CombinedOutput()
+			require.NoError(t, err, "%s", output)
+			var run *exec.Cmd
+			if consumer.kotlin {
+				run = exec.Command("kotlin", "-classpath", binary, "MainKt")
+			} else {
+				run = exec.Command(binary)
+			}
+			var diagnostics bytes.Buffer
+			run.Stderr = &diagnostics
+			output, err = run.Output()
+			require.NoError(t, err, "stdout: %s\nstderr: %s", output, diagnostics.String())
+			require.Equal(t, "models-ok", string(output))
+		})
+	}
+}
+
+func TestNativeContractsRejectStandardModuleShadowing(t *testing.T) {
+	p := &project.Project{Components: map[string]*componentmodel.Component{"swift": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}}
+	require.ErrorContains(t, validateContracts(p, "swift"), "Swift")
+	require.NoError(t, validateContracts(p, "kotlin"))
+	for _, tc := range []struct{ format, name string }{{"swift", "Swift"}, {"kotlin", "kotlin"}} {
+		p.Config = &config.Config{Naming: map[string]string{tc.format: tc.name + ".{camel}"}}
+		p.Components = map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}
+		require.ErrorContains(t, validateContracts(p, tc.format), tc.name)
+		p.Components = nil
+		require.NoError(t, validateContracts(p, tc.format), "token-only output has no native helper dependency")
 	}
 }
