@@ -13,6 +13,7 @@ import { after, test } from 'node:test';
 import {
   frontMatter,
   linkMapper,
+  pageTitle,
   pinVersion,
   readmeStart,
   ruleMeta,
@@ -44,6 +45,14 @@ test('front matter is split from the body and the "# Title" line taken', () => {
   assert.deepEqual(takeTitle(body, 'x.md'), { title: 'emit-x', body: 'A summary.\n' });
   assert.deepEqual(splitFrontMatter('# T\n'), { data: {}, body: '# T\n' });
   assert.throws(() => takeTitle('No title\n', 'x.md'), /must open with a "# Title" line/);
+});
+
+test('a tutorial titled in its front matter keeps its body whole; any other page takes its "# Title" line', () => {
+  const tutorial = splitFrontMatter('---\ntitle: Browse tokens\nart:\n  image: /tutorials/tokens/table.webp\n---\n\nThe Tokens view.\n');
+  assert.deepEqual(pageTitle(tutorial.data, tutorial.body, 'docs/tutorials/tokens.md'), { title: 'Browse tokens', body: 'The Tokens view.\n' });
+  const guide = splitFrontMatter('---\nart:\n  image: /showcase/editor.webp\n---\n\n# The desktop app\n\nA window.\n');
+  assert.deepEqual(pageTitle(guide.data, guide.body, 'docs/guides/desktop.md'), { title: 'The desktop app', body: 'A window.\n' });
+  assert.throws(() => pageTitle({ title: ' ' }, 'No title\n', 'x.md'), /must open with a "# Title" line/);
 });
 
 test('links between published pages become their URLs, fragments kept', () => {

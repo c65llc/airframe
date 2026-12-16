@@ -1,0 +1,38 @@
+project: {repo: c65llc/ui-jig, commit: 89e52aa48872ca3066ad01b404379dcbd005c8d9, path: examples/greenhouse}
+viewport: {width: 1400, height: 880}
+shots:
+  - id: preview
+    app: airframe
+    route: "#/tokens/ink-muted/edit"
+    steps: &preview
+      - click: "role=button[name='Pick a colour for Value']"
+      - fill: {selector: "role=spinbutton[name='Lightness, exactly']", value: "0.72"}
+      - press: Tab
+      - click: "role=button[name='Use this colour']"
+      - click: "role=button[name='Preview']"
+      - wait: 800
+      - eval: "(() => { const el = [...document.querySelectorAll('main h2, main h3, main legend')].find((h) => h.textContent.trim() === 'Preview'); let p = el?.parentElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; if (el && p) p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 16; })()"
+      - wait: 300
+  - id: findings
+    app: airframe
+    route: "#/tokens/ink-muted/edit"
+    steps: &saved
+      - *preview
+      - click: "role=button[name='Save']"
+      - wait: 800
+      - goto: "#/lint"
+      - wait: 800
+  - id: fixed
+    app: airframe
+    route: "#/tokens/ink-muted/edit"
+    steps:
+      - *saved
+      - goto: "#/tokens/ink-muted/edit"
+      - wait: 600
+      - fill: {selector: "main textarea >> nth=0", value: '"{sand.500}"'}
+      - click: "role=button[name='Preview']"
+      - wait: 800
+      - click: "role=button[name='Save']"
+      - wait: 800
+      - goto: "#/lint"
+      - wait: 800
