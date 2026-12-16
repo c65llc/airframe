@@ -78,6 +78,14 @@ test("native default controls round-trip all kinds and emit both platform defaul
   await expect(form.locator('[id="field-contract.events"]')).toHaveValue(events);
   await expectNoAxeViolations(page);
   expect(errors).toEqual([]); expect(csp).toEqual([]);
+  // WebKit screenshot synchronization injects a stylesheet; capture only after
+  // the entire functional flow has passed its unchanged strict CSP assertions.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await minimum.scrollIntoViewIfNeeded();
+  await test.info().attach("Minimum authoring desktop", { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await minimum.scrollIntoViewIfNeeded();
+  await test.info().attach("Minimum authoring narrow", { body: await page.screenshot(), contentType: "image/png" });
 });
 
 test("unfinished, unsafe and below-minimum integers refuse Preview without writes", async ({ page }) => {
@@ -138,7 +146,6 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await expect(minimum).toHaveValue("1.5");
   await expect(form.getByLabel("Default for depth", { exact: true })).toHaveValue("2");
   await expectNoAxeViolations(page);
-  await test.info().attach("Minimum authoring desktop", { body: await page.screenshot(), contentType: "image/png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Close panel", exact: true }).click();
   await expect(page.locator(".pane")).toBeHidden();
@@ -148,7 +155,6 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   if (!box) throw new Error("Minimum control could not be measured");
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
-  await test.info().attach("Minimum authoring narrow", { body: await page.screenshot(), contentType: "image/png" });
   await minimum.fill("");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
@@ -162,4 +168,12 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   await expect(minimum).toHaveValue("");
   expect(errors).toEqual([]); expect(csp).toEqual([]);
+  // WebKit screenshot synchronization injects a stylesheet; capture only after
+  // the entire functional flow has passed its unchanged strict CSP assertions.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await minimum.scrollIntoViewIfNeeded();
+  await test.info().attach("Minimum authoring desktop", { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await minimum.scrollIntoViewIfNeeded();
+  await test.info().attach("Minimum authoring narrow", { body: await page.screenshot(), contentType: "image/png" });
 });
