@@ -44,12 +44,12 @@ function useMeta(studio: boolean): { meta: ValuesResult | null; error: string | 
   const [state, setState] = useState<{ meta: ValuesResult | null; error: string | null }>({ meta: null, error: null });
   useEffect(() => {
     let live = true;
-    getCore()
-      .values(files, studio ? { usageCounts: true } : undefined)
-      .then(
-        (meta) => live && setState({ meta, error: null }),
-        (err: unknown) => live && setState({ meta: null, error: message(err) }),
-      );
+    // The VS Code bridge distinguishes an omitted options argument from an explicit undefined.
+    const result = studio ? getCore().values(files, { usageCounts: true }) : getCore().values(files);
+    result.then(
+      (meta) => live && setState({ meta, error: null }),
+      (err: unknown) => live && setState({ meta: null, error: message(err) }),
+    );
     return () => {
       live = false;
     };

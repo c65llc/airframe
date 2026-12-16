@@ -135,6 +135,26 @@ test.describe("Desktop token matrix", () => {
   });
 });
 
+test("keeps an unauthored contrast repair in its selected appearance after a slider edit", async ({ page }) => {
+  await page.goto("./");
+  await hook(page);
+  const files = readTestdata("consumers");
+  files["design-system/invariants.yaml"] = "- {id: blue-on-surface, kind: contrast, fg: blue-500, bg: surface, min: 4.5, forEach: [appearance]}\n";
+  await page.evaluate(
+    (input) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(input, "repair"),
+    files,
+  );
+  await page.getByRole("button", { name: "blue-500", exact: true }).click();
+  await page.getByRole("button", { name: "Apply Suggested Fix" }).click();
+  await expect(page.getByRole("combobox", { name: "Colour context" })).toHaveValue("appearance:dark");
+  const lightness = page.getByRole("spinbutton", { name: "Lightness, exactly" });
+  await lightness.fill((Number(await lightness.inputValue()) + 0.01).toFixed(3));
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect.poll(() => text(page, "design-system/tokens/primitive.tokens.json")).toContain('"appearance:dark"');
+});
+
 test.describe("Compare git refs", () => {
   test("diffs two refs, and a ref against the working tree, read through Rust's git", async ({ page }) => {
     const main = readTestdata("consumers");

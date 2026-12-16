@@ -39,6 +39,7 @@ function runDraft(draft: Draft, files: Files): Promise<EditResult> {
 export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props) {
   const files = app.files.value;
   const [mode, setMode] = useState("default");
+  const [appliedCheck, setAppliedCheck] = useState<ContrastCell | null>(null);
   const [staged, setStaged] = useState<StagedColour | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [preview, setPreview] = useState<EditResult | null>(null);
@@ -133,6 +134,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       if (!alive.current) return;
       if (outcome === "saved") {
         resetDraft();
+        setAppliedCheck(null);
         setPickerStart(null);
         setNotice("Saved. Build outputs were updated with the source.");
       } else {
@@ -170,6 +172,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     const authored = shown.values.find((candidate) => candidate.key === nextMode)
       ?? shown.values.find((candidate) => candidate.key === "default");
     setMode(nextMode);
+    setAppliedCheck(contrast);
     setPickerStart(value);
     propose({ mode: nextMode, value, current: authored, check: contrast });
   }
@@ -182,6 +185,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       <select value={mode} disabled={saving} onChange={(event) => {
         resetDraft();
         setStaged(null);
+        setAppliedCheck(null);
         setPickerStart(null);
         setMode(event.currentTarget.value);
       }}>{availableModes.map((key) => <option key={key}>{key}</option>)}</select>
@@ -197,7 +201,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       <ColorPicker key={`${mode}:${resetPicker}:${JSON.stringify(pickerStart ?? current?.resolved)}`}
         id="docked-token-colour" text={pickerStart ? JSON.stringify(pickerStart) : ""}
         resolved={current?.resolved ?? current?.value} files={files}
-        onDraft={(value) => propose({ mode: current?.key ?? mode, value, current })} />
+        onDraft={(value) => propose({ mode, value, current, ...(appliedCheck ? { check: appliedCheck } : {}) })} />
     </fieldset>
     {repair && contrast && <section class="token-colour-draft__repair" aria-label="Live contrast repair">
       <h3>Live contrast repair</h3>
@@ -209,7 +213,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       {inheritedTarget && inheritedTarget !== token.name && <button type="button" class="button"
         onClick={() => queue(staged, inheritedTarget)}>Update target {inheritedTarget}</button>}
       <button type="button" class="button" onClick={() => queue(staged, token.name)}>Detach alias to literal</button>
-      <button type="button" class="button" onClick={() => { setStaged(null); setPickerStart(null); setResetPicker((version) => version + 1); }}>Cancel</button>
+      <button type="button" class="button" onClick={() => { setStaged(null); setAppliedCheck(null); setPickerStart(null); setResetPicker((version) => version + 1); }}>Cancel</button>
     </div>}
     {notice && <p role="status">{notice}</p>}
     {(draft || staged) && <div class="token-colour-draft__commit">
