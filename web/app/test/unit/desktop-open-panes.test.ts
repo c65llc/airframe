@@ -7,7 +7,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const core = vi.hoisted(() => ({ values: vi.fn(), matrix: vi.fn(), lint: vi.fn() }));
+const core = vi.hoisted(() => ({ values: vi.fn(), matrix: vi.fn(), lint: vi.fn(), components: vi.fn() }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
 vi.mock(import("../../src/agent/store.ts"), async (importOriginal) => ({
   ...await importOriginal(),
@@ -18,11 +18,13 @@ import { agentOpen } from "../../src/agent/store.ts";
 import { ReviewActions } from "../../src/components/ReviewActions.tsx";
 import { createMemoryHost } from "../../src/host/memory.ts";
 import { type PaneTab, openPane, paneShows, resetStudioPaneChoices, studioPaneLayout, togglePane } from "../../src/shell.ts";
+import { enableStudio, shellHost } from "../../src/shell-adapter.ts";
 import { app } from "../../src/store.ts";
 import { Tokens } from "../../src/views/Tokens.tsx";
 
 const originalHost = app.host.value;
 const originalNotice = app.notice.value;
+const originalFiles = app.files.value;
 
 function hidePane(tab: PaneTab) {
   openPane(tab);
@@ -45,6 +47,7 @@ afterEach(async () => {
   await act(() => render(null, document.body));
   app.host.value = originalHost;
   app.notice.value = originalNotice;
+  app.files.value = originalFiles;
   agentOpen.value = false;
   studioPaneLayout.value = null;
   resetStudioPaneChoices();
@@ -52,15 +55,16 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+const values: ValuesResult = {
+  axes: [],
+  sheets: [],
+  tokens: [{
+    name: "surface", path: ["surface"], tier: "semantic", component: "", type: "color", description: "",
+    retired: false, file: "semantic.tokens.json", line: 1, set: {}, varies: [], values: [], names: [],
+  }],
+};
+
 it("reopens a hidden desktop inspector when a token is selected", async () => {
-  const values: ValuesResult = {
-    axes: [],
-    sheets: [],
-    tokens: [{
-      name: "surface", path: ["surface"], tier: "semantic", component: "", type: "color", description: "",
-      retired: false, file: "semantic.tokens.json", line: 1, set: {}, varies: [], values: [], names: [],
-    }],
-  };
   core.values.mockResolvedValue(values);
   core.matrix.mockResolvedValue([]);
   hidePane("inspector");
@@ -82,4 +86,39 @@ it("reopens a hidden desktop Agent pane when preparing a review request", async 
   await act(async () => { button("Prepare PR request").click(); });
   expect(app.notice.value).toMatch(/Review request added/);
   expect(paneShows()).toBe("agent");
+});
+
+let catalogEnabled = false;
+async function indexedToken() {
+  core.values.mockResolvedValue(values);
+  core.components.mockResolvedValue({ components: [] });
+  app.files.value = { "airframe.yaml": "name: Desktop test" };
+  app.host.value = createMemoryHost({}, { name: "Current project" });
+  if (!catalogEnabled) {
+    enableStudio({ invoke: async () => null }, () => undefined);
+    catalogEnabled = true;
+  }
+  return vi.waitFor(() => {
+    const entry = shellHost.studio?.entries().find((candidate) => candidate.id === "surface");
+    if (!entry) throw new Error("Airframe should index the current token");
+    return entry;
+  });
+}
+
+it("reopens the Inspector for a token search result from either pane state", async () => {
+  const token = await indexedToken();
+  hidePane("inspector");
+  await act(() => token.run());
+  expect(location.hash).toBe("#/tokens/surface");
+  expect(paneShows()).toBe("inspector");
+  openPane("agent");
+  await act(() => token.run());
+  expect(paneShows()).toBe("inspector");
+});
+
+it("does not offer the previous project's tokens while the new catalog is loading", async () => {
+  await indexedToken();
+  core.values.mockImplementationOnce(() => new Promise<ValuesResult>(() => {}));
+  await act(() => { app.host.value = createMemoryHost({}, { name: "Next project" }); });
+  expect(shellHost.studio?.entries()).toEqual([]);
 });

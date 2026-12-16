@@ -17,3 +17,6 @@ tracked as later acceptance steps.
 The pane regression tests close the desktop Inspector and Agent views, then
 verify that selecting a token or preparing a review request reopens the
 corresponding pane.
+Search tests also check that opening a token result reveals its Inspector
+and that a project switch clears results from the previous project while
+the new catalog loads.
