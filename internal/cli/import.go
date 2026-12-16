@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,10 +19,6 @@ import (
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/importer"
 )
-
-// importTargets are the token files an import writes, under <content>/.
-// Either one existing refuses the import unless --force.
-var importTargets = []string{"tokens/primitive.tokens.json", "tokens/semantic.tokens.json"}
 
 // runImport is "import css <file>...": it maps the stylesheets onto the
 // config's mode axes, proves the CSS Airframe would generate from the
@@ -88,63 +83,32 @@ func runImport(inv *invocation) int {
 		sheets = append(sheets, sh)
 		importDiags = append(importDiags, pds...)
 	}
-	res := importer.Import(cfg, sheets)
-	importDiags = append(importDiags, res.Diagnostics...)
-	diag.Sort(importDiags)
-	writeDiags(inv.stdout, importDiags)
-
-	summary := fmt.Sprintf("imported %d tokens from %d declarations (%d non-custom ignored)",
-		res.Tokens, res.Declarations, res.Ignored)
-	failed := hasErrors(importDiags)
-	if failed {
-		summary += "; equivalence not checked (import errors)"
-	} else {
-		// Check's diagnostics are in its own order: a capped list ends
-		// with its "… and N more" line.
-		chk := importer.Check(cfg, cfgData, res.Files, sheets)
-		writeDiags(inv.stdout, chk.Diagnostics)
-		failed = hasErrors(chk.Diagnostics)
-		switch {
-		case !failed:
-			summary += fmt.Sprintf("; equivalent in %d environments across %d properties", chk.Environments, chk.Properties)
-		case chk.Comparisons > 0:
-			summary += fmt.Sprintf("; not equivalent: compared %d environments across %d properties", chk.Environments, chk.Properties)
-		default:
-			summary += "; equivalence not checked (check errors)"
-		}
-	}
-	_, _ = fmt.Fprintln(inv.stdout, summary)
-	if failed {
+	plan := importer.PlanCSS(cfg, cfgData, sheets, importDiags)
+	writeDiags(inv.stdout, plan.Diagnostics)
+	_, _ = fmt.Fprintln(inv.stdout, plan.Summary)
+	if plan.Failed {
 		return ExitFindings
 	}
 
-	outs := slices.Sorted(maps.Keys(res.Files))
+	outs := slices.Sorted(maps.Keys(plan.Files))
 	// The existing-output check runs before --dry-run returns, so a dry
-	// run predicts the refusal.
-	var existing []string
-	for _, t := range importTargets {
-		name := path.Join(cfg.Content, t)
+	// run predicts the refusal. Under --force, an existing target this run
+	// does not produce (stale) is left over from an earlier import: it is
+	// removed, so the project on disk is what the equivalence check proved.
+	existing, stale, err := importer.CSSLeftovers(cfg.Content, plan.Files, func(name string) (bool, error) {
 		_, err := root.Lstat(filepath.FromSlash(name))
-		switch {
-		case err == nil:
-			existing = append(existing, name)
-		case !errors.Is(err, fs.ErrNotExist):
-			return inv.fail(err)
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
 		}
+		return err == nil, err
+	})
+	if err != nil {
+		return inv.fail(err)
 	}
 	if len(existing) > 0 && !*inv.bools["force"] {
 		_, _ = fmt.Fprintf(inv.stderr, "airframe import: already exist; use --force to overwrite: %s\n",
 			strings.Join(existing, ", "))
 		return ExitUsage
-	}
-	// Under --force, an existing target this run does not produce is left
-	// over from an earlier import: it is removed, so the project on disk is
-	// what the equivalence check proved.
-	var stale []string
-	for _, name := range existing {
-		if _, ok := res.Files[name]; !ok {
-			stale = append(stale, name)
-		}
 	}
 	if *inv.bools["dry-run"] {
 		for _, name := range outs {
@@ -156,7 +120,7 @@ func runImport(inv *invocation) int {
 		return ExitOK
 	}
 	for _, name := range outs {
-		if err := writeFile(root, name, res.Files[name]); err != nil {
+		if err := writeFile(root, name, plan.Files[name]); err != nil {
 			return inv.fail(err)
 		}
 		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)

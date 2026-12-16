@@ -62,7 +62,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "importCSS"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -254,6 +254,16 @@ var funcs = map[string]func(arg []byte) (any, error){
 	"scope":          filesOnly(func(f Files) (any, error) { return scope(f) }),
 	"exportFigma":    filesOnly(runExportFigma),
 	"exportSpecimen": filesOnly(runExportSpecimen),
+	"importCSS": func(arg []byte) (any, error) {
+		var a struct {
+			Files  Files `json:"files"`
+			Sheets Files `json:"sheets"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		return runImportCSS(a.Files, a.Sheets)
+	},
 	"declareWidget": func(arg []byte) (any, error) {
 		var a struct {
 			Files     Files  `json:"files"`

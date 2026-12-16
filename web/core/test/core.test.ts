@@ -208,6 +208,28 @@ describe("airframe.wasm", () => {
     await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
   });
 
+  it("importCSS writes what airframe import css writes", async () => {
+    const fixture = read(join(repo, "testdata", "import"));
+    const dir = mkdtempSync(join(tmpdir(), "airframe-core-"));
+    copies.push(dir);
+    writeFileSync(join(dir, "airframe.yaml"), fixture["airframe.yaml"] ?? "");
+    writeFileSync(join(dir, "theme.css"), fixture["theme.css"] ?? "");
+    const out = run(dir, "import", "css", join(dir, "theme.css"));
+    const project = { "airframe.yaml": fixture["airframe.yaml"] ?? "" };
+    const res = await core.importCSS(project, { "theme.css": fixture["theme.css"] ?? "" });
+    expect(res.failed).toBe(false);
+    expect(out).toContain(`${res.summary}\n`);
+    const written = read(dir);
+    expect(Object.keys(res.files).sort()).toEqual(Object.keys(written).filter((p) => p.endsWith(".tokens.json")).sort());
+    for (const [name, text] of Object.entries(res.files)) expect(text).toBe(written[name]);
+    expect(res.existing).toEqual([]);
+
+    const bad = await core.importCSS(project, { "bad.css": ":root { --a: var(--missing); }" });
+    expect(bad.failed).toBe(true);
+    expect(bad.files).toEqual({});
+    expect(bad.diagnostics.errors.length).toBeGreaterThan(0);
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")
@@ -606,9 +628,12 @@ describe("size budget", () => {
   // Go's classic implementation and not the one over json/v2, took it to
   // 9.80 MB and 1.869 MB (#31). What is left is mostly the Go runtime, the
   // emitters, YAML, generic slices code, config, lint, tokens and mcp.
-  it("airframe.wasm is at most 12 MB raw and 2.1 MB with brotli", () => {
+  // On 2026-12-16 the app's Import CSS… linked the CSS importer and its
+  // equivalence check (internal/importer) and took it to 2.108 MB: the gate
+  // is now 2.2 MB, leaving room for the rest of the CLI commands the app gains.
+  it("airframe.wasm is at most 12 MB raw and 2.2 MB with brotli", () => {
     const bytes = readFileSync(wasm);
     expect(bytes.length).toBeLessThanOrEqual(12_000_000);
-    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_100_000);
+    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_200_000);
   }, 180_000); // brotli at its default quality 11 takes about a minute on this size
 });
