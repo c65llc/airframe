@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/css"
@@ -236,10 +237,11 @@ func isIdentByte(c byte) bool {
 // cssVar is one var( occurrence: the custom property and, when there is
 // one, the fallback after its comma up to the matching ")".
 type cssVar struct {
-	nameOff  int
-	name     string
-	fbOff    int // -1 with no fallback
-	fallback string
+	nameOff   int
+	name      string
+	fbOff     int // -1 with no fallback
+	fallback  string
+	truncated bool
 }
 
 // cssVars finds every var(--name …) in src, nested ones included: each
@@ -272,8 +274,9 @@ func cssVars(src string) []cssVar {
 		v := cssVar{nameOff: k, name: src[k:n], fbOff: -1}
 		if c := skipSpace(src, n); c < len(src) && src[c] == ',' {
 			start := skipSpace(src, c+1)
-			end := fallbackEnd(src, start)
-			v.fbOff, v.fallback = start, strings.TrimSpace(src[start:end])
+			span := fallbackEnd(src, start)
+			v.fbOff, v.fallback = start, strings.TrimSpace(src[start:span.end])
+			v.truncated = span.truncated
 		}
 		out = append(out, v)
 	}
@@ -290,33 +293,58 @@ func skipSpace(s string, i int) int {
 // file of unclosed var( stays linear.
 const maxFallback = 4096
 
+// fallbackLimit keeps a diagnostic's source slice inside the byte budget without
+// cutting a valid UTF-8 character in half.
+func fallbackLimit(s string, start int) int {
+	limit := min(len(s), start+maxFallback)
+	for limit < len(s) && limit > start && !utf8.RuneStart(s[limit]) {
+		limit--
+	}
+	return limit
+}
+
+type fallbackSpan struct {
+	end       int
+	truncated bool
+}
+
 // fallbackEnd is the offset of the ")" that closes the var( whose fallback
 // starts at start. With none (a depth-0 ";", "{", "}" or "!" comes first,
 // or none within maxFallback bytes) the fallback is unclosed: see
 // unclosedEnd.
-func fallbackEnd(s string, start int) int {
+func fallbackEnd(s string, start int) fallbackSpan {
 	depth := 0
-	limit := min(len(s), start+maxFallback)
+	limit := fallbackLimit(s, start)
+	limited := limit < len(s)
+	// Recovery and quote helpers share this window; bounding only the loop
+	// lets either helper scan an unbounded line beyond the work budget (#305).
+	s = s[:limit]
 	for i := start; i < limit; i++ {
 		switch c := s[i]; c {
 		case '(':
 			depth++
 		case ')':
 			if depth == 0 {
-				return i
+				return fallbackSpan{end: i}
 			}
 			depth--
 		case '"', '\'':
-			if q := strings.IndexByte(s[i+1:lineEnd(s, i+1)], c); q >= 0 {
+			quoteEnd := lineEnd(s, i+1)
+			if q := strings.IndexByte(s[i+1:quoteEnd], c); q >= 0 {
 				i += q + 1
+			} else if limited && quoteEnd == limit {
+				// A closing quote may be outside the window. Its prefix remains
+				// quoted; punctuation here cannot close the fallback (#305).
+				return fallbackSpan{end: limit, truncated: true}
 			}
 		case ';', '{', '}', '!':
 			if depth == 0 {
-				return unclosedEnd(s, start)
+				return fallbackSpan{end: unclosedEnd(s, start)}
 			}
 		}
 	}
-	return unclosedEnd(s, start)
+	end := unclosedEnd(s, start)
+	return fallbackSpan{end: end, truncated: limited && end == limit}
 }
 
 // unclosedEnd ends an unclosed fallback at its first depth-0 ";", "{",
@@ -408,7 +436,9 @@ func scanCSS(r *platformRun, f *file) error {
 			continue
 		}
 		detail := fmt.Sprintf("var(%s) has the literal fallback %s; a fallback hides a missing token, so read another var() or none", v.name, v.fallback)
-		if tok != "" && r.equalsToken(tok, v.name, v.fallback) {
+		if v.truncated {
+			detail += " (scan limit reached; shorten this fallback and rescan)"
+		} else if tok != "" && r.equalsToken(tok, v.name, v.fallback) {
 			detail += " (it equals the token's base value)"
 		}
 		r.problem(f, v.fbOff, FallbackLiteral, v.fallback, detail)
