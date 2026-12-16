@@ -6,7 +6,9 @@ package wasmbridge
 import (
 	"encoding/json"
 	"github.com/c65llc/airframe/internal/mcp"
+	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/specimen"
 	"io/fs"
 	"maps"
 	"os"
@@ -71,7 +73,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "declareWidget"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -691,6 +693,45 @@ func TestExportFigma(t *testing.T) {
 	mustCall(t, "exportFigma", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}}, &r)
 	assert.Empty(t, r.Files)
 	assert.NotEmpty(t, r.Diagnostics.Errors)
+}
+
+// TestExportSpecimen: exportSpecimen gives every sheet the CLI's specimen
+// writes, with the same bytes, under <content>/generated/specimen/, and
+// nothing for a project that does not load.
+func TestExportSpecimen(t *testing.T) {
+	type result struct {
+		Dir         string            `json:"dir"`
+		Files       map[string]string `json:"files"`
+		Diagnostics struct {
+			Errors []any `json:"errors"`
+		} `json:"diagnostics"`
+	}
+	f := consumers(t)
+	var r result
+	mustCall(t, "exportSpecimen", map[string]any{"files": f}, &r)
+	assert.Equal(t, "design-system/generated/specimen", r.Dir)
+	assert.Empty(t, r.Diagnostics.Errors)
+
+	m := project.MemFS(f)
+	p, _, err := project.LoadWith(m, baseSource, "")
+	require.NoError(t, err)
+	sheets, err := specimen.Render(p)
+	require.NoError(t, err)
+	require.NotEmpty(t, sheets)
+	want := map[string]string{}
+	for name, data := range sheets {
+		want["design-system/generated/specimen/"+name] = string(data)
+	}
+	assert.Equal(t, want, r.Files)
+
+	r = result{}
+	mustCall(t, "exportSpecimen", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}}, &r)
+	assert.Empty(t, r.Files)
+	assert.NotEmpty(t, r.Diagnostics.Errors)
+
+	ok, _, msg := call(t, "exportSpecimen", map[string]any{"files": map[string]string{"../x": ""}})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "not a path from the project root")
 }
 
 // TestDeclareWidget: declareWidget asks for the Starboard files it lacks,

@@ -29,6 +29,7 @@ export type FnName =
   | "agentTools"
   | "agentCall"
   | "exportFigma"
+  | "exportSpecimen"
   | "declareWidget";
 
 /** The first message to a new worker: where to load the module from. */

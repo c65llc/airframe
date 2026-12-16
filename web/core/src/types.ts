@@ -83,6 +83,18 @@ export interface ExportFigmaResult {
 }
 
 /**
+ * exportSpecimen: every sheet `airframe specimen` writes (colors, type and
+ * spacing, one set per fan-out value), at dir, <content>/generated/specimen
+ * from the project root. A project that does not load cleanly gives no
+ * files, and its findings.
+ */
+export interface ExportSpecimenResult {
+  dir: string;
+  files: Files;
+  diagnostics: LintReport;
+}
+
+/**
  * declareWidget: needs, when set, is the Starboard file to read next and
  * pass back in starboard (starboard.yaml, then its screens.yaml); widgets
  * lists the widgets. With an id, file is the widget's token file, files

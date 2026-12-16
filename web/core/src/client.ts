@@ -13,6 +13,7 @@ import type {
   BuildResult,
   DeclareWidgetResult,
   ExportFigmaResult,
+  ExportSpecimenResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -53,6 +54,8 @@ export interface AirframeCore {
   build(files: Files): Promise<BuildResult>;
   /** The figma folder, whole, whether or not a platform emits figma. */
   exportFigma(files: Files): Promise<ExportFigmaResult>;
+  /** Every sheet `airframe specimen` writes, at <content>/generated/specimen/. */
+  exportSpecimen(files: Files): Promise<ExportSpecimenResult>;
   /**
    * `airframe widget declare` as a pure call: starboard holds the Starboard
    * project's files read so far; needs names the next to read. Without id it
@@ -262,6 +265,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     format: (files) => call("format", { files }),
     build: (files) => call("build", { files }),
     exportFigma: (files) => call("exportFigma", { files }),
+    exportSpecimen: (files) => call("exportSpecimen", { files }),
     declareWidget: (files, starboard, id = "") => call("declareWidget", { files, starboard, id }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
