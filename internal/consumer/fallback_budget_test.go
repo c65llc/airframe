@@ -18,14 +18,14 @@ func TestFallbackSearchCannotReadPastItsBudget(t *testing.T) {
 			"'" + strings.Repeat("x", maxFallback+100) + "')",
 		} {
 			source := prefix + value
-			require.LessOrEqual(t, fallbackEnd(source, len(prefix))-len(prefix), maxFallback, "fallback recovery and quote searches must stay inside the same window")
+			require.LessOrEqual(t, fallbackEnd(source, len(prefix)).end-len(prefix), maxFallback, "fallback recovery and quote searches must stay inside the same window")
 		}
 	}
 }
 
 func TestClosedFallbackInsideBudgetRetainsItsFullValue(t *testing.T) {
 	value := strings.Repeat("x", maxFallback-1)
-	require.Equal(t, len(value), fallbackEnd(value+")tail", 0))
+	require.Equal(t, len(value), fallbackEnd(value+")tail", 0).end)
 }
 
 func TestTruncatedFallbackPreservesTextAndExplainsScanLimit(t *testing.T) {
@@ -45,5 +45,20 @@ func TestRepeatedUnclosedFallbacksKeepEveryReferenceBounded(t *testing.T) {
 	for _, reference := range references {
 		require.Equal(t, "--gap", reference.name)
 		require.LessOrEqual(t, len(reference.fallback), maxFallback)
+	}
+}
+
+func TestBudgetInsideQuotedFallbackPreservesItsPrefixAndLimitFlag(t *testing.T) {
+	for _, quote := range []string{"\"", "'"} {
+		for _, text := range []string{"a)b", "a;b", "a}b", "a!b"} {
+			prefix := quote + text
+			value := prefix + strings.Repeat("x", maxFallback+100) + quote
+			references := cssVars("var(--font," + value + ")")
+			require.Len(t, references, 1)
+			require.True(t, references[0].truncated, "budget truncation must preserve quote state")
+			require.True(t, strings.HasPrefix(references[0].fallback, prefix))
+			require.LessOrEqual(t, len(references[0].fallback), maxFallback)
+			require.Greater(t, len(references[0].fallback), maxFallback-4)
+		}
 	}
 }

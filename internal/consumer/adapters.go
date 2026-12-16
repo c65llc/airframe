@@ -274,11 +274,9 @@ func cssVars(src string) []cssVar {
 		v := cssVar{nameOff: k, name: src[k:n], fbOff: -1}
 		if c := skipSpace(src, n); c < len(src) && src[c] == ',' {
 			start := skipSpace(src, c+1)
-			end := fallbackEnd(src, start)
-			v.fbOff, v.fallback = start, strings.TrimSpace(src[start:end])
-			if end == fallbackLimit(src, start) && end < len(src) {
-				v.truncated = !strings.ContainsRune(");{}!\r\n", rune(src[end]))
-			}
+			span := fallbackEnd(src, start)
+			v.fbOff, v.fallback = start, strings.TrimSpace(src[start:span.end])
+			v.truncated = span.truncated
 		}
 		out = append(out, v)
 	}
@@ -305,13 +303,19 @@ func fallbackLimit(s string, start int) int {
 	return limit
 }
 
+type fallbackSpan struct {
+	end       int
+	truncated bool
+}
+
 // fallbackEnd is the offset of the ")" that closes the var( whose fallback
 // starts at start. With none (a depth-0 ";", "{", "}" or "!" comes first,
 // or none within maxFallback bytes) the fallback is unclosed: see
 // unclosedEnd.
-func fallbackEnd(s string, start int) int {
+func fallbackEnd(s string, start int) fallbackSpan {
 	depth := 0
 	limit := fallbackLimit(s, start)
+	limited := limit < len(s)
 	// Recovery and quote helpers share this window; bounding only the loop
 	// lets either helper scan an unbounded line beyond the work budget (#305).
 	s = s[:limit]
@@ -321,20 +325,26 @@ func fallbackEnd(s string, start int) int {
 			depth++
 		case ')':
 			if depth == 0 {
-				return i
+				return fallbackSpan{end: i}
 			}
 			depth--
 		case '"', '\'':
-			if q := strings.IndexByte(s[i+1:lineEnd(s, i+1)], c); q >= 0 {
+			quoteEnd := lineEnd(s, i+1)
+			if q := strings.IndexByte(s[i+1:quoteEnd], c); q >= 0 {
 				i += q + 1
+			} else if limited && quoteEnd == limit {
+				// A closing quote may be outside the window. Its prefix remains
+				// quoted; punctuation here cannot close the fallback (#305).
+				return fallbackSpan{end: limit, truncated: true}
 			}
 		case ';', '{', '}', '!':
 			if depth == 0 {
-				return unclosedEnd(s, start)
+				return fallbackSpan{end: unclosedEnd(s, start)}
 			}
 		}
 	}
-	return unclosedEnd(s, start)
+	end := unclosedEnd(s, start)
+	return fallbackSpan{end: end, truncated: limited && end == limit}
 }
 
 // unclosedEnd ends an unclosed fallback at its first depth-0 ";", "{",
