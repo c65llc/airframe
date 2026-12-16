@@ -12,6 +12,7 @@ import type {
   AgentResult,
   BuildResult,
   ExportFigmaResult,
+  RenameResult,
   CanReadResult,
   ColorInput,
   Completion,
@@ -52,6 +53,8 @@ export interface AirframeCore {
   build(files: Files): Promise<BuildResult>;
   /** The figma folder, whole, whether or not a platform emits figma. */
   exportFigma(files: Files): Promise<ExportFigmaResult>;
+  /** `airframe rename old new [--path path]` planned, with every file it would write. */
+  rename(files: Files, old: string, newName: string, path?: string): Promise<RenameResult>;
   /** A token, or with component a component, as airframe_show returns it. */
   show(files: Files, name: string, opts?: { component?: boolean }): Promise<Shown>;
   /** `airframe find --json`; opts.file is a path from the project root. */
@@ -255,6 +258,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     format: (files) => call("format", { files }),
     build: (files) => call("build", { files }),
     exportFigma: (files) => call("exportFigma", { files }),
+    rename: (files, old, newName, path = "") => call("rename", { files, old, new: newName, path }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),

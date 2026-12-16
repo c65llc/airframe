@@ -172,6 +172,22 @@ describe("airframe.wasm", () => {
     expect(Object.keys(res.files).every((p) => p.startsWith(`${res.dir}/`))).toBe(true);
   });
 
+  it("rename writes what airframe rename writes", async () => {
+    const dir = copy(consumersDir);
+    run(dir, "rename", "gap", "spacing");
+    const after = read(dir);
+    const changed = Object.keys(after).filter((p) => after[p] !== files[p]).sort();
+    const res = await core.rename(files, "gap", "spacing");
+    expect(res.refused).toBeUndefined();
+    expect(Object.keys(res.files).sort()).toEqual(changed);
+    for (const name of changed) expect(res.files[name]).toBe(after[name]);
+    expect(res.stale).toEqual([]);
+
+    const refused = await core.rename(files, "gap", "hairline");
+    expect(refused.refused).toBe("rename: token hairline already exists");
+    expect(refused.files).toEqual({});
+  });
+
   it("build is what airframe build writes", async () => {
     const dir = copy(consumersDir);
     const wrote = run(dir, "build")
@@ -570,9 +586,12 @@ describe("size budget", () => {
   // Go's classic implementation and not the one over json/v2, took it to
   // 9.80 MB and 1.869 MB (#31). What is left is mostly the Go runtime, the
   // emitters, YAML, generic slices code, config, lint, tokens and mcp.
-  it("airframe.wasm is at most 12 MB raw and 2.1 MB with brotli", () => {
+  // On 2026-12-16 the app's Rename Token… linked the rename planner and its
+  // consumer codemod (internal/rename) and took it to 2.107 MB: the gate is
+  // now 2.2 MB, leaving room for the rest of the CLI commands the app gains.
+  it("airframe.wasm is at most 12 MB raw and 2.2 MB with brotli", () => {
     const bytes = readFileSync(wasm);
     expect(bytes.length).toBeLessThanOrEqual(12_000_000);
-    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_100_000);
+    expect(brotliCompressSync(bytes).length).toBeLessThanOrEqual(2_200_000);
   }, 180_000); // brotli at its default quality 11 takes about a minute on this size
 });

@@ -71,7 +71,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "rename"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -794,4 +794,69 @@ func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
 	require.NotNil(t, cell.Repair)
 	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
 	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
+
+// TestRename: rename plans airframe rename over the files sent and gives
+// every file it would write (sources, consumer edits, rebuilt outputs);
+// refusals and manual items are values.
+func TestRename(t *testing.T) {
+	f := consumers(t)
+	var r RenameResult
+	mustCall(t, "rename", map[string]any{"files": f, "old": "gap", "new": "spacing"}, &r)
+	assert.Empty(t, r.Refused)
+	assert.Equal(t, "gap", r.OldPath)
+	assert.Equal(t, "spacing", r.NewPath)
+	assert.Contains(t, r.Files["design-system/tokens/semantic.tokens.json"], `"spacing"`)
+	assert.Contains(t, r.Files["web/src/generated/tokens.css"], "--spacing:")
+	assert.NotContains(t, r.Files["web/src/generated/tokens.css"], "--gap:")
+	assert.Contains(t, r.Files["airframe.yaml"], "space4: spacing")
+	assert.NotEmpty(t, r.Edits)
+	assert.Empty(t, r.Manual)
+	for name, text := range r.Files {
+		assert.NotEqual(t, f[name], text, "%s is listed only when it changes", name)
+	}
+
+	// The renamed files, sent back, lint clean and build to themselves.
+	after := maps.Clone(f)
+	maps.Copy(after, r.Files)
+	var b struct {
+		Files map[string]string `json:"files"`
+	}
+	mustCall(t, "build", map[string]any{"files": after}, &b)
+	assert.Empty(t, b.Files)
+
+	r = RenameResult{}
+	mustCall(t, "rename", map[string]any{"files": f, "old": "space-2", "new": "space-two"}, &r)
+	assert.Empty(t, r.Refused)
+	require.NotEmpty(t, r.Manual)
+	assert.Contains(t, r.Manual[0].Message, "space-2")
+
+	r = RenameResult{}
+	mustCall(t, "rename", map[string]any{"files": f, "old": "button-bg", "new": "bg-button"}, &r)
+	require.NotEmpty(t, r.Moves)
+	assert.True(t, r.Moves[0].Reordered)
+
+	for old, msg := range map[string]string{"gpa": "there is no token gpa", "hairline": "token hairline already exists"} {
+		r = RenameResult{}
+		newName := "spacing"
+		if old == "hairline" {
+			old, newName = "gap", "hairline"
+		}
+		mustCall(t, "rename", map[string]any{"files": f, "old": old, "new": newName}, &r)
+		assert.Contains(t, r.Refused, msg)
+		assert.Empty(t, r.Files)
+	}
+
+	r = RenameResult{}
+	broken := maps.Clone(f)
+	broken["airframe.yaml"] = "version: 2\n"
+	mustCall(t, "rename", map[string]any{"files": broken, "old": "gap", "new": "spacing"}, &r)
+	assert.Equal(t, "rename: the project does not load cleanly; fix it first", r.Refused)
+	assert.Contains(t, string(r.Diagnostics), "error")
+
+	ok, _, msg := call(t, "rename", map[string]any{"files": map[string]string{"../x": ""}, "old": "a", "new": "b"})
+	assert.False(t, ok)
+	assert.Contains(t, msg, "not a path from the project root")
+	ok, _, _ = call(t, "rename", map[string]any{"files": f, "bogus": 1})
+	assert.False(t, ok)
 }

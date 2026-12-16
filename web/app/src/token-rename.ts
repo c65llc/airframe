@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Rename Token…: `airframe rename` in the app. Core plans the rename over
+// the project's files and gives every file it would write: the token
+// files, airframe.yaml, components, invariants, each platform's consumer
+// files and the rebuilt outputs. The app writes them as one edit, which
+// recomputes from the files as they are when it saves, so a change made
+// while the dialog was open is planned over, not lost.
+
+import { signal } from "@preact/signals";
+import type { AirframeCore, Files, RenameResult } from "@c65llc/airframe-core";
+
+import type { EditOutcome } from "./state.ts";
+
+/** The token the Rename Token dialog is renaming, or null when it is closed. */
+export const renameTarget = signal<string | null>(null);
+
+/** The rename asked for: old to new, at path when given (`--path`). */
+export interface RenameAsk {
+  old: string;
+  new: string;
+  path?: string;
+  /** Write the rest though some references are left to finish by hand (`--allow-manual`). */
+  allowManual?: boolean;
+}
+
+const plural = (n: number, one: string, many: string): string =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** firstError is a refused plan's reason: the CLI's message, then the first problem it names. */
+function refusal(result: RenameResult): string {
+  const msg = (result.refused ?? "").replace(/^rename: /, "");
+  const first = result.diagnostics.errors[0];
+  return first ? `${msg} (${first.message})` : msg;
+}
+
+/**
+ * renameChanges is what renaming writes over files: the files the plan
+ * changes, or why not as an Error: the CLI's refusal, or manual items
+ * without allowManual, as the CLI writes nothing then either.
+ */
+export async function renameChanges(
+  core: Pick<AirframeCore, "rename">,
+  files: Files,
+  ask: RenameAsk,
+): Promise<{ result: RenameResult; changes: Record<string, string> }> {
+  const result = await core.rename(files, ask.old, ask.new, ask.path ?? "");
+  if (result.refused) throw new Error(refusal(result));
+  if (result.manual.length > 0 && !ask.allowManual) {
+    throw new Error(
+      `${plural(result.manual.length, "reference is", "references are")} left to finish by hand; allow that to write the rest`,
+    );
+  }
+  const changes = Object.fromEntries(
+    Object.entries(result.files).filter(([p, text]) => files[p] !== text),
+  );
+  return { result, changes };
+}
+
+/** planSummary is a plan in one sentence: what changes where, and what is left to the user. */
+export function planSummary(result: RenameResult, changes: number): string {
+  const parts = [
+    `${plural(result.edits.length, "edit", "edits")} and ${plural(result.moves.length, "move", "moves")} in ${plural(changes, "file", "files")}, outputs included`,
+  ];
+  if (result.manual.length > 0)
+    parts.push(
+      `${plural(result.manual.length, "reference", "references")} to finish by hand`,
+    );
+  if (result.stale.length > 0)
+    parts.push(
+      `${plural(result.stale.length, "stale colorset", "stale colorsets")} to delete`,
+    );
+  return `${parts.join("; ")}.`;
+}
+
+/** renamedNotice is what Rename says once its write came out as outcome. */
+export function renamedNotice(
+  outcome: EditOutcome,
+  result: RenameResult,
+): string | null {
+  const left: string[] = [];
+  if (result.manual.length > 0)
+    left.push(
+      `finish ${plural(result.manual.length, "reference", "references")} by hand (${result.manual.map((m) => `${m.file}:${m.line}`).join(", ")})`,
+    );
+  if (result.stale.length > 0)
+    left.push(
+      `delete ${result.stale.join(", ")}, which the build no longer writes`,
+    );
+  const then = left.length > 0 ? ` Next: ${left.join("; ")}.` : "";
+  switch (outcome) {
+    case "saved":
+      return `Renamed ${result.old} to ${result.new}.${then}`;
+    case "pending":
+      return `Renaming ${result.old} to ${result.new} is ready to download with your other changes.${then}`;
+    default:
+      return null; // failed, reloaded or refused: the save already said why
+  }
+}
