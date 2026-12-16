@@ -11,6 +11,7 @@ import type {
   AgentCatalog,
   AgentResult,
   BuildResult,
+  DeclareWidgetResult,
   ExportFigmaResult,
   ExportSpecimenResult,
   RenameResult,
@@ -56,6 +57,12 @@ export interface AirframeCore {
   exportFigma(files: Files): Promise<ExportFigmaResult>;
   /** Every sheet `airframe specimen` writes, at <content>/generated/specimen/. */
   exportSpecimen(files: Files): Promise<ExportSpecimenResult>;
+  /**
+   * `airframe widget declare` as a pure call: starboard holds the Starboard
+   * project's files read so far; needs names the next to read. Without id it
+   * lists the widgets, with one it plans the declaration (nothing is written).
+   */
+  declareWidget(files: Files, starboard: Files, id?: string): Promise<DeclareWidgetResult>;
   /** `airframe rename old new [--path path]` planned, with every file it would write. */
   rename(files: Files, old: string, newName: string, path?: string): Promise<RenameResult>;
   /** A token, or with component a component, as airframe_show returns it. */
@@ -262,6 +269,7 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     build: (files) => call("build", { files }),
     exportFigma: (files) => call("exportFigma", { files }),
     exportSpecimen: (files) => call("exportSpecimen", { files }),
+    declareWidget: (files, starboard, id = "") => call("declareWidget", { files, starboard, id }),
     rename: (files, old, newName, path = "") => call("rename", { files, old, new: newName, path }),
     show: (files, name, opts = {}) => call("show", { name, ...opts, files }),
     find: (files, query, opts = {}) => call("find", { query, ...opts, files }),
