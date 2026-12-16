@@ -10,30 +10,18 @@ import type { RetireTreatmentResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
 import { app } from "../store.ts";
-import {
-  ADAPTERS,
-  requestFrom,
-  retiredNotice,
-  retirementChanges,
-  retireTreatmentOpen,
-  usesSummary,
-} from "../treatment-retire.ts";
+import { ADAPTERS, requestFrom, retiredNotice, retirementChanges, retireTreatmentOpen, usesSummary } from "../treatment-retire.ts";
 
-const message = (err: unknown) =>
-  err instanceof Error && err.message ? err.message : String(err);
+const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
 type Spelling = { adapter: string; pattern: string };
-type Preview =
-  | { key: string; result: RetireTreatmentResult }
-  | { key: string; error: string };
+type Preview = { key: string; result: RetireTreatmentResult } | { key: string; error: string };
 
 export function RetireTreatment() {
   const isOpen = retireTreatmentOpen.value;
   const dialog = useRef<HTMLDialogElement>(null);
   const [id, setId] = useState("");
-  const [spellings, setSpellings] = useState<Spelling[]>([
-    { adapter: "css", pattern: "" },
-  ]);
+  const [spellings, setSpellings] = useState<Spelling[]>([{ adapter: "css", pattern: "" }]);
   const [ruling, setRuling] = useState("");
   const [marker, setMarker] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -54,6 +42,13 @@ export function RetireTreatment() {
     if (!isOpen && d.open) d.close();
   }, [isOpen]);
 
+  // Another project opened while the dialog was open: what it previewed was
+  // the old project's, so the dialog closes rather than write into the new one.
+  const openHost = app.host.value;
+  useEffect(() => {
+    retireTreatmentOpen.value = false;
+  }, [openHost]);
+
   const req = requestFrom(id, spellings, ruling, marker);
   const key = JSON.stringify(req);
   const complete = req.id !== "" && req.spellings.length > 0;
@@ -73,8 +68,7 @@ export function RetireTreatment() {
   }, [isOpen, key, files]);
 
   const close = () => (retireTreatmentOpen.value = false);
-  const setSpelling = (i: number, change: Partial<Spelling>) =>
-    setSpellings(spellings.map((s, j) => (j === i ? { ...s, ...change } : s)));
+  const setSpelling = (i: number, change: Partial<Spelling>) => setSpellings(spellings.map((s, j) => (j === i ? { ...s, ...change } : s)));
 
   async function retire(e: Event) {
     e.preventDefault();
@@ -99,89 +93,44 @@ export function RetireTreatment() {
       return;
     }
     const done: RetireTreatmentResult | null = result;
-    if (done)
-      app.notice.value =
-        retiredNotice(outcome, req.id, done) ?? app.notice.value;
+    if (done) app.notice.value = retiredNotice(outcome, req.id, done) ?? app.notice.value;
     close();
   }
 
   const shown = complete && preview && preview.key === key ? preview : null;
   const ready = shown !== null && "result" in shown && !saving;
   return (
-    <dialog
-      ref={dialog}
-      class="retire-treatment"
-      aria-labelledby="retire-treatment-title"
-      onClose={close}
-    >
+    <dialog ref={dialog} class="retire-treatment" aria-labelledby="retire-treatment-title" onClose={close}>
       <form class="retire-treatment__form" onSubmit={retire}>
         <h2 id="retire-treatment-title">Retire Treatment</h2>
         <p class="retire-treatment__note">
-          Records a styling idiom the design system no longer allows in{" "}
-          <code>retired.yaml</code>; lint then reports each use in consumer code
+          Records a styling idiom the design system no longer allows in <code>retired.yaml</code>; lint then reports each use in consumer code
           (<code>retired-used</code>).
         </p>
         <label class="retire-treatment__field">
           <span>Id</span>
-          <input
-            type="text"
-            value={id}
-            spellcheck={false}
-            autocomplete="off"
-            placeholder="hairline-shadow"
-            onInput={(e) => setId(e.currentTarget.value)}
-          />
+          <input type="text" value={id} spellcheck={false} autocomplete="off" placeholder="hairline-shadow" onInput={(e) => setId(e.currentTarget.value)} />
         </label>
         <fieldset class="retire-treatment__spellings">
           <legend>Spellings (RE2 patterns)</legend>
           {spellings.map((s, i) => (
             <div class="retire-treatment__spelling" key={i}>
-              <select
-                aria-label={`Spelling ${i + 1} adapter`}
-                value={s.adapter}
-                onChange={(e) =>
-                  setSpelling(i, { adapter: e.currentTarget.value })
-                }
-              >
+              <select aria-label={`Spelling ${i + 1} adapter`} value={s.adapter} onChange={(e) => setSpelling(i, { adapter: e.currentTarget.value })}>
                 {ADAPTERS.map((a) => (
                   <option key={a} value={a}>
                     {a}
                   </option>
                 ))}
               </select>
-              <input
-                type="text"
-                aria-label={`Spelling ${i + 1} pattern`}
-                value={s.pattern}
-                spellcheck={false}
-                autocomplete="off"
-                onInput={(e) =>
-                  setSpelling(i, { pattern: e.currentTarget.value })
-                }
-              />
+              <input type="text" aria-label={`Spelling ${i + 1} pattern`} value={s.pattern} spellcheck={false} autocomplete="off" onInput={(e) => setSpelling(i, { pattern: e.currentTarget.value })} />
               {spellings.length > 1 ? (
-                <button
-                  type="button"
-                  class="button button--small"
-                  onClick={() =>
-                    setSpellings(spellings.filter((_, j) => j !== i))
-                  }
-                >
+                <button type="button" class="button button--small" onClick={() => setSpellings(spellings.filter((_, j) => j !== i))}>
                   Remove<span class="visually-hidden"> spelling {i + 1}</span>
                 </button>
               ) : null}
             </div>
           ))}
-          <button
-            type="button"
-            class="button button--small"
-            onClick={() =>
-              setSpellings([
-                ...spellings,
-                { adapter: spellings.at(-1)?.adapter ?? "css", pattern: "" },
-              ])
-            }
-          >
+          <button type="button" class="button button--small" onClick={() => setSpellings([...spellings, { adapter: spellings.at(-1)?.adapter ?? "css", pattern: "" }])}>
             Add Spelling
           </button>
         </fieldset>
@@ -189,29 +138,13 @@ export function RetireTreatment() {
           <span>
             Ruling <span class="retire-treatment__hint">(optional)</span>
           </span>
-          <input
-            type="text"
-            value={ruling}
-            spellcheck={false}
-            autocomplete="off"
-            placeholder="@ruling:…"
-            onInput={(e) => setRuling(e.currentTarget.value)}
-          />
+          <input type="text" value={ruling} spellcheck={false} autocomplete="off" placeholder="@ruling:…" onInput={(e) => setRuling(e.currentTarget.value)} />
         </label>
         <label class="retire-treatment__field">
           <span>
-            Exemption marker{" "}
-            <span class="retire-treatment__hint">
-              (optional; a use marked &ldquo;marker: reason&rdquo; is allowed)
-            </span>
+            Exemption marker <span class="retire-treatment__hint">(optional; a use marked &ldquo;marker: reason&rdquo; is allowed)</span>
           </span>
-          <input
-            type="text"
-            value={marker}
-            spellcheck={false}
-            autocomplete="off"
-            onInput={(e) => setMarker(e.currentTarget.value)}
-          />
+          <input type="text" value={marker} spellcheck={false} autocomplete="off" onInput={(e) => setMarker(e.currentTarget.value)} />
         </label>
         {!complete ? null : shown === null ? (
           <p role="status">Checking the consumer code…</p>
@@ -238,11 +171,7 @@ export function RetireTreatment() {
           <button type="button" class="button" onClick={close}>
             Cancel
           </button>
-          <button
-            type="submit"
-            class="button button--primary"
-            disabled={!ready}
-          >
+          <button type="submit" class="button button--primary" disabled={!ready}>
             Retire Treatment
           </button>
         </div>

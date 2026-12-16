@@ -37,6 +37,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 
 	"github.com/c65llc/airframe/internal/config"
@@ -47,6 +48,7 @@ import (
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/specimen"
 	"github.com/c65llc/airframe/internal/tokendiff"
 	"github.com/c65llc/airframe/internal/treatment"
 )
@@ -59,7 +61,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "retireTreatment"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "retireTreatment"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -248,8 +250,9 @@ var funcs = map[string]func(arg []byte) (any, error){
 			return edited(m, pl, err)
 		})
 	},
-	"scope":       filesOnly(func(f Files) (any, error) { return scope(f) }),
-	"exportFigma": filesOnly(runExportFigma),
+	"scope":          filesOnly(func(f Files) (any, error) { return scope(f) }),
+	"exportFigma":    filesOnly(runExportFigma),
+	"exportSpecimen": filesOnly(runExportSpecimen),
 	"retireTreatment": func(arg []byte) (any, error) {
 		var a struct {
 			Files Files `json:"files"`
@@ -501,6 +504,39 @@ func runExportFigma(f Files) (any, error) {
 	}
 	x, bds := emit.ExportFigma(p)
 	return result{Dir: x.Dir, Configured: x.Configured, Files: stringsOf(x.Files), Diagnostics: lintReport(bds)}, nil
+}
+
+// runExportSpecimen is `airframe specimen`'s sheets, every one, at
+// <content>/generated/specimen/ where the CLI writes them: dir is that
+// folder from the project root. A project that does not load cleanly
+// gives no files, and its findings, as the CLI refuses it.
+func runExportSpecimen(f Files) (any, error) {
+	m, err := f.fs("files")
+	if err != nil {
+		return nil, err
+	}
+	type result struct {
+		Dir         string            `json:"dir"`
+		Files       map[string]string `json:"files"`
+		Diagnostics json.RawMessage   `json:"diagnostics"`
+	}
+	p, ds, err := project.LoadWith(m, baseSource, "")
+	if err != nil {
+		return nil, err
+	}
+	if p == nil || hasErrors(ds) {
+		return result{Files: map[string]string{}, Diagnostics: lintReport(ds)}, nil
+	}
+	sheets, err := specimen.Render(p)
+	if err != nil {
+		return nil, err
+	}
+	dir := path.Join(p.Config.Content, "generated", "specimen")
+	files := make(map[string]string, len(sheets))
+	for name, data := range sheets {
+		files[path.Join(dir, name)] = string(data)
+	}
+	return result{Dir: dir, Files: files, Diagnostics: lintReport(ds)}, nil
 }
 
 // runDiff is diff: how the tokens changed from base to head, as diff

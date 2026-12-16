@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expectNoAxeViolations, hostFiles, openConsumers } from "./helpers.ts";
+import { expectNoAxeViolations, hostFiles, openConsumers, openFiles } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -51,4 +51,8 @@ test("Retire Treatment… writes what airframe retire --treatment writes", async
   await dialog.getByRole("textbox", { name: "Spelling 1 pattern" }).fill("x");
   await expect(dialog.getByRole("alert")).toContainText("treatment hairline-shadow is already retired");
   await expect(dialog.getByRole("button", { name: "Retire Treatment" })).toBeDisabled();
+
+  // Another project opening under the dialog closes it.
+  await openFiles(page, await hostFiles(page), "other");
+  await expect(dialog).toBeHidden();
 });

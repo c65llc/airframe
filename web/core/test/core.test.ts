@@ -172,6 +172,21 @@ describe("airframe.wasm", () => {
     expect(Object.keys(res.files).every((p) => p.startsWith(`${res.dir}/`))).toBe(true);
   });
 
+  it("exportSpecimen gives every sheet airframe specimen writes, with the same text", async () => {
+    const dir = copy(consumersDir);
+    const wrote = run(dir, "specimen")
+      .split("\n")
+      .filter((l) => l.startsWith("wrote "))
+      .map((l) => l.slice("wrote ".length))
+      .sort();
+    const res = await core.exportSpecimen(files);
+    expect(res.dir).toBe("design-system/generated/specimen");
+    expect(res.diagnostics.errors).toEqual([]);
+    expect(Object.keys(res.files).sort()).toEqual(wrote);
+    expect(wrote.length).toBeGreaterThan(0);
+    for (const name of wrote) expect(res.files[name]).toBe(readFileSync(join(dir, name), "utf8"));
+  });
+
   it("retireTreatment writes what airframe retire --treatment writes", async () => {
     const dir = copy(consumersDir);
     const out = run(dir, "retire", "--treatment", "hairline-shadow", "--spelling", "css=0 0 0 1px", "--spelling", "swift=\\.shadow\\(", "--ruling", "@ruling:x");

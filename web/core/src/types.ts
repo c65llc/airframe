@@ -82,6 +82,19 @@ export interface ExportFigmaResult {
   diagnostics: LintReport;
 }
 
+/**
+ * exportSpecimen: every sheet `airframe specimen` writes (colors, type and
+ * spacing, one set per fan-out value), at dir, <content>/generated/specimen
+ * from the project root. A project that does not load cleanly gives no
+ * files, and its findings.
+ */
+export interface ExportSpecimenResult {
+  dir: string;
+  files: Files;
+  diagnostics: LintReport;
+}
+
+/**
 /** A treatment to retire, as `airframe retire --treatment` takes it. */
 export interface RetireTreatmentRequest {
   /** Kebab-case, as retired.yaml's schema requires. */
