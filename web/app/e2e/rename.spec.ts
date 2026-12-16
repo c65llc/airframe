@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { changedPaths, expectNoAxeViolations, hostFiles, openConsumers } from "./helpers.ts";
+import { changedPaths, expectNoAxeViolations, hostFiles, openConsumers, openFiles } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
@@ -88,5 +88,11 @@ test("a rename with references to finish by hand waits for the checkbox", async 
   await expect(again.getByRole("alert")).toHaveText("token hairline already exists");
   await expect(again.getByRole("button", { name: "Rename" })).toBeDisabled();
   await again.getByRole("button", { name: "Cancel" }).click();
+  await expect(again).toBeHidden();
+
+  // Another project opening under the dialog closes it: the token was the old project's.
+  await page.getByRole("complementary", { name: "space-two" }).getByRole("button", { name: "Rename… space-two" }).click();
+  await expect(again).toBeVisible();
+  await openFiles(page, before, "other");
   await expect(again).toBeHidden();
 });

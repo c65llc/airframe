@@ -83,6 +83,18 @@ export interface ExportFigmaResult {
 }
 
 /**
+ * exportSpecimen: every sheet `airframe specimen` writes (colors, type and
+ * spacing, one set per fan-out value), at dir, <content>/generated/specimen
+ * from the project root. A project that does not load cleanly gives no
+ * files, and its findings.
+ */
+export interface ExportSpecimenResult {
+  dir: string;
+  files: Files;
+  diagnostics: LintReport;
+}
+
+/**
  * rename: `airframe rename old new [--path]`'s plan (no --base) and every
  * file it would write: the changed sources, the edited consumer files and
  * the rebuilt outputs that differ. stale is the colorset folders it leaves

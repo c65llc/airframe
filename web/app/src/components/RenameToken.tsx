@@ -45,6 +45,13 @@ export function RenameToken() {
     setPreview(null);
   }, [old]);
 
+  // Another project opened while the dialog was open: the token was the
+  // old project's, so the dialog closes rather than rename in the new one.
+  const openHost = app.host.value;
+  useEffect(() => {
+    renameTarget.value = null;
+  }, [openHost]);
+
   const wanted = name.trim();
   const key = `${old}\u0000${wanted}\u0000${path.trim()}`;
   useEffect(() => {

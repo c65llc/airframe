@@ -6,7 +6,7 @@
 // records Recent's summary and reports a failure the same way.
 
 import { effect, signal } from "@preact/signals";
-import type { ExportFigmaResult, Files } from "@c65llc/airframe-core";
+import type { ExportFigmaResult, ExportSpecimenResult, Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
 import { fetchDemo } from "./demo.ts";
@@ -230,6 +230,48 @@ export function figmaNotice(outcome: EditOutcome, result: ExportFigmaResult | nu
       return `Exported ${total} ${total === 1 ? "file" : "files"} to ${r.dir}. ${next}${keep}`;
     case "pending":
       return `The Figma folder (${r.dir}, ${total} ${total === 1 ? "file" : "files"}) is ready to download with your other changes. ${next}`;
+    default:
+      return app.notice.value; // failed, reloaded or refused: the save already said why
+  }
+}
+
+/**
+ * exportSpecimens writes every specimen sheet into the project
+ * (core.exportSpecimen), at <content>/generated/specimen/ as `airframe
+ * specimen` does, each one only when it changed. A view-only host keeps
+ * them for download with any other changes. The notice says where they went.
+ */
+export async function exportSpecimens(): Promise<void> {
+  if (!app.host.value) return;
+  let result: ExportSpecimenResult | null = null;
+  let error: unknown = null;
+  const outcome = await app.applyEdit(async (files) => {
+    try {
+      result = await getCore().exportSpecimen(files);
+    } catch (err) {
+      error = err;
+      return {};
+    }
+    return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
+  });
+  // applyEdit discards work from an earlier project, including its notice.
+  if (outcome === "discarded") return;
+  app.notice.value = specimenNotice(outcome, result, error);
+}
+
+/** specimenNotice is what exportSpecimens says, given how its write came out. */
+export function specimenNotice(outcome: EditOutcome, result: ExportSpecimenResult | null, error: unknown): string | null {
+  if (error) return `Airframe could not export the specimen sheets: ${error instanceof Error ? error.message : String(error)}. Retry Export Specimen Sheets; if it keeps failing, reopen the project.`;
+  if (!result) return app.notice.value;
+  const r: ExportSpecimenResult = result;
+  const total = Object.keys(r.files).length;
+  if (total === 0) return "The project has errors, so its specimen sheets cannot be exported. Fix what Problems lists, then export again.";
+  const sheets = `${total} ${total === 1 ? "sheet" : "sheets"}`;
+  switch (outcome) {
+    case "saved":
+      return `Exported ${sheets} to ${r.dir}.`;
+    case "pending":
+      return `The specimen sheets (${r.dir}, ${sheets}) are ready to download with your other changes.`;
     default:
       return app.notice.value; // failed, reloaded or refused: the save already said why
   }
