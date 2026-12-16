@@ -82,6 +82,24 @@ export interface ExportFigmaResult {
   diagnostics: LintReport;
 }
 
+/**
+ * declareWidget: needs, when set, is the Starboard file to read next and
+ * pass back in starboard (starboard.yaml, then its screens.yaml); widgets
+ * lists the widgets. With an id, file is the widget's token file, files
+ * every file the declaration writes (the token file and the components
+ * that list its tokens), minted its tokens, and refused whether the project
+ * would have errors with them written, which diagnostics says.
+ */
+export interface DeclareWidgetResult {
+  needs?: string[];
+  widgets: { id: string; title: string }[];
+  file?: string;
+  files?: Files;
+  minted?: { name: string; target: string; component?: string }[];
+  diagnostics?: LintReport;
+  refused?: boolean;
+}
+
 /** report.Value: one of a token's values, per mode key ("default" for $value). */
 export interface ShownValue {
   key: string;

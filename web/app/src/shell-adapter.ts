@@ -21,6 +21,7 @@ import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
+import { declareWidgetOpen } from "./widget-declare.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
 
 /**
@@ -37,7 +38,8 @@ export function subtitleFor(r: Route, readonly: boolean): string {
 /**
  * airframeCommands is Airframe's own commands for both menus: in Project,
  * the CLI's project commands (`airframe fmt`, `airframe build`) on the open
- * project, each writing only the files it changes, and Export for Figma. The editor's panel in
+ * project, each writing only the files it changes, Export for Figma, and Declare Starboard
+ * Widget… (`airframe widget declare`). The editor's panel in
  * VS Code leaves them to the extension's own core.
  */
 export function airframeCommands(): MenuCommand[] {
@@ -48,6 +50,8 @@ export function airframeCommands(): MenuCommand[] {
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
     { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
+    // Declare Starboard Widget… is `airframe widget declare` (widget-declare.ts).
+    { id: "declare-widget", label: "Declare Starboard Widget…", menu: "project", run: () => (declareWidgetOpen.value = true) },
   ];
 }
 

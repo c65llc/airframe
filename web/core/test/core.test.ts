@@ -8,9 +8,9 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync } from "node:zlib";
 import type { Worker } from "node:worker_threads";
@@ -170,6 +170,27 @@ describe("airframe.wasm", () => {
     expect(res.diagnostics.errors).toEqual([]);
     expect(Object.keys(res.files)).toContain("design-system/generated/figma/IMPORT.md");
     expect(Object.keys(res.files).every((p) => p.startsWith(`${res.dir}/`))).toBe(true);
+  });
+
+  it("declareWidget asks for the Starboard files, lists the widgets and plans what the CLI writes", async () => {
+    const dir = copy(minimalDir);
+    const minimal = read(minimalDir);
+    const starboard: Record<string, string> = {};
+    expect((await core.declareWidget(minimal, starboard)).needs).toEqual(["starboard.yaml"]);
+    starboard["starboard.yaml"] = "version: 1\n";
+    expect((await core.declareWidget(minimal, starboard)).needs).toEqual(["docs/flows/screens.yaml"]);
+    starboard["docs/flows/screens.yaml"] = "widgets:\n  card:\n    title: Card\n    layout: [{region: box, kind: section, style: {surface: surface}}]\n";
+    expect((await core.declareWidget(minimal, starboard)).widgets).toEqual([{ id: "card", title: "Card" }]);
+    const res = await core.declareWidget(minimal, starboard, "card");
+    expect(res.refused).toBeFalsy();
+    for (const [name, text] of Object.entries(starboard)) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), text);
+    }
+    run(dir, "widget", "declare", "card");
+    expect(res.file).toBe("design-system/widgets/card.tokens.json");
+    expect(res.files?.[res.file ?? ""]).toBe(readFileSync(join(dir, res.file ?? ""), "utf8"));
+    await expect(core.declareWidget(minimal, starboard, "nope")).rejects.toThrow("no widget nope");
   });
 
   it("build is what airframe build writes", async () => {

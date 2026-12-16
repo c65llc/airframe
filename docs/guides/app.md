@@ -72,13 +72,18 @@ is no footer.
 
 The project menu has Open Folder…, the recent projects, **Format Files**
 (`airframe fmt`) and **Build Outputs** (`airframe build`), which write
-only the files they change, **Export for Figma**, About Airframe (the
+only the files they change, **Export for Figma**, **Declare Starboard
+Widget…**, About Airframe (the
 version, the license, and the docs and source) and **Close Project**,
 which goes back to the start screen. Export for Figma writes the folder
 Figma's variables import reads into the project, at the out of the
 platform that emits `figma` or at `<content>/generated/figma/` when none
 does; in a view-only folder it waits with your other changes for download
-([Figma](figma.md)). The start screen is the only screen
+([Figma](figma.md)). Declare Starboard Widget… is `airframe widget
+declare`: it reads the Starboard project in the same folder, lists its
+widgets, shows the tokens declaring one would mint, and saves the widget's
+token file and component, refusing while that would leave the project with
+errors. The start screen is the only screen
 with the app's name; the version is only in About.
 
 ## The views

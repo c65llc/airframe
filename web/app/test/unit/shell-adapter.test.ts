@@ -50,7 +50,7 @@ describe("Airframe's shell host", () => {
     expect(subtitleFor({ name: "tokens", token: "color.bg" }, true)).toBe("View only · color.bg");
   });
 
-  it("offers Format Files, Build Outputs and Export for Figma on an open project, not in VS Code, and a recent row says only how it lints", () => {
+  it("offers Format Files, Build Outputs, Export for Figma and Declare Starboard Widget… on an open project, not in VS Code, and a recent row says only how it lints", () => {
     expect(shellHost.commands()).toEqual([]);
     // The host alone, not opened: opening lints, through a worker jsdom lacks.
     const host = createMemoryHost({ "airframe.yaml": "version: 1\n" }, { name: "p" });
@@ -59,6 +59,7 @@ describe("Airframe's shell host", () => {
       ["format", "Format Files", "project"],
       ["build", "Build Outputs", "project"],
       ["export-figma", "Export for Figma", "project"],
+      ["declare-widget", "Declare Starboard Widget…", "project"],
     ]);
     app.host.value = Object.assign(host, { kind: "vscode" as const });
     expect(shellHost.commands()).toEqual([]);
