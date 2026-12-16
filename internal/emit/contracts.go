@@ -89,6 +89,9 @@ func validateContracts(p *project.Project, format string) error {
 	for _, name := range strings.Fields("Any AnyObject Bool Boolean Int Long String Self Type State Event Equatable Sendable CaseIterable ComponentContracts") {
 		reserved[name] = true
 	}
+	if format == "swift" {
+		reserved["Swift"] = true
+	}
 	check := func(scope string, ids []string) error {
 		seen := map[string]string{}
 		for _, id := range ids {
@@ -124,9 +127,9 @@ func validateContracts(p *project.Project, format string) error {
 		typ, _ := Apply(p.Config.NamingFor(format), "sample")
 		nativeTypes := []string{"ComponentContracts"}
 		if format == "swift" {
-			nativeTypes = append(nativeTypes, "Int")
+			nativeTypes = append(nativeTypes, "Int", "Swift")
 		} else if format == "kotlin" {
-			nativeTypes = append(nativeTypes, "Long", "Boolean", "String")
+			nativeTypes = append(nativeTypes, "Long", "Boolean", "String", "kotlin")
 		}
 		if slices.Contains(nativeTypes, typ) {
 			return fmt.Errorf("contract output needs native type %s, which conflicts with %s token naming; choose another token type", typ, format)

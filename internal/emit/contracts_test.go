@@ -246,3 +246,16 @@ fun main() {
 		})
 	}
 }
+
+func TestNativeContractsRejectStandardModuleShadowing(t *testing.T) {
+	p := &project.Project{Components: map[string]*componentmodel.Component{"swift": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}}
+	require.ErrorContains(t, validateContracts(p, "swift"), "Swift")
+	require.NoError(t, validateContracts(p, "kotlin"))
+	for _, tc := range []struct{ format, name string }{{"swift", "Swift"}, {"kotlin", "kotlin"}} {
+		p.Config = &config.Config{Naming: map[string]string{tc.format: tc.name + ".{camel}"}}
+		p.Components = map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}
+		require.ErrorContains(t, validateContracts(p, tc.format), tc.name)
+		p.Components = nil
+		require.NoError(t, validateContracts(p, tc.format), "token-only output has no native helper dependency")
+	}
+}
