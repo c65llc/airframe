@@ -32,6 +32,34 @@ import (
 // ErrNoGit is returned by Open when no git binary is on PATH.
 var ErrNoGit = errors.New("git is not installed (no git on PATH)")
 
+// DenyEnv names the environment variable that turns git off for this CLI
+// (and the other uijig CLIs, which honour the same name): set to anything
+// but "" or "0", no git command runs. The desktop apps set it on the CLI
+// they start when Git access is off in their Settings.
+const DenyEnv = "UIJIG_DENY_GIT"
+
+// ErrDenied is returned instead of running git while DenyEnv is set.
+var ErrDenied = errors.New("git access is turned off (" + DenyEnv + " is set, as a desktop app does when Git access is off in its Settings); turn Git access on in Settings, or unset " + DenyEnv + ", and retry")
+
+// Denied reports whether DenyEnv turns git off.
+func Denied() bool {
+	v := os.Getenv(DenyEnv)
+	return v != "" && v != "0"
+}
+
+// Binary is the git binary every git command in this module runs: ErrDenied
+// while DenyEnv is set, ErrNoGit when no git is on PATH.
+func Binary() (string, error) {
+	if Denied() {
+		return "", ErrDenied
+	}
+	bin, err := exec.LookPath("git")
+	if err != nil {
+		return "", ErrNoGit
+	}
+	return bin, nil
+}
+
 // ErrNotWorkTree is returned by Open when the directory is not inside a
 // git work tree.
 var ErrNotWorkTree = errors.New("not inside a git work tree")
@@ -143,13 +171,13 @@ func run(bin, dir string, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
-// Open finds the git work tree holding dir. It fails with ErrNoGit when
-// git is not installed and with ErrNotWorkTree when dir is not inside a
+// Open finds the git work tree holding dir. It fails with ErrDenied while
+// DenyEnv is set, with ErrNoGit when git is not installed and with ErrNotWorkTree when dir is not inside a
 // work tree (outside any repository, or inside a .git directory).
 func Open(dir string) (*Repo, error) {
-	bin, err := exec.LookPath("git")
+	bin, err := Binary()
 	if err != nil {
-		return nil, ErrNoGit
+		return nil, err
 	}
 	r := &Repo{dir: dir, bin: bin}
 	out, err := run(bin, dir, "rev-parse", "--is-inside-work-tree")
@@ -168,12 +196,12 @@ func Open(dir string) (*Repo, error) {
 }
 
 // OpenBare opens the bare repository at dir, whose Prefix is "": FS
-// serves a commit's whole tree. It fails with ErrNoGit when git is not
-// installed and with ErrNotBare when dir is not a bare repository.
+// serves a commit's whole tree. It fails with ErrDenied while DenyEnv is
+// set, with ErrNoGit when git is not installed and with ErrNotBare when dir is not a bare repository.
 func OpenBare(dir string) (*Repo, error) {
-	bin, err := exec.LookPath("git")
+	bin, err := Binary()
 	if err != nil {
-		return nil, ErrNoGit
+		return nil, err
 	}
 	r := &Repo{dir: dir, bin: bin, bare: true}
 	out, err := run(bin, dir, gitArgs(true, "rev-parse", "--is-bare-repository")...)

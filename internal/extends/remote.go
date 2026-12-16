@@ -6,7 +6,6 @@ package extends
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
 
@@ -16,7 +15,7 @@ import (
 // Cached reports whether the cache for repo already holds commit, so
 // loading the base needs no network.
 func Cached(repo, commit string) bool {
-	bin, err := exec.LookPath("git")
+	bin, err := gitfs.Binary()
 	if err != nil || !shaRE.MatchString(commit) {
 		return false
 	}
@@ -54,9 +53,9 @@ func Resolve(repo, ref string) (string, error) {
 	if os.Getenv("AIRFRAME_OFFLINE") == "1" {
 		return "", fmt.Errorf("resolve %q: %w; give a full commit SHA", ref, ErrOffline)
 	}
-	bin, err := exec.LookPath("git")
+	bin, err := gitfs.Binary()
 	if err != nil {
-		return "", gitfs.ErrNoGit
+		return "", err
 	}
 	dir, err := CacheDir(repo)
 	if err != nil {

@@ -786,6 +786,7 @@ local: none
 | --- | --- |
 | `AIRFRAME_CACHE` | The directory of the bare caches, in place of the user cache directory |
 | `AIRFRAME_OFFLINE=1` | Forbids fetching: a commit not in the cache is [`extends-unavailable`](../rules/extends-unavailable.md), not a network call |
+| `UIJIG_DENY_GIT=1` | Runs no git at all (what the desktop app sets when Git access is off in Settings): fetching and comparing refs fail, saying so |
 | `AIRFRAME_EXTENDS_DIR` | Reads the base from this directory's working tree. See [above](#developing-the-base-and-an-app-together) |
 
 How a fetch behaves:

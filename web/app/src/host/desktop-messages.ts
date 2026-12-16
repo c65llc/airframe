@@ -157,6 +157,12 @@ export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
  */
 export const MENU_COMMANDS: readonly string[] = ["menu_commands"];
 
+/**
+ * Settings…'s Git access switch. The shared host/git-access.ts sends and
+ * checks them, so they are not in COMMANDS.
+ */
+export const GIT_ACCESS_COMMANDS: readonly string[] = ["git_access_state", "git_access_set"];
+
 /** Workspace metadata and optional same-project link commands. */
 export const STUDIO_COMMANDS = ["studio_branch", "studio_path", ...STUDIO_CATALOG_COMMANDS] as const;
 

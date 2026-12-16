@@ -27,6 +27,7 @@ mod cli;
 mod confine;
 mod fsops;
 mod git;
+mod git_access;
 mod menu;
 mod recents;
 mod studio;
@@ -474,26 +475,35 @@ async fn set_scope(
 }
 
 #[tauri::command]
-async fn git_refs(desktop: tauri::State<'_, Desktop>, root_id: u32) -> Reply<git::Refs> {
+async fn git_refs(
+    desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
+    root_id: u32,
+) -> Reply<git::Refs> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_refs(root_id)
 }
 
 #[tauri::command]
 async fn git_list(
     desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
     root_id: u32,
     name: String,
 ) -> Reply<git::Tree> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_list(root_id, &name)
 }
 
 #[tauri::command]
 async fn git_read(
     desktop: tauri::State<'_, Desktop>,
+    git: tauri::State<'_, Arc<tarmac_desktop::git_access::GitAccess>>,
     root_id: u32,
     commit: String,
     paths: Vec<String>,
 ) -> Reply<git::Blobs> {
+    git_access::check(&git, "Compare git refs")?;
     desktop.git_read(root_id, &commit, &paths)
 }
 
@@ -770,13 +780,17 @@ async fn acp_stop(acp: tauri::State<'_, Arc<acp::Acp>>) -> Reply<()> {
 
 fn main() {
     let context = context();
+    let git = git_access::load();
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
-        .manage(Arc::new(acp::Acp::new(acp::settings_file())))
+        .manage(git.clone())
+        .manage(Arc::new(
+            acp::Acp::new(acp::settings_file()).with_git_access(git),
+        ))
         .manage(Desktop::new(recents::recents_file()))
         .manage(studio_index::SuiteCatalogPublisher::default())
         // The window is made here (tauri.conf.json's has "create": false),
@@ -816,6 +830,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             open_dialog,
             studio::studio_branch,
+            git_access::git_access_state,
+            git_access::git_access_set,
             studio::studio_path,
             studio_index::studio_publish,
             studio_index::studio_read,

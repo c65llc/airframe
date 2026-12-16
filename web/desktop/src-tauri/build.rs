@@ -9,6 +9,8 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "open_dialog",
             "studio_branch",
+            "git_access_state",
+            "git_access_set",
             "studio_path",
             "studio_publish",
             "studio_read",

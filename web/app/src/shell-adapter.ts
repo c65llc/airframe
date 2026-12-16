@@ -22,6 +22,7 @@ import type { StudioEntry } from "./studio.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, cliSetup, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, openDesktopFolder, openDesktopRecent } from "./store.ts";
+import { connectGitAccess, gitAccess } from "./host/git-access.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
@@ -148,8 +149,12 @@ export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown)
     localEntries: studioEntries,
     notice: message => { app.notice.value = message; },
   });
+  // Settings… holds the app-wide Git access switch, kept by Rust (src-tauri/src/git_access.rs).
+  void connectGitAccess((command, args) => bridge.invoke(command, args ?? {}));
   effect(() => {
     const rootId = rootOf(app.host.value);
+    // Turning Git access off or on shows or hides the branch at once.
+    void gitAccess.value?.denied;
     studioBranch.value = null;
     studioPath.value = null;
     if (rootId === undefined) return;

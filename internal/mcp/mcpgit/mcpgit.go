@@ -45,6 +45,8 @@ func (Git) Public(err error) (string, bool) {
 		return "neither ref has airframe.yaml at the project's directory; check the refs, or the server's project root", true
 	case errors.Is(err, gitfs.ErrNoGit):
 		return "git is not installed (no git on PATH); airframe_diff needs it", true
+	case errors.Is(err, gitfs.ErrDenied):
+		return "git access is turned off (" + gitfs.DenyEnv + " is set); airframe_diff needs git: turn Git access on in Airframe's Settings, or unset " + gitfs.DenyEnv, true
 	}
 	return "", false
 }

@@ -123,6 +123,9 @@ export class StubDesktop {
           missing: paths.filter((p) => !(p in files)),
         });
       }
+      case "git_access_state":
+      case "git_access_set":
+        return Promise.resolve({ denied: a["denied"] === true, locked: null, problem: null });
       default:
         return Promise.reject({ name: "UnknownCommand", message: `the stand-in has no command ${cmd}` });
     }
