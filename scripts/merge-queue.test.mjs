@@ -66,7 +66,7 @@ test('merge group routing uses the complete base-to-head diff', () => {
 
 test('browser coordination is exercised on every supported CI operating system', () => {
   const job = workflow.split('\n  test:\n')[1]?.split(/\n  [a-z][a-z-]*:\n/)[0] ?? '';
-  for (const operatingSystem of ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
+  for (const operatingSystem of ['ubuntu-24.04', 'macos-latest', 'windows-latest']) {
     assert.ok(job.includes(operatingSystem), `Missing resource lifecycle coverage on ${operatingSystem}`);
   }
   const expected = JSON.parse(readFileSync(new URL('../web/package.json', import.meta.url), 'utf8')).scripts.test.split(' && ')[0];
