@@ -156,6 +156,9 @@ export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
  */
 export const MENU_COMMANDS: readonly string[] = ["menu_commands"];
 
+/** The workspace header reads project metadata through the shell adapter. */
+export const STUDIO_COMMANDS: readonly string[] = ["studio_branch", "studio_path"];
+
 /** The event the menu sends for File → Open Folder… and a checkout chosen in Open Recent. */
 export const MENU_OPEN = "menu-open";
 
