@@ -3,11 +3,13 @@
 
 import { useId } from "preact/hooks";
 import { runtimeDefaultFields, setRuntimeDefault } from "./runtime-property-defaults.ts";
+import { runtimeMinimumFields, setRuntimeMinimum } from "./runtime-property-minimum.ts";
 
 /** Native default controls share the schema editor's draft and Preview/Save. */
 export function ComponentDefaults({ value, set, disabled }: { value: string; set(value: string): void; disabled: boolean }) {
   const prefix = useId();
   const fields = runtimeDefaultFields(value);
+  const minimums = runtimeMinimumFields(value);
   if (!fields.length) return null;
   function change(name: string, input: string | boolean) {
     const next = setRuntimeDefault(value, name, input);
@@ -15,8 +17,8 @@ export function ComponentDefaults({ value, set, disabled }: { value: string; set
   }
   return (
     <fieldset class="edit__group edit__defaults" disabled={disabled}>
-      <legend>Property defaults</legend>
-      <p class="field__hint">State presets and runtime values can override these defaults. Edit property definitions in Runtime properties below.</p>
+      <legend>Property defaults and constraints</legend>
+      <p class="field__hint">State presets and runtime values can override these defaults. Edit other property definitions in Runtime properties below.</p>
       {fields.map((field, index) => {
         const id = `${prefix}-${index}`;
         if (field.type === "boolean") return (
@@ -41,7 +43,15 @@ export function ComponentDefaults({ value, set, disabled }: { value: string; set
             ) : (
               <>
                 <input id={id} type="text" inputMode="numeric" spellcheck={false} value={field.text} aria-describedby={`${id}-hint`} onInput={event => change(field.name, event.currentTarget.value)} />
-                <small id={`${id}-hint`} class="field__hint">Whole safe integer{field.minimum === undefined ? "." : `, minimum ${field.minimum}.`} Preview validates the value before saving.</small>
+                <small id={`${id}-hint`} class="field__hint">Whole safe integer. Preview validates the value before saving.</small>
+                <label for={`${id}-minimum`}>Minimum for {field.name}</label>
+                <input id={`${id}-minimum`} type="text" inputMode="decimal" spellcheck={false}
+                  value={minimums.find(minimum => minimum.name === field.name)?.text ?? ""}
+                  aria-describedby={`${id}-minimum-hint`} onInput={event => {
+                    const next = setRuntimeMinimum(value, field.name, event.currentTarget.value);
+                    if (next !== undefined) set(next);
+                  }} />
+                <small id={`${id}-minimum-hint`} class="field__hint">Finite number; Preview rejects incomplete or rounded values. Leave empty to remove the constraint.</small>
               </>
             )}
           </div>
