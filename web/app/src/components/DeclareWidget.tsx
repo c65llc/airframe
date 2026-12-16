@@ -33,6 +33,14 @@ export function DeclareWidget() {
     if (!isOpen && d.open) d.close();
   }, [isOpen]);
 
+  // Another project opened while the dialog was open: its Starboard files
+  // and widget were the old project's, so the dialog closes rather than
+  // declare them into the new one.
+  const openHost = app.host.value;
+  useEffect(() => {
+    declareWidgetOpen.value = false;
+  }, [openHost]);
+
   useEffect(() => {
     const host = app.host.value;
     if (!isOpen || !host) return;
