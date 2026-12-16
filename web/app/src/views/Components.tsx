@@ -17,6 +17,7 @@ import { coverage } from "../inventory/coverage.ts";
 import type { Coverage } from "../inventory/coverage.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
+import { hasSuiteRecord, jumpToSuiteRecord } from "../shell-adapter.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
@@ -54,13 +55,21 @@ function RulingText({ c }: { c: Component }) {
   }
   return (
     <>
-      {c.rulings.map((r, i) => (
-        <span key={r.ref}>
-          {i > 0 ? ", " : null}
-          <code>{r.ref}</code> <span class="inventory__status">{r.status}</span>
-          {r.supersededBy ? <span class="inventory__sub"> superseded by {r.supersededBy}</span> : null}
-        </span>
-      ))}
+      {c.rulings.map((r, i) => {
+        const prefix = "@ruling:";
+        const id = r.ref.startsWith(prefix) ? r.ref.slice(prefix.length) : "";
+        const linked = id !== "" && hasSuiteRecord("gantry", "ruling", id);
+        return (
+          <span key={r.ref}>
+            {i > 0 ? ", " : null}
+            {linked ? (
+              <button type="button" class="button" aria-label={`Open ruling ${id} in Gantry`}
+                onClick={() => { jumpToSuiteRecord("gantry", "ruling", id); }}><code>{r.ref}</code></button>
+            ) : <code>{r.ref}</code>} <span class="inventory__status">{r.status}</span>
+            {r.supersededBy ? <span class="inventory__sub"> superseded by {r.supersededBy}</span> : null}
+          </span>
+        );
+      })}
     </>
   );
 }
