@@ -20,3 +20,9 @@ Full repository/wasm gates and exact-head CI remain required before merging.
 Compatibility: malformed or oversized fallback diagnostics may now show a bounded
 prefix with a corrective message. Closed fallbacks inside the budget retain their
 complete source value. No native UI or Corten app behavior was verified here.
+
+Completed source validation on `58f47e8fe491f9e11dc12e266320ecac2b72e516`:
+full `go test ./...`, `go vet ./internal/consumer`, `make build`, and
+`make wasm-vet build wasm design-check` all passed. The timing assertion was
+unchanged. These results do not establish a cause for every prior timing failure;
+#305 remains open for that investigation. Exact PR-head CI is still required.
