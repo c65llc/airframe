@@ -33,6 +33,19 @@ const axes: ValuesAxis[] = [
 ];
 
 describe("tokenFields", () => {
+  it("explains dimension objects and aliases for shared, density and added platform/environment values", () => {
+    const dimension = { ...surface, type: "dimension", set: { $value: "{space.2}" } };
+    const fields = tokenFields(dimension, axes, ["platform:macos+text-scale:large"]);
+    const values = fields.filter((field) => field.key === "$value" || field.key.startsWith("modes."));
+    expect(values.map((field) => field.key)).toContain("modes.platform:macos+text-scale:large");
+    for (const field of values) {
+      expect(field.hint).toContain('{"value":16,"unit":"px"}');
+      expect(field.hint).toContain("rem");
+      expect(field.hint).toContain('"{space.2}"');
+    }
+    expect(tokenFields(surface, axes)[0]?.hint).not.toContain('"unit"');
+  });
+
   it("starts from the token: $value and mode values as JSON, the rest as text, a field per density value", () => {
     const f = tokenFields(surface, axes);
     expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([

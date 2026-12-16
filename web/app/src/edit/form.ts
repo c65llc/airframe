@@ -78,8 +78,11 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   // the field's literal or, for an alias, the token's resolved base value.
   const color: Partial<Field> =
     t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {};
+  const valueHint = t.type === "dimension"
+    ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'
+    : JSON_HINT;
   const fields: Field[] = [
-    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: JSON_HINT, ...color }),
+    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: valueHint, ...color }),
     f("$type", "Type", "text", t.type),
     f("$description", "Description", "text", t.set["$description"]),
     f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
@@ -106,7 +109,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
     for (const v of density.values) {
       if (v === density.base) continue;
       const key = `modes.${DENSITY}:${v}`;
-      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: JSON_HINT, ...color }));
+      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: valueHint, ...color }));
     }
   }
   for (const axis of axes) {
@@ -117,7 +120,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   modeKeys.push(...addedModes.map((key) => `modes.${key}`));
   for (const key of [...new Set(modeKeys)].sort()) {
     if (fields.some((x) => x.key === key)) continue;
-    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: JSON_HINT, ...color }));
+    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: valueHint, ...color }));
   }
   return fields;
 }
