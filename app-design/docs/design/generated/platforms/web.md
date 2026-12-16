@@ -6,7 +6,7 @@
 
 ### [Brand on the start screen only](../../rulings/chrome-brand-on-start-only.md)
 
-The start screen shows the full brand header. Desktop project windows use compact app glyphs with names in the suite switcher and command palette. Close Project (Shift+Cmd+W) returns to the start screen.
+The start screen shows the full brand header. Each desktop app has its own project window. The palette can identify a linked record with its app glyph. Close Project (Shift+Cmd+W) returns to the start screen.
 
 ### [Group boxes](../../rulings/chrome-group-box.md)
 
@@ -54,7 +54,7 @@ The window's left column, on the sidebar material, holds the current view's navi
 
 ### [The window toolbar](../../rulings/chrome-toolbar.md)
 
-The desktop titlebar hosts the suite switcher and Search or Jump. The workspace bar below it hosts project context and persistence, the active app's views, validation, and Inspector and Agent controls. The browser keeps a single toolbar.
+Each desktop app owns its window. The titlebar shows the open project folder path and Search or Jump. The workspace bar below holds project context and persistence, the app's views, validation, and Inspector and Agent controls. The browser keeps one toolbar.
 
 ### [Version in About](../../rulings/chrome-version-in-about.md)
 
