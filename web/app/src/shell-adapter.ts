@@ -114,9 +114,9 @@ function followStudioCatalog() {
   });
 }
 
-function studioEntries(): StudioEntry[] {
+function studioEntries(): StudioEntry[] | null {
   const current = indexed.value;
-  return current?.host === app.host.value && current.files === app.files.value ? current.entries : [];
+  return current?.host === app.host.value && current.files === app.files.value ? current.entries : null;
 }
 
 function studioStatus() {
@@ -142,7 +142,7 @@ export function enableStudio(bridge: StudioNativeBridge, rootOf: (host: unknown)
     app: "airframe",
     invoke: (command, args) => bridge.invoke(command, args),
     root: () => rootOf(app.host.value),
-    localEntries: () => indexed.value?.files === app.files.value ? studioEntries() : null,
+    localEntries: studioEntries,
     notice: message => { app.notice.value = message; },
   });
   effect(() => {
@@ -178,7 +178,7 @@ const studio: ShellStudio = {
   persistence: () => app.host.value?.kind === "memory"
     ? { label: "Example Sandbox", detail: "Example edits are held in this session. Open a folder to save changes to disk." }
     : { label: studioBranch.value ? "Disk · " + studioBranch.value : "Disk", detail: "Changes are written to the opened project folder." },
-  entries: () => [...studioEntries(), ...suiteLinks.entries()],
+  entries: () => [...(studioEntries() ?? []), ...suiteLinks.entries()],
   wideStage: r => r.name === "specimen",
   status: studioStatus,
 };
