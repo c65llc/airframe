@@ -6,6 +6,7 @@ package wasmbridge
 import (
 	"encoding/json"
 	"github.com/c65llc/airframe/internal/mcp"
+	"github.com/c65llc/airframe/internal/report"
 	"io/fs"
 	"maps"
 	"os"
@@ -690,4 +691,77 @@ func TestExportFigma(t *testing.T) {
 	mustCall(t, "exportFigma", map[string]any{"files": map[string]string{"airframe.yaml": "version: 2\n"}}, &r)
 	assert.Empty(t, r.Files)
 	assert.NotEmpty(t, r.Diagnostics.Errors)
+}
+
+func TestUsageCountsMatchConsumerReferences(t *testing.T) {
+	files := readFiles(t, "testdata/consumers")
+	var values report.ValuesReport
+	mustCall(t, "values", map[string]any{"files": files, "usageCounts": true}, &values)
+	require.NotNil(t, values.UsageCounts)
+	got := *values.UsageCounts
+	for _, token := range []string{"surface", "ink", "accent", "button-bg"} {
+		var want report.Usages
+		mustCall(t, "usages", map[string]any{"files": files, "token": token}, &want)
+		assert.Equal(t, len(want.References), got[token], token)
+	}
+	assert.Positive(t, got["surface"], "the fixture must contain actual consumer reads")
+	assert.NotContains(t, got, "", "unresolved references are not token reads")
+}
+
+func TestMatrixCanSuggestPassingLightness(t *testing.T) {
+	files := readFiles(t, "internal/selftest/fixtures/flag/contrast-below")
+	type repair struct {
+		Lightness, Chroma, Hue, Alpha, Ratio float64
+		RatioText, ModeKey                   string
+	}
+	var cells []struct {
+		FG, Context string
+		Pass        bool
+		Min         float64
+		Repair      *repair
+	}
+	mustCall(t, "matrix", map[string]any{"files": files}, &cells)
+	for _, cell := range cells {
+		assert.Nil(t, cell.Repair, "ordinary contrast calls do not compute repairs")
+	}
+	cells = nil
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	for _, cell := range cells {
+		if cell.Pass {
+			assert.Nil(t, cell.Repair)
+			continue
+		}
+		require.NotNil(t, cell.Repair)
+		assert.GreaterOrEqual(t, cell.Repair.Ratio, cell.Min)
+		assert.NotEmpty(t, cell.Repair.RatioText)
+		set := "$value"
+		if cell.Repair.ModeKey != "" {
+			set = "modes." + cell.Repair.ModeKey
+		}
+		var edit struct {
+			Files   map[string]string
+			Refused string
+		}
+		value := map[string]any{
+			"colorSpace": "oklch",
+			"components": []float64{cell.Repair.Lightness, cell.Repair.Chroma, cell.Repair.Hue},
+			"alpha":      cell.Repair.Alpha,
+		}
+		mustCall(t, "tokenSet", map[string]any{"files": files, "name": cell.FG, "set": map[string]any{set: value}}, &edit)
+		require.Empty(t, edit.Refused)
+		require.NotEmpty(t, edit.Files)
+		draft := maps.Clone(files)
+		maps.Copy(draft, edit.Files)
+		var after []struct {
+			FG, Context string
+			Pass        bool
+		}
+		mustCall(t, "matrix", map[string]any{"files": draft}, &after)
+		assert.Contains(t, after, struct {
+			FG, Context string
+			Pass        bool
+		}{cell.FG, cell.Context, true})
+		return
+	}
+	t.Fatal("the fixture has no failing contrast check")
 }

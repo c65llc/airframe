@@ -29,9 +29,11 @@ import (
 // go-to-definition lands) and Set, its own fields as
 // token_set takes them, so an edit form starts from what is there.
 type ValuesReport struct {
-	Axes   []ValuesAxis  `json:"axes"`
-	Sheets []string      `json:"sheets"`
-	Tokens []ValuesToken `json:"tokens"`
+	Axes        []ValuesAxis    `json:"axes"`
+	Sheets      []string        `json:"sheets"`
+	Tokens      []ValuesToken   `json:"tokens"`
+	UsageCounts *map[string]int `json:"usageCounts,omitempty"`
+	UsageError  string          `json:"usageError,omitempty"`
 }
 
 // ValuesAxis is one configured axis: its values in order, its base (the

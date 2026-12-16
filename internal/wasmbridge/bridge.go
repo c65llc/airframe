@@ -182,13 +182,23 @@ var funcs = map[string]func(arg []byte) (any, error){
 		}
 		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.CanRead(m, a.CanReadArgs) })
 	},
-	"matrix": filesOnly(func(f Files) (any, error) {
-		p, _, err := f.load()
+	"matrix": func(arg []byte) (any, error) {
+		var a struct {
+			Files   Files `json:"files"`
+			Repairs bool  `json:"repairs"`
+		}
+		if err := decode(arg, &a); err != nil {
+			return nil, err
+		}
+		p, _, err := a.Files.load()
 		if err != nil {
 			return nil, err
 		}
+		if a.Repairs {
+			return lint.MatrixWithRepairs(p), nil
+		}
 		return lint.Matrix(p), nil
-	}),
+	},
 	"components": filesOnly(func(f Files) (any, error) {
 		p, _, err := f.load()
 		if err != nil {
@@ -271,9 +281,10 @@ var funcs = map[string]func(arg []byte) (any, error){
 	},
 	"values": func(arg []byte) (any, error) {
 		var a struct {
-			Files    Files            `json:"files"`
-			Contexts []config.Context `json:"contexts"`
-			File     *string          `json:"file"`
+			Files       Files            `json:"files"`
+			Contexts    []config.Context `json:"contexts"`
+			File        *string          `json:"file"`
+			UsageCounts bool             `json:"usageCounts"`
 		}
 		if err := decode(arg, &a); err != nil {
 			return nil, err
@@ -289,7 +300,19 @@ var funcs = map[string]func(arg []byte) (any, error){
 		if err != nil {
 			return nil, err
 		}
-		return report.Values(p, a.Contexts, a.File)
+		values, err := report.Values(p, a.Contexts, a.File)
+		if err != nil {
+			return nil, err
+		}
+		if a.UsageCounts {
+			counts, scanErr := report.UsageCounts(p)
+			if scanErr == nil {
+				values.UsageCounts = &counts
+			} else {
+				values.UsageError = scanErr.Error()
+			}
+		}
+		return values, nil
 	},
 	"refs": func(arg []byte) (any, error) {
 		var a struct {

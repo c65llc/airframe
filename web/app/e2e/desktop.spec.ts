@@ -10,7 +10,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { EXAMPLE_LINT, readTestdata } from "./helpers.ts";
+import { cspViolations, EXAMPLE_LINT, expectNoAxeViolations, readTestdata } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 type Files = Record<string, string>;
@@ -86,6 +86,52 @@ test.describe("The desktop app's path", () => {
       location.hash = "#/tokens/extra";
     });
     await expect(page.getByRole("main")).toContainText("extra");
+  });
+});
+
+test.describe("Desktop token matrix", () => {
+  test("filters the matrix, restores empty mode columns, and opens a token from its swatch", async ({ page }) => {
+    const csp = cspViolations(page);
+    await desktopOpen(page);
+    const search = page.getByRole("searchbox", { name: "Find" });
+    await search.fill("surface");
+    await search.press("Enter");
+    await expect(page.getByText(/Showing \d+ of \d+ tokens/)).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "compact", exact: true })).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Hiding 2 empty mode columns" }).check();
+    await expect(page.getByRole("columnheader", { name: "compact", exact: true }).first()).toBeVisible();
+    await page.locator('tr:has(button[data-token="surface"]) .swatch').first().click();
+    await expect(page.getByRole("complementary", { name: "surface" })).toBeVisible();
+    await expect(page.getByRole("slider", { name: "Lightness" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /reads of surface/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+    expect(csp).toEqual([]);
+  });
+
+  test("stages an alias-aware contrast repair and only writes after an explicit save", async ({ page }) => {
+    await page.goto("./");
+    await hook(page);
+    const files = readTestdata("consumers");
+    files["design-system/invariants.yaml"] = "- {id: accent-on-surface, kind: contrast, fg: accent, bg: surface, min: 7}\n";
+    await page.evaluate(
+      (input) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(input, "repair"),
+      files,
+    );
+    const row = page.locator('tr:has(button[data-token="accent"])');
+    await expect(row).toContainText(/fail/i, { timeout: 30_000 });
+    await row.getByRole("button", { name: "accent", exact: true }).click();
+    await page.getByRole("button", { name: "Apply Suggested Fix" }).click();
+    await expect(page.getByRole("group", { name: "Alias edit choices" })).toBeVisible();
+    await page.getByRole("button", { name: "Update target blue-500" }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Preview Diff" }).click();
+    await expect(page.getByRole("dialog", { name: "Colour change preview" })).toBeVisible();
+    expect(await calls(page)).not.toContain("write");
+    await page.getByRole("button", { name: "Close Preview" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(row).toContainText("AAA");
+    await expect.poll(async () => await calls(page)).toContain("write");
+    expect(await text(page, SEMANTIC)).toContain("{blue.500}");
   });
 });
 

@@ -159,6 +159,7 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   min: true,
   pass: true,
   problem: false,
+  repair: false,
 };
 
 export const DIFF: Fields<DiffReport> = {
@@ -181,7 +182,7 @@ export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true };
 
 export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
 
-export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true };
+export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true, usageCounts: false, usageError: false };
 
 export const VALUES_AXIS: Fields<ValuesAxis> = {
   requiresLocalDefinition: false,

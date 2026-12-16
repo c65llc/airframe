@@ -69,7 +69,7 @@ export interface Column {
  * Each column's context sets its own axis and the switcher's; every other
  * axis is at its base, as the core reads a context that leaves it out.
  */
-export function columnsFor(layout: Layout, selection: Selection, tokens: ValuesToken[]): Column[] {
+export function columnsFor(layout: Layout, selection: Selection, tokens: ValuesToken[], includeEmpty = false): Column[] {
   if (!layout.main) return [{ id: "value", group: "", label: "Value", axis: "", context: { ...selection } }];
   const cols: Column[] = [];
   const add = (a: ValuesAxis) => {
@@ -78,8 +78,22 @@ export function columnsFor(layout: Layout, selection: Selection, tokens: ValuesT
     }
   };
   add(layout.main);
-  for (const a of layout.extra) if (tokens.some((t) => t.varies.includes(a.name))) add(a);
+  for (const a of layout.extra) if (includeEmpty || tokens.some((t) => t.varies.includes(a.name))) add(a);
   return cols;
+}
+
+export interface IndexedColumn {
+  column: Column;
+  index: number;
+}
+
+/** Preserve the core's value indexes when filtering out empty axis groups. */
+export function visibleColumns(columns: Column[], rows: ValuesToken[], showEmpty: boolean): IndexedColumn[] {
+  const main = columns[0]?.axis;
+  const varied = new Set(rows.flatMap((token) => token.varies));
+  return columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column }) => showEmpty || column.axis === main || varied.has(column.axis));
 }
 
 /** The tiers in the order the browser shows them; any other tier follows, by name, and untiered ("") comes last. */

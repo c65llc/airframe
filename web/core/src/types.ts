@@ -265,6 +265,16 @@ export interface ContrastCell {
   pass: boolean;
   /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
   problem?: string;
+  /** The nearest passing lightness at the editor's 0.001 increment. */
+  repair?: {
+    modeKey: string;
+    lightness: number;
+    chroma: number;
+    hue: number;
+    alpha: number;
+    ratio: number;
+    ratioText: string;
+  };
 }
 
 /** tokendiff.Side: a git ref, or (always, from the bridge) a working tree. */
@@ -451,10 +461,14 @@ export interface ValuesResult {
   axes: ValuesAxis[];
   sheets: string[];
   tokens: ValuesToken[];
+  usageCounts?: Record<string, number>;
+  usageError?: string;
 }
 
 /** values' options. */
 export interface ValuesOptions {
+  /** Count direct consumer reads in one project scan. */
+  usageCounts?: boolean;
   /** The contexts to resolve each token in. */
   contexts?: Context[];
   /** A consumer file, from the project root: say whether it may read each token. */
