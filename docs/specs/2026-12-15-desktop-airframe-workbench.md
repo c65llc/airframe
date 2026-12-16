@@ -9,3 +9,5 @@ Diff prompts a desktop sandbox user to open a local Git repository. Comparisons 
 Specimen opens with the panels collapsed and offers a neutral inspection backdrop and fit or native-scale zoom. Export uses the sanitized sheet for SVG and rasterizes the same sheet for PNG and PDF. The user can still export a large specimen as SVG if it exceeds the raster limit.
 
 Verify a named mode change, draft retention across component sections, alias nesting and all three exported file formats against the desktop host test fixture and the packaged app build.
+
+In the desktop specimen controls, B cycles the dark, mid gray and light backdrop when focus is on a control that consumes no printable input.

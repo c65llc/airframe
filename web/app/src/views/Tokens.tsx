@@ -16,7 +16,7 @@
 // Every value is the core's: the values bridge call resolves each token in
 // each column's context. This view only lays the answers out.
 
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ContrastCell, Files, ValuesResult, ValuesToken } from "@c65llc/airframe-core";
 
 import { Icon } from "../components/icons.tsx";
@@ -24,6 +24,7 @@ import { InInspector, InSidebar } from "../components/Slots.tsx";
 import { TokenInspector } from "../components/TokenInspector.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
+import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle, visibleColumns } from "../tokens/browse.ts";
 import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
 import { agentOpen } from "../agent/store.ts";
@@ -218,6 +219,8 @@ export function Tokens({ route }: { route: Route }) {
   const studio = desktop || app.host.value?.kind === "desktop";
   const { meta, error: metaError } = useMeta(studio);
   const [showEmpty, setShowEmpty] = useState(false);
+  const [onlyContrastFailures, setOnlyContrastFailures] = useState(false);
+  const contrastToggle = useRef<HTMLInputElement>(null);
   const [draftFiles, setDraftFiles] = useState<Files | null>(null);
   const matrixFiles = draftFiles ?? files;
   const draftContrast = useCoreCall(async () => draftFiles
@@ -338,7 +341,8 @@ export function Tokens({ route }: { route: Route }) {
   const error = metaError ?? gridError;
   const why = file !== null && grid !== null && grid.result.tokens.some((t) => t.readable !== undefined);
   const rows = grid ? filterRows(grid.result.tokens, { hits: hits?.names ?? null, readable: why && onlyReadable }) : [];
-  const all = groupRows(rows);
+  const filteredRows = onlyContrastFailures ? rows.filter((token) => contrast.get(token.name)?.pass === false) : rows;
+  const all = groupRows(filteredRows);
   const sections = only
     ? all.filter((s) => s.tier === only.tier).map((s) => ({ ...s, groups: s.groups.filter((g) => only.group === undefined || g.name === only.group) })).filter((s) => s.groups.length > 0)
     : all;
@@ -351,8 +355,20 @@ export function Tokens({ route }: { route: Route }) {
   const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
+  function handleShortcuts(event: KeyboardEvent) {
+    if (contrastAnswer.value && matchesDesktopShortcut(event, "c")) {
+      event.preventDefault();
+      contrastToggle.current?.focus();
+      setOnlyContrastFailures((active) => !active);
+    } else if (hiddenColumns > 0 && matchesDesktopShortcut(event, "d")) {
+      event.preventDefault();
+      setShowEmpty((active) => !active);
+    }
+  }
+
   return (
-    <main id="main" class={studio ? "view tokens tokens--studio" : "view tokens"} aria-labelledby="tokens-title">
+    <main id="main" class={studio ? "view tokens tokens--studio" : "view tokens"} aria-labelledby="tokens-title"
+      onKeyDown={studio ? handleShortcuts : undefined}>
       <div class="subbar">
         <h1 id="tokens-title">Tokens</h1>
         {grid ? (
@@ -361,8 +377,13 @@ export function Tokens({ route }: { route: Route }) {
           </span>
         ) : null}
         <span class="toolbar__spacer" />
+        {studio && contrastAnswer.value && <label class="radio">
+          <input ref={contrastToggle} type="checkbox" aria-keyshortcuts="C" checked={onlyContrastFailures}
+            onChange={(event) => setOnlyContrastFailures(event.currentTarget.checked)} />
+          Failing contrast only
+        </label>}
         {studio && hiddenColumns > 0 && <label class="radio">
-          <input type="checkbox" checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
+          <input type="checkbox" aria-keyshortcuts="D" checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
           {showEmpty ? "Showing" : "Hiding"} {hiddenColumns} empty mode {hiddenColumns === 1 ? "column" : "columns"}
         </label>}
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />

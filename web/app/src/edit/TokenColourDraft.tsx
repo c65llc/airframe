@@ -210,7 +210,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     {repair && contrast && <section class="token-colour-draft__repair" aria-label="Live contrast repair">
       <h3>Live contrast repair</h3>
       <p>{contrast.fg} on {contrast.bg} · {contrast.ratioText} → {repair.ratioText} at {(repair.lightness * 100).toFixed(1)}% lightness</p>
-      <button type="button" class="button button--primary" disabled={saving} onClick={applyRepair}>Apply Suggested Fix</button>
+      <button type="button" class="button button--primary" aria-keyshortcuts="Shift+F" disabled={saving} onClick={applyRepair}>Apply Suggested Fix</button>
     </section>}
     {staged && <div class="token-colour-draft__choices" role="group" aria-label="Alias edit choices">
       <p>Choose which token to change. Updating the target can affect every alias that reads it.</p>

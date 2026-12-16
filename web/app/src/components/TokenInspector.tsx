@@ -15,7 +15,8 @@ import type { ContrastCell, Files, ShownToken, ValuesToken } from "@c65llc/airfr
 import { TokenHistory } from "./TokenHistory.tsx";
 import { TokenColourDraft } from "../edit/TokenColourDraft.tsx";
 import { getCore } from "../core.ts";
-import { hrefFor, routeAvailable } from "../router.ts";
+import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
+import { hrefFor, navigate, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
 
 interface Props {
@@ -67,6 +68,17 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
     };
   }, [files, token.name]);
 
+  function copyName(name: string) {
+    const clipboard = navigator.clipboard;
+    if (!clipboard) {
+      setCopyNotice(`Clipboard unavailable. Select and copy ${name} from the name column.`);
+      return;
+    }
+    void clipboard.writeText(name)
+      .then(() => setCopyNotice(`Copied ${name}.`))
+      .catch(() => setCopyNotice(`Could not copy ${name}. Select it from the name column.`));
+  }
+
   const titleId = "inspector-title";
   return (
     <aside
@@ -74,6 +86,17 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       aria-labelledby={titleId}
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
+        if (!studio) return;
+        if (routeAvailable("usages") && matchesDesktopShortcut(e, "u")) {
+          e.preventDefault();
+          navigate({ name: "usages", token: token.name });
+        } else if (tab === "properties" && matchesDesktopShortcut(e, "f", true)) {
+          const repair = e.currentTarget.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Shift+F"]');
+          if (repair && !repair.disabled) {
+            e.preventDefault();
+            repair.click();
+          }
+        }
       }}
     >
       <div class="token-inspector__head">
@@ -86,7 +109,7 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       </div>
       {studio && <nav class="token-inspector__tabs" aria-label="Token inspector views">
         <button type="button" class="button button--small" aria-pressed={tab === "properties"} onClick={() => setTab("properties")}>Properties</button>
-        {routeAvailable("usages") && <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>Usages</a>}
+        {routeAvailable("usages") && <a class="button button--small" aria-keyshortcuts="U" href={hrefFor({ name: "usages", token: token.name })}>Usages</a>}
         <button type="button" class="button button--small" aria-pressed={tab === "history"} onClick={() => setTab("history")}>History</button>
       </nav>}
       {studio && tab === "history" && <TokenHistory key={token.name} token={token.name} />}
@@ -211,16 +234,13 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
                   <code>{variantLabel(n.key)}</code>
                 </td>
                 <td>
-                  {studio ? <button type="button" class="link-button" aria-label={`Copy ${n.name}`} onClick={() => {
-                    const clipboard = navigator.clipboard;
-                    if (!clipboard) {
-                      setCopyNotice(`Clipboard unavailable. Select and copy ${n.name} from the name column.`);
-                      return;
-                    }
-                    void clipboard.writeText(n.name)
-                      .then(() => setCopyNotice(`Copied ${n.name}.`))
-                      .catch(() => setCopyNotice(`Could not copy ${n.name}. Select it from the name column.`));
-                  }}><code>{n.name}</code></button> : <code>{n.name}</code>}
+                  {studio ? <button type="button" class="link-button" aria-label={`Copy ${n.name}`} aria-keyshortcuts="Meta+C Control+C"
+                    onClick={() => copyName(n.name)} onKeyDown={(event) => {
+                      if (event.key.toLowerCase() !== "c" || event.metaKey === event.ctrlKey || event.altKey || event.shiftKey ||
+                          event.defaultPrevented || event.repeat || event.isComposing || window.getSelection()?.isCollapsed === false) return;
+                      event.preventDefault();
+                      copyName(n.name);
+                    }}><code>{n.name}</code></button> : <code>{n.name}</code>}
                 </td>
               </tr>
             ))}
