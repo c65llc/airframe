@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
@@ -283,3 +284,50 @@ func mustMs(v *tokens.Value) float64 {
 	ms, _ := durationOf(v)
 	return ms
 }
+
+// ruleMotionLiteral reports each duration or easing curve that consumer
+// code writes as a literal, once the project has a motion token consumers
+// may read to write it with instead: until then there is nothing to read.
+// It examines every consumer file whose adapter has motion patterns.
+func ruleMotionLiteral(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "motion-literal"
+	tally := diag.Tally{Noun: "files"}
+	s, na := c.consumerScan(p)
+	if s == nil {
+		tally.NotApplicable = na
+		return nil, tally
+	}
+	if !hasReadableMotion(p) {
+		tally.NotApplicable = "no duration, cubicBezier or transition token consumers may read"
+		return nil, tally
+	}
+	tally.Files = consumerFiles(s)
+	tally.Items = s.MotionChecks
+	var out []diag.Diagnostic
+	for _, pr := range s.Problems {
+		if pr.Kind == consumer.MotionLiteral {
+			out = add(out, c.problemFinding(s, id, pr))
+		}
+	}
+	return out, tally
+}
+
+// hasReadableMotion reports whether some duration, cubicBezier or
+// transition token is of a tier consumers may read, or is a component's.
+func hasReadableMotion(p *project.Project) bool {
+	if p.Tokens == nil {
+		return false
+	}
+	for _, name := range p.Tokens.Order {
+		t := p.Tokens.Tokens[name]
+		if !motionTypes[t.Type] || t.Retired || t.Tier == "" {
+			continue
+		}
+		if t.Tier == tierComponent || slices.Contains(p.Config.Tiers[t.Tier].ReadableBy, "consumers") {
+			return true
+		}
+	}
+	return false
+}
+
+var motionTypes = map[string]bool{"duration": true, "cubicBezier": true, "transition": true}

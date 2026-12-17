@@ -74,14 +74,14 @@ func TestRulesStableOrder(t *testing.T) {
 	assert.Equal(t, []string{
 		"accent-flip", "accent-group-partial", "chroma-above", "color-hex-mismatch", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
 		"density-missing", "dimension-below", "duration-above", "emitted-stale", "exemption-without-reason", "fallback-literal",
-		"hue-reserved", "literal-in-semantic", "motion-reduced-missing", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
+		"hue-reserved", "literal-in-semantic", "motion-literal", "motion-reduced-missing", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
 		"reference-undeclared", "retired-used", "spring-fallback-drift", "tier-violation", "token-owner-violation", "token-unclassified",
 		"wrapper-unmapped",
 	}, ids)
 	for _, r := range Rules() {
 		want := diag.Error
 		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" || r.ID == "color-hex-mismatch" || r.ID == "spring-fallback-drift" ||
-			r.ID == "duration-above" || r.ID == "motion-reduced-missing" {
+			r.ID == "duration-above" || r.ID == "motion-reduced-missing" || r.ID == "motion-literal" {
 			want = diag.Warn
 		}
 		assert.Equal(t, want, r.Default, r.ID)
@@ -95,7 +95,7 @@ func TestTalliesNameEveryRule(t *testing.T) {
 	var named []string
 	for _, tl := range res.Tallies {
 		named = append(named, tl.Rule)
-		if slices.Contains(consumerRuleIDs, tl.Rule) || slices.Contains(componentRuleIDs, tl.Rule) {
+		if slices.Contains(consumerRuleIDs, tl.Rule) || slices.Contains(componentRuleIDs, tl.Rule) || tl.Rule == "motion-literal" {
 			continue // flagAll has no consumers or components; TestConsumerTallies and rules_components_test cover them
 		}
 		assert.Positive(t, tl.Items, tl.Rule)
@@ -117,8 +117,8 @@ func TestTalliesNameEveryRule(t *testing.T) {
 	}
 	assert.Equal(t, ruleIDs(), named)
 	for _, id := range ruleIDs() {
-		if slices.Contains(consumerRuleIDs, id) || slices.Contains(componentRuleIDs, id) {
-			continue
+		if slices.Contains(consumerRuleIDs, id) || slices.Contains(componentRuleIDs, id) || id == "motion-literal" {
+			continue // TestMotionLiteral covers it
 		}
 		assert.NotEmpty(t, byRule(res.Diagnostics, id), "%s should fire on the flag fixture", id)
 	}

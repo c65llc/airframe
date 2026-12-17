@@ -75,6 +75,9 @@ type Result struct {
 	// retired spellings: each consumer file against every treatment with
 	// a spelling for its adapter.
 	SpellingChecks int `json:"-"`
+	// MotionChecks counts the consumer files searched for motion
+	// literals: those whose adapter has motion patterns.
+	MotionChecks int `json:"-"`
 	// Adapters are the names (config.AdapterNames) of the adapters that
 	// read at least one consumer file on some platform, sorted: a retired
 	// spelling keyed to any other is never searched.
@@ -392,6 +395,7 @@ func (s *scanner) platform(pl config.Platform, res *Result) error {
 	for i, f := range loaded {
 		if a := adapted[i]; a != nil && !s.skip(f) {
 			r.spellings(f, a.name)
+			r.motionLiterals(f, a.name)
 		}
 	}
 	r.exemptions(loaded)

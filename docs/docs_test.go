@@ -58,6 +58,7 @@ var laterRules = map[string]string{
 	"emit-type-unsupported": "v0.23.0",
 	// The motion tokens (#183).
 	"spring-fallback-drift": "v0.27.0", "duration-above": "v0.27.0", "motion-reduced-missing": "v0.27.0",
+	"motion-literal": "v0.27.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,
