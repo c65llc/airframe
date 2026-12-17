@@ -66,15 +66,53 @@ func (s Spring) Settle() float64 {
 	return math.Min(last, limit)
 }
 
-// Samples are n+1 progress values at even steps over the settle time,
-// first 0 and last 1: the stops of a CSS linear() easing.
-func (s Spring) Samples(n int) []float64 {
+// Stop is one stop of a piecewise-linear easing: progress X at time T,
+// T a share of the settle time from 0 to 1.
+type Stop struct{ T, X float64 }
+
+// stopStep is the spacing, in seconds, of the dense samples Stops thins:
+// fine enough that no peak of a spring Airframe accepts falls between two.
+const stopStep = 0.001
+
+// Stops are the fewest stops whose straight lines stay within tolerance of
+// the spring over its settle time, first {0, 0} and last {1, 1}. They are
+// thinned from samples every stopStep (Ramer-Douglas-Peucker, measuring
+// the progress error at each sample's time), so a lightly damped spring's
+// every bounce keeps its peak while a smooth one needs only a few stops.
+func (s Spring) Stops(tolerance float64) []Stop {
 	settle := s.Settle()
-	out := make([]float64, n+1)
-	for i := range out {
-		out[i] = s.At(settle * float64(i) / float64(n))
+	n := max(int(math.Ceil(settle/stopStep)), 1)
+	dense := make([]Stop, n+1)
+	for i := range dense {
+		dense[i] = Stop{T: float64(i) / float64(n), X: s.At(settle * float64(i) / float64(n))}
 	}
-	out[n] = 1
+	dense[n].X = 1
+	keep := make([]bool, n+1)
+	keep[0], keep[n] = true, true
+	type span struct{ a, b int }
+	work := []span{{0, n}}
+	for len(work) > 0 {
+		sp := work[len(work)-1]
+		work = work[:len(work)-1]
+		worst, at := 0.0, -1
+		a, b := dense[sp.a], dense[sp.b]
+		for i := sp.a + 1; i < sp.b; i++ {
+			line := a.X + (b.X-a.X)*(dense[i].T-a.T)/(b.T-a.T)
+			if e := math.Abs(dense[i].X - line); e > worst {
+				worst, at = e, i
+			}
+		}
+		if worst > tolerance {
+			keep[at] = true
+			work = append(work, span{sp.a, at}, span{at, sp.b})
+		}
+	}
+	var out []Stop
+	for i, k := range keep {
+		if k {
+			out = append(out, dense[i])
+		}
+	}
 	return out
 }
 

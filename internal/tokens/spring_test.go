@@ -45,10 +45,51 @@ func TestSpringMotion(t *testing.T) {
 	for ms := settle * 1000; ms < settle*1000+500; ms++ {
 		assert.InDelta(t, 1, under.At(ms/1000), settleTolerance, "settled at %v ms", ms)
 	}
-	samples := under.Samples(20)
-	require.Len(t, samples, 21)
-	assert.Equal(t, 0.0, samples[0])
-	assert.Equal(t, 1.0, samples[20])
+}
+
+// stopsError is the largest gap between s and the straight lines through
+// stops, checked every 0.1 ms over the settle time.
+func stopsError(s Spring, stops []Stop) float64 {
+	settle, worst := s.Settle(), 0.0
+	j := 0
+	for ms := 0.0; ms <= settle*1000; ms += 0.1 {
+		f := ms / 1000 / settle
+		for j < len(stops)-2 && stops[j+1].T < f {
+			j++
+		}
+		a, b := stops[j], stops[j+1]
+		line := a.X + (b.X-a.X)*(f-a.T)/(b.T-a.T)
+		worst = math.Max(worst, math.Abs(s.At(ms/1000)-line))
+	}
+	return worst
+}
+
+func TestSpringStops(t *testing.T) {
+	for _, s := range []Spring{
+		{Mass: 1, Stiffness: 300, Damping: 20}, // the composites fixture's
+		{Mass: 1, Stiffness: 300, Damping: 1},  // lightly damped: a 10 s window, peaks 180 ms apart
+		{Mass: 1, Stiffness: 100, Damping: 20}, // critically damped
+		{Mass: 1, Stiffness: 100, Damping: 60}, // overdamped
+	} {
+		stops := s.Stops(0.005)
+		require.GreaterOrEqual(t, len(stops), 2, "%+v", s)
+		assert.Equal(t, Stop{0, 0}, stops[0], "%+v", s)
+		assert.Equal(t, 1.0, stops[len(stops)-1].T, "%+v", s)
+		assert.Equal(t, 1.0, stops[len(stops)-1].X, "%+v", s)
+		for i := 1; i < len(stops); i++ {
+			assert.Greater(t, stops[i].T, stops[i-1].T, "%+v: stops in order", s)
+		}
+		// The thinning bounds the error at the dense samples; between
+		// them the spring moves less than 1 ms allows.
+		assert.Less(t, stopsError(s, stops), 0.01, "%+v", s)
+	}
+	light := Spring{Mass: 1, Stiffness: 300, Damping: 1}
+	peak := 0.0
+	for _, st := range light.Stops(0.005) {
+		peak = math.Max(peak, st.X)
+	}
+	assert.InDelta(t, 1.91, peak, 0.01, "the first overshoot survives")
+	assert.Less(t, len((Spring{Mass: 1, Stiffness: 100, Damping: 60}).Stops(0.005)), 40, "a smooth spring needs few stops")
 }
 
 func TestSpringParses(t *testing.T) {

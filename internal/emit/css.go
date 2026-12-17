@@ -6,7 +6,9 @@ package emit
 import (
 	"fmt"
 	"maps"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/c65llc/airframe/internal/color"
@@ -270,19 +272,29 @@ func springOr(spring *tokens.Spring, val string) string {
 	return CSSLinear(*spring)
 }
 
-// springStops is how many steps CSSLinear samples a spring in: enough
-// that the overshoot and settle read smoothly, few enough to stay short.
-const springStops = 40
+// springTolerance is how far, as a share of the travel, CSSLinear's
+// straight lines may stray from the spring: under what a person sees.
+const springTolerance = 0.005
 
-// CSSLinear is spring s as a CSS linear() easing: its progress at even
-// steps over its settle time.
+// CSSLinear is spring s as a CSS linear() easing over its settle time:
+// the fewest stops that keep within springTolerance of it, each after the
+// first and before the last placed at its time as a percentage.
 func CSSLinear(s tokens.Spring) string {
-	samples := s.Samples(springStops)
-	stops := make([]string, len(samples))
-	for i, x := range samples {
-		stops[i] = num(x)
+	stops := s.Stops(springTolerance)
+	parts := make([]string, len(stops))
+	for i, st := range stops {
+		parts[i] = num(st.X)
+		if i > 0 && i < len(stops)-1 {
+			parts[i] += " " + pct(st.T*100)
+		}
 	}
-	return "linear(" + strings.Join(stops, ", ") + ")"
+	return "linear(" + strings.Join(parts, ", ") + ")"
+}
+
+// pct is v as a CSS percentage, to 0.01%: dense stops 1 ms apart in a
+// settle time under 10 s stay in order at that precision.
+func pct(v float64) string {
+	return strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64) + "%"
 }
 
 // cssPartCollisions reports a composite part's property that another
