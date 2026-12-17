@@ -1,0 +1,1 @@
+{"settle": {"$type": "cubicBezier", "$value": [0, 0, 0.58, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "spring": {"stiffness": 170, "damping": 26}}}}}

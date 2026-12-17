@@ -57,14 +57,14 @@ func TestTokensStudioGolden(t *testing.T) {
 		{"app-design-penpot", appDesignDir, "studio: {emit: [tokens-studio], out: ts/, options: {profile: penpot}}", nil},
 		{"app-design-single", appDesignDir, "studio: {emit: [tokens-studio], out: ts/tokens.json, options: {singleFile: true}}", nil},
 		{"composites", compositesDir, "studio: {emit: [tokens-studio], out: ts/}", []string{
-			"motion.duration.medium", "motion.duration.none", "motion.duration.short", "motion.ease.standard",
-			"stroke.dashed", "stroke.solid", "transition.dialog-enter", "transition.sheet-enter",
+			"motion.duration.medium", "motion.duration.none", "motion.duration.short", "motion.ease.bouncy", "motion.ease.standard",
+			"stroke.dashed", "stroke.solid", "transition.dialog-enter", "transition.pop", "transition.sheet-enter",
 		}},
 		{"composites-penpot", compositesDir, "studio: {emit: [tokens-studio], out: ts/, options: {profile: penpot}}",
 			[]string{
 				"border.focus", "border.subtle",
-				"motion.duration.medium", "motion.duration.none", "motion.duration.short", "motion.ease.standard",
-				"stroke.dashed", "stroke.solid", "transition.dialog-enter", "transition.sheet-enter",
+				"motion.duration.medium", "motion.duration.none", "motion.duration.short", "motion.ease.bouncy", "motion.ease.standard",
+				"stroke.dashed", "stroke.solid", "transition.dialog-enter", "transition.pop", "transition.sheet-enter",
 			}},
 	}
 	for _, c := range cases {

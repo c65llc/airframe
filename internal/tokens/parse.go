@@ -345,6 +345,8 @@ type ext struct {
 	names            map[string]string
 	figma            *ojson.Node
 	xaml             *ojson.Node // a valid xaml value; merge checks the token's type
+	spring           *Spring     // a valid spring; merge checks the token's type
+	springNode       *ojson.Node
 	modes            *ojson.Node
 	density          *ojson.Node
 }
@@ -470,6 +472,10 @@ func (p *parser) readExt(file, at, name string, n *ojson.Node) ext {
 				p.invalid(file, at+".xaml", v.Line, "xaml must be %q or %q, not %q", XAMLThickness, XAMLCornerRadius, v.Str)
 			default:
 				e.xaml = v
+			}
+		case "spring":
+			if o := object(k, v); o != nil {
+				e.spring, e.springNode = p.readSpring(file, at+".spring", o), o
 			}
 		case "modes":
 			e.modes = object(k, v)
@@ -610,6 +616,16 @@ func (p *parser) merge(d decl) {
 		}
 	}
 
+	// spring makes sense only on a curve: the type is known here.
+	var spring *Spring
+	if e.spring != nil && tok == nil {
+		if typ == "cubicBezier" || typ == "transition" {
+			spring = e.spring
+		} else {
+			p.invalid(d.file, at+".$extensions."+Namespace+".spring", e.springNode.Line, "spring is for cubicBezier and transition tokens; %q is a %s token", d.name, typ)
+		}
+	}
+
 	var figmaScopes []string
 	if e.figma != nil {
 		figmaScopes = p.readFigmaScopes(d.file, at+".$extensions."+Namespace+".figma", typ, e.figma)
@@ -618,7 +634,7 @@ func (p *parser) merge(d decl) {
 		tok = &Token{
 			Name: d.name, Path: d.path, Type: typ, Tier: e.tier, Component: e.component,
 			DensityReason: e.densityReason, Widget: e.widget, Shared: e.shared, Retired: e.retired, Overridable: e.overridable,
-			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml, FigmaScopes: figmaScopes,
+			Layer: d.layer, Exempt: e.exempt, Emit: e.emit, Names: e.names, XAML: xaml, Spring: spring, FigmaScopes: figmaScopes,
 			File: d.file, Line: d.node.Line, Modes: map[config.ModeKey]*Value{},
 		}
 		if desc, ok := d.node.Fields["$description"]; ok && desc.Kind == ojson.String {
@@ -722,7 +738,7 @@ func (p *parser) replace(tok *Token, key config.ModeKey, v *Value, file string) 
 
 // metaKeys are the extension fields that describe a token rather than
 // give it a value; only its first declaration may set them.
-var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml", "figma"}
+var metaKeys = []string{"tier", "component", "densityReason", "chrome", "widget", "shared", "retired", "overridable", "emit", "exempt", "names", "xaml", "spring", "figma"}
 
 // overrideOnly reports each descriptive field on a later declaration of a
 // token that already exists: those fields would otherwise be dropped.

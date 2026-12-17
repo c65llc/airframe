@@ -121,6 +121,8 @@ var allRules = []Rule{
 		Summary: "A dimension a min-dimension invariant matches resolves below its minimum px in some context."},
 	{ID: "chroma-above", Default: diag.Error, Run: ruleChromaAbove,
 		Summary: "A colour a max-chroma invariant selects resolves above its maximum OKLCH chroma in some context."},
+	{ID: "spring-fallback-drift", Default: diag.Warn, Run: ruleSpringFallbackDrift,
+		Summary: "A cubicBezier or transition token's spring and its $value curve, the fallback for platforms with no spring, part by more than 20% of the travel."},
 	{ID: "color-hex-mismatch", Default: diag.Warn, Run: ruleColorHexMismatch,
 		Summary: "A colour's hex fallback does not say the colour its components give, rounded to 8 bits per channel."},
 	{ID: "emitted-stale", Default: diag.Error, Run: ruleEmittedStale,

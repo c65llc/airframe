@@ -107,6 +107,9 @@ type xamler struct {
 	// KeySpline cannot, with the first such y: the KeySpline is written
 	// clamped and Build warns.
 	clamped map[string]float64
+	// sprung are the tokens whose curve stands for a spring, which WinUI
+	// has no easing for: the fallback curve is written and Build warns.
+	sprung map[string]bool
 }
 
 // xamlTheme is one theme dictionary: its key and the appearance value it
@@ -567,6 +570,7 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 		if !ok {
 			return bad()
 		}
+		x.noteSpring(t, full)
 		return x.keySpline(it.Key, t, c), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
@@ -643,10 +647,30 @@ func (x *xamler) keySpline(key string, t *tokens.Token, c [4]float64) string {
 		key, num(c[0]), num(c[1]), num(c[2]), num(c[3]))
 }
 
-// clampWarnings reports each token platform pl writes whose curve was
-// clamped into a KeySpline (emit-type-unsupported, a warning).
-func (x *xamler) clampWarnings(pl config.Platform) []diag.Diagnostic {
+// noteSpring notes t when its curve stands for a spring in context full.
+func (x *xamler) noteSpring(t *tokens.Token, full config.Context) {
+	if x.p.Tokens.SpringFor(t.Name, full) == nil {
+		return
+	}
+	if x.sprung == nil {
+		x.sprung = map[string]bool{}
+	}
+	x.sprung[t.Name] = true
+}
+
+// warnings reports each token platform pl writes whose curve was clamped
+// into a KeySpline, or stands for a spring WinUI cannot run
+// (emit-type-unsupported, warnings).
+func (x *xamler) warnings(pl config.Platform) []diag.Diagnostic {
 	var out []diag.Diagnostic
+	for _, name := range slices.Sorted(maps.Keys(x.sprung)) {
+		t := x.p.Tokens.Tokens[name]
+		out = append(out, diag.Diagnostic{
+			Rule: "emit-type-unsupported", Severity: diag.Warn, File: t.File, Path: strings.Join(t.Path, "."), Line: t.Line,
+			Message: fmt.Sprintf("platform %s: xaml writes %s token %q's fallback curve: WinUI has no spring easing", pl.Name, t.Type, name),
+			Docs:    diag.DocsURL("emit-type-unsupported"),
+		})
+	}
 	for _, name := range slices.Sorted(maps.Keys(x.clamped)) {
 		t := x.p.Tokens.Tokens[name]
 		out = append(out, diag.Diagnostic{
@@ -683,6 +707,7 @@ func (x *xamler) transitionPart(it xamlItem, t *tokens.Token, c tokens.Composite
 		if !ok {
 			return "", fmt.Errorf("token %q%s: timingFunction resolves to %T", t.Name, inContext(full), c.Part("timingFunction").Lit)
 		}
+		x.noteSpring(t, full)
 		return x.keySpline(it.Key, t, curve), nil
 	}
 	return "", fmt.Errorf("token %q: transition has no XAML part %q", t.Name, it.Part)

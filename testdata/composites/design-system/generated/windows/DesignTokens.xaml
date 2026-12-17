@@ -28,6 +28,7 @@
     <x:Double x:Key="DesignMotionDurationMedium">250</x:Double>
     <x:Double x:Key="DesignMotionDurationNone">0</x:Double>
     <x:Double x:Key="DesignMotionDurationShort">150</x:Double>
+    <KeySpline x:Key="DesignMotionEaseBouncy" ControlPoint1="0.3,1" ControlPoint2="0.6,1" />
     <KeySpline x:Key="DesignMotionEaseStandard" ControlPoint1="0.2,0" ControlPoint2="0,1" />
     <x:String x:Key="DesignStrokeDashed">dashed</x:String>
     <x:String x:Key="DesignStrokeSolid">solid</x:String>
@@ -66,6 +67,9 @@
     <KeySpline x:Key="DesignTransitionDialogEnterKeySpline" ControlPoint1="0.2,0" ControlPoint2="0,1" />
     <KeySpline x:Key="DesignTransitionDialogEnterKeySplineCompact" ControlPoint1="0.2,0" ControlPoint2="0,1" />
     <KeySpline x:Key="DesignTransitionDialogEnterKeySplineStandard" ControlPoint1="0.2,0" ControlPoint2="0,1" />
+    <x:String x:Key="DesignTransitionPopBeginTime">00:00:00</x:String>
+    <x:String x:Key="DesignTransitionPopDuration">00:00:00.25</x:String>
+    <KeySpline x:Key="DesignTransitionPopKeySpline" ControlPoint1="0.3,1" ControlPoint2="0.6,1" />
     <x:String x:Key="DesignTransitionSheetEnterBeginTime">00:00:00</x:String>
     <x:String x:Key="DesignTransitionSheetEnterBeginTimeCompact">00:00:00</x:String>
     <x:String x:Key="DesignTransitionSheetEnterBeginTimeStandard">00:00:00</x:String>

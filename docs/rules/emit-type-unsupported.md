@@ -5,7 +5,7 @@ since: v0.23.0
 
 # emit-type-unsupported
 
-A platform's format has no type for a token it would write, so it leaves the token out: a `border` on Swift, Kotlin or XAML; a `duration`, `cubicBezier`, `strokeStyle` or `transition` in `tokens-studio`, and a `border` there too with the `penpot` profile; a `shadow`, `typography`, `border`, `strokeStyle`, `cubicBezier` or `transition` in `figma`, whose variables hold single values only. XAML also reports a curve it had to change: a `cubicBezier` (or a `transition`'s curve) whose y overshoots 0..1 is written as a `KeySpline` clamped to 0..1.
+A platform's format has no type for a token it would write, so it leaves the token out: a `border` on Swift, Kotlin or XAML; a `duration`, `cubicBezier`, `strokeStyle` or `transition` in `tokens-studio`, and a `border` there too with the `penpot` profile; a `shadow`, `typography`, `border`, `strokeStyle`, `cubicBezier` or `transition` in `figma`, whose variables hold single values only. XAML also reports a curve it had to change: a `cubicBezier` (or a `transition`'s curve) whose y overshoots 0..1 is written as a `KeySpline` clamped to 0..1, and a curve with a `spring` is written as its fallback curve, since WinUI has no spring easing.
 
 ## Why
 

@@ -125,6 +125,8 @@
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/transition" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "not": { "const": "dimension" } } } },
           "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "not": { "enum": ["cubicBezier", "transition"] } } } },
+          "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["spring"] } } } } } } },
         {
           "if": {
             "required": [
@@ -433,6 +435,17 @@
         "xaml": {
           "description": "The XAML resource type of a dimension token, instead of x:Double: a Thickness or a CornerRadius, for the WinUI properties that take no double. Other platforms ignore it.",
           "enum": ["thickness", "cornerRadius"]
+        },
+        "spring": {
+          "description": "The spring a cubicBezier or transition token's curve stands for; its $value curve is the fallback. Not DTCG.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["stiffness", "damping"],
+          "properties": {
+            "mass": { "type": "number", "minimum": 0 },
+            "stiffness": { "type": "number", "minimum": 0 },
+            "damping": { "type": "number", "minimum": 0 }
+          }
         }
       }
     },

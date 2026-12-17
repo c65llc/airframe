@@ -100,6 +100,18 @@
           "tier": "semantic"
         }
       }
+    },
+    "pop": {
+      "$value": {
+        "duration": "{motion.duration.medium}",
+        "delay": "{motion.duration.none}",
+        "timingFunction": "{motion.ease.bouncy}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
     }
   }
 }
