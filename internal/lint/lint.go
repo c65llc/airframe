@@ -127,6 +127,8 @@ var allRules = []Rule{
 		Summary: "With a motion axis declared, a semantic or component transition that moves is the same under motion:reduced, in some mode of the other axes."},
 	{ID: "spring-fallback-drift", Default: diag.Warn, Run: ruleSpringFallbackDrift,
 		Summary: "A cubicBezier or transition token's spring and its $value curve, the fallback for platforms with no spring, part by more than 20% of the travel."},
+	{ID: "motion-literal", Default: diag.Warn, Run: ruleMotionLiteral,
+		Summary: "Consumer code writes a duration or easing curve as a literal (200ms, cubic-bezier(…), .easeInOut(duration:), tween(200)) while a motion token consumers may read exists."},
 	{ID: "color-hex-mismatch", Default: diag.Warn, Run: ruleColorHexMismatch,
 		Summary: "A colour's hex fallback does not say the colour its components give, rounded to 8 bits per channel."},
 	{ID: "emitted-stale", Default: diag.Error, Run: ruleEmittedStale,

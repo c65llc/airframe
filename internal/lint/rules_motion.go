@@ -10,7 +10,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
@@ -283,3 +285,93 @@ func mustMs(v *tokens.Value) float64 {
 	ms, _ := durationOf(v)
 	return ms
 }
+
+// ruleMotionLiteral reports each duration or easing curve that consumer
+// code writes as a literal, once the project has a motion token consumers
+// may read to write it with instead: until then there is nothing to read.
+// It examines every consumer file whose adapter has motion patterns.
+func ruleMotionLiteral(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "motion-literal"
+	tally := diag.Tally{Noun: "files"}
+	s, na := c.consumerScan(p)
+	if s == nil {
+		tally.NotApplicable = na
+		return nil, tally
+	}
+	readable := motionReadable(p)
+	if readable == nil {
+		tally.NotApplicable = "no duration, cubicBezier or transition token consumers may read"
+		return nil, tally
+	}
+	tally.Files = consumerFiles(s)
+	tally.Items = s.MotionChecks
+	var out []diag.Diagnostic
+	for _, pr := range s.Problems {
+		if pr.Kind == consumer.MotionLiteral && readable(pr.Platform, pr.File) {
+			out = add(out, c.problemFinding(s, id, pr))
+		}
+	}
+	return out, tally
+}
+
+// motionReadable says which consumer files of which platform may read
+// some duration, cubicBezier or transition token, so that a literal there
+// has a token to be written with instead. The token must reach the
+// platform (its tokens filter allows it, and its emit list, if any, names
+// one of the platform's formats) and the file: its tier is one consumers
+// may read, or its component is shared or has owners matching the file.
+// It is nil when no motion token is readable at all.
+func motionReadable(p *project.Project) func(platform, file string) bool {
+	if p.Tokens == nil {
+		return nil
+	}
+	type reader struct {
+		t    *tokens.Token
+		comp *component.Component // nil: readable by every file
+	}
+	var readers []reader
+	for _, name := range p.Tokens.Order {
+		t := p.Tokens.Tokens[name]
+		if !motionTypes[t.Type] || t.Retired || t.Tier == "" {
+			continue
+		}
+		if t.Tier != tierComponent {
+			if slices.Contains(p.Config.Tiers[t.Tier].ReadableBy, "consumers") {
+				readers = append(readers, reader{t: t})
+			}
+			continue
+		}
+		switch comp := p.Components[t.Component]; {
+		case comp == nil:
+		case comp.Shared:
+			readers = append(readers, reader{t: t})
+		case len(comp.Owners) > 0:
+			readers = append(readers, reader{t: t, comp: comp})
+		}
+	}
+	if len(readers) == 0 {
+		return nil
+	}
+	return func(platform, file string) bool {
+		i := slices.IndexFunc(p.Config.Platforms, func(pl config.Platform) bool { return pl.Name == platform })
+		if i < 0 {
+			return false
+		}
+		pl := p.Config.Platforms[i]
+		return slices.ContainsFunc(readers, func(r reader) bool {
+			if !pl.Tokens.Allows(r.t.Name, r.t.Tier) {
+				return false
+			}
+			if len(r.t.Emit) > 0 && !slices.ContainsFunc(pl.Emit, func(f string) bool { return slices.Contains(r.t.Emit, f) }) {
+				return false
+			}
+			if r.comp == nil {
+				return true
+			}
+			_, ok := ownerGlob(r.comp, file)
+			return ok
+		})
+	}
+}
+
+var motionTypes = map[string]bool{"duration": true, "cubicBezier": true, "transition": true}

@@ -10,6 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
@@ -152,4 +154,78 @@ func TestMotionReducedMissingNeedsTheAxis(t *testing.T) {
 			assert.Equal(t, "no motion axis with a reduced value", tl.NotApplicable)
 		}
 	}
+}
+
+// motionConsumerTokens is consumerTokens with a semantic duration that
+// consumers may read.
+var motionConsumerTokens = strings.Replace(consumerTokens, `"accent":`,
+	`"fast": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "accent":`, 1)
+
+func TestMotionLiteral(t *testing.T) {
+	files := map[string]string{
+		"web/src/a.css": ".a { transition: opacity 200ms ease; }\n" +
+			"/* airframe-exempt motion-literal: matches the platform sheet */\n.b { transition: opacity 300ms; }\n" +
+			".c { transition: opacity var(--fast); }\n",
+		"web/src/b.ts": "const b = theme.space.small\n",
+	}
+	fsys := consumerFS(consumerConfig, files)
+	fsys["design-system/tokens.tokens.json"] = motionConsumerTokens
+	res := lintLoaded(t, fsys)
+	ds := byRule(res.Diagnostics, "motion-literal")
+	require.Len(t, ds, 1)
+	assert.Equal(t, diag.Warn, ds[0].Severity)
+	assert.Equal(t, "web/src/a.css", ds[0].File)
+	assert.Equal(t, 1, ds[0].Line)
+	assert.Contains(t, ds[0].Message, "200ms writes a duration as a literal")
+	tl := tallyOf(res, "motion-literal")
+	assert.Equal(t, diag.Tally{Rule: "motion-literal", Noun: "files", Files: 2, Items: 2}, tl)
+	assert.Len(t, res.Exemptions, 1)
+
+	// With no motion token consumers may read, there is nothing to read
+	// instead: the rule is n/a.
+	res = lintLoaded(t, consumerFS(consumerConfig, files))
+	assert.Empty(t, byRule(res.Diagnostics, "motion-literal"))
+	assert.Equal(t, "no duration, cubicBezier or transition token consumers may read", tallyOf(res, "motion-literal").NotApplicable)
+
+	// With no consumers, the scan's own reason.
+	res = lintLoaded(t, project.MemFS{
+		"airframe.yaml":                    "version: 1\ncontent: design-system\nplatforms:\n  web: {emit: [css]}\n",
+		"design-system/tokens.tokens.json": motionConsumerTokens,
+	})
+	assert.Equal(t, "no platform declares consumers", tallyOf(res, "motion-literal").NotApplicable)
+}
+
+// A component's motion token is a token to read only where the component
+// may be read: in the files its owners match, or anywhere when shared.
+func TestMotionLiteralComponentOwners(t *testing.T) {
+	tokens := strings.Replace(consumerTokens, `"button": { "bg":`, `"button": { "speed": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "component", "component": "button" } } }, "bg":`, 1)
+	files := map[string]string{
+		"web/src/button/b.css": ".b { transition: opacity 200ms; }\n",
+		"web/src/other.css":    ".o { transition: opacity 300ms; }\n",
+	}
+	fsys := consumerFS(consumerConfig, files)
+	fsys["design-system/tokens.tokens.json"] = tokens
+	fsys["design-system/components/button.yaml"] = "id: button\ntokens: [button-bg, button-speed]\nowners: [web/src/button/**]\n"
+	ds := byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal")
+	require.Len(t, ds, 1)
+	assert.Equal(t, "web/src/button/b.css", ds[0].File)
+
+	fsys["design-system/components/button.yaml"] = "id: button\ntokens: [button-bg, button-speed]\nshared: true\n"
+	assert.Len(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"), 2)
+}
+
+// A motion token that never reaches the platform (another format's, or
+// filtered out) gives its consumers nothing to read instead.
+func TestMotionLiteralNeedsTokenOnPlatform(t *testing.T) {
+	files := map[string]string{"web/src/a.css": ".a { transition: opacity 200ms; }\n"}
+	fsys := consumerFS(consumerConfig, files)
+	fsys["design-system/tokens.tokens.json"] = strings.Replace(motionConsumerTokens, `"tier": "semantic" } } },
+  "accent":`, `"tier": "semantic", "emit": ["swift"] } } },
+  "accent":`, 1)
+	assert.Empty(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"))
+
+	fsys = consumerFS(strings.Replace(consumerConfig, "    emit: [css]\n", "    emit: [css]\n    tokens: {exclude: [fast]}\n", 1), files)
+	fsys["design-system/tokens.tokens.json"] = motionConsumerTokens
+	assert.Empty(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"))
 }

@@ -382,6 +382,7 @@ web/src/vendor.css:5:21: error primitive-read-by-consumer: platform web: --gray-
 | [`primitive-read-by-consumer`](../rules/primitive-read-by-consumer.md) | error | a read of a token whose tier's `readableBy` lacks `consumers` (component tokens are left to the owner rule) |
 | [`token-owner-violation`](../rules/token-owner-violation.md) | error | a component token read from a file none of its component's `owners` match, unless the component is `shared` |
 | [`fallback-literal`](../rules/fallback-literal.md) | warn | a `var(--x, …)` fallback that is not itself a `var(`, whether or not it equals the token's value (the message says when it does) |
+| [`motion-literal`](../rules/motion-literal.md) | warn | a duration or easing curve written as a literal (`200ms`, `cubic-bezier(…)`, `.easeInOut(duration:)`, `tween(200)`) once a motion token consumers may read exists |
 | [`wrapper-unmapped`](../rules/wrapper-unmapped.md) | error | a wrapper read that resolves to no token, and a `map` entry naming a token that does not exist |
 
 `legacy.css` above trips the other two:
