@@ -338,7 +338,7 @@ test("event controls preserve payload order, refuse unknown references and reope
   const first=form.getByLabel("Payload property 1 for change",{exact:true});await expect(first).toBeFocused();await first.selectOption("text");
   await form.getByRole("button",{name:"Add payload property to change",exact:true}).click();
   await form.getByLabel("Payload property 2 for change",{exact:true}).selectOption("depth");
-  await form.getByRole("button",{name:"Move payload property 2 up in change",exact:true}).click();
+  await form.getByRole("button",{name:"Move up payload property 2 in change",exact:true}).click();
   await expect(first).toBeFocused();await expect(first).toHaveValue("depth");
   const propertyNames=form.locator("[data-property-index] input");
   const textIndex=(await propertyNames.evaluateAll(inputs=>inputs.map(input=>(input as HTMLInputElement).value))).indexOf("text");
@@ -358,15 +358,15 @@ test("event controls preserve payload order, refuse unknown references and reope
   expect(JSON.parse(await raw.inputValue())).toEqual({change:["depth","text"],commit:["text"]});
   await expectNoAxeViolations(page);
   await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Close panel",exact:true}).click();
-  const move=form.getByRole("button",{name:"Move payload property 1 down in change",exact:true});
+  const move=form.getByRole("button",{name:"Move down payload property 1 in change",exact:true});
   await move.scrollIntoViewIfNeeded();
   for(const button of await form.locator("[data-event-index]").getByRole("button").all()){
     const box=await button.boundingBox();if(!box)throw new Error("Event action is hidden");
     expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
   }
   await move.click();await expect(first).toHaveValue("text");
-  await form.getByRole("button",{name:"Remove payload property 1 from change",exact:true}).click();
-  await form.getByRole("button",{name:"Remove payload property 1 from change",exact:true}).click();
+  await form.getByRole("button",{name:"Remove property 1 from change",exact:true}).click();
+  await form.getByRole("button",{name:"Remove property 1 from change",exact:true}).click();
   await expect(form.getByRole("button",{name:"Add payload property to change",exact:true})).toBeFocused();
   await preview();await save.click();await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
   const empty=await hostFiles(page);await openFiles(page,empty,"reopened empty event payload");await edit();
@@ -395,7 +395,7 @@ test("removing the final unknown event reference retains keyboard focus", async(
     await properties.fill(draft);
     await form.locator('[id="field-contract.events"]').fill('{"commit":["text"]}');
     await expect(form.getByRole("button",{name:"Add payload property to commit",exact:true})).toBeDisabled();
-    await form.getByRole("button",{name:"Remove payload property 1 from commit",exact:true}).click();
+    await form.getByRole("button",{name:"Remove property 1 from commit",exact:true}).click();
     await expect(form.getByLabel("Name for event 1",{exact:true})).toBeFocused();
     expect(JSON.parse(await form.locator('[id="field-contract.events"]').inputValue())).toEqual({commit:[]});
     await expect(properties).toHaveValue(draft);

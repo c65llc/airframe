@@ -251,10 +251,10 @@ it("authors event names and ordered payload references with keyboard focus", asy
   expect(control<HTMLSelectElement>("Payload property 1 for change")).toBe(document.activeElement);
   await choose("Payload property 1 for change","depth"); await clickButton("Add payload property to change");
   await choose("Payload property 2 for change","enabled");
-  await clickButton("Move payload property 2 up in change");
+  await clickButton("Move up payload property 2 in change");
   expect(control<HTMLSelectElement>("Payload property 1 for change")).toBe(document.activeElement);
   expect(JSON.parse(events().value)).toEqual({commit:["text"],change:["enabled","depth"]});
-  await clickButton("Remove payload property 1 from change");
+  await clickButton("Remove property 1 from change");
   expect(JSON.parse(events().value).change).toEqual(["depth"]);
   await clickButton("Remove event change");
   expect(JSON.parse(events().value)).toEqual({commit:["text"]});
@@ -290,12 +290,19 @@ it("returns focus to the event name after removing the last unknown payload with
     await input("Runtime properties",properties);
     const add=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Add payload property to commit"));
     expect(add.disabled).toBe(true);
-    const remove=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Remove payload property 1 from commit"));
+    const remove=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Remove property 1 from commit"));
     remove.focus();
     expect(document.activeElement).toBe(remove);
-    await clickButton("Remove payload property 1 from commit");
+    await clickButton("Remove property 1 from commit");
     expect(JSON.parse(events().value)).toEqual({commit:[]});
     expect(document.activeElement).toBe(control<HTMLInputElement>("Name for event 1"));
     await act(async()=>render(null,container));container.remove();
   }
+});
+
+it("includes each visible event action label in its accessible name", async()=>{
+  await editor();
+  const buttons=[...container.querySelectorAll<HTMLButtonElement>("[data-event-index] button[aria-label]")];
+  expect(buttons.length).toBeGreaterThanOrEqual(3);
+  for (const button of buttons) expect(button.getAttribute("aria-label")?.toLowerCase()).toContain(button.textContent?.trim().toLowerCase());
 });

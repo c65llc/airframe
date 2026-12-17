@@ -74,3 +74,22 @@ native event name input. Existing selector and event-removal focus is unchanged.
 
 No schema, dependency, generated artifact or CI configuration changed. Actual
 Corten propagation and assistive-technology traversal remain unverified here.
+
+
+## Full CI accessible-name regression
+
+Full CI at d77cc113 (#349) and inherited 5bb002c8 (#350) failed the existing
+invalid-variant axe case in all three engines: visible Move up, Move down and
+Remove property labels were absent as contiguous phrases in their accessible
+names. This was a product accessibility defect, not an infrastructure failure.
+The new unit regression reproduced it before the fix. Accessible names now begin
+with each visible action and retain the payload position/event context. Visible
+labels and narrow layout are unchanged; browser/semantic-action selectors follow
+the corrected names. No axe rule or assertion is suppressed.
+
+Full web lint/build/budgets/units passed with 713 app, 61 core and 87 extension
+tests. The complete non-performance browser lane passed: 444 cases, with the 15 existing
+platform-inapplicable skips unchanged. The original invalid-variant axe case passes
+in Chromium, WebKit and Firefox. No assertion, rule or deadline was relaxed.
+Design/shared chrome checks passed. Native integration is recorded separately in
+the PR after collection; this note does not claim pending checks passed.

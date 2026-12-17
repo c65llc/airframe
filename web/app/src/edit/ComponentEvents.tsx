@@ -58,14 +58,14 @@ export function ComponentEvents({value,properties,set,disabled}:{value:string;pr
               {names.map(property=><option key={property} value={property}>{property || "(empty string)"}</option>)}
             </select>
             <div class="radio">
-              <button type="button" class="button button--small" aria-label={`Move payload property ${position+1} up in ${event.name}`} disabled={position===0} onClick={()=>{
+              <button type="button" class="button button--small" aria-label={`Move up payload property ${position+1} in ${event.name}`} disabled={position===0} onClick={()=>{
                 const next=[...references]; next.splice(position-1,2,name,references[position-1] as string); payload(event.name,index,next,position-1);
               }}>Move up</button>
-              <button type="button" class="button button--small" aria-label={`Move payload property ${position+1} down in ${event.name}`} disabled={position===references.length-1} onClick={()=>{
+              <button type="button" class="button button--small" aria-label={`Move down payload property ${position+1} in ${event.name}`} disabled={position===references.length-1} onClick={()=>{
                 const next=[...references]; next.splice(position,2,references[position+1] as string,name); payload(event.name,index,next,position+1);
               }}>Move down</button>
             </div>
-            <button type="button" class="button button--small" aria-label={`Remove payload property ${position+1} from ${event.name}`} onClick={()=>payload(event.name,index,references.filter((_,i)=>i!==position),Math.min(position,references.length-2))}>Remove property</button>
+            <button type="button" class="button button--small" aria-label={`Remove property ${position+1} from ${event.name}`} onClick={()=>payload(event.name,index,references.filter((_,i)=>i!==position),Math.min(position,references.length-2))}>Remove property</button>
           </div>)}
           <button data-add-payload aria-label={`Add payload property to ${event.name}`} type="button" class="button button--small" disabled={!names.some(name=>!references.includes(name))} onClick={()=>{
             const name=names.find(name=>!references.includes(name));
