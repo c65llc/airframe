@@ -20,6 +20,7 @@ const properties = JSON.stringify({
 });
 const fields: Field[] = [
   { key: "contract.properties", label: "Runtime properties", kind: "json", initial: properties, group: "fields", removable: true },
+  { key: "contract.states", label: "Runtime states", kind: "json", initial: '{"disabled":{"enabled":false}}', group: "fields", removable: true },
   { key: "_resetContract", label: "Reset runtime contract", kind: "bool", initial: "false", group: "fields", removable: false },
 ];
 const result: EditResult = { files: { "component.yaml": "edited" }, generated: {}, diffs: { "component.yaml": "+ edited" }, lint: { version: 1, errors: [], warnings: [] }, lintDelta: { added: [], removed: [] } };
@@ -179,4 +180,60 @@ it("refuses duplicate property names before JSON parsing can discard a definitio
   expect(container.querySelector(".edit__problems")?.textContent).toContain("duplicate property names");
   expect(raw().value).toContain('"enabled":{"type":"string"');
   expect(save().disabled).toBe(true);
+});
+
+const states = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.states"]'));
+async function clickButton(text: string) {
+  await act(async () => required([...container.querySelectorAll("button")].find(button => button.textContent === text)).click());
+}
+async function toggle(label: string) { await act(async () => control<HTMLInputElement>(label).click()); }
+it("authors state assignments for all types and preserves explicit false versus omission", async () => {
+  await editor(); await clickButton("Add state preset");
+  expect(control<HTMLInputElement>("Name for state preset 2")).toBe(document.activeElement);
+  await input("Name for state preset 2", "editing");
+  for (const name of ["text", "enabled", "depth", "appearance"]) await toggle(`Assign ${name} in editing`);
+  await input("Value for text in editing", 'Café 🐟\n"quoted"');
+  await toggle("Value for enabled in editing"); await input("Value for depth in editing", "7");
+  const choice = control<HTMLSelectElement>("Value for appearance in editing");
+  await act(async () => { choice.value = "2"; choice.dispatchEvent(new Event("change", {bubbles:true})); });
+  expect(JSON.parse(states().value)).toEqual({disabled:{enabled:false},editing:{text:'Café 🐟\n"quoted"',enabled:true,depth:7,appearance:"accent"}});
+  await toggle("Assign enabled in editing");
+  expect(JSON.parse(states().value).editing).not.toHaveProperty("enabled");
+  expect(control<HTMLInputElement>("Value for enabled in editing").disabled).toBe(true);
+  await clickButton("Remove state preset editing");
+  expect(JSON.parse(states().value)).toEqual({disabled:{enabled:false}});
+  expect(control<HTMLInputElement>("Name for state preset 1")).toBe(document.activeElement);
+});
+it("retains unsafe literals and unknown references while following live defaults", async () => {
+  await editor(); await input("Default for depth", "9"); await toggle("Assign depth in disabled");
+  expect(control<HTMLInputElement>("Value for depth in disabled").value).toBe("9");
+  await input("Value for depth in disabled", "9007199254740993");
+  expect(JSON.parse(states().value).disabled.depth).toBe("9007199254740993");
+  await act(async () => { states().value = '{"disabled":{"unknown":9007199254740993,"depth":2}}'; states().dispatchEvent(new Event("input",{bubbles:true})); });
+  await input("Value for depth in disabled", "3"); expect(states().value).toContain('"unknown":9007199254740993');
+  await clickButton("Remove unknown assignment unknown in disabled");
+  expect(JSON.parse(states().value)).toEqual({disabled:{depth:3}});
+});
+it("retains state drafts through reset and malformed source repair", async () => {
+  await editor(); await toggle("Assign text in disabled"); await input("Value for text in disabled", "keep");
+  await toggle("Reset runtime contract");
+  expect(control<HTMLTextAreaElement>("Value for text in disabled").matches(":disabled")).toBe(true);
+  await toggle("Reset runtime contract"); expect(control<HTMLTextAreaElement>("Value for text in disabled").value).toBe("keep");
+  await act(async () => { states().value = '{"broken":'; states().dispatchEvent(new Event("input",{bubbles:true})); });
+  expect(states().value).toBe('{"broken":'); expect(container.textContent).toContain("Repair Runtime states JSON");
+});
+it("keeps state controls usable while a live integer default is incomplete", async () => {
+  await editor(); await input("Default for depth", "-");
+  await toggle("Assign depth in disabled");
+  expect(control<HTMLInputElement>("Value for depth in disabled").value).toBe("-");
+  expect(JSON.parse(states().value).disabled.depth).toBe("-");
+});
+it("discards a late Preview after a newer state assignment", async () => {
+  let finish:((result:EditResult)=>void)|undefined;
+  const pending=new Promise<EditResult>(resolve=>{finish=resolve;});
+  await editor(vi.fn().mockReturnValue(pending));
+  await toggle("Assign text in disabled"); await input("Value for text in disabled","first"); await preview();
+  await input("Value for text in disabled","newer"); await act(async()=>required(finish)(result));
+  expect(container.querySelector(".edit__preview")).toBeNull(); expect(save().disabled).toBe(true);
+  expect(control<HTMLTextAreaElement>("Value for text in disabled").value).toBe("newer");
 });

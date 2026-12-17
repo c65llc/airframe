@@ -253,3 +253,71 @@ test("duplicate contract names refuse Preview before serializing any member", as
     await field.fill(original);
   }
 });
+
+test("state controls validate assignments, save and reopen without losing inherited defaults", async ({page}) => {
+  const errors:string[]=[]; const csp=cspViolations(page);
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./"); await openFiles(page,fixture);
+  const edit=async()=>page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
+  await edit();
+  const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  const before=await hostFiles(page);
+  const preview=()=>form.getByRole("button",{name:"Preview",exact:true}).click();
+  const save=form.getByRole("button",{name:"Save",exact:true});
+  await form.getByRole("button",{name:"Add state preset",exact:true}).click();
+  const name=form.getByLabel("Name for state preset 2",{exact:true});
+  await expect(name).toBeFocused(); await name.fill("editing");
+  for (const property of ["text","enabled","depth","appearance"]) await form.getByLabel(`Assign ${property} in editing`,{exact:true}).check();
+  for (const label of ["Assign text in editing","Value for enabled in editing"]) {
+    const box=await form.getByLabel(label,{exact:true}).boundingBox();
+    if (!box) throw new Error("Missing state checkbox");
+    expect(box.width).toBeLessThanOrEqual(24); expect(box.height).toBeLessThanOrEqual(24);
+  }
+  const text='Café 🐟\n"العربية"';
+  const content=form.getByLabel("Value for text in editing",{exact:true});
+  await content.fill(text);
+  expect(await content.evaluate((field:HTMLTextAreaElement)=>field.scrollHeight<=field.clientHeight+1)).toBe(true);
+  await form.getByLabel("Value for enabled in editing",{exact:true}).uncheck();
+  await form.getByLabel("Value for appearance in editing",{exact:true}).selectOption({label:"accent"});
+  const depth=form.getByLabel("Value for depth in editing",{exact:true});
+  for (const invalid of ["-","9007199254740993","-1"]) {
+    await depth.fill(invalid); await preview();
+    await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+    await expect(save).toBeDisabled(); await expect(depth).toHaveValue(invalid);
+    expect(await hostFiles(page)).toEqual(before);
+  }
+  await depth.fill("7"); await preview(); await expect(save).toBeEnabled(); await save.click();
+  await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const saved=await hostFiles(page);
+  for (const [path,value] of Object.entries(fixture)) if (path!==component) expect(saved[path]).toBe(value);
+  expect(saved[component]).toContain("# Preserve row metadata");
+  expect(saved["generated/Tokens.swift"]).toContain("case .editing:");
+  expect(saved["generated/Tokens.swift"]).toContain("_result.depth = 7");
+  expect(saved["generated/Tokens.kt"]).toContain("State.Editing -> copy(appearance = AppearanceValue.Accent, depth = 7L, enabled = false");
+  await openFiles(page,saved,"reopened state assignments"); await edit();
+  await expect(content).toHaveValue(text); await expect(depth).toHaveValue("7");
+  await expect(form.getByLabel("Value for enabled in editing",{exact:true})).not.toBeChecked();
+  await expect(form.getByLabel("Assign enabled in disabled",{exact:true})).toBeChecked();
+  await expectNoAxeViolations(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Close panel",exact:true}).click();
+  await content.scrollIntoViewIfNeeded(); const box=await content.boundingBox();
+  if (!box) throw new Error("State text is not visible");
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x+box.width).toBeLessThanOrEqual(390);
+  await form.getByLabel("Assign enabled in editing",{exact:true}).uncheck();
+  await expect(form.getByLabel("Value for enabled in editing",{exact:true})).toBeDisabled();
+  await preview(); await save.click(); await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const omitted=await hostFiles(page); await openFiles(page,omitted,"reopened omitted state assignment"); await edit();
+  await expect(form.getByLabel("Assign enabled in editing",{exact:true})).not.toBeChecked();
+  await form.getByRole("button",{name:"Remove state preset editing",exact:true}).click();
+  await expect(form.getByLabel("Name for state preset 1",{exact:true})).toBeFocused();
+  await preview(); await save.click(); await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const removed=await hostFiles(page);
+  await openFiles(page,removed,"reopened removed state preset"); await edit();
+  await expect(form.getByLabel("Value for text in editing",{exact:true})).toHaveCount(0);
+  expect(errors).toEqual([]); expect(csp).toEqual([]);
+  await form.getByLabel("Name for state preset 1",{exact:true}).scrollIntoViewIfNeeded();
+  const screenshot=test.info().outputPath("state-controls-narrow.png");
+  await page.screenshot({path:screenshot});
+  await test.info().attach("State controls narrow",{path:screenshot,contentType:"image/png"});
+});

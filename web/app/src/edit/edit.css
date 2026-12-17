@@ -292,6 +292,7 @@
 /* Authored descriptions and defaults are content; schema fields stay monospace. */
 .edit__properties textarea,
 .edit__defaults textarea,
+.edit__states textarea,
 .edit__variants textarea {
   height: auto;
   padding: var(--space-2);
