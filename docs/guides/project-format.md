@@ -289,7 +289,7 @@ group. A token's name is its path joined with `-`: `gray.500` is
 - **`$type`** is the token's type, set on the token or on a group for
   every token under it: `color`, `dimension`, `number`, `fontFamily`,
   `fontWeight`, `duration`, `cubicBezier`, `shadow`, `strokeStyle`, or
-  one of the composites `typography` and `border`.
+  one of the composites `typography`, `border` and `transition`.
 - **`$value`** is a literal of that type, or an alias.
 - **`$description`** says what the token is for. `airframe find`, `show`
   and the apps show it.
@@ -337,7 +337,8 @@ The primitives give a literal of every type:
   },
   "motion": {
     "quick": {"$type": "duration", "$value": {"value": 120, "unit": "ms"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
-    "ease": {"$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
+    "ease": {"$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+    "fade": {"$type": "transition", "$value": {"duration": "{motion.quick}", "delay": {"value": 0, "unit": "ms"}, "timingFunction": "{motion.ease}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "emit": ["css", "json"]}}}
   },
   "lift": {"$type": "shadow", "$value": {"color": {"colorSpace": "oklch", "components": [0, 0, 0], "alpha": 0.2}, "offsetX": {"value": 0, "unit": "px"}, "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 3, "unit": "px"}, "spread": {"value": 0, "unit": "px"}}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
   "body": {"$type": "typography", "$value": {"fontFamily": "{font.sans}", "fontSize": {"value": 1, "unit": "rem"}, "fontWeight": 400, "letterSpacing": {"value": 0, "unit": "px"}, "lineHeight": "{font.leading}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
@@ -358,11 +359,13 @@ The primitives give a literal of every type:
 | `strokeStyle` | A keyword: `solid`, `dashed`, `dotted`, `double`, `groove`, `ridge`, `outset` or `inset`. The DTCG object form (`dashArray`, `lineCap`) is not supported. |
 | `typography` | `{fontFamily, fontSize, fontWeight, letterSpacing, lineHeight}`, every part given: a `fontFamily`, a `dimension`, a `fontWeight`, a `dimension` and a `number` (a multiple of the size). |
 | `border` | `{color, width, style}`, every part given: a `color`, a `dimension` and a `strokeStyle`. |
+| `transition` | `{duration, delay, timingFunction}`, every part given: a `duration`, a `duration` and a `cubicBezier`. |
 
-### Composite types: typography and border
+### Composite types: typography, border and transition
 
-`typography` and `border` are composites: one token holds a whole text
-style or border, as a design tool's text style or stroke does. Each part
+`typography`, `border` and `transition` are composites: one token holds
+a whole text style, border or animation timing, as a design tool's text
+style, stroke or prototype transition does. Each part
 is a literal of its type or an alias to a token of that type, so a
 composite is usually built from the scale it belongs to:
 
@@ -398,9 +401,13 @@ The outputs:
 - **CSS** writes a custom property per part, `--body-font-family`,
   `--body-font-size`, `--body-font-weight`, `--body-letter-spacing` and
   `--body-line-height` (`--hairline-color`, `--hairline-width`,
-  `--hairline-style` for a border), and the token's own property as the
-  `font` or `border` shorthand over them. `font` has no letter spacing,
-  so set `letter-spacing: var(--body-letter-spacing)` beside
+  `--hairline-style` for a border; `--motion-fade-duration`,
+  `--motion-fade-delay` and `--motion-fade-timing-function` for a
+  transition), and the token's own property as the `font`, `border` or
+  `transition` shorthand over them. A transition's shorthand names no
+  property, so write `transition: var(--motion-fade)` for every property
+  or `transition: opacity var(--motion-fade)` for one. `font` has no
+  letter spacing, so set `letter-spacing: var(--body-letter-spacing)` beside
   `font: var(--body)`. A part property that another token already is
   fails the build.
 - **JSON** writes the composite with every part resolved.
@@ -414,6 +421,11 @@ The outputs:
   [`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning. Give the
   border an `emit` list (`hairline` above is `["css"]`) and read its
   parts' tokens on those platforms.
+- Swift, Kotlin and XAML do not write a `transition` yet (#183): they
+  leave it out with the same warning, so `motion.fade` above is
+  `["css", "json"]`; read its parts' `duration` and `cubicBezier`
+  tokens there meanwhile. Figma and Tokens Studio have no transition
+  type and leave it out too.
 
 ### Colours
 
@@ -894,6 +906,10 @@ that no longer matches its sources
   --legacy-ink: var(--gray-900);
   --lift: 0 1px 3px 0 oklch(0% 0 0 / 0.2);
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --motion-fade-duration: var(--motion-quick);
+  --motion-fade-delay: 0ms;
+  --motion-fade-timing-function: var(--motion-ease);
+  --motion-fade: var(--motion-fade-duration) var(--motion-fade-timing-function) var(--motion-fade-delay);
   --motion-quick: 120ms;
   --red-500: oklch(57.5288% 0.2087 29.4866);
   --space-1: 4px;

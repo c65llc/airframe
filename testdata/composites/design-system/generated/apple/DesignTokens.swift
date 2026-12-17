@@ -94,6 +94,14 @@ public struct DesignTokens: Sendable {
     public var gray300: Color { Self.gray300 }
     public static let gray700 = Color("Tokens/Gray700")
     public var gray700: Color { Self.gray700 }
+    public static let motionDurationMedium: TimeInterval = 0.25
+    public var motionDurationMedium: TimeInterval { Self.motionDurationMedium }
+    public static let motionDurationNone: TimeInterval = 0.0
+    public var motionDurationNone: TimeInterval { Self.motionDurationNone }
+    public static let motionDurationShort: TimeInterval = 0.15
+    public var motionDurationShort: TimeInterval { Self.motionDurationShort }
+    public static let motionEaseStandard: Bezier = Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
+    public var motionEaseStandard: Bezier { Self.motionEaseStandard }
     public static let strokeDashed: String = "dashed"
     public var strokeDashed: String { Self.strokeDashed }
     public static let strokeSolid: String = "solid"

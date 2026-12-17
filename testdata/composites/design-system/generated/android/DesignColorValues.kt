@@ -2,10 +2,13 @@
 
 package com.example.tokens
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 public class DesignTokens(
     public val colors: DesignColors,
@@ -30,6 +33,10 @@ public class DesignTokens(
         public val fontTrackingTight: Dp = (-0.32).dp
         public val fontWeightBold: FontWeight = FontWeight(700)
         public val fontWeightRegular: FontWeight = FontWeight(400)
+        public val motionDurationMedium: Duration = 250.milliseconds
+        public val motionDurationNone: Duration = 0.milliseconds
+        public val motionDurationShort: Duration = 150.milliseconds
+        public val motionEaseStandard: CubicBezierEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         public val strokeDashed: String = "dashed"
         public val strokeSolid: String = "solid"
         public val strokeThin: Dp = 1.dp
@@ -54,6 +61,10 @@ public class DesignTokens(
     public val fontWeightRegular: FontWeight get() = Companion.fontWeightRegular
     public val gray300: Color get() = colors.gray300
     public val gray700: Color get() = colors.gray700
+    public val motionDurationMedium: Duration get() = Companion.motionDurationMedium
+    public val motionDurationNone: Duration get() = Companion.motionDurationNone
+    public val motionDurationShort: Duration get() = Companion.motionDurationShort
+    public val motionEaseStandard: CubicBezierEasing get() = Companion.motionEaseStandard
     public val strokeDashed: String get() = Companion.strokeDashed
     public val strokeSolid: String get() = Companion.strokeSolid
     public val strokeThin: Dp get() = Companion.strokeThin

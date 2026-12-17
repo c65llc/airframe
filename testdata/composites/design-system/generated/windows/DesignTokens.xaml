@@ -25,6 +25,10 @@
     <x:Double x:Key="DesignFontTrackingTight">-0.32</x:Double>
     <x:Double x:Key="DesignFontWeightBold">700</x:Double>
     <x:Double x:Key="DesignFontWeightRegular">400</x:Double>
+    <x:Double x:Key="DesignMotionDurationMedium">250</x:Double>
+    <x:Double x:Key="DesignMotionDurationNone">0</x:Double>
+    <x:Double x:Key="DesignMotionDurationShort">150</x:Double>
+    <KeySpline x:Key="DesignMotionEaseStandard" ControlPoint1="0.2,0" ControlPoint2="0,1" />
     <x:String x:Key="DesignStrokeDashed">dashed</x:String>
     <x:String x:Key="DesignStrokeSolid">solid</x:String>
     <x:Double x:Key="DesignStrokeThin">1</x:Double>

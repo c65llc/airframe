@@ -20,7 +20,7 @@ const Namespace = "com.c65llc.airframe"
 // (Alias holds the target's joined name) or a literal. Lit is a
 // color.OKLCH, Dim, float64 (number, fontWeight), []string (fontFamily),
 // Duration, [4]float64 (cubicBezier), []Shadow, StrokeStyle or Composite
-// (typography, border). Line is where the value starts in its file.
+// (typography, border, transition). Line is where the value starts in its file.
 //
 // A derived colour (a relative colour, "from") has Alias set to its source
 // and Derive to the channel arithmetic applied to the source's resolved
@@ -73,7 +73,8 @@ type Shadow struct {
 // dashed, dotted, double, groove, ridge, outset, inset).
 type StrokeStyle string
 
-// Composite is a typography or border literal (DTCG composite types). Its
+// Composite is a typography, border or transition literal (DTCG
+// composite types). Its
 // Parts are in the type's fixed order (CompositeParts), every part
 // present; each part is its own Value, either an alias to a token of the
 // part's type or a literal of that type (never a derived colour). A
@@ -109,14 +110,16 @@ var compositeParts = map[string][]PartSpec{
 		{"fontFamily", "fontFamily"}, {"fontSize", "dimension"}, {"fontWeight", "fontWeight"},
 		{"letterSpacing", "dimension"}, {"lineHeight", "number"},
 	},
-	"border": {{"color", "color"}, {"width", "dimension"}, {"style", "strokeStyle"}},
+	"border":     {{"color", "color"}, {"width", "dimension"}, {"style", "strokeStyle"}},
+	"transition": {{"duration", "duration"}, {"delay", "duration"}, {"timingFunction", "cubicBezier"}},
 }
 
 // CompositeParts lists the parts of a composite $type (typography,
-// border) in DTCG order, or nil for any other type.
+// border, transition) in DTCG order, or nil for any other type.
 func CompositeParts(typ string) []PartSpec { return compositeParts[typ] }
 
-// IsComposite reports fixed-part composites: typography or border.
+// IsComposite reports fixed-part composites: typography, border or
+// transition.
 // Layered shadows expose their property aliases through ShadowRefs instead.
 func IsComposite(typ string) bool { return compositeParts[typ] != nil }
 
