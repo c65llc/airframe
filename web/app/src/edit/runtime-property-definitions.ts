@@ -38,15 +38,6 @@ function read(source: string) {
   } catch { return; }
 }
 
-/** Detect duplicate root names before JSON.parse could discard an earlier definition. */
-export function duplicatePropertyNames(text: string): boolean {
-  try { JSON.parse(text); } catch { return false; }
-  const root = jsonLanguage.parser.parse(text).topNode.getChild("Object");
-  if (!root) return false;
-  const names = members(root).map(member => JSON.parse(text.slice(member.key.from, member.key.to)) as string);
-  return new Set(names).size !== names.length;
-}
-
 /** Read editable definitions; null leaves malformed or ambiguous JSON to its raw editor. */
 export function propertyDefinitions(text: string): Definition[] | null {
   return read(text)?.entries.map(entry => entry.definition) ?? null;

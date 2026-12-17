@@ -302,3 +302,14 @@ describe("modeKey", () => {
     expect(modeKey([{ name: "platform", values: ["macos", "android"], binding: "build" }], { platform: "android" })).toBe("platform:android");
   });
 });
+
+
+it("refuses duplicate names in every contract map before serialization discards a member", () => {
+  for (const key of ["contract.properties","contract.states","contract.events"]) {
+    const fields = [{key,label:key,kind:"json" as const,initial:"{}",group:"fields" as const,removable:true}];
+    for (const text of ['{"same":{},"same":{}}','{"preset":{"text":"first","text":"second"}}']) {
+      const changed=changedSet(fields,{[key]:text});
+      expect(changed.set).toEqual({}); expect(changed.problems.join(" ")).toContain("duplicate");
+    }
+  }
+});

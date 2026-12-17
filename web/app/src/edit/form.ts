@@ -8,7 +8,7 @@
 // the file. The edit itself, its diff and its lint delta are the core's.
 
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
-import { duplicatePropertyNames } from "./runtime-property-definitions.ts";
+import { duplicateContractNames } from "./runtime-contract-draft.ts";
 
 /**
  * json: DTCG JSON (an alias in quotes); text: a string; list: comma
@@ -177,7 +177,7 @@ function parse(field: Field, text: string): { value: unknown } | { problem: stri
   switch (field.kind) {
     case "json":
       try {
-        if (field.key === "contract.properties" && duplicatePropertyNames(text)) return {problem: "contract.properties: duplicate property names; give each property a unique name in Runtime properties JSON, then preview again"};
+        if (field.key.startsWith("contract.") && duplicateContractNames(text)) return {problem: `${field.key}: duplicate ${field.key === "contract.properties" ? "property" : "contract"} names; give each member a unique name in its JSON field, then preview again`};
         return { value: JSON.parse(text) as unknown };
       } catch {
         return { problem: `${field.key}: not JSON; an alias is written in quotes, such as "{gray.50}"` };
