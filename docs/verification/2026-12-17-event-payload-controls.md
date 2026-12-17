@@ -50,4 +50,27 @@ menus, focus rings or checkbox appearance are introduced.
 Bounded native state/event authoring actions, inherited preset/event proof, actual
 Corten regeneration/live propagation on both macOS and Android and remaining
 platform/environment/assistive-technology acceptance remain separate work.
-Do not remove the #346/#345 integration hold or close #310 from these editor tests.
+The #346/#345 watcher integration hold was resolved by the separately recorded
+strong-profile full native integration run. These editor tests do not close #310.
+
+
+## Current-head keyboard review regression
+
+Review thread PRRT_kwDOV-qfEc7FyrEs identified focus loss when deleting the final
+unknown payload reference after the property map becomes empty or incomplete.
+The removed button owned focus; the resulting Add payload button was disabled.
+The new regression failed against the prior implementation with focus on body.
+The effect now selects the enabled Add payload button, or falls back to the
+native event name input. Existing selector and event-removal focus is unchanged.
+
+- Full web gate passed: 712 app, 61 core and 87 extension tests, plus build,
+  lint, bundle and resource/plugin checks.
+- All 24 component authoring cases passed in Chromium, WebKit and Firefox.
+  Empty and incomplete property drafts both retain focus and exact draft text;
+  removing the reference writes no files.
+- Design/shared chrome checks passed.
+- Full installed extension suite passed: 57 cases across eight suites, with no
+  failures or skips.
+
+No schema, dependency, generated artifact or CI configuration changed. Actual
+Corten propagation and assistive-technology traversal remain unverified here.

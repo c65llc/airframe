@@ -283,3 +283,19 @@ it("retains event drafts through reset and rejects stale Preview completions", a
   await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").matches(":disabled")).toBe(true);
   await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").value).toBe("depth");
 });
+
+it("returns focus to the event name after removing the last unknown payload without usable properties", async()=>{
+  for (const properties of ["{}", '{"text":']) {
+    await editor();
+    await input("Runtime properties",properties);
+    const add=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Add payload property to commit"));
+    expect(add.disabled).toBe(true);
+    const remove=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Remove payload property 1 from commit"));
+    remove.focus();
+    expect(document.activeElement).toBe(remove);
+    await clickButton("Remove payload property 1 from commit");
+    expect(JSON.parse(events().value)).toEqual({commit:[]});
+    expect(document.activeElement).toBe(control<HTMLInputElement>("Name for event 1"));
+    await act(async()=>render(null,container));container.remove();
+  }
+});

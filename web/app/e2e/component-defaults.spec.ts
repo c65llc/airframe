@@ -383,3 +383,22 @@ test("event controls preserve payload order, refuse unknown references and reope
   const screenshot=test.info().outputPath("event-controls-narrow.png");await page.screenshot({path:screenshot});
   await test.info().attach("Event controls narrow",{path:screenshot,contentType:"image/png"});
 });
+
+
+test("removing the final unknown event reference retains keyboard focus", async({page})=>{
+  await page.goto("./");await openFiles(page,fixture);
+  await page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
+  const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  const before=await hostFiles(page);
+  const properties=form.locator('[id="field-contract.properties"]');
+  for (const draft of ["{}", '{"text":']) {
+    await properties.fill(draft);
+    await form.locator('[id="field-contract.events"]').fill('{"commit":["text"]}');
+    await expect(form.getByRole("button",{name:"Add payload property to commit",exact:true})).toBeDisabled();
+    await form.getByRole("button",{name:"Remove payload property 1 from commit",exact:true}).click();
+    await expect(form.getByLabel("Name for event 1",{exact:true})).toBeFocused();
+    expect(JSON.parse(await form.locator('[id="field-contract.events"]').inputValue())).toEqual({commit:[]});
+    await expect(properties).toHaveValue(draft);
+  }
+  expect(await hostFiles(page)).toEqual(before);
+});

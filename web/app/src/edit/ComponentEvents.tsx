@@ -22,7 +22,11 @@ export function ComponentEvents({value,properties,set,disabled}:{value:string;pr
     if (target.event<0) {add.current?.focus();return;}
     const event=root.current?.querySelector(`[data-event-index="${target.event}"]`);
     if (target.payload===undefined) event?.querySelector<HTMLInputElement>("input")?.focus();
-    else if (target.payload<0) event?.querySelector<HTMLButtonElement>("[data-add-payload]")?.focus();
+    else if (target.payload<0) {
+      const addPayload=event?.querySelector<HTMLButtonElement>("[data-add-payload]");
+      if (addPayload && !addPayload.disabled) addPayload.focus();
+      else event?.querySelector<HTMLInputElement>("input")?.focus();
+    }
     else event?.querySelector<HTMLSelectElement>(`[data-payload-index="${target.payload}"]`)?.focus();
   });
   function edit(name:string,action:Parameters<typeof editContractMember>[3]) {
