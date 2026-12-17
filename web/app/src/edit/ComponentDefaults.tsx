@@ -18,7 +18,7 @@ export function ComponentDefaults({ value, set, disabled }: { value: string; set
   return (
     <fieldset class="edit__group edit__defaults" disabled={disabled}>
       <legend>Property defaults and constraints</legend>
-      <p class="field__hint">State presets and runtime values can override these defaults. Edit other property definitions in Runtime properties below.</p>
+      <p class="field__hint">State presets and runtime values can override these defaults. Property definitions above and Runtime properties JSON below edit the same draft.</p>
       {fields.map((field, index) => {
         const id = `${prefix}-${index}`;
         if (field.type === "boolean") return (
