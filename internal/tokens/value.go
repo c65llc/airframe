@@ -111,7 +111,7 @@ func parseValue(n *ojson.Node, typ, unit, path string) (*Value, *shapeErr) {
 		lit, err = parseShadow(n, path, &hexes, &shadowRefs)
 	case "strokeStyle":
 		lit, err = parseStrokeStyle(n, path)
-	case "typography", "border":
+	case "typography", "border", "transition":
 		lit, err = parseComposite(n, typ, path, &hexes)
 	}
 	if err != nil {
@@ -398,7 +398,7 @@ func parseStrokeStyle(n *ojson.Node, path string) (StrokeStyle, *shapeErr) {
 	return StrokeStyle(n.Str), nil
 }
 
-// parseComposite reads n, a typography or border literal: an object with
+// parseComposite reads n, a typography, border or transition literal: an object with
 // every part of the type (CompositeParts), each an alias to a token of the
 // part's type or a literal of it. A colour part may not be relative.
 func parseComposite(n *ojson.Node, typ, path string, hexes *[]HexNote) (Composite, *shapeErr) {

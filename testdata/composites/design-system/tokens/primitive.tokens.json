@@ -195,5 +195,59 @@
         }
       }
     }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "short": {
+        "$value": {
+          "value": 150,
+          "unit": "ms"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      },
+      "medium": {
+        "$value": {
+          "value": 0.25,
+          "unit": "s"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      },
+      "none": {
+        "$value": {
+          "value": 0,
+          "unit": "ms"
+        },
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": [
+          0.2,
+          0,
+          0,
+          1
+        ],
+        "$extensions": {
+          "com.c65llc.airframe": {
+            "tier": "primitive"
+          }
+        }
+      }
+    }
   }
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 )
 
@@ -24,7 +25,8 @@ var compositesDir = filepath.Join("..", "..", "testdata", "composites")
 
 // TestCompositesGolden: every format's output of the composites fixture
 // equals the committed golden; -update rewrites them. Swift, Kotlin and
-// XAML leave the borders out, each with an emit-type-unsupported warning.
+// XAML leave the borders and (for now) the transitions out, each with an
+// emit-type-unsupported warning.
 func TestCompositesGolden(t *testing.T) {
 	out, ds := Build(loadFS(t, os.DirFS(compositesDir)), nil)
 	var warned []string
@@ -36,8 +38,11 @@ func TestCompositesGolden(t *testing.T) {
 	slices.Sort(warned)
 	assert.Equal(t, []string{
 		"platform android border.focus", "platform android border.subtle",
+		"platform android transition.dialog-enter", "platform android transition.sheet-enter",
 		"platform apple border.focus", "platform apple border.subtle",
+		"platform apple transition.dialog-enter", "platform apple transition.sheet-enter",
 		"platform windows border.focus", "platform windows border.subtle",
+		"platform windows transition.dialog-enter", "platform windows transition.sheet-enter",
 	}, warned)
 	if *update {
 		require.NoError(t, os.RemoveAll(filepath.Join(compositesDir, "design-system", "generated")))
@@ -106,4 +111,13 @@ func TestCompositeReferenceNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Variant{"text-title", "fontSize"}, xaml["DesignTextTitleFontSize"])
 	assert.Equal(t, Variant{"text-title", "characterSpacing"}, xaml["DesignTextTitleCharacterSpacing"])
+}
+
+// TestTransitionCSSValue: a resolved transition reads as the transition
+// shorthand's times and curve, duration first, as show and diff print it.
+func TestTransitionCSSValue(t *testing.T) {
+	p := loadFS(t, os.DirFS(compositesDir))
+	v, err := p.Tokens.Resolve("transition-dialog-enter", config.Context{"density": "compact"})
+	require.NoError(t, err)
+	assert.Equal(t, "150ms cubic-bezier(0.2, 0, 0, 1) 0ms", CSSValue(v))
 }

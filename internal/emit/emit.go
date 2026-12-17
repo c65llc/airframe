@@ -210,20 +210,31 @@ func selected(p *project.Project, pl config.Platform, format string) []*tokens.T
 // Build reports it (emit-type-unsupported, a warning) unless its emit list
 // names the formats it goes to.
 var unsupportedTypes = map[string]map[string]string{
-	"swift":  {"border": "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens"},
-	"kotlin": {"border": "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens"},
-	"xaml":   {"border": "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens"},
+	"swift": {
+		"border":     "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens",
+		"transition": transitionNotYet,
+	},
+	"kotlin": {
+		"border":     "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens",
+		"transition": transitionNotYet,
+	},
+	"xaml": {
+		"border":     "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens",
+		"transition": transitionNotYet,
+	},
 	"figma": {
 		"shadow":      "Figma has no shadow variable; shadows are effect styles, which the suite plugin writes",
 		"typography":  "Figma has no typography variable; text styles are the suite plugin's",
 		"border":      "Figma has no border variable or style; read its parts' colour and dimension tokens",
 		"strokeStyle": "Figma has no stroke style variable",
 		"cubicBezier": "Figma's variables import has no easing type",
+		"transition":  "Figma's variables import has no transition type; read its parts' duration tokens",
 	},
 	"tokens-studio": {
 		"duration":    "Tokens Studio has no duration type",
 		"cubicBezier": "Tokens Studio has no cubicBezier type",
 		"strokeStyle": "Tokens Studio has no strokeStyle type; a border writes its style inline",
+		"transition":  "Tokens Studio has no transition type",
 	},
 }
 
@@ -235,7 +246,12 @@ var penpotUnsupported = map[string]string{
 	"cubicBezier": "Penpot has no cubicBezier token",
 	"strokeStyle": "Penpot has no strokeStyle token",
 	"border":      "Penpot has no border token; read its parts' colour and dimension tokens",
+	"transition":  "Penpot has no transition token",
 }
+
+// transitionNotYet is why the native formats leave a transition out until
+// their emitters write one (c65llc/airframe#183, phase 2).
+const transitionNotYet = "this format does not write transitions yet; read its parts' duration and cubicBezier tokens"
 
 // unsupported is why format, as platform pl configures it, cannot write a
 // token of type typ; no is false when it can.

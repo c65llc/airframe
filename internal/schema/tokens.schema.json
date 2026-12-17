@@ -82,7 +82,7 @@
       "additionalProperties": false
     },
     "type": {
-      "enum": ["color", "dimension", "number", "fontFamily", "fontWeight", "duration", "cubicBezier", "shadow", "strokeStyle", "typography", "border"]
+      "enum": ["color", "dimension", "number", "fontFamily", "fontWeight", "duration", "cubicBezier", "shadow", "strokeStyle", "typography", "border", "transition"]
     },
     "token": {
       "type": "object",
@@ -121,6 +121,8 @@
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/typography" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "const": "border" } } },
           "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/border" }] } } } },
+        { "if": { "required": ["$type"], "properties": { "$type": { "const": "transition" } } },
+          "then": { "properties": { "$value": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/transition" }] } } } },
         { "if": { "required": ["$type"], "properties": { "$type": { "not": { "const": "dimension" } } } },
           "then": { "properties": { "$extensions": { "properties": { "com.c65llc.airframe": { "not": { "required": ["xaml"] } } } } } } },
         {
@@ -459,7 +461,8 @@
         { "$ref": "#/$defs/shadow" },
         { "$ref": "#/$defs/strokeStyle" },
         { "$ref": "#/$defs/typography" },
-        { "$ref": "#/$defs/border" }
+        { "$ref": "#/$defs/border" },
+        { "$ref": "#/$defs/transition" }
       ]
     },
     "alias": { "type": "string", "pattern": "^\\{[^{}.]+(\\.[^{}.]+)*\\}$" },
@@ -609,6 +612,17 @@
         "color": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/color" }, { "$ref": "#/$defs/srgbColor" }] },
         "width": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/dimension" }] },
         "style": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/strokeStyle" }] }
+      }
+    },
+    "transition": {
+      "description": "A DTCG transition composite. Each part is an alias to a token of the part's type or a literal of it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["duration", "delay", "timingFunction"],
+      "properties": {
+        "duration": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/duration" }] },
+        "delay": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/duration" }] },
+        "timingFunction": { "anyOf": [{ "$ref": "#/$defs/alias" }, { "$ref": "#/$defs/cubicBezier" }] }
       }
     }
   }

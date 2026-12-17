@@ -71,5 +71,35 @@
         }
       }
     }
+  },
+  "transition": {
+    "$type": "transition",
+    "sheet-enter": {
+      "$value": {
+        "duration": "{motion.duration.medium}",
+        "delay": "{motion.duration.none}",
+        "timingFunction": "{motion.ease.standard}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "modes": {
+            "density:compact": {
+              "duration": "{motion.duration.short}",
+              "delay": "{motion.duration.none}",
+              "timingFunction": "{motion.ease.standard}"
+            }
+          },
+          "tier": "semantic"
+        }
+      }
+    },
+    "dialog-enter": {
+      "$value": "{transition.sheet-enter}",
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "semantic"
+        }
+      }
+    }
   }
 }

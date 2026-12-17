@@ -182,6 +182,7 @@ var cssPartSuffix = map[string]string{
 	"fontFamily": "-font-family", "fontSize": "-font-size", "fontWeight": "-font-weight",
 	"letterSpacing": "-letter-spacing", "lineHeight": "-line-height",
 	"color": "-color", "width": "-width", "style": "-style",
+	"duration": "-duration", "delay": "-delay", "timingFunction": "-timing-function",
 }
 
 // CSSPartProperty is the custom property the CSS emitter writes a
@@ -191,9 +192,13 @@ func CSSPartProperty(prefix, name, part string) string {
 }
 
 // cssShorthand is the value of a composite token's own custom property:
-// the CSS shorthand (font, border) built from its part properties, so a
-// mode that changes one part changes it. letterSpacing has no place in
-// font, so a typography token's letter-spacing is only its part property.
+// the CSS shorthand (font, border, transition) built from its part
+// properties, so a mode that changes one part changes it. letterSpacing
+// has no place in font, so a typography token's letter-spacing is only its
+// part property. A transition's shorthand names no property, so it reads
+// as "transition: var(--x)" (all properties) or "transition: opacity
+// var(--x)"; CSS takes its first time as the duration, the second as the
+// delay.
 func cssShorthand(prefix string, t *tokens.Token) string {
 	part := func(k string) string { return "var(" + CSSPartProperty(prefix, t.Name, k) + ")" }
 	switch t.Type {
@@ -201,6 +206,8 @@ func cssShorthand(prefix string, t *tokens.Token) string {
 		return part("fontWeight") + " " + part("fontSize") + "/" + part("lineHeight") + " " + part("fontFamily")
 	case "border":
 		return part("width") + " " + part("style") + " " + part("color")
+	case "transition":
+		return part("duration") + " " + part("timingFunction") + " " + part("delay")
 	}
 	return ""
 }
@@ -508,6 +515,8 @@ func cssValue(prefix string, v *tokens.Value) string {
 			return part("fontWeight") + " " + part("fontSize") + "/" + part("lineHeight") + " " + part("fontFamily")
 		case "border":
 			return part("width") + " " + part("style") + " " + part("color")
+		case "transition":
+			return part("duration") + " " + part("timingFunction") + " " + part("delay")
 		}
 		return ""
 	case []tokens.Shadow:

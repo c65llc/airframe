@@ -20,6 +20,10 @@
   --font-weight-regular: 400;
   --gray-300: oklch(87% 0.01 260);
   --gray-700: oklch(37% 0.02 260);
+  --motion-duration-medium: 0.25s;
+  --motion-duration-none: 0ms;
+  --motion-duration-short: 150ms;
+  --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --stroke-dashed: dashed;
   --stroke-solid: solid;
   --stroke-thin: 1px;
@@ -41,6 +45,14 @@
   --text-title-letter-spacing: var(--font-tracking-tight);
   --text-title-line-height: var(--font-leading-tight);
   --text-title: var(--text-title-font-weight) var(--text-title-font-size)/var(--text-title-line-height) var(--text-title-font-family);
+  --transition-dialog-enter-duration: var(--transition-sheet-enter-duration);
+  --transition-dialog-enter-delay: var(--transition-sheet-enter-delay);
+  --transition-dialog-enter-timing-function: var(--transition-sheet-enter-timing-function);
+  --transition-dialog-enter: var(--transition-dialog-enter-duration) var(--transition-dialog-enter-timing-function) var(--transition-dialog-enter-delay);
+  --transition-sheet-enter-duration: var(--motion-duration-medium);
+  --transition-sheet-enter-delay: var(--motion-duration-none);
+  --transition-sheet-enter-timing-function: var(--motion-ease-standard);
+  --transition-sheet-enter: var(--transition-sheet-enter-duration) var(--transition-sheet-enter-timing-function) var(--transition-sheet-enter-delay);
   --type-display-font-family: "Georgia", serif;
   --type-display-font-size: 2.5rem;
   --type-display-font-weight: 700;
@@ -58,4 +70,8 @@
 
 :root[data-density='compact'] {
   --font-size-body: 0.875rem;
+  --transition-sheet-enter-duration: var(--motion-duration-short);
+  --transition-sheet-enter-delay: var(--motion-duration-none);
+  --transition-sheet-enter-timing-function: var(--motion-ease-standard);
+  --transition-sheet-enter: var(--transition-sheet-enter-duration) var(--transition-sheet-enter-timing-function) var(--transition-sheet-enter-delay);
 }
