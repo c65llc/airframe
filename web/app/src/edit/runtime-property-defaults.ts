@@ -82,12 +82,21 @@ export function setRuntimeDefault(text: string, name: string, input: string | bo
   const field = parsed?.fields.find(field => field.name === name);
   const range = parsed?.ranges.get(name);
   if (!field || !range) return;
+  const literal = runtimeInputLiteral(field, input);
+  if (literal === undefined) return;
+  if (Object.is(JSON.parse(literal), field.default)) return text;
+  return text.slice(0, range.from) + literal + text.slice(range.to);
+}
+
+/** Convert a native value to an exact draft literal, retaining incomplete integers.
+ * @param field Current property descriptor.
+ * @param input Native text/select value or checkbox state.
+ * @returns JSON literal, or undefined for an incompatible input/enum member.
+ */
+export function runtimeInputLiteral(field: RuntimeDefaultField, input: string | boolean): string | undefined {
   if (field.type === "boolean" ? typeof input !== "boolean" : typeof input !== "string") return;
   if (field.type === "enum" && (typeof input !== "string" || !field.values?.includes(input))) return;
   let value: string | boolean | number = input;
   if (field.type === "integer" && typeof input === "string" && /^[+-]?\d+$/.test(input) && Number.isSafeInteger(Number(input))) value = Number(input);
-  if (Object.is(value, field.default)) return text;
-  // A user may still be entering a negative number after its first zero.
-  const literal = Object.is(value, -0) ? "-0" : JSON.stringify(value);
-  return text.slice(0, range.from) + literal + text.slice(range.to);
+  return Object.is(value, -0) ? "-0" : JSON.stringify(value);
 }
