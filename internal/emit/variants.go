@@ -188,6 +188,9 @@ func (r vrefs) swift(sw *swifter) {
 	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "typography" }) {
 		r.symbol("Typography")
 	}
+	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "transition" }) {
+		r.symbol("MotionTransition")
+	}
 	for _, a := range sw.params {
 		r.symbolIdent(swiftEnum(a), swiftProp(a))
 	}
@@ -224,6 +227,9 @@ func (r vrefs) kotlin(k *kotliner) {
 	}
 	if slices.ContainsFunc(k.members, func(m kotlinMember) bool { return m.t.Type == "typography" }) {
 		r.symbol("Typography")
+	}
+	if slices.ContainsFunc(k.members, func(m kotlinMember) bool { return m.t.Type == "transition" }) {
+		r.symbol("MotionTransition")
 	}
 	for _, a := range k.params {
 		r.symbolIdent(kotlinEnum(a), kotlinProp(a))

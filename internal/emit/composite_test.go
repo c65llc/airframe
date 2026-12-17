@@ -25,8 +25,7 @@ var compositesDir = filepath.Join("..", "..", "testdata", "composites")
 
 // TestCompositesGolden: every format's output of the composites fixture
 // equals the committed golden; -update rewrites them. Swift, Kotlin and
-// XAML leave the borders and (for now) the transitions out, each with an
-// emit-type-unsupported warning.
+// XAML leave the borders out, each with an emit-type-unsupported warning.
 func TestCompositesGolden(t *testing.T) {
 	out, ds := Build(loadFS(t, os.DirFS(compositesDir)), nil)
 	var warned []string
@@ -38,11 +37,8 @@ func TestCompositesGolden(t *testing.T) {
 	slices.Sort(warned)
 	assert.Equal(t, []string{
 		"platform android border.focus", "platform android border.subtle",
-		"platform android transition.dialog-enter", "platform android transition.sheet-enter",
 		"platform apple border.focus", "platform apple border.subtle",
-		"platform apple transition.dialog-enter", "platform apple transition.sheet-enter",
 		"platform windows border.focus", "platform windows border.subtle",
-		"platform windows transition.dialog-enter", "platform windows transition.sheet-enter",
 	}, warned)
 	if *update {
 		require.NoError(t, os.RemoveAll(filepath.Join(compositesDir, "design-system", "generated")))
@@ -111,6 +107,16 @@ func TestCompositeReferenceNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Variant{"text-title", "fontSize"}, xaml["DesignTextTitleFontSize"])
 	assert.Equal(t, Variant{"text-title", "characterSpacing"}, xaml["DesignTextTitleCharacterSpacing"])
+	assert.Equal(t, Variant{"transition-sheet-enter", "beginTime:density=compact"}, xaml["DesignTransitionSheetEnterBeginTimeCompact"])
+	assert.Equal(t, Variant{"transition-sheet-enter", "duration"}, css["--transition-sheet-enter-duration"])
+	for i, pl := range p.Config.Platforms {
+		if pl.Name == "apple" {
+			swift, err := ReferenceVariants(p, p.Config.Platforms[i], "swift")
+			require.NoError(t, err)
+			assert.Equal(t, Variant{"", "symbol:MotionTransition"}, swift["MotionTransition"])
+			assert.Equal(t, Variant{"transition-sheet-enter", ""}, swift["transitionSheetEnter"])
+		}
+	}
 }
 
 // TestTransitionCSSValue: a resolved transition reads as the transition

@@ -86,7 +86,7 @@ func buildSwift(p *project.Project, pl config.Platform) (map[string][]byte, *swi
 // swiftReserved are the type names the generated file uses; a nested
 // type of the same name would shadow them.
 var swiftReserved = []string{"Bezier", "Bool", "CGFloat", "CaseIterable", "Color", "Double", "Equatable",
-	"Font", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval", "Typography"}
+	"Animation", "Font", "MotionTransition", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval", "Typography"}
 
 // swiftIdentRE is an identifier Swift accepts without backticks. Airframe
 // keeps to ASCII, which every Swift toolchain and code review reads alike.
@@ -367,6 +367,9 @@ func (sw *swifter) file(o Output) ([]byte, error) {
 	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "typography" }) {
 		b.WriteString(swiftTypography)
 	}
+	if slices.ContainsFunc(sw.members, func(m swiftMember) bool { return m.t.Type == "transition" }) {
+		b.WriteString(swiftTransition)
+	}
 	if len(sw.params) > 0 {
 		var args []string
 		for _, a := range sw.params {
@@ -457,6 +460,31 @@ const swiftTypography = `    /// A text style: font family names, size and lette
 
 `
 
+// swiftTransition declares MotionTransition, only in a file with a
+// transition member. animation is the SwiftUI Animation it stands for, so
+// a view writes .animation(tokens.sheetEnter.animation, value: x).
+const swiftTransition = `    /// An animation's timing: duration and delay in seconds, and its easing
+    /// curve.
+    public struct MotionTransition: Sendable, Equatable {
+        public let duration: TimeInterval
+        public let delay: TimeInterval
+        public let timingFunction: Bezier
+
+        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier) {
+            self.duration = duration
+            self.delay = delay
+            self.timingFunction = timingFunction
+        }
+
+        /// The SwiftUI animation: the timing curve over duration, after delay.
+        public var animation: Animation {
+            Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
+                .delay(delay)
+        }
+    }
+
+`
+
 // member writes m's declaration for output o.
 func (sw *swifter) member(b *strings.Builder, m swiftMember, o Output) error {
 	typ, ok := swiftTypes[m.t.Type]
@@ -510,7 +538,7 @@ func (sw *swifter) member(b *strings.Builder, m swiftMember, o Output) error {
 var swiftTypes = map[string]string{
 	"color": "Color", "dimension": "CGFloat", "number": "Double", "duration": "TimeInterval",
 	"cubicBezier": "Bezier", "fontFamily": "[String]", "fontWeight": "Font.Weight", "shadow": "[Shadow]",
-	"strokeStyle": "String", "typography": "Typography",
+	"strokeStyle": "String", "typography": "Typography", "transition": "MotionTransition",
 }
 
 // expr is m's value as a Swift expression in switch context ctx of output
@@ -558,19 +586,37 @@ func (sw *swifter) expr(m swiftMember, ctx config.Context, o Output) (string, er
 		if !ok {
 			return bad()
 		}
-		s := d.V
-		if d.Unit == "ms" {
-			s /= 1000
-		} else if d.Unit != "s" {
-			return "", fmt.Errorf("token %q: duration unit %q has no Swift spelling", m.t.Name, d.Unit)
+		s, err := swiftSeconds(d)
+		if err != nil {
+			return "", fmt.Errorf("token %q: %w", m.t.Name, err)
 		}
-		return swiftFloat(s), nil
+		return s, nil
 	case "cubicBezier":
 		c, ok := v.Lit.([4]float64)
 		if !ok {
 			return bad()
 		}
-		return fmt.Sprintf("Bezier(x1: %s, y1: %s, x2: %s, y2: %s)", swiftFloat(c[0]), swiftFloat(c[1]), swiftFloat(c[2]), swiftFloat(c[3])), nil
+		return swiftBezier(c), nil
+	case "transition":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "transition" {
+			return bad()
+		}
+		dur, ok1 := c.Part("duration").Lit.(tokens.Duration)
+		delay, ok2 := c.Part("delay").Lit.(tokens.Duration)
+		curve, ok3 := c.Part("timingFunction").Lit.([4]float64)
+		if !ok1 || !ok2 || !ok3 {
+			return bad()
+		}
+		ds, err := swiftSeconds(dur)
+		if err != nil {
+			return "", fmt.Errorf("token %q: duration: %w", m.t.Name, err)
+		}
+		dl, err := swiftSeconds(delay)
+		if err != nil {
+			return "", fmt.Errorf("token %q: delay: %w", m.t.Name, err)
+		}
+		return fmt.Sprintf("MotionTransition(duration: %s, delay: %s, timingFunction: %s)", ds, dl, swiftBezier(curve)), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
 		if !ok {
@@ -641,6 +687,22 @@ func (sw *swifter) expr(m swiftMember, ctx config.Context, o Output) (string, er
 			strings.Join(q, ", "), sz, swiftWeight(weight), sp, swiftFloat(lh)), nil
 	}
 	return "", fmt.Errorf("token %q: a %s token has no Swift type", m.t.Name, m.t.Type)
+}
+
+// swiftSeconds is a duration in seconds, a TimeInterval.
+func swiftSeconds(d tokens.Duration) (string, error) {
+	switch d.Unit {
+	case "ms":
+		return swiftFloat(d.V / 1000), nil
+	case "s":
+		return swiftFloat(d.V), nil
+	}
+	return "", fmt.Errorf("duration unit %q has no Swift spelling", d.Unit)
+}
+
+// swiftBezier is a cubicBezier as a Bezier value.
+func swiftBezier(c [4]float64) string {
+	return fmt.Sprintf("Bezier(x1: %s, y1: %s, x2: %s, y2: %s)", swiftFloat(c[0]), swiftFloat(c[1]), swiftFloat(c[2]), swiftFloat(c[3]))
 }
 
 // swiftPoints is a dimension in points: px as is, rem × 16.

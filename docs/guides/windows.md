@@ -249,6 +249,10 @@ With several such axes, the suffixes follow in axis order.
 - **Font weights are `x:Double`** (`DesignWeightStrong` is `650`), because
   XAML has no literal for an arbitrary `FontWeight`. Convert it with
   `new FontWeight((ushort)w)`.
+- **Transitions are three resources**: `<Key>Duration` and
+  `<Key>BeginTime` (the delay) as TimeSpan strings, `00:00:00.25`, and
+  `<Key>KeySpline`. WinUI's own animation durations are string
+  resources the same way. In code, `TimeSpan.Parse` them.
 - **Curves are `KeySpline`** resources. WinUI does not allow the resource
   instance to be attached to a `SplineDoubleKeyFrame` directly. Copy its
   control points into a new spline for each key frame, as below.
@@ -322,7 +326,8 @@ become suffixed keys), or accept the base: the warning is non-fatal. See
 ## Limits
 
 The XAML emitter fails closed: a value WinUI cannot express is an
-`emit-failed` error naming the token, never a guess. The other platforms
+`emit-failed` error naming the token, never a guess. The one exception
+is an overshooting curve, which it clamps and warns about. The other platforms
 still build.
 
 - **Dimensions are `x:Double` unless they ask.** Thickness and
@@ -333,9 +338,12 @@ still build.
   CornerRadius](#thickness-and-cornerradius)). Those are uniform: a
   `Thickness` with different sides, or a `CornerRadius` with different
   corners, has no DTCG value, so build it in code from separate tokens.
-- **Curves stay within 0..1.** A `KeySpline`'s control points lie in 0..1,
-  so a `cubicBezier` whose y1 or y2 overshoots fails (`token "x":
-  cubicBezier y 1.4 is outside 0..1, which a KeySpline takes`).
+- **Curves are clamped to 0..1.** A `KeySpline`'s control points lie in
+  0..1, so a `cubicBezier` (or a transition's curve) whose y1 or y2
+  overshoots is written with y clamped, and the build warns
+  ([`emit-type-unsupported`](../rules/emit-type-unsupported.md): `xaml
+  clamps cubicBezier token "x": its curve's y 1.4 is outside the 0..1 a
+  KeySpline takes, so it does not overshoot on Windows`).
 - **No inset shadows.** WinUI has no inset shadow, so a shadow with an
   inset layer fails (`token "well": shadow layer 1 is inset, and WinUI has
   no inset shadow`).

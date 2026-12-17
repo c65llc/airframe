@@ -60,6 +60,26 @@ public struct DesignTokens: Sendable {
         }
     }
 
+    /// An animation's timing: duration and delay in seconds, and its easing
+    /// curve.
+    public struct MotionTransition: Sendable, Equatable {
+        public let duration: TimeInterval
+        public let delay: TimeInterval
+        public let timingFunction: Bezier
+
+        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier) {
+            self.duration = duration
+            self.delay = delay
+            self.timingFunction = timingFunction
+        }
+
+        /// The SwiftUI animation: the timing curve over duration, after delay.
+        public var animation: Animation {
+            Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
+                .delay(delay)
+        }
+    }
+
     public var density: Density
 
     public init(density: Density = .standard) {
@@ -120,6 +140,21 @@ public struct DesignTokens: Sendable {
     public var textDisplay: Typography { Self.textDisplay }
     public static let textTitle: Typography = Typography(fontFamily: ["Inter", "system-ui", "sans-serif"], fontSize: 28.0, fontWeight: .bold, letterSpacing: -0.32, lineHeight: 1.2)
     public var textTitle: Typography { Self.textTitle }
+
+    public var transitionDialogEnter: MotionTransition {
+        switch density {
+        case .compact: return MotionTransition(duration: 0.15, delay: 0.0, timingFunction: Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0))
+        case .standard: return MotionTransition(duration: 0.25, delay: 0.0, timingFunction: Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0))
+        }
+    }
+
+    public var transitionSheetEnter: MotionTransition {
+        switch density {
+        case .compact: return MotionTransition(duration: 0.15, delay: 0.0, timingFunction: Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0))
+        case .standard: return MotionTransition(duration: 0.25, delay: 0.0, timingFunction: Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0))
+        }
+    }
+
     public static let typeDisplay: Typography = Typography(fontFamily: ["Georgia", "serif"], fontSize: 40.0, fontWeight: .bold, letterSpacing: -0.5, lineHeight: 1.1)
     public var typeDisplay: Typography { Self.typeDisplay }
 }
