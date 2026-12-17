@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/c65llc/airframe/internal/component"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
@@ -297,7 +298,8 @@ func ruleMotionLiteral(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 		tally.NotApplicable = na
 		return nil, tally
 	}
-	if !hasReadableMotion(p) {
+	readable := motionReadable(p)
+	if readable == nil {
 		tally.NotApplicable = "no duration, cubicBezier or transition token consumers may read"
 		return nil, tally
 	}
@@ -305,29 +307,52 @@ func ruleMotionLiteral(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 	tally.Items = s.MotionChecks
 	var out []diag.Diagnostic
 	for _, pr := range s.Problems {
-		if pr.Kind == consumer.MotionLiteral {
+		if pr.Kind == consumer.MotionLiteral && readable(pr.File) {
 			out = add(out, c.problemFinding(s, id, pr))
 		}
 	}
 	return out, tally
 }
 
-// hasReadableMotion reports whether some duration, cubicBezier or
-// transition token is of a tier consumers may read, or is a component's.
-func hasReadableMotion(p *project.Project) bool {
+// motionReadable says which consumer files may read some duration,
+// cubicBezier or transition token, so that a literal there has a token to
+// be written with instead: every file when such a token is of a tier
+// consumers may read or belongs to a shared component, else the files a
+// motion token's component owners match. It is nil when no file may.
+func motionReadable(p *project.Project) func(file string) bool {
 	if p.Tokens == nil {
-		return false
+		return nil
 	}
+	var owned []*component.Component
 	for _, name := range p.Tokens.Order {
 		t := p.Tokens.Tokens[name]
 		if !motionTypes[t.Type] || t.Retired || t.Tier == "" {
 			continue
 		}
-		if t.Tier == tierComponent || slices.Contains(p.Config.Tiers[t.Tier].ReadableBy, "consumers") {
-			return true
+		if t.Tier != tierComponent {
+			if slices.Contains(p.Config.Tiers[t.Tier].ReadableBy, "consumers") {
+				return func(string) bool { return true }
+			}
+			continue
+		}
+		comp := p.Components[t.Component]
+		switch {
+		case comp == nil:
+		case comp.Shared:
+			return func(string) bool { return true }
+		case len(comp.Owners) > 0 && !slices.Contains(owned, comp):
+			owned = append(owned, comp)
 		}
 	}
-	return false
+	if len(owned) == 0 {
+		return nil
+	}
+	return func(file string) bool {
+		return slices.ContainsFunc(owned, func(c *component.Component) bool {
+			_, ok := ownerGlob(c, file)
+			return ok
+		})
+	}
 }
 
 var motionTypes = map[string]bool{"duration": true, "cubicBezier": true, "transition": true}

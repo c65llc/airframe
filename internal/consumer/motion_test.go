@@ -103,3 +103,15 @@ func TestMotionLiteralAcrossLines(t *testing.T) {
 	assert.Len(t, motionRaws(res, "apple/Sources/B.swift"), 1)
 	assert.Len(t, motionRaws(res, "android/src/B.kt"), 1)
 }
+
+// In a stylesheet a quote opens an animation name, not a script value:
+// the literals beside it are still read, and the name is never reported.
+func TestMotionLiteralSheetSkipsAnimationNames(t *testing.T) {
+	res := scan(t, fixture(t, false, map[string]string{
+		"web/src/e.css": `.a { animation: "fade" 200ms steps(4); }` + "\n" +
+			`.b { animation: "200ms" var(--fast); }` + "\n" +
+			`.c { animation: 'a;b' 300ms; }` + "\n",
+	}))
+	assert.Equal(t, []string{"200ms", "steps(", "300ms"}, motionRaws(res, "web/src/e.css"))
+	assert.Equal(t, "    x  ", blankStrings(`"a" x "`))
+}

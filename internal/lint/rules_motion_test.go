@@ -195,3 +195,22 @@ func TestMotionLiteral(t *testing.T) {
 	})
 	assert.Equal(t, "no platform declares consumers", tallyOf(res, "motion-literal").NotApplicable)
 }
+
+// A component's motion token is a token to read only where the component
+// may be read: in the files its owners match, or anywhere when shared.
+func TestMotionLiteralComponentOwners(t *testing.T) {
+	tokens := strings.Replace(consumerTokens, `"button": { "bg":`, `"button": { "speed": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "component", "component": "button" } } }, "bg":`, 1)
+	files := map[string]string{
+		"web/src/button/b.css": ".b { transition: opacity 200ms; }\n",
+		"web/src/other.css":    ".o { transition: opacity 300ms; }\n",
+	}
+	fsys := consumerFS(consumerConfig, files)
+	fsys["design-system/tokens.tokens.json"] = tokens
+	fsys["design-system/components/button.yaml"] = "id: button\ntokens: [button-bg, button-speed]\nowners: [web/src/button/**]\n"
+	ds := byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal")
+	require.Len(t, ds, 1)
+	assert.Equal(t, "web/src/button/b.css", ds[0].File)
+
+	fsys["design-system/components/button.yaml"] = "id: button\ntokens: [button-bg, button-speed]\nshared: true\n"
+	assert.Len(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"), 2)
+}
