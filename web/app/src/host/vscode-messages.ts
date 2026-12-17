@@ -90,6 +90,17 @@ export type PropertyControlAction =
   | {kind: "remove"; name: string}
   | {kind: "name" | "type" | "values" | "minimum"; name: string; value: string};
 
+/** Bounded integration-only actions for existing state/event controls. */
+export type ContractControlAction =
+  | {kind:"add-state"|"add-event"}
+  | {kind:"rename-state"|"rename-event";name:string;value:string}
+  | {kind:"remove-state"|"remove-event";name:string}
+  | {kind:"state-assign";state:string;property:string;checked:boolean}
+  | {kind:"state-value";state:string;property:string;value:string|boolean}
+  | {kind:"add-payload";event:string}
+  | {kind:"payload";event:string;index:number;value:string}
+  | {kind:"remove-payload"|"payload-up"|"payload-down";event:string;index:number};
+
 export type VariantControlAction =
   | {kind: "add" | "empty" | "reset"}
   | {kind: "remove" | "up" | "down" | "omit-description" | "omit-tokens"; index: number}
@@ -108,7 +119,7 @@ export type FromExtension =
   /** Test-only: press the edit form's Apply. */
   | { type: "test-apply" }
   /** Test-only: fill labelled default controls in one component form and preview. */
-  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean; properties?: PropertyControlAction[] }
+  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean; properties?: PropertyControlAction[]; contract?: ContractControlAction[] }
   | {type: "test-component-variants"; component: string; actions: VariantControlAction[]};
 
 // ---------------------------------------------------------------------
@@ -305,13 +316,15 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
       return {ok: true, value: msg as unknown as FromExtension};
     }
     case "test-component-preview": {
-      if (Object.keys(msg).some(key => !["type","component","defaults","reset","properties"].includes(key))) return refuse("test-component-preview takes only named controls");
+      if (Object.keys(msg).some(key => !["type","component","defaults","reset","properties","contract"].includes(key))) return refuse("test-component-preview takes only named controls");
       const defaults = msg["defaults"];
       if (msg["reset"] !== undefined && typeof msg["reset"] !== "boolean") return refuse("test-component-preview reset must be boolean");
       if (typeof msg["component"] !== "string" || msg["component"] === "") return refuse("test-component-preview names a component");
       if (!isPlain(defaults) || Object.keys(defaults).length > 128 || !Object.values(defaults).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(defaults).length > MAX_TEST_TEXT) return refuse("test-component-preview takes bounded control values");
       const properties = msg["properties"];
       if (properties !== undefined && (!Array.isArray(properties) || properties.length > 128 || !properties.every(isPropertyAction) || JSON.stringify(properties).length + JSON.stringify(defaults).length + msg["component"].length > MAX_TEST_TEXT)) return refuse("test-component-preview takes bounded named property actions");
+      const contract = msg["contract"];
+      if (contract !== undefined && (!Array.isArray(contract) || contract.length > 128 || !contract.every(isContractAction) || JSON.stringify(contract).length + JSON.stringify(properties ?? []).length + JSON.stringify(defaults).length + msg["component"].length > MAX_TEST_TEXT)) return refuse("test-component-preview takes bounded named contract actions");
       return { ok: true, value: msg as unknown as FromExtension };
     }
     case "test-apply":
@@ -348,4 +361,23 @@ function isPropertyAction(value: unknown): value is PropertyControlAction {
   if (typeof value["name"] !== "string" || !value["name"] || value["name"].length > MAX_TEST_TEXT) return false;
   if (value["kind"] === "remove") return only("kind","name");
   return typeof value["kind"] === "string" && ["name","type","values","minimum"].includes(value["kind"]) && only("kind","name","value") && typeof value["value"] === "string" && value["value"].length <= MAX_TEST_TEXT;
+}
+
+function isContractAction(value:unknown):value is ContractControlAction {
+  if (!isPlain(value) || typeof value["kind"] !== "string") return false;
+  const kind=value["kind"];
+  const only=(...keys:string[])=>Object.keys(value).every(key=>keys.includes(key));
+  const text=(key:string)=>typeof value[key]==="string" && value[key]!=="" && value[key].length<=MAX_TEST_TEXT;
+  if (kind==="add-state" || kind==="add-event") return only("kind");
+  if (kind==="remove-state" || kind==="remove-event") return only("kind","name") && text("name");
+  if (kind==="rename-state" || kind==="rename-event") return only("kind","name","value") && text("name") && typeof value["value"]==="string" && value["value"].length<=MAX_TEST_TEXT;
+  if (kind==="state-assign" || kind==="state-value") return text("state") && text("property") && (kind==="state-assign"
+    ? only("kind","state","property","checked") && typeof value["checked"]==="boolean"
+    : only("kind","state","property","value") && (typeof value["value"]==="boolean" || typeof value["value"]==="string" && value["value"].length<=MAX_TEST_TEXT));
+  if (!text("event")) return false;
+  if (kind==="add-payload") return only("kind","event");
+  const index=value["index"];
+  if (typeof index!=="number" || !Number.isInteger(index) || index<0 || index>=128) return false;
+  if (kind==="payload") return only("kind","event","index","value") && text("value");
+  return ["remove-payload","payload-up","payload-down"].includes(kind) && only("kind","event","index");
 }

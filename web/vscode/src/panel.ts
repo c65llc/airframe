@@ -24,7 +24,7 @@ import * as vscode from "vscode";
 import type { ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
-import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction } from "../../app/src/host/vscode-messages.ts";
+import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction, ContractControlAction } from "../../app/src/host/vscode-messages.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
 import { csp, pageHtml } from "./page.ts";
@@ -412,6 +412,13 @@ export class TokenPanel implements vscode.Disposable {
     this.mustTest();
     this.testStatus = undefined;
     this.post({type:"test-component-preview",component,defaults,properties,...(reset === undefined ? {} : {reset})});
+  }
+
+  /** Drive bounded state/event controls; existing Preview/Apply owns writes. */
+  testComponentContract(component:string,contract:ContractControlAction[],reset?:boolean):void {
+    this.mustTest();
+    this.testStatus=undefined;
+    this.post({type:"test-component-preview",component,defaults:{},contract,...(reset===undefined ? {} : {reset})});
   }
 
   /** testComponentVariants drives fixed labelled controls under native tests only. */

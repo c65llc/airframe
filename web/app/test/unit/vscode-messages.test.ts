@@ -190,3 +190,25 @@ it("bounds native property actions and Apply status without selector or write ca
   expect(checkToExtension(status).ok).toBe(true);
   expect(checkToExtension({...status,canApply:"false"}).ok).toBe(false);
 });
+
+it("bounds semantic native state and event controls without scripts or writes",()=>{
+  const contract=[{kind:"add-state"},{kind:"add-event"},{kind:"rename-state",name:"state",value:"editing"},
+    {kind:"remove-event",name:"change"},{kind:"state-assign",state:"editing",property:"text",checked:true},
+    {kind:"state-value",state:"editing",property:"text",value:"Café 🐟"},
+    {kind:"state-value",state:"editing",property:"enabled",value:false},
+    {kind:"add-payload",event:"change"},{kind:"payload",event:"change",index:0,value:"text"},
+    {kind:"payload-up",event:"change",index:1},{kind:"payload-down",event:"change",index:0},
+    {kind:"remove-payload",event:"change",index:0}];
+  const message={type:"test-component-preview",component:"row",defaults:{},contract};
+  expect(checkFromExtension(message).ok).toBe(true);
+  for(const actions of [null,{},[null],[{kind:["add-state"]}],[{kind:"add-state",selector:"input"}],
+    [{kind:"rename-state",name:"state",value:2}],[{kind:"state-assign",state:"editing",property:"text",checked:"true"}],
+    [{kind:"state-value",state:"editing",property:"depth",value:2}],
+    [{kind:"payload",event:"change",index:-1,value:"text"}],[{kind:"payload-up",event:"change",index:1.5}],
+    [{kind:"remove-payload",event:"change",index:128}],[{kind:"add-payload",event:""}],
+    [{kind:"remove-event",name:"change",files:{"x":"forged"}}],Array.from({length:129},()=>({kind:"add-event"})),
+    [{kind:"state-value",state:"editing",property:"text",value:"x".repeat(MAX_TEST_TEXT)}]]) {
+    expect(checkFromExtension({...message,contract:actions}).ok).toBe(false);
+  }
+  expect(checkFromExtension({...message,defaults:{text:"x".repeat(MAX_TEST_TEXT-20)}}).ok).toBe(false);
+});
