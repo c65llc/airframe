@@ -120,12 +120,12 @@ func TestMotionLiteralSheetSkipsAnimationNames(t *testing.T) {
 // delay may be negative: formatting alone does not hide a literal.
 func TestMotionLiteralFormattingVariants(t *testing.T) {
 	res := scan(t, fixture(t, false, map[string]string{
-		"web/src/f.css": ".a { animation-delay: -150ms; transition-delay: -0.2s; }\n.b { transition-delay: -0s; }\n",
+		"web/src/f.css": ".a { animation-delay: -150ms; transition-delay: -0.2s; }\n.b { transition-delay: -0s; transition: opacity 200MS; animation-duration: .3S; }\n",
 		"windows/App/F.xaml": `<DoubleAnimation Duration='0:0:0.2' />` + "\n" +
 			`<DoubleAnimation BeginTime = "0:0:0.1" />` + "\n" +
 			`<SplineDoubleKeyFrame KeySpline = '0.2,0 0,1' />` + "\n",
 	}))
-	assert.Equal(t, []string{"-150ms", "-0.2s"}, motionRaws(res, "web/src/f.css"))
+	assert.Equal(t, []string{"-150ms", "-0.2s", "200MS", ".3S"}, motionRaws(res, "web/src/f.css"))
 	assert.Len(t, motionRaws(res, "windows/App/F.xaml"), 3)
 }
 

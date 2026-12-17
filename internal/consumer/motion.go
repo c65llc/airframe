@@ -31,7 +31,7 @@ var (
 	// declaration (or a script's camelCase property, its key quoted or
 	// not), up to its value: cssValueEnd finds where that ends.
 	cssMotionDeclRE = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_-])(?:transition|animation)(?:-(?:duration|delay|timing-function)|Duration|Delay|TimingFunction)?["'\x60]?\s*:\s*`)
-	cssDurationRE   = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.-])(-?(\d*\.?\d+)m?s)\b`)
+	cssDurationRE   = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_.-])(-?(\d*\.?\d+)m?s)\b`)
 	cssCurveRE      = regexp.MustCompile(`(?i)\b(cubic-bezier\(|linear\(|steps\()`)
 )
 
