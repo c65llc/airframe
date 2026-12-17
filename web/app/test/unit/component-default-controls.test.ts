@@ -127,3 +127,56 @@ it("resets the shared runtime contract without parsing its discarded malformed s
   expect(run).toHaveBeenLastCalledWith(expect.anything(), {_resetContract: true});
   expect(raw().value).toBe("[");
 });
+
+
+it("authors property names, all types and enum members in the same raw draft", async () => {
+  await editor();
+  await act(async () => required([...container.querySelectorAll("button")].find(button => button.textContent === "Add property")).click());
+  expect(control<HTMLInputElement>("Name for property 5")).toBe(document.activeElement);
+  await input("Name for property 5", "mode");
+  const type = control<HTMLSelectElement>("Type for mode");
+  expect([...type.options].map(option => option.value)).toEqual(["boolean","string","integer","enum"]);
+  await act(async () => { type.value = "enum"; type.dispatchEvent(new Event("change", {bubbles:true})); });
+  await input("Enum members for mode", "plain\naccent");
+  const choices = control<HTMLSelectElement>("Default for mode");
+  await act(async () => { choices.value = "1"; choices.dispatchEvent(new Event("change", {bubbles:true})); });
+  expect(JSON.parse(raw().value).mode).toEqual({type:"enum",default:"accent",values:["plain","accent"]});
+  await act(async () => required([...container.querySelectorAll("button")].find(button => button.textContent === "Remove property mode")).click());
+  expect(JSON.parse(raw().value)).toEqual(JSON.parse(properties));
+  expect(control<HTMLInputElement>("Name for property 4")).toBe(document.activeElement);
+});
+
+it("keeps incompatible defaults until Preview and preserves malformed raw drafts", async () => {
+  const run = vi.fn(async () => result); await editor(run);
+  const type = control<HTMLSelectElement>("Type for depth");
+  await act(async () => { type.value = "boolean"; type.dispatchEvent(new Event("change", {bubbles:true})); });
+  expect(JSON.parse(raw().value).depth).toEqual({type:"boolean",default:0,minimum:0});
+  await input("Runtime properties", '{"text":');
+  expect(container.textContent).toContain("Repair Runtime properties JSON");
+  expect(required([...container.querySelectorAll("button")].find(button => button.textContent === "Add property")).disabled).toBe(true);
+  expect(raw().value).toBe('{"text":');
+});
+
+it("invalidates an in-flight preview after renaming and disables definition edits during reset", async () => {
+  let finish: ((result: EditResult) => void) | undefined;
+  const pending = new Promise<EditResult>(resolve => {finish=resolve;});
+  await editor(vi.fn().mockReturnValue(pending));
+  await input("Name for property 1", "title"); await preview();
+  await input("Name for property 1", "caption");
+  await act(async () => required(finish)(result));
+  expect(container.querySelector(".edit__preview")).toBeNull(); expect(save().disabled).toBe(true);
+  await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
+  expect(control<HTMLInputElement>("Name for property 1").matches(":disabled")).toBe(true);
+  await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
+  expect(control<HTMLInputElement>("Name for property 1").value).toBe("caption");
+});
+
+
+it("refuses duplicate property names before JSON parsing can discard a definition", async () => {
+  const run = vi.fn(async () => result); await editor(run);
+  await input("Name for property 1", "enabled"); await preview();
+  expect(run).not.toHaveBeenCalled();
+  expect(container.querySelector(".edit__problems")?.textContent).toContain("duplicate property names");
+  expect(raw().value).toContain('"enabled":{"type":"string"');
+  expect(save().disabled).toBe(true);
+});

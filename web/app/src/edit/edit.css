@@ -290,6 +290,7 @@
 }
 
 /* Authored descriptions and defaults are content; schema fields stay monospace. */
+.edit__properties textarea,
 .edit__defaults textarea,
 .edit__variants textarea {
   height: auto;
