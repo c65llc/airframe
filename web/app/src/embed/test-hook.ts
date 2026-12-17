@@ -14,8 +14,9 @@ import { effect } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
 
 import type { Channel } from "./channel.ts";
+import { contractControls } from "./contract-test-controls.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
-import type { TestStatus, VariantControlAction, PropertyControlAction } from "../host/vscode-messages.ts";
+import type { TestStatus, VariantControlAction, PropertyControlAction, ContractControlAction } from "../host/vscode-messages.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -166,7 +167,7 @@ async function propertyControls(form: HTMLFormElement, actions: PropertyControlA
 }
 
 /** componentPreview uses labelled controls only; it grants no selector, script or file-write capability. */
-async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean, actions?: VariantControlAction[], properties?: PropertyControlAction[]): Promise<void> {
+async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean, actions?: VariantControlAction[], properties?: PropertyControlAction[], contract?: ContractControlAction[]): Promise<void> {
   const host = await until("the project", () => isCurrent() ? app.host.value : false);
   if (!host) return;
   const owns = () => isCurrent() && app.host.value === host;
@@ -188,6 +189,7 @@ async function componentPreview(component: string, defaults: Record<string, stri
   }
   if (actions) await variantControls(form, actions, owns);
   if (properties) await propertyControls(form, properties, owns);
+  if (contract) await contractControls(form, contract, owns);
   for (const [name, value] of Object.entries(defaults)) {
     if (!owns() || !form.isConnected) return;
     const input = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input,textarea,select")]
@@ -264,7 +266,7 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     const revision = projectRevision.value;
     const sequence = ++editSequence;
     const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
-    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties).catch(err => { if (isCurrent()) failed(err); });
+    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
   });
   channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;

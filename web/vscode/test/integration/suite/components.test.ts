@@ -8,6 +8,7 @@ import { sep } from "node:path";
 import * as vscode from "vscode";
 import type { EditResult } from "@c65llc/airframe-core";
 import type { AirframeApi } from "../../../src/extension.ts";
+import type { ContractControlAction } from "../../../../app/src/host/vscode-messages.ts";
 import type { Reply } from "../../../src/panel.ts";
 import { api, fileIn, snapshot as diskSnapshot, waitFor } from "./helpers.ts";
 
@@ -350,6 +351,83 @@ describe("native inherited component authorization", () => {
     for (const path of [source,"generated/Tokens.swift","generated/Tokens.kt"]) assert.ok(await (await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());
     panel.testComponentProperties("inherited-row",[]);
     await waitFor("native reset saved/reopened",()=>panel.testStatus?.status.startsWith("Nothing has changed") === true && panel.testStatus.defaults?.["depth"] === "0");
+  });
+
+  it("authors inherited state presets and ordered events through real native controls",async()=>{
+    const panel=airframe.tokenPanel();assert.ok(panel);
+    const project=airframe.projects.projectFor(fileIn(workspace,"airframe.yaml"));assert.ok(project);
+    const before=await airframe.projects.files(project);const disk=snapshot(workspace);
+    const contract:ContractControlAction[]=[{kind:"add-state"},{kind:"rename-state",name:"state",value:"editing"}];
+    for(const [property,value]of Object.entries({text:'Café 🐟\n"العربية"',enabled:false,depth:"7",appearance:"accent"})){
+      contract.push({kind:"state-assign",state:"editing",property,checked:true},{kind:"state-value",state:"editing",property,value});
+    }
+    contract.push({kind:"add-event"},{kind:"rename-event",name:"event",value:"change"},
+      {kind:"add-payload",event:"change"},{kind:"payload",event:"change",index:0,value:"text"},
+      {kind:"add-payload",event:"change"},{kind:"payload",event:"change",index:1,value:"depth"},
+      {kind:"payload-up",event:"change",index:1});
+    panel.testComponentContract("inherited-row",contract);assert.equal(panel.testStatus,undefined);
+    await waitFor("native preset/event Preview",()=>{
+      if(panel.testStatus?.notice.startsWith("test hook:"))throw new Error(JSON.stringify(panel.testStatus));
+      return panel.testStatus?.preview===true && panel.testStatus.canApply===true;
+    });
+    assert.deepEqual(snapshot(workspace),disk);
+    panel.testApply();await waitFor("native preset/event Apply",()=>panel.testStatus?.status.startsWith("Applied:")===true);
+    assert.deepEqual(snapshot(workspace),disk,"Apply saved without explicit File Save");
+    const files=await airframe.projects.files(project);
+    const row=(await project.core.components(files)).components.find(component=>component.id==="inherited-row");assert.ok(row?.contract);
+    assert.deepEqual(row.contract.states,{disabled:{enabled:false},editing:{text:'Café 🐟\n"العربية"',enabled:false,depth:7,appearance:"accent"}});
+    assert.deepEqual(row.contract.events,{commit:["text"],change:["depth","text"]});
+    const changed=[source,"generated/Tokens.swift","generated/Tokens.kt"];
+    assert.deepEqual(Object.keys(files).sort(),Object.keys(before).sort());
+    for(const [path,bytes]of Object.entries(before))if(!changed.includes(path))assert.equal(files[path],bytes,path);
+    assert.ok(files["generated/Tokens.swift"]?.includes("case .editing:"));
+    assert.ok(files["generated/Tokens.swift"]?.includes('case change = "change"'));
+    assert.ok(files["generated/Tokens.kt"]?.includes("State.Editing -> copy(appearance = AppearanceValue.Accent, depth = 7L, enabled = false"));
+    for(const path of changed)assert.ok(await(await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());
+    panel.testComponentContract("inherited-row",[]);
+    await waitFor("native preset/event saved reopen",()=>panel.testStatus?.status.startsWith("Nothing has changed")===true && panel.testStatus.canApply===false);
+  });
+
+  it("refuses invalid native preset proposals, persists omission and empty payload, then resets inheritance",async()=>{
+    const panel=airframe.tokenPanel();assert.ok(panel);
+    const project=airframe.projects.projectFor(fileIn(workspace,"airframe.yaml"));assert.ok(project);
+    const before=await airframe.projects.files(project);const disk=snapshot(workspace);
+    const invalid:ContractControlAction[][]=[
+      [{kind:"state-value",state:"editing",property:"depth",value:"9007199254740993"}],
+      [{kind:"state-value",state:"editing",property:"depth",value:"-1"}],
+      [{kind:"rename-state",name:"editing",value:"disabled"}],
+      [{kind:"payload",event:"change",index:0,value:"unknown"}],
+    ];
+    for(const actions of invalid){
+      panel.testComponentContract("inherited-row",[]);
+      await waitFor("fresh native contract draft before refusal",()=>panel.testStatus?.status.startsWith("Nothing has changed")===true && panel.testStatus.canApply===false);
+      panel.testComponentContract("inherited-row",actions);assert.equal(panel.testStatus,undefined);
+      await waitFor("native contract refusal",()=>panel.testStatus?.canApply===false && (panel.testStatus.preview || panel.testStatus.text.includes("duplicate contract names") || panel.testStatus.notice.startsWith("test hook:")));
+      assert.deepEqual(await airframe.projects.files(project),before);assert.deepEqual(snapshot(workspace),disk);
+    }
+    const save=async()=>{for(const path of [source,"generated/Tokens.swift","generated/Tokens.kt"])assert.ok(await(await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());};
+    const apply=async()=>{
+      await waitFor("native contract edit Preview",()=>{
+        if(panel.testStatus?.notice.startsWith("test hook:"))throw new Error(JSON.stringify(panel.testStatus));
+        return panel.testStatus?.preview===true && panel.testStatus.canApply===true;
+      });
+      panel.testApply();await waitFor("native contract edit Apply",()=>panel.testStatus?.status.startsWith("Applied:")===true);await save();
+    };
+    panel.testComponentContract("inherited-row",[{kind:"state-assign",state:"editing",property:"depth",checked:false},
+      {kind:"payload-down",event:"change",index:0},{kind:"remove-payload",event:"change",index:0},{kind:"remove-payload",event:"change",index:0}]);
+    await apply();
+    const describe=async()=>(await project.core.components(await airframe.projects.files(project))).components.find(component=>component.id==="inherited-row");
+    let row=await describe();assert.ok(row?.contract);assert.equal(Object.hasOwn(row.contract.states?.["editing"] ?? {},"depth"),false);assert.deepEqual(row.contract.events?.["change"],[]);
+    panel.testComponentContract("inherited-row",[]);
+    await waitFor("native omitted assignment reopen",()=>panel.testStatus?.status.startsWith("Nothing has changed")===true);
+    panel.testComponentContract("inherited-row",[{kind:"remove-state",name:"editing"},{kind:"remove-event",name:"change"}]);await apply();
+    row=await describe();assert.deepEqual(row?.contract?.states,{disabled:{enabled:false}});assert.deepEqual(row?.contract?.events,{commit:["text"]});
+    panel.testComponentContract("inherited-row",[],true);await apply();
+    row=await describe();assert.equal(row?.contractIsOverride ?? false,false);
+    const restored=await airframe.projects.files(project);
+    for(const [path,bytes]of Object.entries(before))if(path.startsWith(".airframe/base/"))assert.equal(restored[path],bytes,path);
+    panel.testComponentContract("inherited-row",[]);
+    await waitFor("native shared contract reset reopen",()=>panel.testStatus?.status.startsWith("Nothing has changed")===true && panel.testStatus.canApply===false);
   });
 
 });
