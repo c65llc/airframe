@@ -86,7 +86,7 @@ func buildSwift(p *project.Project, pl config.Platform) (map[string][]byte, *swi
 // swiftReserved are the type names the generated file uses; a nested
 // type of the same name would shadow them.
 var swiftReserved = []string{"Bezier", "Bool", "CGFloat", "CaseIterable", "Color", "Double", "Equatable",
-	"Animation", "Font", "MotionTransition", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval", "Typography"}
+	"Animation", "Font", "MotionSpring", "MotionTransition", "Sendable", "Shadow", "String", "SwiftUI", "TimeInterval", "Typography"}
 
 // swiftIdentRE is an identifier Swift accepts without backticks. Airframe
 // keeps to ASCII, which every Swift toolchain and code review reads alike.
@@ -463,22 +463,43 @@ const swiftTypography = `    /// A text style: font family names, size and lette
 // swiftTransition declares MotionTransition, only in a file with a
 // transition member. animation is the SwiftUI Animation it stands for, so
 // a view writes .animation(tokens.sheetEnter.animation, value: x).
-const swiftTransition = `    /// An animation's timing: duration and delay in seconds, and its easing
-    /// curve.
+const swiftTransition = `    /// A damped spring: mass, stiffness and damping.
+    public struct MotionSpring: Sendable, Equatable {
+        public let mass: Double
+        public let stiffness: Double
+        public let damping: Double
+
+        public init(mass: Double, stiffness: Double, damping: Double) {
+            self.mass = mass
+            self.stiffness = stiffness
+            self.damping = damping
+        }
+    }
+
+    /// An animation's timing: duration and delay in seconds, its easing
+    /// curve, and the spring the curve stands for, if any.
     public struct MotionTransition: Sendable, Equatable {
         public let duration: TimeInterval
         public let delay: TimeInterval
         public let timingFunction: Bezier
+        public let spring: MotionSpring?
 
-        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier) {
+        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier, spring: MotionSpring? = nil) {
             self.duration = duration
             self.delay = delay
             self.timingFunction = timingFunction
+            self.spring = spring
         }
 
-        /// The SwiftUI animation: the timing curve over duration, after delay.
+        /// The SwiftUI animation, after delay: the spring when there is
+        /// one (it runs until it settles), else the timing curve over
+        /// duration.
         public var animation: Animation {
-            Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
+            if let spring {
+                return Animation.interpolatingSpring(mass: spring.mass, stiffness: spring.stiffness, damping: spring.damping, initialVelocity: 0)
+                    .delay(delay)
+            }
+            return Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
                 .delay(delay)
         }
     }
@@ -616,7 +637,11 @@ func (sw *swifter) expr(m swiftMember, ctx config.Context, o Output) (string, er
 		if err != nil {
 			return "", fmt.Errorf("token %q: delay: %w", m.t.Name, err)
 		}
-		return fmt.Sprintf("MotionTransition(duration: %s, delay: %s, timingFunction: %s)", ds, dl, swiftBezier(curve)), nil
+		spring := ""
+		if sp := sw.p.Tokens.SpringFor(m.t.Name, full); sp != nil {
+			spring = fmt.Sprintf(", spring: MotionSpring(mass: %s, stiffness: %s, damping: %s)", swiftFloat(sp.Mass), swiftFloat(sp.Stiffness), swiftFloat(sp.Damping))
+		}
+		return fmt.Sprintf("MotionTransition(duration: %s, delay: %s, timingFunction: %s%s)", ds, dl, swiftBezier(curve), spring), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
 		if !ok {

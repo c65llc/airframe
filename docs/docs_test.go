@@ -56,6 +56,8 @@ var laterRules = map[string]string{
 	"extends-vendor-stale": "v0.21.0",
 	// The composite types: a border a native format has no type for.
 	"emit-type-unsupported": "v0.23.0",
+	// The motion tokens (#183).
+	"spring-fallback-drift": "v0.27.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

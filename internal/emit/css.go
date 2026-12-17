@@ -130,7 +130,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 					decls = append(decls, ds...)
 					continue
 				}
-				val := cssValue(pl.CSSPrefix, v)
+				val := springOr(t, key, cssValue(pl.CSSPrefix, v))
 				if val == "" {
 					return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 				}
@@ -155,7 +155,7 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 				decls = append(decls, ds...)
 				continue
 			}
-			val := cssValue(pl.CSSPrefix, v)
+			val := springOr(t, key, cssValue(pl.CSSPrefix, v))
 			if val == "" {
 				return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 			}
@@ -230,6 +230,9 @@ func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[s
 				return nil, fmt.Errorf("%s aliases %s, which is not emitted to css%s", prop, pv.Alias, inMode(key))
 			}
 			val = cssValue(prefix, pv)
+			if sp.Key == "timingFunction" && pv.Alias == "" {
+				val = springOr(t, key, val)
+			}
 		}
 		if val == "" {
 			return nil, fmt.Errorf("%s: cannot write its value as CSS%s", prop, inMode(key))
@@ -237,6 +240,32 @@ func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[s
 		out = append(out, prop+": "+val+";")
 	}
 	return append(out, cssVarName(prefix, t.Name)+": "+cssShorthand(prefix, t)+";"), nil
+}
+
+// springOr is the CSS easing of t's spring where its $value is written
+// (key ""), as linear() stops sampled over the spring's settle time; for
+// any other token or block it is val. A transition that aliases a curve
+// with a spring reads that curve's property, so it springs too.
+func springOr(t *tokens.Token, key config.ModeKey, val string) string {
+	if t.Spring == nil || key != "" || (t.Type != "cubicBezier" && t.Type != "transition") {
+		return val
+	}
+	return CSSLinear(*t.Spring)
+}
+
+// springStops is how many steps CSSLinear samples a spring in: enough
+// that the overshoot and settle read smoothly, few enough to stay short.
+const springStops = 40
+
+// CSSLinear is spring s as a CSS linear() easing: its progress at even
+// steps over its settle time.
+func CSSLinear(s tokens.Spring) string {
+	samples := s.Samples(springStops)
+	stops := make([]string, len(samples))
+	for i, x := range samples {
+		stops[i] = num(x)
+	}
+	return "linear(" + strings.Join(stops, ", ") + ")"
 }
 
 // cssPartCollisions reports a composite part's property that another

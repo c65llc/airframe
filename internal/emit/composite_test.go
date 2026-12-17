@@ -25,7 +25,9 @@ var compositesDir = filepath.Join("..", "..", "testdata", "composites")
 
 // TestCompositesGolden: every format's output of the composites fixture
 // equals the committed golden; -update rewrites them. Swift, Kotlin and
-// XAML leave the borders out, each with an emit-type-unsupported warning.
+// XAML leave the borders out, each with an emit-type-unsupported warning,
+// and XAML clamps the bouncy curve and writes its spring's fallback, a
+// warning for each, on the curve and on the transition that uses it.
 func TestCompositesGolden(t *testing.T) {
 	out, ds := Build(loadFS(t, os.DirFS(compositesDir)), nil)
 	var warned []string
@@ -39,6 +41,8 @@ func TestCompositesGolden(t *testing.T) {
 		"platform android border.focus", "platform android border.subtle",
 		"platform apple border.focus", "platform apple border.subtle",
 		"platform windows border.focus", "platform windows border.subtle",
+		"platform windows motion.ease.bouncy", "platform windows motion.ease.bouncy",
+		"platform windows transition.pop", "platform windows transition.pop",
 	}, warned)
 	if *update {
 		require.NoError(t, os.RemoveAll(filepath.Join(compositesDir, "design-system", "generated")))
@@ -77,13 +81,16 @@ func TestCompositeCSSPartCollision(t *testing.T) {
 	assert.ErrorContains(t, err, "--text-body-font-size is both token text-body-font-size and typography token text-body's fontSize")
 }
 
-// TestCompositeEmitListSilencesUnsupported: a border whose emit list
-// leaves the native formats out is not sent to them, so nothing warns.
+// TestCompositeEmitListSilencesUnsupported: a border (or a sprung curve)
+// whose emit list leaves the native formats out is not sent to them, so
+// nothing warns.
 func TestCompositeEmitListSilencesUnsupported(t *testing.T) {
 	fsys := memFS(t, compositesDir)
 	for _, f := range []string{"design-system/tokens/semantic.tokens.json"} {
 		fsys[f] = strings.ReplaceAll(fsys[f], `"tier": "semantic"`, `"tier": "semantic", "emit": ["css", "json"]`)
 	}
+	prim := "design-system/tokens/primitive.tokens.json"
+	fsys[prim] = strings.Replace(fsys[prim], `"spring": {`, `"emit": ["css", "json"], "spring": {`, 1)
 	_, ds := Build(loadFS(t, fsys), nil)
 	assert.Empty(t, ds)
 }

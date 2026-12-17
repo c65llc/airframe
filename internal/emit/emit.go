@@ -91,10 +91,11 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 			var files map[string][]byte
 			var err error
 			if format == "xaml" {
-				// The XAML emitter clamps an overshooting curve and says so.
+				// The XAML emitter clamps an overshooting curve, writes a spring's
+				// fallback curve, and says so.
 				var x *xamler
 				if files, x, _, err = buildXAML(p, pl); err == nil {
-					ds = append(ds, x.clampWarnings(pl)...)
+					ds = append(ds, x.warnings(pl)...)
 				}
 			} else {
 				files, err = em(p, pl)

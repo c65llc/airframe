@@ -26,6 +26,7 @@ var flagAll = map[string]string{
   "surface": { "$type": "color", "$value": ` + oklch(150) + `, ` + ext(`"tier": "semantic"`) + ` },
   "sky": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 1], "hex": "#3366fe" }, ` + ext(`"tier": "primitive"`) + ` },
   "tab-h": { "$type": "dimension", "$value": { "value": 36, "unit": "px" }, ` + ext(`"tier": "component", "component": "tabstrip"`) + ` },
+  "bounce": { "$type": "cubicBezier", "$value": [0, 0, 1, 1], ` + ext(`"tier": "primitive", "spring": { "stiffness": 300, "damping": 8 }`) + ` },
   "glow": { "$type": "color", "$value": ` + oklch(150) + `, ` + ext(`"modes": { "appearance:dark": `+oklch(160)+` }`) + ` },
   ` + accentToken("accent", `"app:slides": `+oklch(30)) + `
 }`,
@@ -71,12 +72,12 @@ func TestRulesStableOrder(t *testing.T) {
 		"accent-flip", "accent-group-partial", "chroma-above", "color-hex-mismatch", "comp-pattern-unmodelled", "component-incomplete", "component-unruled", "contrast-below",
 		"density-missing", "dimension-below", "emitted-stale", "exemption-without-reason", "fallback-literal",
 		"hue-reserved", "literal-in-semantic", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
-		"reference-undeclared", "retired-used", "tier-violation", "token-owner-violation", "token-unclassified",
+		"reference-undeclared", "retired-used", "spring-fallback-drift", "tier-violation", "token-owner-violation", "token-unclassified",
 		"wrapper-unmapped",
 	}, ids)
 	for _, r := range Rules() {
 		want := diag.Error
-		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" || r.ID == "color-hex-mismatch" {
+		if r.ID == "fallback-literal" || r.ID == "comp-pattern-unmodelled" || r.ID == "color-hex-mismatch" || r.ID == "spring-fallback-drift" {
 			want = diag.Warn
 		}
 		assert.Equal(t, want, r.Default, r.ID)

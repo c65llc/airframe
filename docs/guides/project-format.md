@@ -338,6 +338,7 @@ The primitives give a literal of every type:
   "motion": {
     "quick": {"$type": "duration", "$value": {"value": 120, "unit": "ms"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
     "ease": {"$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
+    "bouncy": {"$type": "cubicBezier", "$value": [0.35, 1.4, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "spring": {"mass": 1, "stiffness": 300, "damping": 20}}}},
     "fade": {"$type": "transition", "$value": {"duration": "{motion.quick}", "delay": {"value": 0, "unit": "ms"}, "timingFunction": "{motion.ease}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
   },
   "lift": {"$type": "shadow", "$value": {"color": {"colorSpace": "oklch", "components": [0, 0, 0], "alpha": 0.2}, "offsetX": {"value": 0, "unit": "px"}, "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 3, "unit": "px"}, "spread": {"value": 0, "unit": "px"}}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
@@ -432,6 +433,36 @@ The outputs:
   parts' tokens on those platforms.
 - Figma and Tokens Studio have no transition type, so `figma` and
   `tokens-studio` leave a transition out with the same warning.
+
+### Springs
+
+DTCG has no spring type, so a spring rides on a `cubicBezier` or
+`transition` token as the `spring` extension key, and the token's
+`$value` stays a real curve that every other tool reads:
+
+**From `design-system/tokens/primitive.tokens.json`**
+
+```json
+    "bouncy": {"$type": "cubicBezier", "$value": [0.35, 1.4, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "spring": {"mass": 1, "stiffness": 300, "damping": 20}}}},
+```
+
+`mass` defaults to 1. The spring belongs to the token's `$value`: a mode
+value is a plain curve. A transition whose `timingFunction` aliases a
+sprung curve springs too, unless its duration resolves to zero (a
+reduced-motion value), which is instant.
+
+- **CSS** writes the curve as `linear()` stops sampled from the spring
+  over its settle time, played over the transition's duration.
+- **Swift** and **Kotlin** add a `MotionSpring` to the transition's
+  `MotionTransition`, whose `animation` is SwiftUI's
+  `interpolatingSpring(mass:stiffness:damping:)` and whose `spec()` is
+  Compose's `spring(dampingRatio, stiffness)`. A spring runs until it
+  settles, so it ignores the duration; Compose's spring has no delay.
+- **XAML** has no spring easing: it writes the fallback curve with an
+  [`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning.
+- [`spring-fallback-drift`](../rules/spring-fallback-drift.md) warns
+  when the fallback curve strays more than 20% of the travel from the
+  spring, since platforms without springs would then move differently.
 
 ### Colours
 
@@ -636,6 +667,7 @@ Every key `$extensions["com.c65llc.airframe"]` takes on a token:
 | `retired` | `true`: emitted, but no longer read. |
 | `exempt` | Rule ID to the reason the token is exempt from it; the reason is required ([`exemption-without-reason`](../rules/exemption-without-reason.md)). |
 | `xaml` | `thickness` or `cornerRadius`: the XAML type of a dimension ([Windows](windows.md#thickness-and-cornerradius)). |
+| `spring` | `{mass?, stiffness, damping}` on a `cubicBezier` or `transition`: the spring its curve stands for, with `$value` as the fallback ([Springs](#springs)). |
 | `overridable` | In a base project, lets an app that extends it restate the token ([Extending a base project](extends.md#overriding-a-base-token)). |
 | `widget` | The widget whose token picks the token was declared for, by `airframe widget declare` ([Widgets](widgets.md)). |
 
@@ -911,6 +943,7 @@ that no longer matches its sources
   --ink-muted: var(--gray-500);
   --legacy-ink: var(--gray-900);
   --lift: 0 1px 3px 0 oklch(0% 0 0 / 0.2);
+  --motion-bouncy: linear(0, 0.042, 0.1475, 0.289, 0.4445, 0.5975, 0.7367, 0.855, 0.9494, 1.0195, 1.0671, 1.0951, 1.1072, 1.1071, 1.0986, 1.0848, 1.0684, 1.0515, 1.0356, 1.0216, 1.0101, 1.0012, 0.9949, 0.9909, 0.9888, 0.9882, 0.9888, 0.99, 0.9917, 0.9935, 0.9953, 0.997, 0.9983, 0.9994, 1.0003, 1.0008, 1.0011, 1.0013, 1.0013, 1.0012, 1);
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --motion-fade-duration: var(--motion-quick);
   --motion-fade-delay: 0ms;

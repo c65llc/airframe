@@ -60,22 +60,43 @@ public struct DesignTokens: Sendable {
         }
     }
 
-    /// An animation's timing: duration and delay in seconds, and its easing
-    /// curve.
+    /// A damped spring: mass, stiffness and damping.
+    public struct MotionSpring: Sendable, Equatable {
+        public let mass: Double
+        public let stiffness: Double
+        public let damping: Double
+
+        public init(mass: Double, stiffness: Double, damping: Double) {
+            self.mass = mass
+            self.stiffness = stiffness
+            self.damping = damping
+        }
+    }
+
+    /// An animation's timing: duration and delay in seconds, its easing
+    /// curve, and the spring the curve stands for, if any.
     public struct MotionTransition: Sendable, Equatable {
         public let duration: TimeInterval
         public let delay: TimeInterval
         public let timingFunction: Bezier
+        public let spring: MotionSpring?
 
-        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier) {
+        public init(duration: TimeInterval, delay: TimeInterval, timingFunction: Bezier, spring: MotionSpring? = nil) {
             self.duration = duration
             self.delay = delay
             self.timingFunction = timingFunction
+            self.spring = spring
         }
 
-        /// The SwiftUI animation: the timing curve over duration, after delay.
+        /// The SwiftUI animation, after delay: the spring when there is
+        /// one (it runs until it settles), else the timing curve over
+        /// duration.
         public var animation: Animation {
-            Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
+            if let spring {
+                return Animation.interpolatingSpring(mass: spring.mass, stiffness: spring.stiffness, damping: spring.damping, initialVelocity: 0)
+                    .delay(delay)
+            }
+            return Animation.timingCurve(timingFunction.x1, timingFunction.y1, timingFunction.x2, timingFunction.y2, duration: duration)
                 .delay(delay)
         }
     }
@@ -120,6 +141,8 @@ public struct DesignTokens: Sendable {
     public var motionDurationNone: TimeInterval { Self.motionDurationNone }
     public static let motionDurationShort: TimeInterval = 0.15
     public var motionDurationShort: TimeInterval { Self.motionDurationShort }
+    public static let motionEaseBouncy: Bezier = Bezier(x1: 0.3, y1: 1.3, x2: 0.6, y2: 1.0)
+    public var motionEaseBouncy: Bezier { Self.motionEaseBouncy }
     public static let motionEaseStandard: Bezier = Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0)
     public var motionEaseStandard: Bezier { Self.motionEaseStandard }
     public static let strokeDashed: String = "dashed"
@@ -147,6 +170,9 @@ public struct DesignTokens: Sendable {
         case .standard: return MotionTransition(duration: 0.25, delay: 0.0, timingFunction: Bezier(x1: 0.2, y1: 0.0, x2: 0.0, y2: 1.0))
         }
     }
+
+    public static let transitionPop: MotionTransition = MotionTransition(duration: 0.25, delay: 0.0, timingFunction: Bezier(x1: 0.3, y1: 1.3, x2: 0.6, y2: 1.0), spring: MotionSpring(mass: 1.0, stiffness: 300.0, damping: 20.0))
+    public var transitionPop: MotionTransition { Self.transitionPop }
 
     public var transitionSheetEnter: MotionTransition {
         switch density {

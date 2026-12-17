@@ -202,8 +202,12 @@ type Token struct {
 	// double, and one resource per key leaves no room for both, so the
 	// token chooses.
 	XAML string
-	File string
-	Line int
+	// Spring is the spring a cubicBezier or transition token's curve
+	// stands for (extension key spring); its $value curve is the fallback
+	// for platforms and tools with no spring.
+	Spring *Spring
+	File   string
+	Line   int
 }
 
 // The values of a token's xaml field.

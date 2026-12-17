@@ -3,12 +3,14 @@
 package com.example.tokens
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring as springSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.sqrt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -26,12 +28,29 @@ public class DesignTokens(
         public val lineHeight: Float,
     )
 
+    public data class MotionSpring(
+        public val mass: Float,
+        public val stiffness: Float,
+        public val damping: Float,
+    )
+
     public data class MotionTransition(
         public val duration: Duration,
         public val delay: Duration,
         public val easing: CubicBezierEasing,
+        public val spring: MotionSpring? = null,
     ) {
-        public fun <T> spec(): TweenSpec<T> = tween(
+        /**
+         * The Compose animation: the spring when there is one (it runs until
+         * it settles; Compose's spring takes no delay), else a tween of
+         * duration after delay with easing.
+         */
+        public fun <T> spec(): FiniteAnimationSpec<T> = spring?.let {
+            springSpec(
+                dampingRatio = it.damping / (2f * sqrt(it.stiffness * it.mass)),
+                stiffness = it.stiffness / it.mass,
+            )
+        } ?: tween(
             durationMillis = duration.inWholeMilliseconds.toInt(),
             delayMillis = delay.inWholeMilliseconds.toInt(),
             easing = easing,
@@ -50,12 +69,14 @@ public class DesignTokens(
         public val motionDurationMedium: Duration = 250.milliseconds
         public val motionDurationNone: Duration = 0.milliseconds
         public val motionDurationShort: Duration = 150.milliseconds
+        public val motionEaseBouncy: CubicBezierEasing = CubicBezierEasing(0.3f, 1.3f, 0.6f, 1f)
         public val motionEaseStandard: CubicBezierEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         public val strokeDashed: String = "dashed"
         public val strokeSolid: String = "solid"
         public val strokeThin: Dp = 1.dp
         public val textDisplay: Typography = Typography(fontFamily = listOf("Georgia", "serif"), fontSize = 40.dp, fontWeight = FontWeight(700), letterSpacing = (-0.5).dp, lineHeight = 1.1f)
         public val textTitle: Typography = Typography(fontFamily = listOf("Inter", "system-ui", "sans-serif"), fontSize = 28.dp, fontWeight = FontWeight(700), letterSpacing = (-0.32).dp, lineHeight = 1.2f)
+        public val transitionPop: MotionTransition = MotionTransition(duration = 250.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.3f, 1.3f, 0.6f, 1f), spring = MotionSpring(mass = 1f, stiffness = 300f, damping = 20f))
         public val typeDisplay: Typography = Typography(fontFamily = listOf("Georgia", "serif"), fontSize = 40.dp, fontWeight = FontWeight(700), letterSpacing = (-0.5).dp, lineHeight = 1.1f)
     }
 
@@ -78,6 +99,7 @@ public class DesignTokens(
     public val motionDurationMedium: Duration get() = Companion.motionDurationMedium
     public val motionDurationNone: Duration get() = Companion.motionDurationNone
     public val motionDurationShort: Duration get() = Companion.motionDurationShort
+    public val motionEaseBouncy: CubicBezierEasing get() = Companion.motionEaseBouncy
     public val motionEaseStandard: CubicBezierEasing get() = Companion.motionEaseStandard
     public val strokeDashed: String get() = Companion.strokeDashed
     public val strokeSolid: String get() = Companion.strokeSolid
@@ -95,6 +117,8 @@ public class DesignTokens(
         Density.Compact -> MotionTransition(duration = 150.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
         Density.Standard -> MotionTransition(duration = 250.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
     }
+
+    public val transitionPop: MotionTransition get() = Companion.transitionPop
 
     public val transitionSheetEnter: MotionTransition get() = when (density) {
         Density.Compact -> MotionTransition(duration = 150.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))

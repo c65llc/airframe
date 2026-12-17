@@ -554,7 +554,7 @@ func (m kotlinMember) static() bool { return len(m.axes) == 0 && !isColorish(m.t
 // kotlinReserved are the type names the shared file uses or declares; a
 // nested enum of the same name would shadow them.
 var kotlinReserved = []string{"Boolean", "Color", "Companion", "CubicBezierEasing", "Dp", "Duration",
-	"Float", "FontWeight", "List", "MotionTransition", "Shadow", "String", "TweenSpec", "Typography"}
+	"Float", "FontWeight", "FiniteAnimationSpec", "List", "MotionSpring", "MotionTransition", "Shadow", "String", "Typography"}
 
 // kotlinTypes are the Kotlin types of the token types.
 var kotlinTypes = map[string]string{
@@ -574,8 +574,9 @@ var kotlinImports = map[string][]string{
 	"List<Shadow>":      {kotlinColorImport, "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
 	"Typography":        {"androidx.compose.ui.text.font.FontWeight", "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
 	"MotionTransition": {
-		"androidx.compose.animation.core.CubicBezierEasing", "androidx.compose.animation.core.TweenSpec",
-		"androidx.compose.animation.core.tween", "kotlin.time.Duration", "kotlin.time.Duration.Companion.milliseconds",
+		"androidx.compose.animation.core.CubicBezierEasing", "androidx.compose.animation.core.FiniteAnimationSpec",
+		"androidx.compose.animation.core.spring as springSpec", "androidx.compose.animation.core.tween", "kotlin.math.sqrt",
+		"kotlin.time.Duration", "kotlin.time.Duration.Companion.milliseconds",
 	},
 }
 
@@ -830,12 +831,29 @@ const kotlinTypographyDecl = `    public data class Typography(
 // kotlinTransitionDecl declares MotionTransition: an animation's duration,
 // delay and easing, with spec() the Compose tween they make, so a
 // composable writes animateFloatAsState(target, tokens.sheetEnter.spec()).
-const kotlinTransitionDecl = `    public data class MotionTransition(
+const kotlinTransitionDecl = `    public data class MotionSpring(
+        public val mass: Float,
+        public val stiffness: Float,
+        public val damping: Float,
+    )
+
+    public data class MotionTransition(
         public val duration: Duration,
         public val delay: Duration,
         public val easing: CubicBezierEasing,
+        public val spring: MotionSpring? = null,
     ) {
-        public fun <T> spec(): TweenSpec<T> = tween(
+        /**
+         * The Compose animation: the spring when there is one (it runs until
+         * it settles; Compose's spring takes no delay), else a tween of
+         * duration after delay with easing.
+         */
+        public fun <T> spec(): FiniteAnimationSpec<T> = spring?.let {
+            springSpec(
+                dampingRatio = it.damping / (2f * sqrt(it.stiffness * it.mass)),
+                stiffness = it.stiffness / it.mass,
+            )
+        } ?: tween(
             durationMillis = duration.inWholeMilliseconds.toInt(),
             delayMillis = delay.inWholeMilliseconds.toInt(),
             easing = easing,
@@ -954,7 +972,11 @@ func (k *kotliner) expr(m kotlinMember, ctx config.Context, slotOf map[string]st
 		if err != nil {
 			return "", fmt.Errorf("token %q: delay: %w", t.Name, err)
 		}
-		return fmt.Sprintf("MotionTransition(duration = %s, delay = %s, easing = %s)", ds, dl, kotlinEasing(curve)), nil
+		spring := ""
+		if sp := k.p.Tokens.SpringFor(t.Name, ctx); sp != nil {
+			spring = fmt.Sprintf(", spring = MotionSpring(mass = %s, stiffness = %s, damping = %s)", kotlinFloat(sp.Mass), kotlinFloat(sp.Stiffness), kotlinFloat(sp.Damping))
+		}
+		return fmt.Sprintf("MotionTransition(duration = %s, delay = %s, easing = %s%s)", ds, dl, kotlinEasing(curve), spring), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
 		if !ok {
