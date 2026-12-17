@@ -174,3 +174,19 @@ it("bounds native variant actions to named controls without selectors or writes"
   ]) expect(checkFromExtension({...message, actions}).ok).toBe(false);
   expect(checkFromExtension({...message, files: {"a.yaml": "forged"}}).ok).toBe(false);
 });
+
+
+it("bounds native property actions and Apply status without selector or write capabilities", () => {
+  const valid = [{kind:"add"},{kind:"remove",name:"mode"},
+    ...["name","type","values","minimum"].map(kind => ({kind,name:"depth",value:"Café 🐟"}))];
+  const message = {type:"test-component-preview",component:"row",defaults:{depth:"2"},properties:valid};
+  expect(checkFromExtension(message).ok).toBe(true);
+  for (const properties of [null,{},[null],[{kind:["name"],name:"depth",value:"x"}],[{kind:"script",value:"x"}],[{kind:"add",selector:"input"}],
+    [{kind:"remove",name:2}],[{kind:"type",name:"mode",value:false}],
+    [{kind:"name",name:"mode"}],[{kind:"minimum",name:"depth",value:"x".repeat(MAX_TEST_TEXT)}],
+    Array.from({length:129},()=>({kind:"add"}))]) expect(checkFromExtension({...message,properties}).ok).toBe(false);
+  expect(checkFromExtension({...message,files:{"a.yaml":"forged"}}).ok).toBe(false);
+  const status = {type:"test-status",project:"demo",route:"#/components",status:"",notice:"",text:"",preview:true,canApply:false};
+  expect(checkToExtension(status).ok).toBe(true);
+  expect(checkToExtension({...status,canApply:"false"}).ok).toBe(false);
+});
