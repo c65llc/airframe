@@ -225,7 +225,7 @@ func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic
 			if err1 != nil || err2 != nil {
 				continue
 			}
-			if ms, ok := durationOf(sv); !ok || ms == 0 || !tokens.SameValue(sv, rv) {
+			if ms, ok := durationOf(sv); !ok || ms == 0 || !sameTiming(sv, rv) {
 				continue
 			}
 			msg := fmt.Sprintf("transition %q%s moves for %gms and is the same under motion:reduced; give it a motion:reduced value (a zero duration, or a short fade) or exempt it with a reason",
@@ -235,6 +235,40 @@ func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic
 		}
 	})
 	return out, k.tally()
+}
+
+// sameTiming reports whether two resolved transitions move the same:
+// equal duration and delay once both are in ms (150ms and 0.15s are one
+// timing), and the same curve.
+func sameTiming(a, b *tokens.Value) bool {
+	ca, ok1 := a.Lit.(tokens.Composite)
+	cb, ok2 := b.Lit.(tokens.Composite)
+	if !ok1 || !ok2 {
+		return tokens.SameValue(a, b)
+	}
+	for _, part := range []string{"duration", "delay"} {
+		ma, okA := msOf(ca.Part(part))
+		mb, okB := msOf(cb.Part(part))
+		if !okA || !okB || ma != mb {
+			return false
+		}
+	}
+	return tokens.SameValue(ca.Part("timingFunction"), cb.Part("timingFunction"))
+}
+
+// msOf is a resolved duration in ms.
+func msOf(v *tokens.Value) (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	d, ok := v.Lit.(tokens.Duration)
+	if !ok {
+		return 0, false
+	}
+	if d.Unit == "s" {
+		return d.V * 1000, true
+	}
+	return d.V, true
 }
 
 // base is axis a's base value: its declared base, else its first value.

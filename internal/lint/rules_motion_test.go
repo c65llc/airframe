@@ -126,6 +126,20 @@ func TestMotionReducedMissingInOtherModes(t *testing.T) {
 	assert.Contains(t, ds[1].Message, `transition "drift" (mode density:compact) moves for 150ms`, "through an alias's mode")
 }
 
+// A reduced value that says the same timing in other units reduces
+// nothing.
+func TestMotionReducedMissingComparesInMs(t *testing.T) {
+	p := load(t, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "d-fast-s": { "$type": "duration", "$value": { "value": 0.15, "unit": "s" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "same": { "$type": "transition", "$value": { "duration": "{d-fast}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "motion:reduced": { "duration": "{d-fast-s}", "delay": "{d-none}", "timingFunction": "{ease}" } } } } }
+}`})
+	ds := byRule(Run(p, nil, Options{}).Diagnostics, "motion-reduced-missing")
+	require.Len(t, ds, 1, "%v", ds)
+	assert.Contains(t, ds[0].Message, `transition "same" moves for 150ms`)
+	assert.True(t, sameTiming(&tokens.Value{Lit: tokens.Duration{V: 1, Unit: "s"}}, &tokens.Value{Lit: tokens.Duration{V: 1, Unit: "s"}}), "a non-composite falls back to SameValue")
+}
+
 func TestMotionReducedMissingNeedsTheAxis(t *testing.T) {
 	cfg := strings.Replace(testConfig, "  motion:     { values: [standard, reduced], base: standard }\n", "", 1)
 	res := Run(loadWith(t, cfg, map[string]string{"a.tokens.json": `{` + motionScale + `
