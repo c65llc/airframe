@@ -233,3 +233,23 @@ test("property definition controls create enum contracts, preserve references an
   await form.getByLabel("Name for property 1",{exact:true}).scrollIntoViewIfNeeded();
   await test.info().attach("Property authoring desktop",{body:await page.screenshot(),contentType:"image/png"});
 });
+
+
+test("duplicate contract names refuse Preview before serializing any member", async ({page}) => {
+  await page.goto("./"); await openFiles(page,fixture);
+  await page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
+  const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  const before=await hostFiles(page);
+  for (const [key,text] of [
+    ["properties",'{"text":{"type":"string","default":"first","default":"second"}}'],
+    ["states",'{"editing":{"text":"first","text":"second"}}'],
+    ["events",'{"commit":["text"],"commit":[]}'],
+  ] as const) {
+    const field=form.locator(`[id="field-contract.${key}"]`); const original=await field.inputValue();
+    await field.fill(text); await form.getByRole("button",{name:"Preview",exact:true}).click();
+    await expect(form.locator(".edit__problems")).toContainText(`contract.${key}: duplicate`);
+    await expect(form.getByRole("button",{name:"Save",exact:true})).toBeDisabled();
+    await expect(field).toHaveValue(text); expect(await hostFiles(page)).toEqual(before);
+    await field.fill(original);
+  }
+});
