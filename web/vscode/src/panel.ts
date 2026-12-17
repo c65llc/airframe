@@ -24,7 +24,7 @@ import * as vscode from "vscode";
 import type { ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
-import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction } from "../../app/src/host/vscode-messages.ts";
+import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction } from "../../app/src/host/vscode-messages.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
 import { csp, pageHtml } from "./page.ts";
@@ -407,6 +407,13 @@ export class TokenPanel implements vscode.Disposable {
     this.post({ type: "test-component-preview", component, defaults, ...(reset === undefined ? {} : { reset }) });
   }
 
+  /** Drive bounded semantic property controls; the existing Apply path owns all writes. */
+  testComponentProperties(component: string, properties: PropertyControlAction[], defaults: Record<string, string | boolean> = {}, reset?: boolean): void {
+    this.mustTest();
+    this.testStatus = undefined;
+    this.post({type:"test-component-preview",component,defaults,properties,...(reset === undefined ? {} : {reset})});
+  }
+
   /** testComponentVariants drives fixed labelled controls under native tests only. */
   testComponentVariants(component: string, actions: VariantControlAction[]): void {
     this.mustTest();
@@ -458,8 +465,8 @@ export class TokenPanel implements vscode.Disposable {
         return;
       case "test-status":
         if (this.testing) {
-          const { project, route, status, notice, text, preview, defaults } = msg;
-          this.testStatus = { project, route, status, notice, text, preview, ...(defaults ? { defaults } : {}) };
+          const { project, route, status, notice, text, preview, defaults, canApply } = msg;
+          this.testStatus = { project, route, status, notice, text, preview, ...(defaults ? { defaults } : {}), ...(canApply === undefined ? {} : {canApply}) };
         }
         return;
       case "usages": {

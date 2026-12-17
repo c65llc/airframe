@@ -280,4 +280,76 @@ describe("native inherited component authorization", () => {
     await waitFor("first inherited variant saved/reopened", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
   });
 
+
+  it("authors inherited property definitions and constraints through native controls with explicit save/reopen", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace,"airframe.yaml")); assert.ok(project);
+    const before = await airframe.projects.files(project); const disk = snapshot(workspace);
+    panel.testComponentProperties("inherited-row", [
+      {kind:"add"},{kind:"name",name:"property",value:"mode"},{kind:"type",name:"mode",value:"enum"},
+      {kind:"values",name:"mode",value:"plain\naccent"},{kind:"minimum",name:"depth",value:"1.5"},
+    ], {mode:"accent",depth:"2"});
+    assert.equal(panel.testStatus,undefined);
+    await waitFor("native property controls Preview", () => {
+      if (panel.testStatus?.notice.startsWith("test hook:")) throw new Error(JSON.stringify(panel.testStatus));
+      return panel.testStatus?.preview === true && panel.testStatus.canApply === true && panel.testStatus.defaults?.["mode"] === "accent";
+    });
+    assert.deepEqual(snapshot(workspace),disk);
+    panel.testApply(); await waitFor("native property Apply",()=>panel.testStatus?.status.startsWith("Applied:") === true);
+    assert.deepEqual(snapshot(workspace),disk,"Apply saved without explicit File Save");
+    const files = await airframe.projects.files(project);
+    const row = (await project.core.components(files)).components.find(component=>component.id==="inherited-row"); assert.ok(row?.contract);
+    assert.deepEqual(row.contract.properties["mode"],{type:"enum",default:"accent",values:["plain","accent"]});
+    assert.equal(row.contract.properties["depth"]?.default,2); assert.equal(row.contract.properties["depth"]?.minimum,1.5);
+    assert.deepEqual(row.contract.states,{disabled:{enabled:false}}); assert.deepEqual(row.contract.events,{commit:["text"]});
+    const changed = [source,"generated/Tokens.swift","generated/Tokens.kt"];
+    assert.deepEqual(Object.keys(files).sort(),Object.keys(before).sort());
+    for (const [path,bytes] of Object.entries(before)) if (!changed.includes(path)) assert.equal(files[path],bytes,path);
+    assert.ok(files["generated/Tokens.swift"]?.includes("mode: ModeValue = .accent"));
+    assert.ok(files["generated/Tokens.kt"]?.includes("mode: ModeValue = ModeValue.Accent"));
+    assert.ok(files["generated/Tokens.swift"]?.includes("Swift.Double(_value) >= 1.5"));
+    assert.ok(files["generated/Tokens.kt"]?.includes("_value.toDouble() < (1.5).toDouble()"));
+    for (const path of changed) assert.ok(await (await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());
+    panel.testComponentProperties("inherited-row",[]);
+    await waitFor("native property reopen",()=>panel.testStatus?.status.startsWith("Nothing has changed") === true && panel.testStatus.defaults?.["mode"] === "accent");
+  });
+
+  it("refuses invalid native property proposals without writes, then removes and resets shared inheritance", async () => {
+    const panel = airframe.tokenPanel(); assert.ok(panel);
+    const project = airframe.projects.projectFor(fileIn(workspace,"airframe.yaml")); assert.ok(project);
+    const before = await airframe.projects.files(project); const disk = snapshot(workspace);
+    for (const actions of [
+      [{kind:"values" as const,name:"mode",value:"plain\nplain"}],
+      [{kind:"minimum" as const,name:"depth",value:"3"}],
+      [{kind:"name" as const,name:"mode",value:"text"}],
+    ]) {
+      panel.testComponentProperties("inherited-row",[]);
+      await waitFor("fresh unchanged property draft before refusal",()=>panel.testStatus?.status.startsWith("Nothing has changed") === true && panel.testStatus.canApply === false);
+      panel.testComponentProperties("inherited-row",actions); assert.equal(panel.testStatus,undefined);
+      await waitFor("native invalid property refusal",()=> {
+        if (panel.testStatus?.notice.startsWith("test hook:")) throw new Error(JSON.stringify(panel.testStatus));
+        return panel.testStatus?.canApply === false && (panel.testStatus.preview || panel.testStatus.text.includes("duplicate property names"));
+      });
+      assert.deepEqual(await airframe.projects.files(project),before); assert.deepEqual(snapshot(workspace),disk);
+    }
+    panel.testComponentProperties("inherited-row",[{kind:"remove",name:"mode"}]);
+    await waitFor("native property removal Preview",()=>panel.testStatus?.preview === true && panel.testStatus.canApply === true);
+    panel.testApply(); await waitFor("native property removal Apply",()=>panel.testStatus?.status.startsWith("Applied:") === true);
+    const removed = await airframe.projects.files(project);
+    const describe = async ()=>(await project.core.components(await airframe.projects.files(project))).components.find(component=>component.id==="inherited-row");
+    assert.equal((await describe())?.contract?.properties["mode"],undefined);
+    assert.ok(!removed["generated/Tokens.swift"]?.includes("mode: ModeValue")); assert.ok(!removed["generated/Tokens.kt"]?.includes("mode: ModeValue"));
+    for (const path of [source,"generated/Tokens.swift","generated/Tokens.kt"]) assert.ok(await (await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());
+    panel.testComponentProperties("inherited-row",[],{},true);
+    await waitFor("native shared contract reset Preview",()=>panel.testStatus?.preview === true && panel.testStatus.canApply === true);
+    panel.testApply(); await waitFor("native shared contract reset Apply",()=>panel.testStatus?.status.startsWith("Applied:") === true);
+    const row = await describe(); assert.ok(row?.contract); assert.equal(row.contractIsOverride ?? false,false);
+    assert.equal(row.contract.properties["depth"]?.default,0); assert.equal(row.contract.properties["depth"]?.minimum,0);
+    const restored = await airframe.projects.files(project);
+    for (const [path,bytes] of Object.entries(before)) if (path.startsWith(".airframe/base/")) assert.equal(restored[path],bytes,path);
+    for (const path of [source,"generated/Tokens.swift","generated/Tokens.kt"]) assert.ok(await (await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());
+    panel.testComponentProperties("inherited-row",[]);
+    await waitFor("native reset saved/reopened",()=>panel.testStatus?.status.startsWith("Nothing has changed") === true && panel.testStatus.defaults?.["depth"] === "0");
+  });
+
 });

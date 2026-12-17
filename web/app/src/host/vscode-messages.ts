@@ -58,6 +58,8 @@ export interface TestStatus {
   text: string;
   /** Whether the edit form shows a preview. */
   preview: boolean;
+  /** Actual Apply-button availability under native tests only. */
+  canApply?: boolean;
   /** Values read from labelled runtime default controls, under native tests only. */
   defaults?: Record<string, string | boolean>;
 }
@@ -83,6 +85,11 @@ export type ToExtension =
 // Extension → webview.
 
 /** Fixed semantic control actions under native integration tests only. */
+export type PropertyControlAction =
+  | {kind: "add"}
+  | {kind: "remove"; name: string}
+  | {kind: "name" | "type" | "values" | "minimum"; name: string; value: string};
+
 export type VariantControlAction =
   | {kind: "add" | "empty" | "reset"}
   | {kind: "remove" | "up" | "down" | "omit-description" | "omit-tokens"; index: number}
@@ -101,7 +108,7 @@ export type FromExtension =
   /** Test-only: press the edit form's Apply. */
   | { type: "test-apply" }
   /** Test-only: fill labelled default controls in one component form and preview. */
-  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean }
+  | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean; properties?: PropertyControlAction[] }
   | {type: "test-component-variants"; component: string; actions: VariantControlAction[]};
 
 // ---------------------------------------------------------------------
@@ -260,6 +267,7 @@ export function checkToExtension(msg: unknown): Checked<ToExtension> {
     case "test-status": {
       const strings = ["project", "route", "status", "notice", "text"].every((k) => typeof m[k] === "string");
       if (!strings || typeof m["preview"] !== "boolean") return refuse("test-status carries the page's project, route, status, notice, text and preview");
+      if (m["canApply"] !== undefined && typeof m["canApply"] !== "boolean") return refuse("test-status canApply must be boolean");
       if ((m["text"] as string).length > MAX_TEST_TEXT) return refuse(`test-status's text is over ${MAX_TEST_TEXT} characters`);
       if (m["defaults"] !== undefined && (!isPlain(m["defaults"]) || Object.keys(m["defaults"]).length > 128 || !Object.values(m["defaults"]).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(m["defaults"]).length > MAX_TEST_TEXT)) return refuse("test-status defaults must be a bounded map of control values");
       return { ok: true, value: m as unknown as ToExtension };
@@ -297,10 +305,13 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
       return {ok: true, value: msg as unknown as FromExtension};
     }
     case "test-component-preview": {
+      if (Object.keys(msg).some(key => !["type","component","defaults","reset","properties"].includes(key))) return refuse("test-component-preview takes only named controls");
       const defaults = msg["defaults"];
       if (msg["reset"] !== undefined && typeof msg["reset"] !== "boolean") return refuse("test-component-preview reset must be boolean");
       if (typeof msg["component"] !== "string" || msg["component"] === "") return refuse("test-component-preview names a component");
       if (!isPlain(defaults) || Object.keys(defaults).length > 128 || !Object.values(defaults).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(defaults).length > MAX_TEST_TEXT) return refuse("test-component-preview takes bounded control values");
+      const properties = msg["properties"];
+      if (properties !== undefined && (!Array.isArray(properties) || properties.length > 128 || !properties.every(isPropertyAction) || JSON.stringify(properties).length + JSON.stringify(defaults).length + msg["component"].length > MAX_TEST_TEXT)) return refuse("test-component-preview takes bounded named property actions");
       return { ok: true, value: msg as unknown as FromExtension };
     }
     case "test-apply":
@@ -328,4 +339,13 @@ function isVariantAction(value: unknown): value is VariantControlAction {
   if (["remove", "up", "down", "omit-description", "omit-tokens"].includes(kind)) return only("kind", "index");
   if (kind === "id" || kind === "description") return only("kind", "index", "value") && typeof value["value"] === "string" && value["value"].length <= MAX_TEST_TEXT;
   return kind === "token" && only("kind", "index", "name", "checked") && typeof value["name"] === "string" && value["name"] !== "" && value["name"].length <= MAX_TEST_TEXT && typeof value["checked"] === "boolean";
+}
+
+function isPropertyAction(value: unknown): value is PropertyControlAction {
+  if (!isPlain(value)) return false;
+  const only = (...keys: string[]) => Object.keys(value).every(key => keys.includes(key));
+  if (value["kind"] === "add") return only("kind");
+  if (typeof value["name"] !== "string" || !value["name"] || value["name"].length > MAX_TEST_TEXT) return false;
+  if (value["kind"] === "remove") return only("kind","name");
+  return typeof value["kind"] === "string" && ["name","type","values","minimum"].includes(value["kind"]) && only("kind","name","value") && typeof value["value"] === "string" && value["value"].length <= MAX_TEST_TEXT;
 }

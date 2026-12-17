@@ -15,7 +15,7 @@ import type { ReadonlySignal } from "@preact/signals";
 
 import type { Channel } from "./channel.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
-import type { TestStatus, VariantControlAction } from "../host/vscode-messages.ts";
+import type { TestStatus, VariantControlAction, PropertyControlAction } from "../host/vscode-messages.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -43,6 +43,7 @@ function status(project: string): TestStatus {
     notice: app.notice.value ?? "",
     text: (main?.innerText ?? "").slice(0, MAX_TEST_TEXT),
     preview: document.querySelector(".edit__preview") !== null,
+    canApply: document.querySelector<HTMLButtonElement>(".edit__actions .button--primary")?.disabled === false,
     defaults: Object.fromEntries([...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("form.edit__form input,form.edit__form textarea,form.edit__form select")].flatMap(input => {
       const label = [...input.labels ?? []].map(label => label.textContent?.trim() ?? "").find(label => label.startsWith("Default for "));
       if (!label) return [];
@@ -140,8 +141,32 @@ async function variantControls(form: HTMLFormElement, actions: VariantControlAct
   }
 }
 
+async function propertyControls(form: HTMLFormElement, actions: PropertyControlAction[], owns: () => boolean): Promise<void> {
+  for (const action of actions) {
+    if (!owns() || !form.isConnected) return;
+    const labelled = (label: string) => [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input,select,textarea")]
+      .find(input => [...input.labels ?? []].some(item => item.textContent?.trim() === label));
+    const button = (label: string) => [...form.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === label);
+    const control = action.kind === "add" ? button("Add property")
+      : action.kind === "remove" ? button(`Remove property ${action.name}`)
+      : action.kind === "name" ? [...form.querySelectorAll<HTMLInputElement>("[data-property-index] input")].find(input => input.value === action.name)
+      : labelled(`${action.kind === "type" ? "Type" : action.kind === "values" ? "Enum members" : "Minimum"} for ${action.name}`);
+    if (!control || control.matches(":disabled")) throw new Error(`Property control unavailable: ${JSON.stringify(action)}`);
+    if (action.kind === "add" || action.kind === "remove") {
+      if (!(control instanceof HTMLButtonElement)) throw new Error("Missing property action button");
+      control.click();
+    } else {
+      if (control instanceof HTMLButtonElement) throw new Error("Missing property input");
+      if (action.kind === "type" && (!(control instanceof HTMLSelectElement) || ![...control.options].some(option => option.value === action.value))) throw new Error("Choose a declared property type");
+      control.value = action.value;
+      control.dispatchEvent(new Event(action.kind === "type" ? "change" : "input",{bubbles:true}));
+    }
+    await new Promise(resolve => setTimeout(resolve,0));
+  }
+}
+
 /** componentPreview uses labelled controls only; it grants no selector, script or file-write capability. */
-async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean, actions?: VariantControlAction[]): Promise<void> {
+async function componentPreview(component: string, defaults: Record<string, string | boolean>, isCurrent: () => boolean, reset?: boolean, actions?: VariantControlAction[], properties?: PropertyControlAction[]): Promise<void> {
   const host = await until("the project", () => isCurrent() ? app.host.value : false);
   if (!host) return;
   const owns = () => isCurrent() && app.host.value === host;
@@ -162,6 +187,7 @@ async function componentPreview(component: string, defaults: Record<string, stri
     await new Promise(resolve => setTimeout(resolve, 0));
   }
   if (actions) await variantControls(form, actions, owns);
+  if (properties) await propertyControls(form, properties, owns);
   for (const [name, value] of Object.entries(defaults)) {
     if (!owns() || !form.isConnected) return;
     const input = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input,textarea,select")]
@@ -238,7 +264,7 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     const revision = projectRevision.value;
     const sequence = ++editSequence;
     const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
-    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset).catch(err => { if (isCurrent()) failed(err); });
+    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties).catch(err => { if (isCurrent()) failed(err); });
   });
   channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
