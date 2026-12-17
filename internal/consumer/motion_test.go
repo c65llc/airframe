@@ -128,3 +128,14 @@ func TestMotionLiteralFormattingVariants(t *testing.T) {
 	assert.Equal(t, []string{"-150ms", "-0.2s"}, motionRaws(res, "web/src/f.css"))
 	assert.Len(t, motionRaws(res, "windows/App/F.xaml"), 3)
 }
+
+// An indented Sass declaration ends at its line, unless a parenthesis is
+// still open: the next property's time is not part of the transition.
+func TestMotionLiteralSassEndsAtLine(t *testing.T) {
+	fsys := fixture(t, false, map[string]string{
+		"web/src/g.sass": ".a\n  transition: opacity 200ms\n  --unrelated-time: 900ms\n  transition-timing-function: cubic-bezier(0.2,\n    0, 0, 1)\n",
+	})
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], `"web/src/**/*.css"`, `"web/src/**/*.sass"`, 1)
+	res := scan(t, fsys)
+	assert.Equal(t, []string{"200ms", "cubic-bezier("}, motionRaws(res, "web/src/g.sass"))
+}

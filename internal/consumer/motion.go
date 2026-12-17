@@ -87,12 +87,13 @@ func (r *platformRun) motionLiterals(f *file, adapter string) {
 // and animation declarations. A var() is blanked first: its fallback is
 // fallback-literal's to judge, and its name is no literal.
 func (r *platformRun) cssMotion(f *file, code string) {
-	sheet := stylesheetExts[strings.ToLower(path.Ext(f.path))]
+	ext := strings.ToLower(path.Ext(f.path))
+	sheet, indented := stylesheetExts[ext], ext == ".sass"
 	for _, d := range cssMotionDeclRE.FindAllStringIndex(code, -1) {
 		var start, end int
 		var val string
 		if sheet {
-			start, end = sheetValueEnd(code, d[1])
+			start, end = sheetValueEnd(code, d[1], indented)
 			val = blankVars(blankStrings(code[start:end]))
 		} else {
 			start, end = cssValueEnd(code, d[1])
@@ -131,12 +132,22 @@ func cssValueEnd(code string, i int) (start, end int) {
 // sheetValueEnd is the span of a stylesheet declaration value that starts
 // at i: up to ; { or }, across lines. A quote there opens a CSS string (an
 // animation name such as "fade"), not a script's value, so it is skipped
-// to its close rather than ending the value.
-func sheetValueEnd(code string, i int) (start, end int) {
+// to its close rather than ending the value. In indented Sass a newline
+// outside parentheses ends it too, as a declaration there has no ;.
+func sheetValueEnd(code string, i int, indented bool) (start, end int) {
+	depth := 0
 	for j := i; j < len(code); j++ {
 		switch c := code[j]; c {
 		case ';', '{', '}':
 			return i, j
+		case '(':
+			depth++
+		case ')':
+			depth--
+		case '\n':
+			if indented && depth <= 0 {
+				return i, j
+			}
 		case '"', '\'':
 			k := strings.IndexByte(code[j+1:], c)
 			if k < 0 {

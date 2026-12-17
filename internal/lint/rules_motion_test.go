@@ -214,3 +214,18 @@ func TestMotionLiteralComponentOwners(t *testing.T) {
 	fsys["design-system/components/button.yaml"] = "id: button\ntokens: [button-bg, button-speed]\nshared: true\n"
 	assert.Len(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"), 2)
 }
+
+// A motion token that never reaches the platform (another format's, or
+// filtered out) gives its consumers nothing to read instead.
+func TestMotionLiteralNeedsTokenOnPlatform(t *testing.T) {
+	files := map[string]string{"web/src/a.css": ".a { transition: opacity 200ms; }\n"}
+	fsys := consumerFS(consumerConfig, files)
+	fsys["design-system/tokens.tokens.json"] = strings.Replace(motionConsumerTokens, `"tier": "semantic" } } },
+  "accent":`, `"tier": "semantic", "emit": ["swift"] } } },
+  "accent":`, 1)
+	assert.Empty(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"))
+
+	fsys = consumerFS(strings.Replace(consumerConfig, "    emit: [css]\n", "    emit: [css]\n    tokens: {exclude: [fast]}\n", 1), files)
+	fsys["design-system/tokens.tokens.json"] = motionConsumerTokens
+	assert.Empty(t, byRule(lintLoaded(t, fsys).Diagnostics, "motion-literal"))
+}
