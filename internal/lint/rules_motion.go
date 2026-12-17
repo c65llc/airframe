@@ -5,8 +5,10 @@ package lint
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
@@ -136,9 +138,32 @@ func durationOf(v *tokens.Value) (float64, bool) {
 	return d.V, true
 }
 
+// motionContexts are the contexts t's value can differ in: every
+// combination of the axes that t, and the tokens it aliases in any mode,
+// key modes by, with every other axis at its base (see Config.Contexts).
+// A value inherited through an alias, such as a primitive that is longer
+// under density:compact, is checked in the contexts where it applies.
+func motionContexts(p *project.Project, t *tokens.Token, drop string) []config.Context {
+	axes := slices.DeleteFunc(p.Tokens.ReachedAxes(t.Name), func(a string) bool { return a == drop })
+	return p.Config.Contexts(axes)
+}
+
+// contextText names ctx's non-base values, as " (mode a:x+b:y)", or "".
+func contextText(p *project.Project, ctx config.Context, skip string) string {
+	var pairs []string
+	for _, a := range p.Config.Axes {
+		if v, ok := ctx[a.Name]; ok && a.Name != skip && len(a.Values) > 0 && v != base(a) {
+			pairs = append(pairs, a.Name+":"+v)
+		}
+	}
+	slices.Sort(pairs)
+	return inMode(config.ModeKey(strings.Join(pairs, "+")))
+}
+
 // ruleDurationAbove reports a semantic or component duration, or a
-// transition's duration, longer than maxDurationMs in $value or a mode
-// value.
+// transition's duration, longer than maxDurationMs in some context its
+// value, or a value it aliases, varies by. It reports each token once,
+// at its first such context.
 func ruleDurationAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "duration-above"
 	var out []diag.Diagnostic
@@ -148,16 +173,21 @@ func ruleDurationAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 			return
 		}
 		k.add(t)
-		for _, kv := range valuesOf(t) {
-			v, err := p.Tokens.Resolve(t.Name, kv.key.Context())
+		for _, ctx := range motionContexts(p, t, "") {
+			v, err := p.Tokens.Resolve(t.Name, ctx)
 			if err != nil {
 				continue
 			}
 			if ms, ok := durationOf(v); ok && ms > maxDurationMs {
+				own, key := p.Tokens.ValueFor(t.Name, ctx)
+				file, line := t.File, t.Line
+				if own != nil && key != "" {
+					file, line = p.Tokens.FileOf(own), own.Line
+				}
 				msg := fmt.Sprintf("token %q%s lasts %gms, more than %dms, so the interface waits on it; shorten it or exempt it with a reason",
-					t.Name, inMode(kv.key), ms, maxDurationMs)
-				out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
-				break
+					t.Name, contextText(p, ctx, ""), ms, maxDurationMs)
+				out = add(out, c.TokenFinding(id, t, file, line, msg))
+				return
 			}
 		}
 	})
@@ -167,7 +197,8 @@ func ruleDurationAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.
 // ruleMotionReducedMissing reports, when the config declares a motion
 // axis with a reduced value, a semantic or component transition that
 // moves (nonzero duration) and resolves to the same timing under
-// motion:reduced as under the axis's base.
+// motion:reduced as under the axis's base, in some context of the other
+// axes it, or a token it aliases, varies by. It reports each token once.
 func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "motion-reduced-missing"
 	var out []diag.Diagnostic
@@ -186,17 +217,22 @@ func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic
 			return
 		}
 		k.add(t)
-		std, err1 := p.Tokens.Resolve(t.Name, config.Context{"motion": base(*motion)})
-		reduced, err2 := p.Tokens.Resolve(t.Name, config.Context{"motion": "reduced"})
-		if err1 != nil || err2 != nil {
+		for _, ctx := range motionContexts(p, t, motion.Name) {
+			std, reduced := maps.Clone(ctx), maps.Clone(ctx)
+			std[motion.Name], reduced[motion.Name] = base(*motion), "reduced"
+			sv, err1 := p.Tokens.Resolve(t.Name, std)
+			rv, err2 := p.Tokens.Resolve(t.Name, reduced)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			if ms, ok := durationOf(sv); !ok || ms == 0 || !tokens.SameValue(sv, rv) {
+				continue
+			}
+			msg := fmt.Sprintf("transition %q%s moves for %gms and is the same under motion:reduced; give it a motion:reduced value (a zero duration, or a short fade) or exempt it with a reason",
+				t.Name, contextText(p, ctx, motion.Name), mustMs(sv))
+			out = add(out, c.TokenFinding(id, t, t.File, t.Line, msg))
 			return
 		}
-		if ms, ok := durationOf(std); !ok || ms == 0 || !tokens.SameValue(std, reduced) {
-			return
-		}
-		msg := fmt.Sprintf("transition %q moves for %gms and is the same under motion:reduced; give it a motion:reduced value (a zero duration, or a short fade) or exempt it with a reason",
-			t.Name, mustMs(std))
-		out = add(out, c.TokenFinding(id, t, t.File, t.Line, msg))
 	})
 	return out, k.tally()
 }

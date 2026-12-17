@@ -326,6 +326,19 @@ func (s *Set) extend(base config.Context, axes map[string]bool) []config.Context
 	return out
 }
 
+// ReachedAxes are the axes that the mode keys of name, or of any token it
+// reaches through an alias in any mode (a composite's parts included),
+// mention, sorted: the axes name's resolved value can vary by.
+func (s *Set) ReachedAxes(name string) []string {
+	var ts []*Token
+	for _, n := range s.reach(name) {
+		if t := s.Tokens[n]; t != nil {
+			ts = append(ts, t)
+		}
+	}
+	return sortedKeys(axesOf(ts...))
+}
+
 // reach lists the tokens reachable from name through any alias in any
 // mode, name first, then in discovery order.
 func (s *Set) reach(name string) []string {

@@ -90,6 +90,42 @@ func TestMotionReducedMissing(t *testing.T) {
 	assert.Contains(t, ds[0].Message, `transition "fade" moves for 150ms and is the same under motion:reduced`)
 }
 
+// A value inherited through an alias varies by the alias's modes: a
+// semantic token that aliases a primitive longer under density:compact is
+// long there, though it keys no mode itself.
+func TestDurationAboveThroughAliasModes(t *testing.T) {
+	p := load(t, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "d-varies": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive",
+    "modes": { "density:compact": { "value": 800, "unit": "ms" } } } } },
+  "pause": { "$type": "duration", "$value": "{d-varies}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "slide": { "$type": "transition", "$value": { "duration": "{d-varies}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } }
+}`})
+	ds := byRule(Run(p, nil, Options{}).Diagnostics, "duration-above")
+	require.Len(t, ds, 2, "%v", ds)
+	assert.Contains(t, ds[0].Message, `token "pause" (mode density:compact) lasts 800ms`)
+	assert.Contains(t, ds[1].Message, `token "slide" (mode density:compact) lasts 800ms`, "through a composite part")
+}
+
+// A transition that moves only in another axis's mode still needs a
+// reduced value there.
+func TestMotionReducedMissingInOtherModes(t *testing.T) {
+	p := load(t, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "d-varies": { "$type": "duration", "$value": { "value": 0, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive",
+    "modes": { "density:compact": { "value": 150, "unit": "ms" } } } } },
+  "glide": { "$type": "transition", "$value": { "duration": "{d-none}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "density:compact": { "duration": "{d-fast}", "delay": "{d-none}", "timingFunction": "{ease}" } } } } },
+  "drift": { "$type": "transition", "$value": { "duration": "{d-varies}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "calm": { "$type": "transition", "$value": { "duration": "{d-varies}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "motion:reduced": { "duration": "{d-none}", "delay": "{d-none}", "timingFunction": "{ease}" } } } } }
+}`})
+	ds := byRule(Run(p, nil, Options{}).Diagnostics, "motion-reduced-missing")
+	require.Len(t, ds, 2, "%v; calm has a reduced value in every density", ds)
+	assert.Contains(t, ds[0].Message, `transition "glide" (mode density:compact) moves for 150ms`, "through its own mode")
+	assert.Contains(t, ds[1].Message, `transition "drift" (mode density:compact) moves for 150ms`, "through an alias's mode")
+}
+
 func TestMotionReducedMissingNeedsTheAxis(t *testing.T) {
 	cfg := strings.Replace(testConfig, "  motion:     { values: [standard, reduced], base: standard }\n", "", 1)
 	res := Run(loadWith(t, cfg, map[string]string{"a.tokens.json": `{` + motionScale + `
