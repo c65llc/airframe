@@ -21,6 +21,7 @@ const properties = JSON.stringify({
 const fields: Field[] = [
   { key: "contract.properties", label: "Runtime properties", kind: "json", initial: properties, group: "fields", removable: true },
   { key: "contract.states", label: "Runtime states", kind: "json", initial: '{"disabled":{"enabled":false}}', group: "fields", removable: true },
+  { key: "contract.events", label: "Runtime events", kind: "json", initial: '{"commit":["text"]}', group: "fields", removable: true },
   { key: "_resetContract", label: "Reset runtime contract", kind: "bool", initial: "false", group: "fields", removable: false },
 ];
 const result: EditResult = { files: { "component.yaml": "edited" }, generated: {}, diffs: { "component.yaml": "+ edited" }, lint: { version: 1, errors: [], warnings: [] }, lintDelta: { added: [], removed: [] } };
@@ -184,7 +185,7 @@ it("refuses duplicate property names before JSON parsing can discard a definitio
 
 const states = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.states"]'));
 async function clickButton(text: string) {
-  await act(async () => required([...container.querySelectorAll("button")].find(button => button.textContent === text)).click());
+  await act(async () => required([...container.querySelectorAll("button")].find(button => button.textContent === text || button.getAttribute("aria-label") === text)).click());
 }
 async function toggle(label: string) { await act(async () => control<HTMLInputElement>(label).click()); }
 it("authors state assignments for all types and preserves explicit false versus omission", async () => {
@@ -236,4 +237,72 @@ it("discards a late Preview after a newer state assignment", async () => {
   await input("Value for text in disabled","newer"); await act(async()=>required(finish)(result));
   expect(container.querySelector(".edit__preview")).toBeNull(); expect(save().disabled).toBe(true);
   expect(control<HTMLTextAreaElement>("Value for text in disabled").value).toBe("newer");
+});
+
+const events = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.events"]'));
+async function choose(label:string,value:string) {
+  const select=control<HTMLSelectElement>(label);
+  await act(async()=>{select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));});
+}
+it("authors event names and ordered payload references with keyboard focus", async()=>{
+  await editor(); await clickButton("Add event");
+  expect(control<HTMLInputElement>("Name for event 2")).toBe(document.activeElement);
+  await input("Name for event 2","change"); await clickButton("Add payload property to change");
+  expect(control<HTMLSelectElement>("Payload property 1 for change")).toBe(document.activeElement);
+  await choose("Payload property 1 for change","depth"); await clickButton("Add payload property to change");
+  await choose("Payload property 2 for change","enabled");
+  await clickButton("Move up payload property 2 in change");
+  expect(control<HTMLSelectElement>("Payload property 1 for change")).toBe(document.activeElement);
+  expect(JSON.parse(events().value)).toEqual({commit:["text"],change:["enabled","depth"]});
+  await clickButton("Remove property 1 from change");
+  expect(JSON.parse(events().value).change).toEqual(["depth"]);
+  await clickButton("Remove event change");
+  expect(JSON.parse(events().value)).toEqual({commit:["text"]});
+  expect(control<HTMLInputElement>("Name for event 1")).toBe(document.activeElement);
+});
+it("keeps unknown event references visible after a live property rename", async()=>{
+  await editor(); await input("Name for property 1","caption");
+  expect(control<HTMLSelectElement>("Payload property 1 for commit").selectedOptions[0]?.textContent).toContain("Unknown property: text");
+  await choose("Payload property 1 for commit","caption");
+  expect(JSON.parse(events().value)).toEqual({commit:["caption"]});
+});
+it("preserves malformed payload literals rather than rounding or replacing them", async()=>{
+  await editor();
+  const source='{ "commit": [9007199254740993], "other": ["text"] }';
+  await act(async()=>{events().value=source;events().dispatchEvent(new Event("input",{bubbles:true}));});
+  await input("Name for event 2","changed");
+  expect(events().value).toContain('"commit": [9007199254740993]');
+  expect(container.textContent).toContain("Repair this event's payload");
+});
+it("retains event drafts through reset and rejects stale Preview completions", async()=>{
+  let finish:((result:EditResult)=>void)|undefined;
+  const pending=new Promise<EditResult>(resolve=>{finish=resolve;});
+  await editor(vi.fn().mockReturnValue(pending)); await preview();
+  await choose("Payload property 1 for commit","depth"); await act(async()=>required(finish)(result));
+  expect(save().disabled).toBe(true); expect(container.querySelector(".edit__preview")).toBeNull();
+  await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").matches(":disabled")).toBe(true);
+  await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").value).toBe("depth");
+});
+
+it("returns focus to the event name after removing the last unknown payload without usable properties", async()=>{
+  for (const properties of ["{}", '{"text":']) {
+    await editor();
+    await input("Runtime properties",properties);
+    const add=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Add payload property to commit"));
+    expect(add.disabled).toBe(true);
+    const remove=required([...container.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Remove property 1 from commit"));
+    remove.focus();
+    expect(document.activeElement).toBe(remove);
+    await clickButton("Remove property 1 from commit");
+    expect(JSON.parse(events().value)).toEqual({commit:[]});
+    expect(document.activeElement).toBe(control<HTMLInputElement>("Name for event 1"));
+    await act(async()=>render(null,container));container.remove();
+  }
+});
+
+it("includes each visible event action label in its accessible name", async()=>{
+  await editor();
+  const buttons=[...container.querySelectorAll<HTMLButtonElement>("[data-event-index] button[aria-label]")];
+  expect(buttons.length).toBeGreaterThanOrEqual(3);
+  for (const button of buttons) expect(button.getAttribute("aria-label")?.toLowerCase()).toContain(button.textContent?.trim().toLowerCase());
 });

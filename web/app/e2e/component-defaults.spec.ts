@@ -321,3 +321,84 @@ test("state controls validate assignments, save and reopen without losing inheri
   await page.screenshot({path:screenshot});
   await test.info().attach("State controls narrow",{path:screenshot,contentType:"image/png"});
 });
+
+test("event controls preserve payload order, refuse unknown references and reopen saved edits", async({page})=>{
+  const errors:string[]=[];const csp=cspViolations(page);
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./");await openFiles(page,fixture);
+  const edit=async()=>page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
+  await edit();
+  const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  const before=await hostFiles(page);
+  const preview=()=>form.getByRole("button",{name:"Preview",exact:true}).click();
+  const save=form.getByRole("button",{name:"Save",exact:true});
+  await form.getByRole("button",{name:"Add event",exact:true}).click();
+  const name=form.getByLabel("Name for event 2",{exact:true});await expect(name).toBeFocused();await name.fill("change");
+  await form.getByRole("button",{name:"Add payload property to change",exact:true}).click();
+  const first=form.getByLabel("Payload property 1 for change",{exact:true});await expect(first).toBeFocused();await first.selectOption("text");
+  await form.getByRole("button",{name:"Add payload property to change",exact:true}).click();
+  await form.getByLabel("Payload property 2 for change",{exact:true}).selectOption("depth");
+  await form.getByRole("button",{name:"Move up payload property 2 in change",exact:true}).click();
+  await expect(first).toBeFocused();await expect(first).toHaveValue("depth");
+  const propertyNames=form.locator("[data-property-index] input");
+  const textIndex=(await propertyNames.evaluateAll(inputs=>inputs.map(input=>(input as HTMLInputElement).value))).indexOf("text");
+  if(textIndex<0)throw new Error("Missing text property");
+  await propertyNames.nth(textIndex).fill("caption");
+  await expect(form.getByLabel("Payload property 2 for change",{exact:true}).locator("option:checked")).toHaveText("Unknown property: text");
+  await preview();await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+  await expect(save).toBeDisabled();expect(await hostFiles(page)).toEqual(before);
+  await propertyNames.nth(textIndex).fill("text");await preview();await expect(save).toBeEnabled();await save.click();
+  await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const saved=await hostFiles(page);
+  for(const [path,value]of Object.entries(fixture))if(path!==component)expect(saved[path]).toBe(value);
+  expect(saved["generated/Tokens.swift"]).toContain('case change = "change"');
+  expect(saved["generated/Tokens.kt"]).toContain("enum class Event { Change, Commit }");
+  await openFiles(page,saved,"reopened event payloads");await edit();
+  const raw=form.locator('[id="field-contract.events"]');
+  expect(JSON.parse(await raw.inputValue())).toEqual({change:["depth","text"],commit:["text"]});
+  await expectNoAxeViolations(page);
+  await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Close panel",exact:true}).click();
+  const move=form.getByRole("button",{name:"Move down payload property 1 in change",exact:true});
+  await move.scrollIntoViewIfNeeded();
+  for(const button of await form.locator("[data-event-index]").getByRole("button").all()){
+    const box=await button.boundingBox();if(!box)throw new Error("Event action is hidden");
+    expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
+  }
+  await move.click();await expect(first).toHaveValue("text");
+  await form.getByRole("button",{name:"Remove property 1 from change",exact:true}).click();
+  await form.getByRole("button",{name:"Remove property 1 from change",exact:true}).click();
+  await expect(form.getByRole("button",{name:"Add payload property to change",exact:true})).toBeFocused();
+  await preview();await save.click();await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const empty=await hostFiles(page);await openFiles(page,empty,"reopened empty event payload");await edit();
+  expect(JSON.parse(await raw.inputValue())).toEqual({change:[],commit:["text"]});
+  await form.getByRole("button",{name:"Remove event change",exact:true}).click();
+  await expect(form.getByLabel("Name for event 1",{exact:true})).toBeFocused();
+  await preview();await save.click();await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  const removed=await hostFiles(page);await openFiles(page,removed,"reopened removed event");await edit();
+  expect(JSON.parse(await raw.inputValue())).toEqual({commit:["text"]});
+  expect(removed["generated/Tokens.swift"]).not.toContain('case change = "change"');
+  expect(removed["generated/Tokens.kt"]).not.toContain("Event { Change");
+  expect(errors).toEqual([]);expect(csp).toEqual([]);
+  await form.getByLabel("Name for event 1",{exact:true}).scrollIntoViewIfNeeded();
+  const screenshot=test.info().outputPath("event-controls-narrow.png");await page.screenshot({path:screenshot});
+  await test.info().attach("Event controls narrow",{path:screenshot,contentType:"image/png"});
+});
+
+
+test("removing the final unknown event reference retains keyboard focus", async({page})=>{
+  await page.goto("./");await openFiles(page,fixture);
+  await page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
+  const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  const before=await hostFiles(page);
+  const properties=form.locator('[id="field-contract.properties"]');
+  for (const draft of ["{}", '{"text":']) {
+    await properties.fill(draft);
+    await form.locator('[id="field-contract.events"]').fill('{"commit":["text"]}');
+    await expect(form.getByRole("button",{name:"Add payload property to commit",exact:true})).toBeDisabled();
+    await form.getByRole("button",{name:"Remove property 1 from commit",exact:true}).click();
+    await expect(form.getByLabel("Name for event 1",{exact:true})).toBeFocused();
+    expect(JSON.parse(await form.locator('[id="field-contract.events"]').inputValue())).toEqual({commit:[]});
+    await expect(properties).toHaveValue(draft);
+  }
+  expect(await hostFiles(page)).toEqual(before);
+});

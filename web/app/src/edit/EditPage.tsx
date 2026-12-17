@@ -19,6 +19,7 @@ import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 import { SourceEditor } from "../components/SourceEditor.tsx";
 import { app } from "../store.ts";
 import { ComponentVariants } from "./ComponentVariants.tsx";
+import { ComponentEvents } from "./ComponentEvents.tsx";
 import { ComponentStates } from "./ComponentStates.tsx";
 import { ComponentProperties } from "./ComponentProperties.tsx";
 import { ComponentDefaults } from "./ComponentDefaults.tsx";
@@ -68,6 +69,7 @@ function FieldInput({ field, value, set, files, disabled, properties }: { proper
   const multi = field.kind === "json" || field.kind === "lines";
   return (
     <>
+    {field.key === "contract.events" ? <ComponentEvents value={value} properties={properties} set={set} disabled={disabled} /> : null}
     {field.key === "contract.states" ? <ComponentStates value={value} properties={properties} set={set} disabled={disabled} /> : null}
     {field.key === "variants" ? <ComponentVariants value={value} set={set} ownedTokens={field.ownedTokens ?? []} disabled={disabled} /> : null}
     {field.key === "contract.properties" ? <ComponentProperties value={value} set={set} disabled={disabled} /> : null}
