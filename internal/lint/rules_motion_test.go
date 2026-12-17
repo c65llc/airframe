@@ -4,6 +4,7 @@
 package lint
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -48,6 +49,57 @@ func TestSpringFallbackDrift(t *testing.T) {
 	for _, tl := range res.Tallies {
 		if tl.Rule == "spring-fallback-drift" {
 			assert.Equal(t, 3, tl.Items, "the tokens with a spring")
+		}
+	}
+}
+
+// motionScale is primitives for the motion rules: durations and a curve.
+const motionScale = `
+  "d-none": { "$type": "duration", "$value": { "value": 0, "unit": "ms" }, ` + `"$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "d-fast": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "d-slow": { "$type": "duration", "$value": { "value": 0.6, "unit": "s" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "ease": { "$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },`
+
+func TestDurationAbove(t *testing.T) {
+	p := load(t, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "wait": { "$type": "duration", "$value": "{d-slow}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "quick": { "$type": "duration", "$value": "{d-fast}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic",
+    "modes": { "density:compact": "{d-slow}" } } } },
+  "sheet": { "$type": "transition", "$value": { "duration": "{d-slow}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "motion:reduced": { "duration": "{d-none}", "delay": "{d-none}", "timingFunction": "{ease}" } } } } }
+}`})
+	ds := byRule(Run(p, nil, Options{}).Diagnostics, "duration-above")
+	require.Len(t, ds, 3, "%v", ds)
+	assert.Contains(t, ds[0].Message, `token "wait" lasts 600ms`, "the primitive it aliases is not reported itself")
+	assert.Contains(t, ds[1].Message, `token "quick" (mode density:compact) lasts 600ms, more than 500ms`)
+	assert.Contains(t, ds[2].Message, `token "sheet" lasts 600ms`, "a transition's duration counts")
+}
+
+func TestMotionReducedMissing(t *testing.T) {
+	p := load(t, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "fade": { "$type": "transition", "$value": { "duration": "{d-fast}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "sheet": { "$type": "transition", "$value": { "duration": "{d-fast}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "modes": { "motion:reduced": { "duration": "{d-none}", "delay": "{d-none}", "timingFunction": "{ease}" } } } } },
+  "dialog": { "$type": "transition", "$value": "{sheet}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "snap": { "$type": "transition", "$value": { "duration": "{d-none}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } }
+}`})
+	ds := byRule(Run(p, nil, Options{}).Diagnostics, "motion-reduced-missing")
+	require.Len(t, ds, 1, "%v; an alias takes its target's reduced value, and an instant transition has nothing to reduce", ds)
+	assert.Contains(t, ds[0].Message, `transition "fade" moves for 150ms and is the same under motion:reduced`)
+}
+
+func TestMotionReducedMissingNeedsTheAxis(t *testing.T) {
+	cfg := strings.Replace(testConfig, "  motion:     { values: [standard, reduced], base: standard }\n", "", 1)
+	res := Run(loadWith(t, cfg, map[string]string{"a.tokens.json": `{` + motionScale + `
+  "fade": { "$type": "transition", "$value": { "duration": "{d-fast}", "delay": "{d-none}", "timingFunction": "{ease}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } }
+}`}), nil, Options{})
+	assert.Empty(t, byRule(res.Diagnostics, "motion-reduced-missing"))
+	for _, tl := range res.Tallies {
+		if tl.Rule == "motion-reduced-missing" {
+			assert.Equal(t, "no motion axis with a reduced value", tl.NotApplicable)
 		}
 	}
 }

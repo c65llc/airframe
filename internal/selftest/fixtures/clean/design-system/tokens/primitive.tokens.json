@@ -187,6 +187,18 @@
           "tier": "primitive"
         }
       }
+    },
+    "none": {
+      "$type": "duration",
+      "$value": {
+        "value": 0,
+        "unit": "ms"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "tier": "primitive"
+        }
+      }
     }
   },
   "shadow": {

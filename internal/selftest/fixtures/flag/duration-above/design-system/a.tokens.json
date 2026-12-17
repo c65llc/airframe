@@ -1,0 +1,1 @@
+{"slow": {"$type": "duration", "$value": {"value": 800, "unit": "ms"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}, "wait": {"$type": "duration", "$value": "{slow}", "$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}}}

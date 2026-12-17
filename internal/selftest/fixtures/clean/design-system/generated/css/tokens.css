@@ -13,6 +13,7 @@
   --button-ink: var(--ink);
   --button-target: 48px;
   --duration-fast: 120ms;
+  --duration-none: 0ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --elevation-low: var(--shadow-sm);
   --font-bold: 700;
@@ -26,6 +27,10 @@
   --ink: var(--gray-900);
   --motion-ease: var(--ease-standard);
   --motion-fast: var(--duration-fast);
+  --motion-standard-duration: var(--duration-fast);
+  --motion-standard-delay: var(--duration-none);
+  --motion-standard-timing-function: var(--ease-standard);
+  --motion-standard: var(--motion-standard-duration) var(--motion-standard-timing-function) var(--motion-standard-delay);
   --shadow-sm: 0 1px 2px 0 oklch(20% 0.012 250 / 0.2);
   --space-1: 4px;
   --space-5: 1.25rem;
@@ -64,5 +69,21 @@
   :root:not([data-density]) {
     --button-gap: var(--gap-lg);
     --button-target: 56px;
+  }
+}
+
+:root[data-motion='reduced'] {
+  --motion-standard-duration: var(--duration-none);
+  --motion-standard-delay: var(--duration-none);
+  --motion-standard-timing-function: var(--ease-standard);
+  --motion-standard: var(--motion-standard-duration) var(--motion-standard-timing-function) var(--motion-standard-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion]) {
+    --motion-standard-duration: var(--duration-none);
+    --motion-standard-delay: var(--duration-none);
+    --motion-standard-timing-function: var(--ease-standard);
+    --motion-standard: var(--motion-standard-duration) var(--motion-standard-timing-function) var(--motion-standard-delay);
   }
 }

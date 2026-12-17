@@ -180,7 +180,7 @@ func TestEmitListSkipsFormat(t *testing.T) {
 // default out, with no diagnostic: emit-unsupported is retired.
 func TestBuildEveryFormat(t *testing.T) {
 	fsys := memFS(t, minimalDir)
-	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "platforms:", "platforms:\n  apple: {emit: [swift, colorsets]}\n  android: {emit: [kotlin], options: {package: com.example.design}}\n  windows: {emit: [xaml]}\n  design: {emit: [tokens-studio], tokens: {exclude: [duration-*, ease-*, motion-*]}}\n  figma: {emit: [figma], tokens: {exclude: [elevation-*, motion-ease, ease-*, shadow-*]}}", 1)
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "platforms:", "platforms:\n  apple: {emit: [swift, colorsets]}\n  android: {emit: [kotlin], options: {package: com.example.design}}\n  windows: {emit: [xaml]}\n  design: {emit: [tokens-studio], tokens: {exclude: [duration-*, ease-*, motion-*]}}\n  figma: {emit: [figma], tokens: {exclude: [elevation-*, motion-ease, motion-standard, ease-*, shadow-*]}}", 1)
 	p := loadFS(t, fsys)
 	var formats []string
 	for _, pl := range p.Config.Platforms {

@@ -464,6 +464,25 @@ reduced-motion value), which is instant.
   when the fallback curve strays more than 20% of the travel from the
   spring, since platforms without springs would then move differently.
 
+### Reduced motion
+
+Reduced motion is a mode axis, so each transition says what it does when
+someone has asked for less movement. `airframe init` declares a
+`motion` axis with the values `standard` (the base) and `reduced`,
+bound at runtime.
+
+On the web, `@media (prefers-reduced-motion: reduce)` selects `reduced`
+unless the page sets `data-motion`. The native platforms read their own
+setting (`accessibilityReduceMotion` in SwiftUI, the animator duration
+scale on Android, `UISettings.AnimationsEnabled` on Windows) , and an app
+selects `reduced` from it as it selects any other runtime mode. A transition's
+`motion:reduced` value is usually a zero duration, or a short fade where
+a change would otherwise be missed.
+[`motion-reduced-missing`](../rules/motion-reduced-missing.md) warns
+about a semantic or component transition that moves and has none, and
+[`duration-above`](../rules/duration-above.md) about one longer than
+500 ms.
+
 ### Colours
 
 A colour is written in OKLCH or in sRGB, and either way is held in OKLCH

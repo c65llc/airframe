@@ -19,6 +19,7 @@ const testConfig = `version: 1
 modes:
   appearance: { values: [light, dark], base: light }
   density:    { values: [compact, standard, relaxed], base: standard }
+  motion:     { values: [standard, reduced], base: standard }
   app:        { values: [drafts, slides, wiki], base: drafts, group: accent }
   swatch:     { values: from brands/swatches.tokens.json, group: accent }
 accentGroups: { required: [accent, accent-ink, accent-contrast, accent-on-ink, accent-soft] }

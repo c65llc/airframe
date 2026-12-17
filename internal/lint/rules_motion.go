@@ -6,6 +6,7 @@ package lint
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
@@ -102,4 +103,113 @@ func bezierAt(c [4]float64, x float64) float64 {
 
 func curveText(c [4]float64) string {
 	return fmt.Sprintf("%g, %g, %g, %g", c[0], c[1], c[2], c[3])
+}
+
+// maxDurationMs is the longest a semantic or component duration may be
+// before duration-above warns: past half a second, interface motion reads
+// as waiting.
+const maxDurationMs = 500
+
+// motionTiers are the tiers whose durations people see: a primitive is a
+// scale step, judged where it is used.
+func motionTier(t *tokens.Token) bool { return t.Tier == "semantic" || t.Tier == "component" }
+
+// durationOf is the milliseconds of v, a resolved duration or
+// transition, and whether it has one.
+func durationOf(v *tokens.Value) (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	lit := v.Lit
+	if c, ok := lit.(tokens.Composite); ok && c.Type == "transition" {
+		if d := c.Part("duration"); d != nil {
+			lit = d.Lit
+		}
+	}
+	d, ok := lit.(tokens.Duration)
+	if !ok {
+		return 0, false
+	}
+	if d.Unit == "s" {
+		return d.V * 1000, true
+	}
+	return d.V, true
+}
+
+// ruleDurationAbove reports a semantic or component duration, or a
+// transition's duration, longer than maxDurationMs in $value or a mode
+// value.
+func ruleDurationAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "duration-above"
+	var out []diag.Diagnostic
+	var k counter
+	eachToken(p, func(t *tokens.Token) {
+		if !motionTier(t) || (t.Type != "duration" && t.Type != "transition") {
+			return
+		}
+		k.add(t)
+		for _, kv := range valuesOf(t) {
+			v, err := p.Tokens.Resolve(t.Name, kv.key.Context())
+			if err != nil {
+				continue
+			}
+			if ms, ok := durationOf(v); ok && ms > maxDurationMs {
+				msg := fmt.Sprintf("token %q%s lasts %gms, more than %dms, so the interface waits on it; shorten it or exempt it with a reason",
+					t.Name, inMode(kv.key), ms, maxDurationMs)
+				out = add(out, c.TokenFinding(id, t, p.Tokens.FileOf(kv.v), kv.v.Line, msg))
+				break
+			}
+		}
+	})
+	return out, k.tally()
+}
+
+// ruleMotionReducedMissing reports, when the config declares a motion
+// axis with a reduced value, a semantic or component transition that
+// moves (nonzero duration) and resolves to the same timing under
+// motion:reduced as under the axis's base.
+func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "motion-reduced-missing"
+	var out []diag.Diagnostic
+	var k counter
+	var motion *config.Axis
+	for i, a := range p.Config.Axes {
+		if a.Name == "motion" && slices.Contains(a.Values, "reduced") {
+			motion = &p.Config.Axes[i]
+		}
+	}
+	if motion == nil {
+		return nil, diag.Tally{NotApplicable: "no motion axis with a reduced value", Noun: tokensNoun}
+	}
+	eachToken(p, func(t *tokens.Token) {
+		if !motionTier(t) || t.Type != "transition" {
+			return
+		}
+		k.add(t)
+		std, err1 := p.Tokens.Resolve(t.Name, config.Context{"motion": base(*motion)})
+		reduced, err2 := p.Tokens.Resolve(t.Name, config.Context{"motion": "reduced"})
+		if err1 != nil || err2 != nil {
+			return
+		}
+		if ms, ok := durationOf(std); !ok || ms == 0 || !tokens.SameValue(std, reduced) {
+			return
+		}
+		msg := fmt.Sprintf("transition %q moves for %gms and is the same under motion:reduced; give it a motion:reduced value (a zero duration, or a short fade) or exempt it with a reason",
+			t.Name, mustMs(std))
+		out = add(out, c.TokenFinding(id, t, t.File, t.Line, msg))
+	})
+	return out, k.tally()
+}
+
+// base is axis a's base value: its declared base, else its first value.
+func base(a config.Axis) string {
+	if a.Base != "" {
+		return a.Base
+	}
+	return a.Values[0]
+}
+
+func mustMs(v *tokens.Value) float64 {
+	ms, _ := durationOf(v)
+	return ms
 }
