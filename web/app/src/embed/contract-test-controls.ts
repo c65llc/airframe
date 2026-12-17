@@ -21,8 +21,8 @@ export async function contractControls(form:HTMLFormElement,actions:ContractCont
       case "state-value": control=labelled(`Value for ${action.property} in ${action.state}`); break;
       case "add-payload": control=button(`Add payload property to ${action.event}`); break;
       case "payload": control=labelled(`Payload property ${action.index+1} for ${action.event}`); break;
-      case "remove-payload": control=button(`Remove payload property ${action.index+1} from ${action.event}`); break;
-      case "payload-up": case "payload-down": control=button(`Move payload property ${action.index+1} ${action.kind==="payload-up" ? "up" : "down"} in ${action.event}`); break;
+      case "remove-payload": control=button(`Remove property ${action.index+1} from ${action.event}`); break;
+      case "payload-up": case "payload-down": control=button(`Move ${action.kind==="payload-up" ? "up" : "down"} payload property ${action.index+1} in ${action.event}`); break;
     }
     if (!control || control.matches(":disabled")) throw new Error(`Contract control unavailable: ${JSON.stringify(action)}`);
     if (control instanceof HTMLButtonElement) control.click();
