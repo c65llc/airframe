@@ -29,3 +29,22 @@ This does not establish the original cause or a passing full native gate. Logs
 were retained, temporary instrumentation was restored, and this layer must remain
 a draft until the native failure is resolved. No retry/skip/deadline relaxation
 is used to turn the failing gate into passing evidence.
+
+## Integrated watcher validation
+
+The hold above describes the original source, not the current integration result.
+After #347 and #343 merged, GitHub rebased this layer to
+`ba223afa253b2ef8d6f8d35a729fb717ca9f3b16`, containing main
+`3e77e5bfd24415c756123b9c2576054ed4366e87` and the native filesystem watcher fix.
+Its own full web gate passed (702 app, 61 core, 87 extension tests), all 57 actual
+native cases passed across eight suites, and strict design checks passed. The
+stronger native profile recursively excludes the deleted root from SDK watcher
+notifications; the original deletion assertion and deadline remain unchanged.
+
+The dependent authoring head `f7bf72d6c828d777c9d08cd76ebb9659fe5e457c` also passed
+its full web gate (714/61/87), all 59 native cases and 90 component/embed browser
+cases. This resolves the reproduced watcher integration hold. The unseen trigger
+of the first intermittent incident remains unproven; this is not a claim about
+all lifecycle failures or completion of #310/Corten platform propagation. Existing
+Go code is unchanged by the integration; each current head still requires green
+CI and a fresh clean automated review before protected merge.
