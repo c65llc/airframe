@@ -16,6 +16,7 @@ import { colorOf, completionAt, openersOf, refAt, registerCompletion, TokenProvi
 import { CodeActionKind, Diagnostic, Position, Range, Uri } from "vscode";
 
 import { core, loadProject } from "./wasm.ts";
+import { memoryConfigWatch } from "./vscode-stub.ts";
 
 /** A stand-in TextDocument over text. */
 function doc(path: string, text: string) {
@@ -37,7 +38,7 @@ let providers: TokenProviders;
 
 beforeAll(async () => {
   files = loadProject("/p");
-  projects = new Projects(() => core);
+  projects = new Projects(() => core, memoryConfigWatch);
   await projects.refresh();
   providers = new TokenProviders(projects);
 });
@@ -175,7 +176,7 @@ describe("completion", () => {
   it("registers completion at once, and again with the core's triggers once it has them", async () => {
     const registered: string[][] = [];
     const disposed: string[][] = [];
-    const fresh = new Projects(() => core);
+    const fresh = new Projects(() => core, memoryConfigWatch);
     const p = new TokenProviders(fresh);
     const reg = registerCompletion(p, fresh, (triggers) => {
       registered.push(triggers);
@@ -195,7 +196,7 @@ describe("completion", () => {
 
   it("does not complete while the core cannot say where references open", async () => {
     const broken = { ...core, triggers: () => Promise.reject(new Error("no core")) } as AirframeCore;
-    const fresh = new Projects(() => broken);
+    const fresh = new Projects(() => broken, memoryConfigWatch);
     await fresh.refresh();
     const p = new TokenProviders(fresh);
     const line = ".x { color: var(--su";

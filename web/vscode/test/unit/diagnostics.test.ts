@@ -13,7 +13,7 @@ import { Diagnostics } from "../../src/diagnostics.ts";
 import { Projects } from "../../src/projects.ts";
 import { Uri } from "vscode";
 import type { StubDocument } from "./vscode-stub.ts";
-import { collections, disk, events, textDocuments } from "./vscode-stub.ts";
+import { memoryConfigWatch, collections, disk, events, textDocuments } from "./vscode-stub.ts";
 
 const encoder = new TextEncoder();
 
@@ -94,7 +94,7 @@ async function start(files: string[]): Promise<void> {
   projects = new Projects(() => {
     const root = roots[made++] ?? "";
     return fakeCore(() => root);
-  });
+  }, memoryConfigWatch);
   diagnostics = new Diagnostics(projects, { debounceMs: () => 0, log: (m) => logged.push(m) });
   await projects.refresh();
 }

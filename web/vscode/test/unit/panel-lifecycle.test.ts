@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AirframeCore } from "@c65llc/airframe-core";
 import type * as vscode from "vscode";
 import { Uri } from "vscode";
-import { disk } from "./vscode-stub.ts";
+import { disk, memoryConfigWatch } from "./vscode-stub.ts";
 import { TokenPanel } from "../../src/panel.ts";
 import { Projects } from "../../src/projects.ts";
 
@@ -38,7 +38,7 @@ beforeEach(async () => {
   harness.state.ready = false; harness.state.messages.length = 0;
   disk.clear();
   for (const name of ["a", "b"]) disk.set(`/w/${name}/airframe.yaml`, new TextEncoder().encode("version: 1\n"));
-  projects = new Projects(() => ({ close: () => undefined }) as unknown as AirframeCore);
+  projects = new Projects(() => ({ close: () => undefined }) as unknown as AirframeCore, memoryConfigWatch);
   await projects.refresh();
   await TokenPanel.show({ extensionUri: Uri.file("/extension") } as vscode.ExtensionContext, projects, "accent");
 });
