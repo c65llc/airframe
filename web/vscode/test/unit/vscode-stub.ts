@@ -7,6 +7,8 @@
 // file's bytes by absolute path.
 
 import { posix } from "node:path";
+import { EventEmitter as NativeEventEmitter } from "node:events";
+import type { FSWatcher } from "node:fs";
 
 export const disk = new Map<string, Uint8Array>();
 
@@ -373,4 +375,10 @@ export class CodeAction {
     this.title = title;
     this.kind = kind;
   }
+}
+
+/** In-memory SDK fixtures have no corresponding host filesystem directory. */
+export function memoryConfigWatch(): FSWatcher {
+  const emitter = new NativeEventEmitter();
+  return Object.assign(emitter,{close() {emitter.removeAllListeners();},ref() {return this;},unref() {return this;}}) as FSWatcher;
 }

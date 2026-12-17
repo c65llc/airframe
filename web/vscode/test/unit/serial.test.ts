@@ -12,7 +12,7 @@ import type { AirframeCore } from "@c65llc/airframe-core";
 import { Projects, serial } from "../../src/projects.ts";
 import { Uri } from "vscode";
 
-import { disk } from "./vscode-stub.ts";
+import { disk, memoryConfigWatch } from "./vscode-stub.ts";
 
 /** slowCore answers each call after a delay, and records the most calls ever in flight and the calls made. */
 function slowCore(): { core: AirframeCore; maxInFlight: () => number; calls: string[] } {
@@ -64,7 +64,7 @@ describe("Projects.files and Projects.model", () => {
   it("are read when asked, once, until the project changes; and never overlap a lint", async () => {
     disk.set("/w/a/airframe.yaml", new TextEncoder().encode("version: 1\n"));
     const { core, maxInFlight, calls } = slowCore();
-    const projects = new Projects(() => core);
+    const projects = new Projects(() => core, memoryConfigWatch);
     await projects.refresh();
     const p = projects.projectFor(Uri.file("/w/a/x.css"));
     if (!p) throw new Error("no project");

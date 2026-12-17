@@ -62,6 +62,8 @@ async function main(): Promise<void> {
             "security.workspace.trust.startupPrompt": "never",
             "security.workspace.trust.banner": "never",
             "workbench.startupEditor": "none",
+            // Existing-project deletion must work without recursive workspace events (#345).
+            ...(suite === "panel" ? {"files.watcherExclude":{"**/gone/**":true}} : {}),
           }),
         );
         await (trusted ? runTests : runUntrusted)({

@@ -4,12 +4,16 @@
 // Ported from Gantry's web/vscode. Projects: one core session per
 // airframe.yaml, and the nearest project above a file.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AirframeCore } from "@c65llc/airframe-core";
 
 import { Projects } from "../../src/projects.ts";
 import { Uri } from "vscode";
+import { EventEmitter } from "node:events";
+import { watch } from "node:fs";
+import type { FSWatcher, WatchListener } from "node:fs";
+vi.mock("node:fs",()=>({watch:vi.fn()}));
 
 import { disk, findFilesCalls, findFilesDelays } from "./vscode-stub.ts";
 
@@ -23,8 +27,21 @@ function fakeCore(): AirframeCore & { closed: boolean } {
 
 let made: (AirframeCore & { closed: boolean })[];
 let projects: Projects;
+const configWatchers: {path:string;options:unknown;watcher:FSWatcher;dispose:ReturnType<typeof vi.fn>}[] = [];
+afterEach(() => {projects.dispose(); vi.restoreAllMocks();});
 
 beforeEach(async () => {
+  configWatchers.length = 0;
+  vi.mocked(watch).mockImplementation((...args: unknown[]) => {
+    const [path,options,listener] = args;
+    const emitter=new EventEmitter();
+    const dispose=vi.fn(()=>{emitter.removeAllListeners();});
+    const watcher=Object.assign(emitter,{close:dispose,ref:()=>watcher,unref:()=>watcher}) as FSWatcher;
+    if (typeof listener !== "function") throw new Error("A config watcher needs its native callback");
+    emitter.on("change",listener as WatchListener<string>);
+    configWatchers.push({path:String(path),options,watcher,dispose});
+    return watcher;
+  });
   disk.clear();
   findFilesCalls.length = 0;
   findFilesDelays.length = 0;
@@ -128,4 +145,47 @@ describe("Projects", () => {
     await Promise.all([older, newer]);
     expect(projects.all().map((p) => p.root.path)).toEqual(["/w/a", "/w/a/sub/inner", "/x"]);
   });
+});
+
+
+it("owns one simple config watcher per session and reuses it across refreshes", async () => {
+  expect(configWatchers).toHaveLength(3);
+  expect(configWatchers.map(watcher=>watcher.path)).toEqual(["/w/a","/w/a/sub/inner","/x"]);
+  expect(configWatchers.every(watcher=>JSON.stringify(watcher.options)===JSON.stringify({encoding:"utf8",persistent:false}))).toBe(true);
+  await projects.refresh(); expect(configWatchers).toHaveLength(3);
+});
+it("drops a deleted config through its focused watcher while broad events are silent", async () => {
+  const watcher=configWatchers[1]; expect(watcher).toBeDefined();
+  disk.delete("/w/a/sub/inner/airframe.yaml");
+  const removed=new Promise<void>(resolve=>{projects.onDidChange(()=>resolve());});
+  watcher?.watcher.emit("change","rename","airframe.yaml");
+  await removed;
+  expect(root("/w/a/sub/inner/docs/x.md")).toBe("/w/a");
+  expect(made[1]?.closed).toBe(true); expect(watcher?.dispose).toHaveBeenCalledOnce();
+  projects.dispose();
+  expect(configWatchers.every(item=>item.dispose.mock.calls.length===1)).toBe(true);
+  const count=made.length; watcher?.watcher.emit("change","rename","airframe.yaml");
+  await projects.refresh(); expect(made).toHaveLength(count);
+});
+
+it("isolates monitoring failure while retaining the original cause", async () => {
+  const cause=new Error("SDK watcher unavailable"); const log=vi.spyOn(console,"error").mockImplementation(()=>undefined);
+  vi.mocked(watch).mockImplementationOnce(()=>{throw cause;});
+  disk.set("/w/new/airframe.yaml",yaml); await projects.refresh();
+  expect(root("/w/new/file.ts")).toBe("/w/new");
+  expect(log).toHaveBeenCalledWith("Airframe could not monitor a project config; reload the workspace to retry.",{operation:"watch-project-config",cause});
+});
+
+it("ignores unrelated changes and rescans when a rename has no filename", () => {
+  const refresh=vi.spyOn(projects,"refresh").mockResolvedValue(undefined);
+  const watcher=configWatchers[0]?.watcher;
+  watcher?.emit("change","change","airframe.yaml"); watcher?.emit("change","rename","notes.txt");
+  expect(refresh).not.toHaveBeenCalled();
+  watcher?.emit("change","rename",null); expect(refresh).toHaveBeenCalledOnce();
+});
+it("reports a failed asynchronous refresh without throwing from a filesystem event", async () => {
+  const cause=new Error("Project listing unavailable"); const log=vi.spyOn(console,"error").mockImplementation(()=>undefined);
+  vi.spyOn(projects,"refresh").mockRejectedValueOnce(cause);
+  configWatchers[0]?.watcher.emit("change","rename","airframe.yaml");
+  await vi.waitFor(()=>expect(log).toHaveBeenCalledWith("Airframe could not refresh a deleted project; reload the workspace to retry.",{operation:"refresh-deleted-project",cause}));
 });

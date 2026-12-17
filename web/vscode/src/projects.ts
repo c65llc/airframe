@@ -8,6 +8,8 @@
 // read, are read once and kept until a file or buffer of it changes.
 
 import * as vscode from "vscode";
+import { watch } from "node:fs";
+import type { FSWatcher } from "node:fs";
 
 import type { AirframeCore, Files } from "@c65llc/airframe-core";
 
@@ -32,6 +34,7 @@ export interface Project {
 
 export class Projects implements vscode.Disposable {
   private readonly byRoot = new Map<string, Project>();
+  private readonly configWatchers = new Map<string, vscode.Disposable>();
   private readonly changed = new vscode.EventEmitter<void>();
   /** Fires when refresh adds or removes a project. */
   readonly onDidChange = this.changed.event;
@@ -40,14 +43,16 @@ export class Projects implements vscode.Disposable {
   readonly onDidInvalidate = this.invalidated.event;
 
   private readonly makeCore: () => AirframeCore;
+  private readonly watchDirectory: typeof watch;
   /** The refresh running or last run. */
   private queue: Promise<void> = Promise.resolve();
   /** Set by dispose: a refresh still waiting on its listing then starts nothing. */
   private disposed = false;
 
-  /** makeCore starts a core session; each project gets its own. */
-  constructor(makeCore: () => AirframeCore) {
+  /** makeCore starts a session per project; watchDirectory belongs to the host filesystem. */
+  constructor(makeCore: () => AirframeCore, watchDirectory: typeof watch = watch) {
     this.makeCore = makeCore;
+    this.watchDirectory = watchDirectory;
   }
 
   /**
@@ -70,6 +75,7 @@ export class Projects implements vscode.Disposable {
     let changed = false;
     for (const [k, p] of this.byRoot) {
       if (roots.has(k)) continue;
+      this.releaseConfigWatcher(k);
       p.core.close();
       this.byRoot.delete(k);
       changed = true;
@@ -78,9 +84,39 @@ export class Projects implements vscode.Disposable {
       if (this.byRoot.has(k)) continue;
       const core = serial(this.makeCore());
       this.byRoot.set(k, { root, core, host: new WorkspaceHost(root, (files) => core.scope(files)) });
+      this.watchConfig(k,root);
       changed = true;
     }
     if (changed) this.changed.fire();
+  }
+
+  private watchConfig(projectKey: string, root: vscode.Uri): void {
+    // Virtual providers retain SDK discovery; only the local extension host can watch native paths.
+    if (root.scheme !== "file") return;
+    let watcher: FSWatcher | undefined;
+    try {
+      // VS Code 1.105 filters even focused SDK events through workspace includes (#345).
+      watcher = this.watchDirectory(root.fsPath,{encoding:"utf8",persistent:false},(event,filename) => {
+        if (event !== "rename" || (filename !== null && filename !== "airframe.yaml")) return;
+        void this.refresh().catch(cause => console.error("Airframe could not refresh a deleted project; reload the workspace to retry.",{operation:"refresh-deleted-project",cause}));
+      });
+      const ownedWatcher = watcher;
+      watcher.on("error",cause => console.error("Airframe lost config monitoring; check folder access, then reload the workspace.",{operation:"watch-project-config-events",cause}));
+      this.configWatchers.set(projectKey,{dispose() {ownedWatcher.close();}});
+    } catch (cause) {
+      console.error("Airframe could not monitor a project config; reload the workspace to retry.",{operation:"watch-project-config",cause});
+      try {watcher?.close();} catch (cleanupCause) {
+        console.error("Airframe could not release a config watcher; reload the workspace to retry.",{operation:"dispose-project-config-watcher",cause:cleanupCause});
+      }
+    }
+  }
+
+  private releaseConfigWatcher(projectKey: string): void {
+    const watcher = this.configWatchers.get(projectKey);
+    this.configWatchers.delete(projectKey);
+    try {watcher?.dispose();} catch (cause) {
+      console.error("Airframe could not release a config watcher; reload the workspace to retry.",{operation:"dispose-project-config-watcher",cause});
+    }
   }
 
   /** Every project, by root. */
@@ -165,6 +201,7 @@ export class Projects implements vscode.Disposable {
   /** dispose closes every session; a refresh still in flight starts none. */
   dispose(): void {
     this.disposed = true;
+    for (const projectKey of this.configWatchers.keys()) this.releaseConfigWatcher(projectKey);
     for (const p of this.byRoot.values()) p.core.close();
     this.byRoot.clear();
     this.changed.dispose();
