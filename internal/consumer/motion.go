@@ -31,7 +31,7 @@ var (
 	// declaration (or a script's camelCase property, its key quoted or
 	// not), up to its value: cssValueEnd finds where that ends.
 	cssMotionDeclRE = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_-])(?:transition|animation)(?:-(?:duration|delay|timing-function)|Duration|Delay|TimingFunction)?["'\x60]?\s*:\s*`)
-	cssDurationRE   = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.-])((\d*\.?\d+)m?s)\b`)
+	cssDurationRE   = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.-])(-?(\d*\.?\d+)m?s)\b`)
 	cssCurveRE      = regexp.MustCompile(`(?i)\b(cubic-bezier\(|linear\(|steps\()`)
 )
 
@@ -49,8 +49,8 @@ var motionPatterns = map[string][]motionPattern{
 		{re: regexp.MustCompile(`\b(spring(?:<[^>]*>)?\(\s*(?:dampingRatio|stiffness)\s*=\s*\d*\.?\d+)`), what: "a spring"},
 	},
 	"xaml": {
-		{re: regexp.MustCompile(`\b((?:Duration|BeginTime)="\s*([\d:.]+)\s*")`), num: 2, what: "a duration"},
-		{re: regexp.MustCompile(`\b(KeySpline="\s*\d)`), what: "a curve"},
+		{re: regexp.MustCompile(`\b((?:Duration|BeginTime)\s*=\s*["']\s*([\d:.]+)\s*["'])`), num: 2, what: "a duration"},
+		{re: regexp.MustCompile(`\b(KeySpline\s*=\s*["']\s*\d)`), what: "a curve"},
 	},
 	"cs": {
 		{re: regexp.MustCompile(`\b((?:Duration|BeginTime)\s*=\s*(?:new\s+Duration\(\s*)?TimeSpan\.From(?:Milliseconds|Seconds)\(\s*(\d*\.?\d+))`), num: 2, what: "a duration"},
