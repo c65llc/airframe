@@ -5,7 +5,10 @@ package lint
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
@@ -102,4 +105,181 @@ func bezierAt(c [4]float64, x float64) float64 {
 
 func curveText(c [4]float64) string {
 	return fmt.Sprintf("%g, %g, %g, %g", c[0], c[1], c[2], c[3])
+}
+
+// maxDurationMs is the longest a semantic or component duration may be
+// before duration-above warns: past half a second, interface motion reads
+// as waiting.
+const maxDurationMs = 500
+
+// motionTiers are the tiers whose durations people see: a primitive is a
+// scale step, judged where it is used.
+func motionTier(t *tokens.Token) bool { return t.Tier == "semantic" || t.Tier == "component" }
+
+// durationOf is the milliseconds of v, a resolved duration or
+// transition, and whether it has one.
+func durationOf(v *tokens.Value) (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	lit := v.Lit
+	if c, ok := lit.(tokens.Composite); ok && c.Type == "transition" {
+		if d := c.Part("duration"); d != nil {
+			lit = d.Lit
+		}
+	}
+	d, ok := lit.(tokens.Duration)
+	if !ok {
+		return 0, false
+	}
+	if d.Unit == "s" {
+		return d.V * 1000, true
+	}
+	return d.V, true
+}
+
+// motionContexts are the contexts t's value can differ in: every
+// combination of the axes that t, and the tokens it aliases in any mode,
+// key modes by, with every other axis at its base (see Config.Contexts).
+// A value inherited through an alias, such as a primitive that is longer
+// under density:compact, is checked in the contexts where it applies.
+func motionContexts(p *project.Project, t *tokens.Token, drop string) []config.Context {
+	axes := slices.DeleteFunc(p.Tokens.ReachedAxes(t.Name), func(a string) bool { return a == drop })
+	return p.Config.Contexts(axes)
+}
+
+// contextText names ctx's non-base values, as " (mode a:x+b:y)", or "".
+func contextText(p *project.Project, ctx config.Context, skip string) string {
+	var pairs []string
+	for _, a := range p.Config.Axes {
+		if v, ok := ctx[a.Name]; ok && a.Name != skip && len(a.Values) > 0 && v != base(a) {
+			pairs = append(pairs, a.Name+":"+v)
+		}
+	}
+	slices.Sort(pairs)
+	return inMode(config.ModeKey(strings.Join(pairs, "+")))
+}
+
+// ruleDurationAbove reports a semantic or component duration, or a
+// transition's duration, longer than maxDurationMs in some context its
+// value, or a value it aliases, varies by. It reports each token once,
+// at its first such context.
+func ruleDurationAbove(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "duration-above"
+	var out []diag.Diagnostic
+	var k counter
+	eachToken(p, func(t *tokens.Token) {
+		if !motionTier(t) || (t.Type != "duration" && t.Type != "transition") {
+			return
+		}
+		k.add(t)
+		for _, ctx := range motionContexts(p, t, "") {
+			v, err := p.Tokens.Resolve(t.Name, ctx)
+			if err != nil {
+				continue
+			}
+			if ms, ok := durationOf(v); ok && ms > maxDurationMs {
+				own, key := p.Tokens.ValueFor(t.Name, ctx)
+				file, line := t.File, t.Line
+				if own != nil && key != "" {
+					file, line = p.Tokens.FileOf(own), own.Line
+				}
+				msg := fmt.Sprintf("token %q%s lasts %gms, more than %dms, so the interface waits on it; shorten it or exempt it with a reason",
+					t.Name, contextText(p, ctx, ""), ms, maxDurationMs)
+				out = add(out, c.TokenFinding(id, t, file, line, msg))
+				return
+			}
+		}
+	})
+	return out, k.tally()
+}
+
+// ruleMotionReducedMissing reports, when the config declares a motion
+// axis with a reduced value, a semantic or component transition that
+// moves (nonzero duration) and resolves to the same timing under
+// motion:reduced as under the axis's base, in some context of the other
+// axes it, or a token it aliases, varies by. It reports each token once.
+func ruleMotionReducedMissing(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
+	const id = "motion-reduced-missing"
+	var out []diag.Diagnostic
+	var k counter
+	var motion *config.Axis
+	for i, a := range p.Config.Axes {
+		if a.Name == "motion" && slices.Contains(a.Values, "reduced") {
+			motion = &p.Config.Axes[i]
+		}
+	}
+	if motion == nil {
+		return nil, diag.Tally{NotApplicable: "no motion axis with a reduced value", Noun: tokensNoun}
+	}
+	eachToken(p, func(t *tokens.Token) {
+		if !motionTier(t) || t.Type != "transition" {
+			return
+		}
+		k.add(t)
+		for _, ctx := range motionContexts(p, t, motion.Name) {
+			std, reduced := maps.Clone(ctx), maps.Clone(ctx)
+			std[motion.Name], reduced[motion.Name] = base(*motion), "reduced"
+			sv, err1 := p.Tokens.Resolve(t.Name, std)
+			rv, err2 := p.Tokens.Resolve(t.Name, reduced)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			if ms, ok := durationOf(sv); !ok || ms == 0 || !sameTiming(sv, rv) {
+				continue
+			}
+			msg := fmt.Sprintf("transition %q%s moves for %gms and is the same under motion:reduced; give it a motion:reduced value (a zero duration, or a short fade) or exempt it with a reason",
+				t.Name, contextText(p, ctx, motion.Name), mustMs(sv))
+			out = add(out, c.TokenFinding(id, t, t.File, t.Line, msg))
+			return
+		}
+	})
+	return out, k.tally()
+}
+
+// sameTiming reports whether two resolved transitions move the same:
+// equal duration and delay once both are in ms (150ms and 0.15s are one
+// timing), and the same curve.
+func sameTiming(a, b *tokens.Value) bool {
+	ca, ok1 := a.Lit.(tokens.Composite)
+	cb, ok2 := b.Lit.(tokens.Composite)
+	if !ok1 || !ok2 {
+		return tokens.SameValue(a, b)
+	}
+	for _, part := range []string{"duration", "delay"} {
+		ma, okA := msOf(ca.Part(part))
+		mb, okB := msOf(cb.Part(part))
+		if !okA || !okB || ma != mb {
+			return false
+		}
+	}
+	return tokens.SameValue(ca.Part("timingFunction"), cb.Part("timingFunction"))
+}
+
+// msOf is a resolved duration in ms.
+func msOf(v *tokens.Value) (float64, bool) {
+	if v == nil {
+		return 0, false
+	}
+	d, ok := v.Lit.(tokens.Duration)
+	if !ok {
+		return 0, false
+	}
+	if d.Unit == "s" {
+		return d.V * 1000, true
+	}
+	return d.V, true
+}
+
+// base is axis a's base value: its declared base, else its first value.
+func base(a config.Axis) string {
+	if a.Base != "" {
+		return a.Base
+	}
+	return a.Values[0]
+}
+
+func mustMs(v *tokens.Value) float64 {
+	ms, _ := durationOf(v)
+	return ms
 }

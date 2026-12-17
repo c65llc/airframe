@@ -110,6 +110,26 @@
           "tier": "semantic"
         }
       }
+    },
+    "standard": {
+      "$type": "transition",
+      "$value": {
+        "duration": "{duration.fast}",
+        "delay": "{duration.none}",
+        "timingFunction": "{ease.standard}"
+      },
+      "$extensions": {
+        "com.c65llc.airframe": {
+          "modes": {
+            "motion:reduced": {
+              "duration": "{duration.none}",
+              "delay": "{duration.none}",
+              "timingFunction": "{ease.standard}"
+            }
+          },
+          "tier": "semantic"
+        }
+      }
     }
   },
   "elevation": {

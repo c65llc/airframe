@@ -90,6 +90,7 @@ content: design-system
 modes:
   appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ["@media (prefers-color-scheme: dark) :root:not([data-theme='light'])", ":root[data-theme='dark']"]}}
   density: {values: [compact, standard, relaxed], base: standard, binding: runtime, web: {attr: data-density, also: {relaxed: "@media (pointer: coarse)"}}}
+  motion: {values: [standard, reduced], base: standard, binding: runtime, web: {attr: data-motion, also: {reduced: "@media (prefers-reduced-motion: reduce)"}}}
 platforms:
   web:
     emit: css
@@ -108,6 +109,7 @@ content: design-system
 modes:
   appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ["@media (prefers-color-scheme: dark) :root:not([data-theme='light'])", ":root[data-theme='dark']"]}}
   density: {values: [compact, standard, relaxed], base: standard, binding: runtime, web: {attr: data-density, also: {relaxed: "@media (pointer: coarse)"}}}
+  motion: {values: [standard, reduced], base: standard, binding: runtime, web: {attr: data-motion, also: {reduced: "@media (prefers-reduced-motion: reduce)"}}}
 platforms:
   web:
     emit: css

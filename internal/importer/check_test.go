@@ -154,6 +154,7 @@ const densityConfig = `version: 1
 content: ds
 modes:
   density: {values: [compact, standard, relaxed], base: standard, binding: runtime, web: {attr: data-density, also: {relaxed: "@media (pointer: coarse)"}}}
+  motion: {values: [standard, reduced], base: standard, binding: runtime, web: {attr: data-motion, also: {reduced: "@media (prefers-reduced-motion: reduce)"}}}
 platforms:
   web: {emit: css}
 `
