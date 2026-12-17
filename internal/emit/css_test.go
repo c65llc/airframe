@@ -263,3 +263,38 @@ func TestCSSPrefix(t *testing.T) {
 		assert.True(t, strings.HasPrefix(name, "--site-"), name)
 	}
 }
+
+// springTokens: a primitive curve with a spring, a plain one, and the
+// forms a spring must reach CSS through.
+const springTokens = `{
+  "ease": { "$type": "cubicBezier",
+    "bouncy": { "$value": [0.35, 1.4, 0, 1], "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "spring": { "stiffness": 300, "damping": 20 } } } },
+    "plain": { "$value": [0.2, 0, 0, 1], "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } } },
+  "fast": { "$type": "duration", "$value": { "value": 150, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "none": { "$type": "duration", "$value": { "value": 0, "unit": "ms" }, "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } },
+  "snap": { "$type": "cubicBezier", "$value": "{ease.bouncy}", "$extensions": { "com.c65llc.airframe": { "tier": "semantic" } } },
+  "pop": { "$type": "transition", "$value": { "duration": "{fast}", "delay": "{none}", "timingFunction": "{ease.plain}" },
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "spring": { "stiffness": 200, "damping": 30 } } } },
+  "pop-again": { "$type": "transition", "$value": "{pop}",
+    "$extensions": { "com.c65llc.airframe": { "tier": "semantic", "spring": { "stiffness": 200, "damping": 30 } } } }
+}`
+
+// A token's own spring wins however its fallback is written, and a value
+// inlined because its alias is not emitted keeps the alias's spring.
+func TestCSSSpringReachesEveryForm(t *testing.T) {
+	cfg := "version: 1\ncontent: design-system\nplatforms:\n  web: {emit: [css], out: {css: tokens.css}, tokens: {exclude: [ease-bouncy]}}\n"
+	p := loadFS(t, project.MemFS{"airframe.yaml": cfg, "design-system/x.tokens.json": springTokens})
+	out, err := CSS(p, p.Config.Platforms[0])
+	require.NoError(t, err)
+	var css string
+	for _, b := range out {
+		css = string(b)
+	}
+	own := CSSLinear(tokens.Spring{Mass: 1, Stiffness: 200, Damping: 30})
+	bouncy := CSSLinear(tokens.Spring{Mass: 1, Stiffness: 300, Damping: 20})
+	assert.Contains(t, css, "--pop-timing-function: "+own+";", "own spring over an aliased timingFunction")
+	assert.Contains(t, css, "--pop-again-timing-function: "+own+";", "own spring over a whole-value alias")
+	assert.Contains(t, css, "--pop-again-duration: var(--pop-duration);", "the other parts still alias")
+	assert.Contains(t, css, "--snap: "+bouncy+";", "an inlined alias keeps the spring it reads")
+	assert.NotContains(t, css, "--ease-bouncy:")
+}

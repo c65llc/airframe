@@ -123,14 +123,14 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 					return nil, nil, fmt.Errorf("--%s: %v", t.Name, err)
 				}
 				if tokens.IsComposite(t.Type) {
-					ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key)
+					ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key, cssSpring(p.Tokens, t, key, true))
 					if err != nil {
 						return nil, nil, err
 					}
 					decls = append(decls, ds...)
 					continue
 				}
-				val := springOr(t, key, cssValue(pl.CSSPrefix, v))
+				val := springOr(cssSpring(p.Tokens, t, key, true), cssValue(pl.CSSPrefix, v))
 				if val == "" {
 					return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 				}
@@ -148,14 +148,14 @@ func buildCSS(p *project.Project, pl config.Platform) (map[string][]byte, []*tok
 				return nil, nil, fmt.Errorf("--%s aliases %s, which is not emitted to css%s", t.Name, v.Alias, inMode(key))
 			}
 			if tokens.IsComposite(t.Type) {
-				ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key)
+				ds, err := compositeDecls(pl.CSSPrefix, t, v, inCSS, key, cssSpring(p.Tokens, t, key, false))
 				if err != nil {
 					return nil, nil, err
 				}
 				decls = append(decls, ds...)
 				continue
 			}
-			val := springOr(t, key, cssValue(pl.CSSPrefix, v))
+			val := springOr(cssSpring(p.Tokens, t, key, false), cssValue(pl.CSSPrefix, v))
 			if val == "" {
 				return nil, nil, fmt.Errorf("--%s: cannot write its value as CSS%s", t.Name, inMode(key))
 			}
@@ -216,7 +216,7 @@ func cssShorthand(prefix string, t *tokens.Token) string {
 // property per part (an aliased part as var(--target)) and then t's own
 // property, the shorthand over them. A whole-value alias to another
 // composite reads that token's part properties.
-func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key config.ModeKey) ([]string, error) {
+func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[string]bool, key config.ModeKey, spring *tokens.Spring) ([]string, error) {
 	var out []string
 	for _, sp := range tokens.CompositeParts(t.Type) {
 		prop := CSSPartProperty(prefix, t.Name, sp.Key)
@@ -230,9 +230,9 @@ func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[s
 				return nil, fmt.Errorf("%s aliases %s, which is not emitted to css%s", prop, pv.Alias, inMode(key))
 			}
 			val = cssValue(prefix, pv)
-			if sp.Key == "timingFunction" && pv.Alias == "" {
-				val = springOr(t, key, val)
-			}
+		}
+		if sp.Key == "timingFunction" {
+			val = springOr(spring, val)
 		}
 		if val == "" {
 			return nil, fmt.Errorf("%s: cannot write its value as CSS%s", prop, inMode(key))
@@ -242,15 +242,32 @@ func compositeDecls(prefix string, t *tokens.Token, v *tokens.Value, inCSS map[s
 	return append(out, cssVarName(prefix, t.Name)+": "+cssShorthand(prefix, t)+";"), nil
 }
 
-// springOr is the CSS easing of t's spring where its $value is written
-// (key ""), as linear() stops sampled over the spring's settle time; for
-// any other token or block it is val. A transition that aliases a curve
-// with a spring reads that curve's property, so it springs too.
-func springOr(t *tokens.Token, key config.ModeKey, val string) string {
-	if t.Spring == nil || key != "" || (t.Type != "cubicBezier" && t.Type != "transition") {
+// cssSpring is the spring whose easing CSS writes for t in mode key, or
+// nil to write its value as it is. A token's own spring is its $value's
+// (key ""), whatever form the fallback takes: a literal, an alias, or a
+// transition whose timingFunction aliases. A value written through var()
+// carries the spring of what it reads, which is written there; a value
+// inlined (its alias is not emitted to CSS) has no var() to carry it, so
+// the spring is followed through the alias chain as the natives do.
+func cssSpring(set *tokens.Set, t *tokens.Token, key config.ModeKey, inlined bool) *tokens.Spring {
+	if t.Type != "cubicBezier" && t.Type != "transition" {
+		return nil
+	}
+	if key == "" && t.Spring != nil {
+		return t.Spring
+	}
+	if inlined {
+		return set.SpringFor(t.Name, key.Context())
+	}
+	return nil
+}
+
+// springOr is spring's CSS easing, or val when spring is nil.
+func springOr(spring *tokens.Spring, val string) string {
+	if spring == nil {
 		return val
 	}
-	return CSSLinear(*t.Spring)
+	return CSSLinear(*spring)
 }
 
 // springStops is how many steps CSSLinear samples a spring in: enough
