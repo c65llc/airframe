@@ -38,3 +38,26 @@ Android, full environment coverage or assistive-technology acceptance. The #345
 watcher integration into the foundation remains required even when these native
 cases pass. Do not close #310 or call the framework POC complete from this layer.
 No schema, generated source, dependency, lockfile, runner or CI changes.
+
+
+## Accessible action-name integration
+
+The existing complete CI browser lane identified a visible-label/name mismatch
+in the parent event controls. The parent regression failed first and its repair
+passed 444 browser cases across three engines, retaining 15 existing platform
+skips and all axe assertions. The bounded native bridge now follows those exact
+corrected names for removal and reordering; accepted action kinds and authorization
+are unchanged.
+
+The protected queue merged the foundation/state controls and server-rebased the
+event/native heads. Complete file-tree equality was verified against their prior
+heads before appending the repair. The resulting native source at e254fd6b passed
+the full web gate (716 app/61 core/87 extension) and all 59 actual installed
+extension cases across eight suites without failures/skips. Its source tree was
+identical to the full-web-tested 9d5d6eee tree after replaying on server ancestry.
+This final note changes documentation only. Exact current-head CI/review remain
+mandatory; the earlier failed CI runs are preserved, not counted as passes.
+
+No schema, runtime dependencies, generated sources, CI or runners changed. Actual
+Corten authoring/regeneration/live propagation and remaining environment/AT proof
+remain open in #310.
