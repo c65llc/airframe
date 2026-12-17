@@ -139,3 +139,28 @@ func TestMotionLiteralSassEndsAtLine(t *testing.T) {
 	res := scan(t, fsys)
 	assert.Equal(t, []string{"200ms", "cubic-bezier("}, motionRaws(res, "web/src/g.sass"))
 }
+
+// A declaration spelled inside a CSS string is text, not motion.
+func TestMotionLiteralSheetIgnoresStrings(t *testing.T) {
+	res := scan(t, fixture(t, false, map[string]string{
+		"web/src/h.css": `.a::before { content: "transition: 200ms"; }` + "\n" +
+			`.b::after { content: 'it\'s'; transition: opacity 300ms; }` + "\n",
+	}))
+	assert.Equal(t, []string{"300ms"}, motionRaws(res, "web/src/h.css"))
+}
+
+// A component's <style> block is stylesheet text, read like a .css file;
+// the rest of the file is still script.
+func TestMotionLiteralStyleBlocks(t *testing.T) {
+	src := "<template><div style=\"transition: opacity 100ms\" /></template>\n" +
+		"<script>const s = { transition: \"opacity 150ms\" };</script>\n" +
+		"<style scoped>\n/* transition: 900ms */\n.a { animation: \"fade\" 200ms steps(4); content: \"transition: 1s\"; }\n</style>\n"
+	res := scan(t, fixture(t, false, map[string]string{"web/src/i.tsx": src}))
+	assert.Equal(t, []string{"100ms", "150ms", "200ms", "steps("}, motionRaws(res, "web/src/i.tsx"))
+	ps := problemsIn(res, "web/src/i.tsx")
+	require.Len(t, ps, 4)
+	assert.Equal(t, 5, ps[2].Line)
+	sheet, script := splitStyleBlocks("a<style>b\nc</style>d")
+	assert.Equal(t, "        b\nc         ", sheet)
+	assert.Equal(t, "a<style> \n </style>d", script)
+}

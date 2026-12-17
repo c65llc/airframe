@@ -84,37 +84,90 @@ func (r *platformRun) motionLiterals(f *file, adapter string) {
 }
 
 // cssMotion reports the literal durations and curves in code's transition
-// and animation declarations. A var() is blanked first: its fallback is
-// fallback-literal's to judge, and its name is no literal.
+// and animation declarations. A stylesheet is read as one; any other file
+// (a component, a page, a script) has its <style> blocks read as
+// stylesheet text and the rest as script, where a declaration is a
+// property in an object or a style attribute.
 func (r *platformRun) cssMotion(f *file, code string) {
 	ext := strings.ToLower(path.Ext(f.path))
-	sheet, indented := stylesheetExts[ext], ext == ".sass"
+	if stylesheetExts[ext] {
+		r.sheetMotion(f, code, ext == ".sass")
+		return
+	}
+	sheet, script := splitStyleBlocks(code)
+	if sheet != "" {
+		r.sheetMotion(f, blankComments(sheet), false)
+	}
+	for _, d := range cssMotionDeclRE.FindAllStringIndex(script, -1) {
+		start, end := cssValueEnd(script, d[1])
+		r.motionValue(f, start, script[start:end])
+	}
+}
+
+// sheetMotion reads stylesheet text. Its strings are blanked first, so a
+// declaration spelled inside one (content: "transition: 200ms") is not
+// found, and an animation name ("fade") is neither a literal nor the end
+// of its value.
+func (r *platformRun) sheetMotion(f *file, code string, indented bool) {
+	code = blankStrings(code)
 	for _, d := range cssMotionDeclRE.FindAllStringIndex(code, -1) {
-		var start, end int
-		var val string
-		if sheet {
-			start, end = sheetValueEnd(code, d[1], indented)
-			val = blankVars(blankStrings(code[start:end]))
-		} else {
-			start, end = cssValueEnd(code, d[1])
-			val = blankVars(code[start:end])
-		}
-		for _, m := range cssDurationRE.FindAllStringSubmatchIndex(val, -1) {
-			if !isZero(val[m[4]:m[5]]) {
-				r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a duration")
-			}
-		}
-		for _, m := range cssCurveRE.FindAllStringSubmatchIndex(val, -1) {
-			r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a curve")
+		start, end := sheetValueEnd(code, d[1], indented)
+		r.motionValue(f, start, code[start:end])
+	}
+}
+
+// motionValue reports the literals in one declaration value that starts
+// at offset start. A var() is blanked first: its fallback is
+// fallback-literal's to judge, and its name is no literal.
+func (r *platformRun) motionValue(f *file, start int, val string) {
+	val = blankVars(val)
+	for _, m := range cssDurationRE.FindAllStringSubmatchIndex(val, -1) {
+		if !isZero(val[m[4]:m[5]]) {
+			r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a duration")
 		}
 	}
+	for _, m := range cssCurveRE.FindAllStringSubmatchIndex(val, -1) {
+		r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a curve")
+	}
+}
+
+var styleBlockRE = regexp.MustCompile(`(?is)<style\b[^>]*>(.*?)(?:</style\s*>|$)`)
+
+// splitStyleBlocks splits code into its <style> blocks' contents (sheet)
+// and everything else (script), each the length of code with the other
+// part blanked, newlines kept, so offsets and lines still hold. sheet is
+// "" when code has no style block.
+func splitStyleBlocks(code string) (sheet, script string) {
+	blocks := styleBlockRE.FindAllStringSubmatchIndex(code, -1)
+	if len(blocks) == 0 {
+		return "", code
+	}
+	sh, sc := []byte(code), []byte(code)
+	in := make([]bool, len(code))
+	for _, m := range blocks {
+		for i := m[2]; i < m[3]; i++ {
+			in[i] = true
+		}
+	}
+	for i := range in {
+		if code[i] == '\n' {
+			continue
+		}
+		if in[i] {
+			sc[i] = ' '
+		} else {
+			sh[i] = ' '
+		}
+	}
+	return string(sh), string(sc)
 }
 
 // cssValueEnd is the span of the declaration value that starts at i. A
 // value opened by a quote (a script's string) runs to its closing quote,
 // so a neighbouring property in the same object is not read as part of
-// it; stylesheets use sheetValueEnd. Any other value runs to ; { or }, across lines, or to a quote that
-// closes the string or attribute it sits in.
+// it. Any other value runs to ; { or }, across lines, or to a quote
+// that closes the string or attribute it sits in. Stylesheet text uses
+// sheetValueEnd.
 func cssValueEnd(code string, i int) (start, end int) {
 	if i < len(code) && strings.ContainsRune("\"'\x60", rune(code[i])) {
 		q := code[i]
@@ -130,14 +183,13 @@ func cssValueEnd(code string, i int) (start, end int) {
 }
 
 // sheetValueEnd is the span of a stylesheet declaration value that starts
-// at i: up to ; { or }, across lines. A quote there opens a CSS string (an
-// animation name such as "fade"), not a script's value, so it is skipped
-// to its close rather than ending the value. In indented Sass a newline
-// outside parentheses ends it too, as a declaration there has no ;.
+// at i, in code whose strings are blanked: up to ; { or }, across lines.
+// In indented Sass a newline outside parentheses ends it too, as a
+// declaration there has no ;.
 func sheetValueEnd(code string, i int, indented bool) (start, end int) {
 	depth := 0
 	for j := i; j < len(code); j++ {
-		switch c := code[j]; c {
+		switch code[j] {
 		case ';', '{', '}':
 			return i, j
 		case '(':
@@ -148,33 +200,37 @@ func sheetValueEnd(code string, i int, indented bool) (start, end int) {
 			if indented && depth <= 0 {
 				return i, j
 			}
-		case '"', '\'':
-			k := strings.IndexByte(code[j+1:], c)
-			if k < 0 {
-				return i, len(code)
-			}
-			j += 1 + k
 		}
 	}
 	return i, len(code)
 }
 
 // blankStrings is s with each quoted CSS string replaced by spaces,
-// offsets kept: an animation name is no literal, whatever it spells.
+// offsets kept: an animation name is no literal, whatever it spells. As in
+// CSS, a backslash escapes the next byte and a string ends at its line
+// (an unclosed one, such as an apostrophe in a // comment, goes no
+// further).
 func blankStrings(s string) string {
 	b := []byte(s)
 	for i := 0; i < len(b); i++ {
-		if c := b[i]; c == '"' || c == '\'' {
-			k := strings.IndexByte(s[i+1:], c)
-			end := len(b)
-			if k >= 0 {
-				end = i + 2 + k
-			}
-			for j := i; j < end; j++ {
-				b[j] = ' '
-			}
-			i = end - 1
+		q := b[i]
+		if q != '"' && q != '\'' {
+			continue
 		}
+		j := i + 1
+		for ; j < len(b) && b[j] != q && b[j] != '\n'; j++ {
+			if b[j] == '\\' {
+				j++
+			}
+		}
+		end := min(j+1, len(b))
+		if j < len(b) && b[j] == '\n' {
+			end = j
+		}
+		for k := i; k < end; k++ {
+			b[k] = ' '
+		}
+		i = end - 1
 	}
 	return string(b)
 }
