@@ -88,7 +88,17 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				// a bug, not a finding.
 				panic(fmt.Sprintf("emit: no emitter for format %s, which config accepted (platform %s)", format, pl.Name))
 			}
-			files, err := em(p, pl)
+			var files map[string][]byte
+			var err error
+			if format == "xaml" {
+				// The XAML emitter clamps an overshooting curve and says so.
+				var x *xamler
+				if files, x, _, err = buildXAML(p, pl); err == nil {
+					ds = append(ds, x.clampWarnings(pl)...)
+				}
+			} else {
+				files, err = em(p, pl)
+			}
 			if err != nil {
 				ds = append(ds, failure(pl, format, err))
 				continue
@@ -210,18 +220,9 @@ func selected(p *project.Project, pl config.Platform, format string) []*tokens.T
 // Build reports it (emit-type-unsupported, a warning) unless its emit list
 // names the formats it goes to.
 var unsupportedTypes = map[string]map[string]string{
-	"swift": {
-		"border":     "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens",
-		"transition": transitionNotYet,
-	},
-	"kotlin": {
-		"border":     "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens",
-		"transition": transitionNotYet,
-	},
-	"xaml": {
-		"border":     "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens",
-		"transition": transitionNotYet,
-	},
+	"swift":  {"border": "a border's colour would need a colorset of its own; read its parts' colour, dimension and strokeStyle tokens"},
+	"kotlin": {"border": "a border's colour would need a colour slot of its own; read its parts' colour, dimension and strokeStyle tokens"},
+	"xaml":   {"border": "WinUI has no border resource; read its parts' colour, dimension and strokeStyle tokens"},
 	"figma": {
 		"shadow":      "Figma has no shadow variable; shadows are effect styles, which the suite plugin writes",
 		"typography":  "Figma has no typography variable; text styles are the suite plugin's",
@@ -248,10 +249,6 @@ var penpotUnsupported = map[string]string{
 	"border":      "Penpot has no border token; read its parts' colour and dimension tokens",
 	"transition":  "Penpot has no transition token",
 }
-
-// transitionNotYet is why the native formats leave a transition out until
-// their emitters write one (c65llc/airframe#183, phase 2).
-const transitionNotYet = "this format does not write transitions yet; read its parts' duration and cubicBezier tokens"
 
 // unsupported is why format, as platform pl configures it, cannot write a
 // token of type typ; no is false when it can.

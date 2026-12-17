@@ -15,6 +15,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/tokens"
 )
@@ -102,6 +103,10 @@ type xamler struct {
 	gamut    color.Gamut
 	light    string // the appearance value of the Light theme, "" for the base
 	dark     string // the appearance value of the Dark theme, "" for the base
+	// clamped are the tokens whose curve overshoots 0..1 on y, which a
+	// KeySpline cannot, with the first such y: the KeySpline is written
+	// clamped and Build warns.
+	clamped map[string]float64
 }
 
 // xamlTheme is one theme dictionary: its key and the appearance value it
@@ -142,7 +147,8 @@ func (x *xamler) themeList() []xamlTheme {
 // plain key's is empty, so every runtime axis takes its base). Layer is a
 // shadow's layer (from 0), -1 otherwise; Part is "" for the token's value
 // or a layer's brush, or OffsetX, OffsetY, Blur or Spread, or for a
-// typography one of typographyParts.
+// typography one of typographyParts, for a transition one of
+// transitionParts.
 type xamlItem struct {
 	Key    string
 	T      *tokens.Token
@@ -164,11 +170,17 @@ func (it xamlItem) inThemes() bool { return it.brush() || it.Themed }
 var xamlKeyRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // xamlTypes are the token types XAML has a resource for.
-var xamlTypes = []string{"color", "cubicBezier", "dimension", "duration", "fontFamily", "fontWeight", "number", "shadow", "strokeStyle", "typography"}
+var xamlTypes = []string{"color", "cubicBezier", "dimension", "duration", "fontFamily", "fontWeight", "number", "shadow", "strokeStyle", "transition", "typography"}
 
 // typographyParts are a typography token's resources, named for the
 // TextBlock properties they set.
 var typographyParts = []string{"FontFamily", "FontSize", "FontWeight", "CharacterSpacing", "LineHeight"}
+
+// transitionParts are a transition token's resources, named for the
+// Storyboard and key-frame properties they set: a Duration and BeginTime
+// as TimeSpan strings (WinUI's own animation resources are written so),
+// and the curve as a KeySpline.
+var transitionParts = []string{"Duration", "BeginTime", "KeySpline"}
 
 // shadowParts are a shadow layer's geometry resources.
 var shadowParts = []string{"OffsetX", "OffsetY", "Blur", "Spread"}
@@ -303,9 +315,13 @@ func (x *xamler) plan(perFile bool) ([]xamlItem, error) {
 					}
 				}
 			}
-		case "typography":
+		case "typography", "transition":
+			parts := typographyParts
+			if t.Type == "transition" {
+				parts = transitionParts
+			}
 			for _, c := range ctxs(geomAxes) {
-				for _, part := range typographyParts {
+				for _, part := range parts {
 					it := xamlItem{Key: key + part + suffix(geomAxes, c), T: t, Ctx: c, Layer: -1, Part: part, Themed: themed}
 					if err := add(it); err != nil {
 						return nil, err
@@ -551,15 +567,7 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 		if !ok {
 			return bad()
 		}
-		// A KeySpline's control points lie in 0..1 on both axes; DTCG
-		// already bounds x, so only an overshooting y can fall outside.
-		for _, y := range []float64{c[1], c[3]} {
-			if y < 0 || y > 1 {
-				return "", fmt.Errorf("token %q: cubicBezier y %s is outside 0..1, which a KeySpline takes", t.Name, num(y))
-			}
-		}
-		return fmt.Sprintf("<KeySpline x:Key=\"%s\" ControlPoint1=\"%s,%s\" ControlPoint2=\"%s,%s\" />",
-			it.Key, num(c[0]), num(c[1]), num(c[2]), num(c[3])), nil
+		return x.keySpline(it.Key, t, c), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
 		if !ok {
@@ -605,8 +613,103 @@ func (x *xamler) resource(it xamlItem, o Output, av string) (string, error) {
 			return bad()
 		}
 		return x.typographyPart(it, t, c, full)
+	case "transition":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "transition" {
+			return bad()
+		}
+		return x.transitionPart(it, t, c, full)
 	}
 	return "", fmt.Errorf("token %q: a %s token has no XAML resource", t.Name, t.Type)
+}
+
+// keySpline is curve c as a KeySpline resource of key. A KeySpline's
+// control points lie in 0..1 on both axes; DTCG already bounds x, so only
+// an overshooting y can fall outside. Such a y is clamped, and t is noted
+// for Build's emit-type-unsupported warning.
+func (x *xamler) keySpline(key string, t *tokens.Token, c [4]float64) string {
+	for _, i := range []int{1, 3} {
+		if y := c[i]; y < 0 || y > 1 {
+			if x.clamped == nil {
+				x.clamped = map[string]float64{}
+			}
+			if _, seen := x.clamped[t.Name]; !seen {
+				x.clamped[t.Name] = y
+			}
+			c[i] = max(0, min(1, y))
+		}
+	}
+	return fmt.Sprintf("<KeySpline x:Key=\"%s\" ControlPoint1=\"%s,%s\" ControlPoint2=\"%s,%s\" />",
+		key, num(c[0]), num(c[1]), num(c[2]), num(c[3]))
+}
+
+// clampWarnings reports each token platform pl writes whose curve was
+// clamped into a KeySpline (emit-type-unsupported, a warning).
+func (x *xamler) clampWarnings(pl config.Platform) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, name := range slices.Sorted(maps.Keys(x.clamped)) {
+		t := x.p.Tokens.Tokens[name]
+		out = append(out, diag.Diagnostic{
+			Rule: "emit-type-unsupported", Severity: diag.Warn, File: t.File, Path: strings.Join(t.Path, "."), Line: t.Line,
+			Message: fmt.Sprintf("platform %s: xaml clamps %s token %q: its curve's y %s is outside the 0..1 a KeySpline takes, so it does not overshoot on Windows",
+				pl.Name, t.Type, name, num(x.clamped[name])),
+			Docs: diag.DocsURL("emit-type-unsupported"),
+		})
+	}
+	return out
+}
+
+// transitionPart is resource it, one part of transition c: Duration and
+// BeginTime (the delay) as TimeSpan strings, and the curve as a KeySpline.
+func (x *xamler) transitionPart(it xamlItem, t *tokens.Token, c tokens.Composite, full config.Context) (string, error) {
+	timeSpan := func(part string) (string, error) {
+		d, ok := c.Part(part).Lit.(tokens.Duration)
+		if !ok {
+			return "", fmt.Errorf("token %q%s: %s resolves to %T", t.Name, inContext(full), part, c.Part(part).Lit)
+		}
+		s, err := xamlTimeSpan(d)
+		if err != nil {
+			return "", fmt.Errorf("token %q: %s: %w", t.Name, part, err)
+		}
+		return fmt.Sprintf("<x:String x:Key=\"%s\">%s</x:String>", it.Key, s), nil
+	}
+	switch it.Part {
+	case "Duration":
+		return timeSpan("duration")
+	case "BeginTime":
+		return timeSpan("delay")
+	case "KeySpline":
+		curve, ok := c.Part("timingFunction").Lit.([4]float64)
+		if !ok {
+			return "", fmt.Errorf("token %q%s: timingFunction resolves to %T", t.Name, inContext(full), c.Part("timingFunction").Lit)
+		}
+		return x.keySpline(it.Key, t, curve), nil
+	}
+	return "", fmt.Errorf("token %q: transition has no XAML part %q", t.Name, it.Part)
+}
+
+// xamlTimeSpan is a duration as a TimeSpan string, hh:mm:ss with the
+// seconds' fraction: 250ms is 00:00:00.25. A negative delay keeps its sign.
+func xamlTimeSpan(d tokens.Duration) (string, error) {
+	sec := d.V
+	switch d.Unit {
+	case "ms":
+		sec /= 1000
+	case "s":
+	default:
+		return "", fmt.Errorf("duration unit %q has no XAML spelling", d.Unit)
+	}
+	sign := ""
+	if sec < 0 {
+		sign, sec = "-", -sec
+	}
+	h := math.Floor(sec / 3600)
+	m := math.Floor((sec - h*3600) / 60)
+	rest := num(sec - h*3600 - m*60)
+	if whole, _, _ := strings.Cut(rest, "."); len(whole) < 2 {
+		rest = "0" + rest
+	}
+	return fmt.Sprintf("%s%02d:%02d:%s", sign, int(h), int(m), rest), nil
 }
 
 // typographyPart is resource it, one part of typography c, as WinUI's

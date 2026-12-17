@@ -24,6 +24,7 @@ import (
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // windowsDir is the windows fixture: the apple token set (hairline varies
@@ -554,22 +555,64 @@ func TestXAMLLayerCountAcrossApps(t *testing.T) {
 }
 
 // TestXAMLKeySplineRange: a KeySpline's control points lie in 0..1 on
-// both axes, so a cubicBezier whose y1 or y2 leaves it (an overshoot curve)
-// is an error; x is already 0..1 by DTCG.
+// both axes, so a cubicBezier whose y1 or y2 leaves it (an overshoot
+// curve) is written clamped, with an emit-type-unsupported warning; x is
+// already 0..1 by DTCG.
 func TestXAMLKeySplineRange(t *testing.T) {
-	for _, c := range []struct{ curve, bad string }{
-		{"[0.3, -0.2, 0.2, 1]", "-0.2"},
-		{"[0.3, 0, 0.2, 1.4]", "1.4"},
+	for _, c := range []struct{ curve, bad, spline string }{
+		{"[0.3, -0.2, 0.2, 1]", "-0.2", `ControlPoint1="0.3,0" ControlPoint2="0.2,1"`},
+		{"[0.3, 0, 0.2, 1.4]", "1.4", `ControlPoint1="0.3,0" ControlPoint2="0.2,1"`},
 	} {
 		fsys := memFS(t, xamlDefaultDir)
 		fsys["design-system/tokens/bounce.tokens.json"] = `{ "bounce": { "$type": "cubicBezier", "$value": ` + c.curve + `,
   "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } } }`
-		assert.Equal(t, `platform windows: xaml: token "bounce": cubicBezier y `+c.bad+` is outside 0..1, which a KeySpline takes`, xamlErr(t, fsys))
+		out, ds := Build(loadFS(t, fsys), []string{"xaml"})
+		require.Len(t, ds, 1, "%v", ds)
+		assert.Equal(t, "emit-type-unsupported", ds[0].Rule)
+		assert.Equal(t, diag.Warn, ds[0].Severity)
+		assert.Equal(t, "design-system/tokens/bounce.tokens.json", ds[0].File)
+		assert.Equal(t, `platform windows: xaml clamps cubicBezier token "bounce": its curve's y `+c.bad+` is outside the 0..1 a KeySpline takes, so it does not overshoot on Windows`, ds[0].Message)
+		assert.Contains(t, string(out[defaultXAML]), `<KeySpline x:Key="DesignBounce" `+c.spline+` />`)
 	}
 	fsys := memFS(t, xamlDefaultDir)
 	fsys["design-system/tokens/bounce.tokens.json"] = `{ "bounce": { "$type": "cubicBezier", "$value": [0, 0, 1, 1],
   "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } } }`
-	assert.Contains(t, string(xamlOf(t, loadFS(t, fsys))[defaultXAML]), `<KeySpline x:Key="DesignBounce" ControlPoint1="0,0" ControlPoint2="1,1" />`, "the bounds are inclusive")
+	out, ds := Build(loadFS(t, fsys), []string{"xaml"})
+	assert.Empty(t, ds)
+	assert.Contains(t, string(out[defaultXAML]), `<KeySpline x:Key="DesignBounce" ControlPoint1="0,0" ControlPoint2="1,1" />`, "the bounds are inclusive")
+}
+
+// TestXAMLTransitionParts: a transition is a Duration and BeginTime
+// TimeSpan string and a KeySpline; an overshooting curve inside one is
+// clamped and warned once for the token.
+func TestXAMLTransitionParts(t *testing.T) {
+	fsys := memFS(t, xamlDefaultDir)
+	fsys["design-system/tokens/motion.tokens.json"] = `{ "pop": { "$type": "transition", "$value": {
+    "duration": { "value": 1.5, "unit": "s" }, "delay": { "value": 40, "unit": "ms" }, "timingFunction": [0.3, 0, 0.2, 1.5] },
+  "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } } }`
+	out, ds := Build(loadFS(t, fsys), []string{"xaml"})
+	require.Len(t, ds, 1, "%v", ds)
+	assert.Contains(t, ds[0].Message, `xaml clamps transition token "pop": its curve's y 1.5`)
+	x := string(out[defaultXAML])
+	assert.Contains(t, x, `<x:String x:Key="DesignPopDuration">00:00:01.5</x:String>`)
+	assert.Contains(t, x, `<x:String x:Key="DesignPopBeginTime">00:00:00.04</x:String>`)
+	assert.Contains(t, x, `<KeySpline x:Key="DesignPopKeySpline" ControlPoint1="0.3,0" ControlPoint2="0.2,1" />`)
+}
+
+func TestXAMLTimeSpan(t *testing.T) {
+	for in, want := range map[tokens.Duration]string{
+		{V: 0, Unit: "ms"}:    "00:00:00",
+		{V: 167, Unit: "ms"}:  "00:00:00.167",
+		{V: 12.5, Unit: "s"}:  "00:00:12.5",
+		{V: 3725, Unit: "s"}:  "01:02:05",
+		{V: -100, Unit: "ms"}: "-00:00:00.1",
+	} {
+		got, err := xamlTimeSpan(in)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, "%v", in)
+	}
+	_, err := xamlTimeSpan(tokens.Duration{V: 1, Unit: "min"})
+	assert.ErrorContains(t, err, `duration unit "min" has no XAML spelling`)
 }
 
 // TestXAMLInsetShadow: WinUI has no inset shadow.

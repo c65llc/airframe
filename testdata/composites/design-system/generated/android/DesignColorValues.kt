@@ -3,6 +3,8 @@
 package com.example.tokens
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -23,6 +25,18 @@ public class DesignTokens(
         public val letterSpacing: Dp,
         public val lineHeight: Float,
     )
+
+    public data class MotionTransition(
+        public val duration: Duration,
+        public val delay: Duration,
+        public val easing: CubicBezierEasing,
+    ) {
+        public fun <T> spec(): TweenSpec<T> = tween(
+            durationMillis = duration.inWholeMilliseconds.toInt(),
+            delayMillis = delay.inWholeMilliseconds.toInt(),
+            easing = easing,
+        )
+    }
 
     public companion object {
         public val fontLeadingBody: Float = 1.5f
@@ -76,6 +90,17 @@ public class DesignTokens(
 
     public val textDisplay: Typography get() = Companion.textDisplay
     public val textTitle: Typography get() = Companion.textTitle
+
+    public val transitionDialogEnter: MotionTransition get() = when (density) {
+        Density.Compact -> MotionTransition(duration = 150.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+        Density.Standard -> MotionTransition(duration = 250.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+    }
+
+    public val transitionSheetEnter: MotionTransition get() = when (density) {
+        Density.Compact -> MotionTransition(duration = 150.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+        Density.Standard -> MotionTransition(duration = 250.milliseconds, delay = 0.milliseconds, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+    }
+
     public val typeDisplay: Typography get() = Companion.typeDisplay
 }
 

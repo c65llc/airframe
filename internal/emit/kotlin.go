@@ -554,13 +554,13 @@ func (m kotlinMember) static() bool { return len(m.axes) == 0 && !isColorish(m.t
 // kotlinReserved are the type names the shared file uses or declares; a
 // nested enum of the same name would shadow them.
 var kotlinReserved = []string{"Boolean", "Color", "Companion", "CubicBezierEasing", "Dp", "Duration",
-	"Float", "FontWeight", "List", "Shadow", "String", "Typography"}
+	"Float", "FontWeight", "List", "MotionTransition", "Shadow", "String", "TweenSpec", "Typography"}
 
 // kotlinTypes are the Kotlin types of the token types.
 var kotlinTypes = map[string]string{
 	"color": "Color", "dimension": "Dp", "number": "Float", "duration": "Duration",
 	"cubicBezier": "CubicBezierEasing", "fontFamily": "List<String>", "fontWeight": "FontWeight", "shadow": "List<Shadow>",
-	"strokeStyle": "String", "typography": "Typography",
+	"strokeStyle": "String", "typography": "Typography", "transition": "MotionTransition",
 }
 
 // kotlinImports are the imports each Kotlin type's declarations and
@@ -573,6 +573,10 @@ var kotlinImports = map[string][]string{
 	"FontWeight":        {"androidx.compose.ui.text.font.FontWeight"},
 	"List<Shadow>":      {kotlinColorImport, "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
 	"Typography":        {"androidx.compose.ui.text.font.FontWeight", "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp"},
+	"MotionTransition": {
+		"androidx.compose.animation.core.CubicBezierEasing", "androidx.compose.animation.core.TweenSpec",
+		"androidx.compose.animation.core.tween", "kotlin.time.Duration", "kotlin.time.Duration.Companion.milliseconds",
+	},
 }
 
 // sharedDecls are the shared file's declarations: the <Type> class, then
@@ -744,6 +748,9 @@ func (k *kotliner) tokensDecl(slots []kotlinSlot) (kotlinDecl, error) {
 	if slices.ContainsFunc(members, func(m kotlinMember) bool { return m.t.Type == "typography" }) {
 		sections = append(sections, kotlinTypographyDecl)
 	}
+	if slices.ContainsFunc(members, func(m kotlinMember) bool { return m.t.Type == "transition" }) {
+		sections = append(sections, kotlinTransitionDecl)
+	}
 
 	var statics, instance strings.Builder
 	prevWhen := false
@@ -818,6 +825,22 @@ const kotlinTypographyDecl = `    public data class Typography(
         public val letterSpacing: Dp,
         public val lineHeight: Float,
     )
+`
+
+// kotlinTransitionDecl declares MotionTransition: an animation's duration,
+// delay and easing, with spec() the Compose tween they make, so a
+// composable writes animateFloatAsState(target, tokens.sheetEnter.spec()).
+const kotlinTransitionDecl = `    public data class MotionTransition(
+        public val duration: Duration,
+        public val delay: Duration,
+        public val easing: CubicBezierEasing,
+    ) {
+        public fun <T> spec(): TweenSpec<T> = tween(
+            durationMillis = duration.inWholeMilliseconds.toInt(),
+            delayMillis = delay.inWholeMilliseconds.toInt(),
+            easing = easing,
+        )
+    }
 `
 
 // slotKey identifies the colour slot of a token's layer (-1 for a colour)
@@ -901,25 +924,37 @@ func (k *kotliner) expr(m kotlinMember, ctx config.Context, slotOf map[string]st
 		if !ok {
 			return bad()
 		}
-		ms := d.V
-		switch d.Unit {
-		case "ms":
-		case "s":
-			ms *= 1000
-		default:
-			return "", fmt.Errorf("token %q: duration unit %q has no Kotlin spelling", t.Name, d.Unit)
+		s, err := kotlinDuration(d)
+		if err != nil {
+			return "", fmt.Errorf("token %q: %w", t.Name, err)
 		}
-		r := kotlinReceiver(ms)
-		if strings.Contains(r, ".") && !strings.HasPrefix(r, "(") {
-			r = "(" + r + ")"
-		}
-		return r + ".milliseconds", nil
+		return s, nil
 	case "cubicBezier":
 		c, ok := v.Lit.([4]float64)
 		if !ok {
 			return bad()
 		}
-		return fmt.Sprintf("CubicBezierEasing(%s, %s, %s, %s)", kotlinFloat(c[0]), kotlinFloat(c[1]), kotlinFloat(c[2]), kotlinFloat(c[3])), nil
+		return kotlinEasing(c), nil
+	case "transition":
+		c, ok := v.Lit.(tokens.Composite)
+		if !ok || c.Type != "transition" {
+			return bad()
+		}
+		dur, ok1 := c.Part("duration").Lit.(tokens.Duration)
+		delay, ok2 := c.Part("delay").Lit.(tokens.Duration)
+		curve, ok3 := c.Part("timingFunction").Lit.([4]float64)
+		if !ok1 || !ok2 || !ok3 {
+			return bad()
+		}
+		ds, err := kotlinDuration(dur)
+		if err != nil {
+			return "", fmt.Errorf("token %q: duration: %w", t.Name, err)
+		}
+		dl, err := kotlinDuration(delay)
+		if err != nil {
+			return "", fmt.Errorf("token %q: delay: %w", t.Name, err)
+		}
+		return fmt.Sprintf("MotionTransition(duration = %s, delay = %s, easing = %s)", ds, dl, kotlinEasing(curve)), nil
 	case "fontFamily":
 		fam, ok := v.Lit.([]string)
 		if !ok {
@@ -1000,6 +1035,28 @@ func (k *kotliner) expr(m kotlinMember, ctx config.Context, slotOf map[string]st
 			strings.Join(q, ", "), sz, int(r), sp, kotlinFloat(lh)), nil
 	}
 	return "", fmt.Errorf("token %q: a %s token has no Kotlin type", t.Name, t.Type)
+}
+
+// kotlinDuration is a duration as a kotlin.time.Duration in milliseconds.
+func kotlinDuration(d tokens.Duration) (string, error) {
+	ms := d.V
+	switch d.Unit {
+	case "ms":
+	case "s":
+		ms *= 1000
+	default:
+		return "", fmt.Errorf("duration unit %q has no Kotlin spelling", d.Unit)
+	}
+	r := kotlinReceiver(ms)
+	if strings.Contains(r, ".") && !strings.HasPrefix(r, "(") {
+		r = "(" + r + ")"
+	}
+	return r + ".milliseconds", nil
+}
+
+// kotlinEasing is a cubicBezier as a CubicBezierEasing.
+func kotlinEasing(c [4]float64) string {
+	return fmt.Sprintf("CubicBezierEasing(%s, %s, %s, %s)", kotlinFloat(c[0]), kotlinFloat(c[1]), kotlinFloat(c[2]), kotlinFloat(c[3]))
 }
 
 // kotlinDp is a dimension in dp: px as is, rem × 16.

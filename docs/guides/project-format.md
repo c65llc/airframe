@@ -338,7 +338,7 @@ The primitives give a literal of every type:
   "motion": {
     "quick": {"$type": "duration", "$value": {"value": 120, "unit": "ms"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
     "ease": {"$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
-    "fade": {"$type": "transition", "$value": {"duration": "{motion.quick}", "delay": {"value": 0, "unit": "ms"}, "timingFunction": "{motion.ease}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive", "emit": ["css", "json"]}}}
+    "fade": {"$type": "transition", "$value": {"duration": "{motion.quick}", "delay": {"value": 0, "unit": "ms"}, "timingFunction": "{motion.ease}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}}
   },
   "lift": {"$type": "shadow", "$value": {"color": {"colorSpace": "oklch", "components": [0, 0, 0], "alpha": 0.2}, "offsetX": {"value": 0, "unit": "px"}, "offsetY": {"value": 1, "unit": "px"}, "blur": {"value": 3, "unit": "px"}, "spread": {"value": 0, "unit": "px"}}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
   "body": {"$type": "typography", "$value": {"fontFamily": "{font.sans}", "fontSize": {"value": 1, "unit": "rem"}, "fontWeight": 400, "letterSpacing": {"value": 0, "unit": "px"}, "lineHeight": "{font.leading}"}, "$extensions": {"com.c65llc.airframe": {"tier": "primitive"}}},
@@ -416,16 +416,22 @@ The outputs:
   `lineHeight`); **XAML** writes `FontFamily`, `FontSize`, `FontWeight`,
   `CharacterSpacing` and `LineHeight` resources, the TextBlock
   properties they set. A `strokeStyle` is a string on all three.
+- **Swift** and **Kotlin** write a transition as a `MotionTransition`
+  value: duration and delay (a `TimeInterval` in Swift, a
+  `kotlin.time.Duration` in Kotlin) and the curve (`Bezier`,
+  `CubicBezierEasing`). Its `animation` (SwiftUI's
+  `Animation.timingCurve(…).delay(…)`) and `spec()` (Compose's
+  `tween(durationMillis, delayMillis, easing)`) are the animation to
+  hand the framework. **XAML** writes `<Key>Duration` and
+  `<Key>BeginTime`, TimeSpan strings (`00:00:00.12`) as WinUI's own
+  animation resources are, and `<Key>KeySpline`.
 - No native platform has a border type: Swift, Kotlin and XAML leave a
   border out with an
   [`emit-type-unsupported`](../rules/emit-type-unsupported.md) warning. Give the
   border an `emit` list (`hairline` above is `["css"]`) and read its
   parts' tokens on those platforms.
-- Swift, Kotlin and XAML do not write a `transition` yet (#183): they
-  leave it out with the same warning, so `motion.fade` above is
-  `["css", "json"]`; read its parts' `duration` and `cubicBezier`
-  tokens there meanwhile. Figma and Tokens Studio have no transition
-  type and leave it out too.
+- Figma and Tokens Studio have no transition type, so `figma` and
+  `tokens-studio` leave a transition out with the same warning.
 
 ### Colours
 
