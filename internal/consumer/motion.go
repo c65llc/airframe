@@ -26,10 +26,10 @@ type motionPattern struct {
 }
 
 var (
-	// cssMotionDeclRE is a transition or animation declaration (or a
-	// script's camelCase property) and its value, up to ; or } or a quote
-	// closing a script string.
-	cssMotionDeclRE = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_-])(?:transition|animation)(?:-(?:duration|delay|timing-function)|Duration|Delay|TimingFunction)?["']?\s*:\s*([^;{}]*)`)
+	// cssMotionDeclRE is the start of a transition or animation
+	// declaration (or a script's camelCase property, its key quoted or
+	// not), up to its value: cssValueEnd finds where that ends.
+	cssMotionDeclRE = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_-])(?:transition|animation)(?:-(?:duration|delay|timing-function)|Duration|Delay|TimingFunction)?["'\x60]?\s*:\s*`)
 	cssDurationRE   = regexp.MustCompile(`(?:^|[^A-Za-z0-9_.-])((\d*\.?\d+)m?s)\b`)
 	cssCurveRE      = regexp.MustCompile(`(?i)\b(cubic-bezier\(|linear\(|steps\()`)
 )
@@ -57,8 +57,9 @@ var motionPatterns = map[string][]motionPattern{
 	},
 }
 
-// motionLiterals reports every motion literal in f for adapter, line by
-// line over f's code, so a stylesheet comment never matches. A file whose
+// motionLiterals reports every motion literal in f for adapter, over the
+// whole of f's code (a stylesheet's comments blanked), so a declaration or
+// call that is wrapped over several lines is read as one. A file whose
 // adapter has motion patterns counts as one MotionChecks.
 func (r *platformRun) motionLiterals(f *file, adapter string) {
 	pats, css := motionPatterns[adapter], adapter == "css"
@@ -66,44 +67,62 @@ func (r *platformRun) motionLiterals(f *file, adapter string) {
 		return
 	}
 	r.res.MotionChecks++
-	for n := 1; n <= len(f.starts); n++ {
-		code := f.codeLine(n)
-		if css {
-			r.cssMotion(f, n, code)
-			continue
-		}
-		for _, p := range pats {
-			for _, m := range p.re.FindAllStringSubmatchIndex(code, -1) {
-				if p.num > 0 && isZero(code[m[2*p.num]:m[2*p.num+1]]) {
-					continue
-				}
-				r.motionProblem(f, n, m[2], code[m[2]:m[3]], adapter, p.what)
+	code := f.code
+	if css {
+		r.cssMotion(f, code)
+		return
+	}
+	for _, p := range pats {
+		for _, m := range p.re.FindAllStringSubmatchIndex(code, -1) {
+			if p.num > 0 && isZero(code[m[2*p.num]:m[2*p.num+1]]) {
+				continue
 			}
+			r.motionProblem(f, m[2], code[m[2]:m[3]], adapter, p.what)
 		}
 	}
 }
 
-// cssMotion reports the literal durations and curves in line's transition
+// cssMotion reports the literal durations and curves in code's transition
 // and animation declarations. A var() is blanked first: its fallback is
 // fallback-literal's to judge, and its name is no literal.
-func (r *platformRun) cssMotion(f *file, n int, code string) {
-	for _, d := range cssMotionDeclRE.FindAllStringSubmatchIndex(code, -1) {
-		start := d[2]
-		val := blankVars(code[start:d[3]])
+func (r *platformRun) cssMotion(f *file, code string) {
+	for _, d := range cssMotionDeclRE.FindAllStringIndex(code, -1) {
+		start, end := cssValueEnd(code, d[1])
+		val := blankVars(code[start:end])
 		for _, m := range cssDurationRE.FindAllStringSubmatchIndex(val, -1) {
 			if !isZero(val[m[4]:m[5]]) {
-				r.motionProblem(f, n, start+m[2], val[m[2]:m[3]], "css", "a duration")
+				r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a duration")
 			}
 		}
 		for _, m := range cssCurveRE.FindAllStringSubmatchIndex(val, -1) {
-			r.motionProblem(f, n, start+m[2], val[m[2]:m[3]], "css", "a curve")
+			r.motionProblem(f, start+m[2], val[m[2]:m[3]], "css", "a curve")
 		}
 	}
 }
 
-func (r *platformRun) motionProblem(f *file, line, at int, raw, adapter, what string) {
+// cssValueEnd is the span of the declaration value that starts at i. A
+// value opened by a quote (a script's string) runs to its closing quote,
+// so a neighbouring property in the same object is not read as part of
+// it. Any other value runs to ; { or }, across lines, or to a quote that
+// closes the string or attribute it sits in.
+func cssValueEnd(code string, i int) (start, end int) {
+	if i < len(code) && strings.ContainsRune("\"'\x60", rune(code[i])) {
+		q := code[i]
+		if j := strings.IndexByte(code[i+1:], q); j >= 0 {
+			return i + 1, i + 1 + j
+		}
+		return i + 1, len(code)
+	}
+	if j := strings.IndexAny(code[i:], ";{}\"'\x60"); j >= 0 {
+		return i, i + j
+	}
+	return i, len(code)
+}
+
+func (r *platformRun) motionProblem(f *file, off int, raw, adapter, what string) {
+	line, col := f.pos(off)
 	r.res.Problems = append(r.res.Problems, Problem{
-		Kind: MotionLiteral, Platform: r.pl.Name, File: f.path, Line: line, Col: at + 1, Raw: raw,
+		Kind: MotionLiteral, Platform: r.pl.Name, File: f.path, Line: line, Col: col, Raw: raw,
 		Detail: fmt.Sprintf("platform %s: %s writes %s as a literal (%s); read a duration, cubicBezier or transition token instead, so reduced motion and a retune reach it",
 			r.pl.Name, raw, what, adapter),
 	})

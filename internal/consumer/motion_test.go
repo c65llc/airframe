@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func motionRaws(res Result, file string) []string {
@@ -73,4 +74,32 @@ func TestIsZero(t *testing.T) {
 func TestBlankVars(t *testing.T) {
 	assert.Equal(t, "a              b", blankVars("a var(--x, 1s) b"))
 	assert.Equal(t, "a              ", blankVars("a var(--x, f(1)"))
+}
+
+// A script's quoted value ends at its closing quote: a neighbouring
+// property's string is not part of the transition.
+func TestMotionLiteralScriptValueEndsAtItsQuote(t *testing.T) {
+	res := scan(t, fixture(t, false, map[string]string{
+		"web/src/c.tsx": `const styles = { transitionDuration: "var(--fast)", content: '"200ms"' };` + "\n" +
+			`const more = { transition: "opacity 300ms", width: "200ms" };` + "\n" +
+			`<div style="transition: opacity 400ms" title="500ms" />` + "\n",
+	}))
+	assert.Equal(t, []string{"300ms", "400ms"}, motionRaws(res, "web/src/c.tsx"))
+}
+
+// A declaration or call wrapped over several lines is read as one, and
+// each literal is reported where it is.
+func TestMotionLiteralAcrossLines(t *testing.T) {
+	res := scan(t, fixture(t, false, map[string]string{
+		"web/src/d.css":         ".a {\n  transition: opacity\n    200ms cubic-bezier(0.2, 0, 0, 1);\n}\n",
+		"apple/Sources/B.swift": "withAnimation(.easeInOut(\n  duration: 0.3\n)) {}\n",
+		"android/src/B.kt":      "val a = tween<Float>(\n    durationMillis = 250\n)\n",
+	}))
+	ps := problemsIn(res, "web/src/d.css")
+	require.Len(t, ps, 2)
+	assert.Equal(t, []string{"200ms", "cubic-bezier("}, motionRaws(res, "web/src/d.css"))
+	assert.Equal(t, 3, ps[0].Line)
+	assert.Equal(t, 5, ps[0].Col)
+	assert.Len(t, motionRaws(res, "apple/Sources/B.swift"), 1)
+	assert.Len(t, motionRaws(res, "android/src/B.kt"), 1)
 }
