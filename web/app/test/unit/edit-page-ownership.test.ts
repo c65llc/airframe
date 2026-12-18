@@ -31,10 +31,10 @@ afterEach(async () => {
   app.host.value = originalHost;
   vi.restoreAllMocks();
 });
-async function editor(run: () => Promise<EditResult>, studio = false) {
+async function editor(run: () => Promise<EditResult>, studio = false, onApplied?: (set: Record<string, unknown>) => void) {
   app.files.value = { "component.yaml": "description: Original" };
   container = document.body.appendChild(document.createElement("div"));
-  const draw = () => render(h(EditPage, { what: "component outline-row", fields, source: null, run, studio }), container);
+  const draw = () => render(h(EditPage, { what: "component outline-row", fields, source: null, run, studio, onApplied }), container);
   await act(async () => { draw(); });
   const input = container.querySelector("input");
   const form = container.querySelector("form");
@@ -383,4 +383,27 @@ it("discards a preview error after the project files changed", async () => {
   await act(async () => { app.files.value = { "component.yaml": "description: Changed" }; controls.draw(); });
   await act(async () => { pending.reject(new Error("Obsolete preview failed")); });
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
+});
+
+it("reports the applied field set only after a current save succeeds", async () => {
+  vi.spyOn(app, "applyRecordEdit").mockResolvedValue("saved");
+  const applied = vi.fn();
+  const controls = await editor(async () => result, false, applied);
+  await controls.change("First"); await controls.preview();
+  expect(applied).not.toHaveBeenCalled();
+  await act(async () => { controls.save.click(); });
+  expect(applied).toHaveBeenCalledExactlyOnceWith({ description: "First" });
+});
+
+it("does not navigate an earlier save after the author starts a newer draft", async () => {
+  const pending = deferred<"saved">();
+  vi.spyOn(app, "applyRecordEdit").mockImplementation(() => pending.promise);
+  const applied = vi.fn();
+  const controls = await editor(async () => result, false, applied);
+  await controls.change("First"); await controls.preview();
+  await act(async () => { controls.save.click(); });
+  await controls.change("Second");
+  await act(async () => { pending.resolve("saved"); });
+  expect(applied).not.toHaveBeenCalled();
+  expect(controls.input.value).toBe("Second");
 });

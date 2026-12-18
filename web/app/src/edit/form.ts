@@ -28,6 +28,8 @@ export interface Field {
   /** Emptying it removes the key; false for $value, which every token has. */
   removable: boolean;
   hint?: string;
+  /** Preserve this draft but do not validate/send it while another field selects an alternate operation. */
+  inactiveWhen?: { key: string; value: string };
   /** Owned token choices for component variant definition controls. */
   ownedTokens?: string[];
   /** A colour token's value field ($value, or a mode's): the form offers the colour picker for it. */
