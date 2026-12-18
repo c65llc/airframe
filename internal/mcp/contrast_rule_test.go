@@ -265,3 +265,23 @@ func TestContrastRuleRemovalPreservesFileLeadingNotesBeforeOtherPolicies(t *test
 	assert.NotContains(t, source, "id: body")
 	assert.Equal(t, before, files)
 }
+
+func TestContrastRuleReaderReportsInvalidSourceRatherThanHidingPolicies(t *testing.T) {
+	for name, source := range map[string]string{
+		"second document":      "- id: body\n  kind: contrast\n  fg: ink\n  bg: surface\n  min: 4.5\n---\n[]\n",
+		"invalid minimum type": "- id: body\n  kind: contrast\n  fg: ink\n  bg: surface\n  min: large\n",
+		"malformed YAML":       "- id: body\n  bg: [unterminated\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := contrastRuleFiles()
+			files["ds/invariants.yaml"] = source
+			before := maps.Clone(files)
+			rules, err := ContrastRules(files)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "ds/invariants.yaml")
+			assert.Contains(t, err.Error(), "fix the policy file")
+			assert.Nil(t, rules)
+			assert.Equal(t, before, files)
+		})
+	}
+}

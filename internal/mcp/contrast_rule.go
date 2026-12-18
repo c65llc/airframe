@@ -91,9 +91,14 @@ func contrastNodeVersion(node *yaml.Node) (string, error) {
 // It returns source/record errors with their causes; rules without matrix cells
 // remain available to the author. Example: rules, err := ContrastRules(files).
 func ContrastRules(fsys fs.FS) ([]ContrastRule, error) {
-	p, _, err := loadIn(fsys, "")
+	p, diagnostics, err := loadIn(fsys, "")
 	if err != nil {
 		return nil, err
+	}
+	for _, finding := range diagnostics {
+		if finding.Severity == diag.Error && path.Base(finding.File) == invariants.File {
+			return nil, failf("read contrast rules in %s: %s; fix the policy file and retry", finding.File, finding.Message)
+		}
 	}
 	result := []ContrastRule{}
 	for _, inv := range p.Invariants {
