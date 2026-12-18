@@ -24,6 +24,7 @@ import { NotFound } from "./views/NotFound.tsx";
 import { ComponentEdit } from "./views/ComponentEdit.tsx";
 import { Components } from "./views/Components.tsx";
 import { Contrast } from "./views/Contrast.tsx";
+import { ContrastEdit } from "./views/ContrastEdit.tsx";
 import { Diff } from "./views/Diff.tsx";
 import { Open } from "./views/Open.tsx";
 import { Specimen } from "./views/Specimen.tsx";
@@ -38,6 +39,7 @@ const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>>
   tokenEdit: TokenEdit,
   modes: Modes,
   contrast: Contrast,
+  contrastEdit: ContrastEdit,
   components: Components,
   componentEdit: ComponentEdit,
   usages: Usages,
