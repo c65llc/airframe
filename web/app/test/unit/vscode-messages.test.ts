@@ -231,3 +231,14 @@ describe("contrast authoring requests", () => {
     ]) expect(checkToExtension({ type: "core", id: 71, fn: "contrastRuleSet", args: [options] }).ok).toBe(false);
   });
 });
+
+it("bounds native contrast preview controls without selectors or writes", () => {
+  const message = {type: "test-contrast-preview", rule: "body", fields: {id: "café", fg: "ink", bg: "surface", min: "7", contexts: {appearance: true}, remove: false}};
+  expect(checkFromExtension(message).ok).toBe(true);
+  expect(checkFromExtension({type: "test-contrast-preview", fields: {}}).ok).toBe(true);
+  for (const fields of [null, [], {selector: "input"}, {id: false}, {remove: "true"}, {contexts: []}, {contexts: {appearance: "true"}}, {fg: "x".repeat(MAX_TEST_TEXT)}, {files: {"a.yaml": "forged"}}]) {
+    expect(checkFromExtension({...message, fields}).ok).toBe(false);
+  }
+  expect(checkFromExtension({...message, script: "forged"}).ok).toBe(false);
+  expect(checkFromExtension({...message, rule: ""}).ok).toBe(false);
+});

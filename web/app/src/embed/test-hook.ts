@@ -16,7 +16,7 @@ import type { ReadonlySignal } from "@preact/signals";
 import type { Channel } from "./channel.ts";
 import { contractControls } from "./contract-test-controls.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
-import type { TestStatus, VariantControlAction, PropertyControlAction, ContractControlAction } from "../host/vscode-messages.ts";
+import type { ContrastTestFields, TestStatus, VariantControlAction, PropertyControlAction, ContractControlAction } from "../host/vscode-messages.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -217,6 +217,50 @@ async function componentPreview(component: string, defaults: Record<string, stri
   if (owns() && form.isConnected) form.requestSubmit();
 }
 
+/** Drive labelled contrast controls; Preview and Apply retain their normal ownership checks. */
+async function contrastPreview(rule: string | undefined, fields: ContrastTestFields, isCurrent: () => boolean): Promise<void> {
+  const host = await until("the project", () => isCurrent() ? app.host.value : false);
+  if (!host) return;
+  const owns = () => isCurrent() && app.host.value === host;
+  await app.reload();
+  if (!owns()) return;
+  navigate({name: "contrast"});
+  await new Promise(resolve => setTimeout(resolve, 0));
+  if (!owns()) return;
+  navigate({name: "contrastEdit", ...(rule === undefined ? {} : {rule})});
+  const form = await until("the contrast form", () => {
+    if (!owns()) return false;
+    // Invalid source is a real read-only error view, not an absent control to wait for.
+    if (document.getElementById("contrast-edit-title") && document.querySelector("#main [role=alert]")) return false;
+    return [...document.querySelectorAll<HTMLFormElement>("form.edit__form")].find(form => form.getAttribute("aria-label") === `Edit contrast rule ${rule ?? "new"}`) ?? null;
+  });
+  if (!form) return;
+  const values: Record<string, string | boolean> = {};
+  for (const [key, label] of Object.entries({id: "Rule ID", fg: "Foreground", bg: "Background layer 1", min: "Minimum ratio", remove: "Remove this rule"} as const)) {
+    const value = fields[key as keyof Omit<ContrastTestFields, "contexts">];
+    if (value !== undefined) values[label] = value;
+  }
+  for (const [axis, checked] of Object.entries(fields.contexts ?? {})) values[`Check ${axis}`] = checked;
+  for (const [label, value] of Object.entries(values)) {
+    if (!owns() || !form.isConnected) return;
+    const control = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input,select")]
+      .find(input => [...input.labels ?? []].some(item => item.textContent?.trim() === label));
+    if (!control || control.matches(":disabled")) throw new Error(`Contrast control unavailable: ${label}`);
+    if (control instanceof HTMLInputElement && control.type === "checkbox") {
+      if (typeof value !== "boolean") throw new Error(`${label} needs a boolean`);
+      if (control.checked !== value) control.click();
+    } else {
+      if (typeof value !== "string") throw new Error(`${label} needs text`);
+      if (control instanceof HTMLSelectElement && ![...control.options].some(option => option.value === value)) throw new Error(`Choose a declared token for ${label}`);
+      control.value = value;
+      control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? "change" : "input", {bubbles: true}));
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  await new Promise(resolve => setTimeout(resolve, 50));
+  if (owns() && form.isConnected) form.requestSubmit();
+}
+
 /** apply presses the edit form's Apply once a preview enables it. */
 async function apply(): Promise<void> {
   const button = await until("an enabled Apply", () => {
@@ -226,12 +270,15 @@ async function apply(): Promise<void> {
   button.click();
 }
 
-/** startTestHook reports the page's status over channel whenever it changes, and answers test-preview and test-apply. */
-export function startTestHook(channel: Channel, project: ReadonlySignal<string>, projectRevision: ReadonlySignal<number>): void {
+/** Report test-only status and drive controls; return cleanup for the owning document. */
+export function startTestHook(channel: Channel, project: ReadonlySignal<string>, projectRevision: ReadonlySignal<number>): () => void {
+  let stopped = false;
+  const subscriptions: Array<() => void> = [];
   let last = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const report = () => {
     timer = undefined;
+    if (stopped) return;
     const s = status(project.value);
     const key = JSON.stringify(s);
     if (key === last) return;
@@ -239,11 +286,12 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     channel.post({ type: "test-status", ...s });
   };
   const soon = () => {
-    timer ??= setTimeout(report, 50);
+    if (!stopped) timer ??= setTimeout(report, 50);
   };
-  new MutationObserver(soon).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  const observer = new MutationObserver(soon);
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   // The signals the report reads that the page may not render at once.
-  effect(() => {
+  const stopEffect = effect(() => {
     void project.value;
     void app.notice.value;
     void route.value;
@@ -252,30 +300,47 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   let editSequence = 0;
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
+    if (stopped) return;
     app.notice.value = `test hook: ${err instanceof Error ? err.message : String(err)}`;
   };
-  channel.on("test-preview", (msg) => {
+  subscriptions.push(channel.on("test-preview", (msg) => {
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-component-preview", msg => {
+  }));
+  subscriptions.push(channel.on("test-contrast-preview", msg => {
+    if (msg.type !== "test-contrast-preview") return;
+    const revision = projectRevision.value;
+    const sequence = ++editSequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
+    contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); });
+  }));
+  subscriptions.push(channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-component-variants", msg => {
+  }));
+  subscriptions.push(channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-apply", () => {
+  }));
+  subscriptions.push(channel.on("test-apply", () => {
     apply().catch(failed);
-  });
+  }));
+  return () => {
+    stopped = true;
+    editSequence++;
+    observer.disconnect();
+    stopEffect();
+    for (const unsubscribe of subscriptions) unsubscribe();
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
 }
