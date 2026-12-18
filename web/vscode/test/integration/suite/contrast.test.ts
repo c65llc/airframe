@@ -196,8 +196,9 @@ describe("native contrast authoring", () => {
       await replace(stream);
       await waitFor("native YAML stream buffer overlay", () => project().host.overlaid().includes(source));
       panel().testContrastPreview(undefined, {id: "new-policy", fg: "ink", bg: "surface", min: "4.5"});
-      await waitFor("native YAML stream refusal", () => panel().testStatus?.status.includes("fix the policy file") === true);
+      await waitFor("native YAML stream refusal", () => panel().testStatus?.text.includes("fix the policy file") === true);
       assert.equal(panel().testStatus?.canApply, false);
+      assert.equal(panel().testStatus?.preview, false);
       assert.equal(doc.getText(), stream);
       assert.equal(disk(), original);
     } finally {

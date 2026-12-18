@@ -228,8 +228,12 @@ async function contrastPreview(rule: string | undefined, fields: ContrastTestFie
   await new Promise(resolve => setTimeout(resolve, 0));
   if (!owns()) return;
   navigate({name: "contrastEdit", ...(rule === undefined ? {} : {rule})});
-  const form = await until("the contrast form", () => !owns() ? false :
-    [...document.querySelectorAll<HTMLFormElement>("form.edit__form")].find(form => form.getAttribute("aria-label") === `Edit contrast rule ${rule ?? "new"}`) ?? null);
+  const form = await until("the contrast form", () => {
+    if (!owns()) return false;
+    // Invalid source is a real read-only error view, not an absent control to wait for.
+    if (document.getElementById("contrast-edit-title") && document.querySelector("#main [role=alert]")) return false;
+    return [...document.querySelectorAll<HTMLFormElement>("form.edit__form")].find(form => form.getAttribute("aria-label") === `Edit contrast rule ${rule ?? "new"}`) ?? null;
+  });
   if (!form) return;
   const values: Record<string, string | boolean> = {};
   for (const [key, label] of Object.entries({id: "Rule ID", fg: "Foreground", bg: "Background layer 1", min: "Minimum ratio", remove: "Remove this rule"} as const)) {
