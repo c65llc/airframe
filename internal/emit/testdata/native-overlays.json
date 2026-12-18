@@ -1,0 +1,6 @@
+[
+  {"name":"retain every property", "overrides":{}},
+  {"name":"explicit false empty and zero", "overrides":{"enabled":false,"text":"","count":0,"mode":"read-only"}},
+  {"name":"unicode and escaped identifier", "overrides":{"text":"日本語 Café 🐟 $\n","repeat":""}},
+  {"name":"method and local variable names", "overrides":{"updating":"changed", "result":""}}
+]

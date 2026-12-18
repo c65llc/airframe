@@ -153,6 +153,17 @@ payload properties; the host supplies those values to its own event handler. The
 records do not replace native text input or implement document commands.
 
 
+To overlay trusted shell values on an already resolved record, use Swift's instance
+`row.updating(enabled: false, text: "Draft")` or Kotlin's
+`row.copy(text = "Draft", enabled = false)`. Both return a new record and retain
+all omitted properties, including properties added to the contract later. Swift
+nil means retain; false, empty strings, zero and enum values are explicit
+replacements. This API exists with or without presets. Static `.resolved(...)`
+starts from defaults instead, so it is unsuitable for preserving an existing row.
+
+Typed constructors, Swift `updating` and Kotlin `copy` do not validate authored
+constraints such as integer minima. Use them only for trusted typed values.
+
 For assignments received from a runtime, use the throwing `resolveAssignments`
 API before mutating views. It starts from generated defaults, applies an optional
 typed `state`, then validates the complete explicit assignment list. An empty list

@@ -264,6 +264,18 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 				b.WriteString("        }\n")
 			}
 		}
+		if !kotlin {
+			args := []string{}
+			for _, name := range names {
+				args = append(args, fmt.Sprintf("%s: %s? = nil", SwiftIdent(name), contractType(name, c.Properties[name], false)))
+			}
+			b.WriteString("        /// Copies this value, replacing only supplied properties. Does not validate authored constraints.\n")
+			fmt.Fprintf(&b, "        public func updating(%s) -> Self {\n            var _result = self\n", strings.Join(args, ", "))
+			for _, name := range names {
+				fmt.Fprintf(&b, "            if let %s { _result.%s = %s }\n", SwiftIdent(name), SwiftIdent(name), SwiftIdent(name))
+			}
+			b.WriteString("            return _result\n        }\n")
+		}
 		if len(c.States) > 0 {
 			if kotlin {
 				fmt.Fprintf(&b, "        public fun applying(state: State): %s = when (state) {\n", typ)
