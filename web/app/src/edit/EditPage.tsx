@@ -36,9 +36,11 @@ interface Props {
   /** The record's source file, shown read-only. */
   source: string | null;
   visibleFields?: string[] | undefined;
-  renderField?(field: Field, value: string, set: (value: string) => void): ComponentChildren;
+  renderField?(field: Field, value: string, set: (value: string) => void, disabled: boolean): ComponentChildren;
   sourceLabel?: string;
   studio?: boolean;
+  /** Applied current fields, for identity/create navigation; never a stale completion. */
+  onApplied?: ((set: Record<string, unknown>) => void) | undefined;
   /** The core's edit of files with set, computed and not written. */
   run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
 }
@@ -227,7 +229,7 @@ export function Preview({ result }: { result: EditResult }) {
   );
 }
 
-export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, run }: Props) {
+export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, run, onApplied }: Props) {
   const files = app.files.value;
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ result: EditResult; base: Record<string, string | null>; set: Record<string, unknown> } | null>(null);
@@ -261,7 +263,8 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   }
 
   const value = (f: Field) => texts[f.key] ?? f.initial;
-  const isDiscardedByReset = (field: Field) => (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
+  const isInactive = (field: Field) => (field.inactiveWhen !== undefined && fields.some(other => other.key === field.inactiveWhen?.key && value(other) === field.inactiveWhen?.value))
+    || (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
     || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
   const set = (key: string, v: string) => {
     revision.current++;
@@ -270,7 +273,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     setStatus(null);
   };
 
-  const inspectDraft = () => changedSet(fields.filter(field => !isDiscardedByReset(field)), texts);
+  const inspectDraft = () => changedSet(fields.filter(field => !isInactive(field)), texts);
   const draftCount = Object.keys(inspectDraft().set).length;
 
   async function prepare() {
@@ -340,11 +343,13 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
           );
           setTexts({});
           setPreview(null);
+          onApplied?.(plan.set);
           break;
         case "pending":
           setStatus(`Kept for download: ${files}. Download them from “Not saved to disk” in the header.`);
           setTexts({});
           setPreview(null);
+          onApplied?.(plan.set);
           break;
         case "refused":
           setStatus("Not written: the record changed on disk since the preview read it. Reload, then make the edit again.");
@@ -395,9 +400,9 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
           return (
             <fieldset key={g.id} class="edit__group">
               <legend>{g.title}</legend>
-              {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v)) ?? (
+              {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v), isInactive(f)) ?? (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isDiscardedByReset(f)} />
+                  properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} />
               ))}
             </fieldset>
           );
