@@ -45,7 +45,7 @@ it.each(["rename", "remove"])("finishes %s navigation after refreshed rules arri
   if (operation === "rename") { input.value = "renamed"; input.dispatchEvent(new Event("input", {bubbles: true})); }
   else input.click();
  });
- await act(async () => container.querySelector("form")?.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true})));
+ await act(async () => { container.querySelector("form")?.dispatchEvent(new Event("submit", {bubbles: true, cancelable: true})); });
  const save = [...container.querySelectorAll("button")].find(button => button.textContent === "Save");
  if (!save) throw new Error("Missing Save");
  await act(async () => { save.click(); });
