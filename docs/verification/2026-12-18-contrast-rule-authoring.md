@@ -28,7 +28,7 @@ editors for them. Contrast remains calculated by the core.
   gofmt, Go vet, the complete Go test suite, and WASM vet/link/dependency checks
   and linked classic-JSON tests in an independent exact-commit archive.
 - The complete web lint/typecheck/production/embed build and budgets passed
-  after the final fixes: 739 app, 87 extension unit and 63 core tests.
+  after the final fixes: 743 app, 87 extension unit and 63 core tests.
 - The broad browser run passed 453 functional cases with 15 existing platform
   skips. Its performance lane passed the supported Chromium case; the existing
   WebKit/Firefox exclusions remained unchanged. Before that pass, all three
@@ -64,6 +64,19 @@ editors for them. Contrast remains calculated by the core.
   The check now matches the worker basename `sw.js` and still rejects Workbox;
   complete desktop tests passed at `6ad3774a1a142074d162d2fd8021b0e07dd59622`.
   The fix is test-only and propagates through append-only parent merges.
+- Review reproduced rename/removal navigation lost when refreshed rules arrived
+  before a slow host write completed. Failing ownership tests now cover both
+  operations and external deletion. The editor retains its record through its
+  own Save transaction; all existing stale-draft checks remain. Complete web and
+  24 browser cases passed at `e3adba738474344856aa5d5f4a4b254b0fab572f`.
+- Windows native CI exposed drive-letter casing in a fixture's broad path filter:
+  explicit Save skipped its dirty policy buffer. Saving the exact owned URI now
+  asserts clean buffer state and disk equality. The native authoring cases pass
+  locally; the corrected Windows CI result remains required before merge.
+- The integrated gate exposed status observers surviving test teardown and
+  reading a closed document. A failing disposal regression preceded cleanup of
+  observers, subscriptions, signal effects and queued reports. Complete web and
+  all 64 native cases passed at `67bc313898488f404dcb9324666c0a934159511d`.
 - The source-preservation audit additionally reproduced comments lost when
   creating the first rule, then on reopening/removing it. Retaining file-leading
   YAML notes on creation/removal passes consumer and actual browser cycle tests,
@@ -100,8 +113,8 @@ exact-commit validation passed for:
 | Core | `69bca2a3c637b006e4984ebb3539387bb7442a4e` | Full Go and WASM |
 | Bridge | `ada922018be00ee0d6367a8a92d17c19f0e36efd` | Full Go, WASM, web and native |
 | Form | `0ca39bb91d53d8d272bea58d4415cfe5aba7ad1f` | Complete web |
-| UI | `d0d54433b3597b68a29927f84d8865ead1cba5e2` | Complete web and 24 browser cases |
-| Native | `684a5c738560fab862384d946ca96324b05c6ee7` | Complete web, 24 browser and 64 native cases |
+| UI | `e3adba738474344856aa5d5f4a4b254b0fab572f` | Complete web and 24 browser cases |
+| Native | `67bc313898488f404dcb9324666c0a934159511d` | Complete web and 64 native cases; browser evidence on UI parent above |
 
 The later Rust test-only fix has the separate complete desktop evidence above;
 parent merge commits preserve reviewed history. This documentation update changes
