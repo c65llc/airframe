@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { ContrastRule, ValuesAxis } from "@c65llc/airframe-core";
 import { getCore } from "../core.ts";
@@ -88,7 +88,7 @@ function Contexts({ value, set, axes, disabled }: { value: string; set(value: st
   </fieldset>;
 }
 
-function Properties({ rule, axes, tokens }: { rule?: ContrastRule | undefined; axes: ValuesAxis[]; tokens: string[] }) {
+function Properties({ rule, axes, tokens, onApplying }: { rule?: ContrastRule | undefined; axes: ValuesAxis[]; tokens: string[]; onApplying(isApplying: boolean): void }) {
   const fields = fieldsFor(rule, axes);
   const defaults = { fg: "", bg: "", min: 4.5, forEach: axes.map(axis => axis.name) };
   return <EditPage what={`contrast rule ${rule?.id ?? "new"}`} source={rule?.file ?? null} fields={fields}
@@ -101,6 +101,7 @@ function Properties({ rule, axes, tokens }: { rule?: ContrastRule | undefined; a
       }
       return getCore().contrastRuleSet(files, { id: rule.id, baseVersion: rule.recordVersion, set });
     }}
+    onApplying={onApplying}
     onApplied={changes => navigate(changes.$remove === true ? { name: "contrast" } : { name: "contrastEdit", rule: typeof changes.id === "string" ? changes.id : rule?.id ?? "" })}
     renderField={(field, value, set, disabled) => {
       const id = `field-${field.key}`;
@@ -134,7 +135,13 @@ export function ContrastEdit({ route }: { route: Route }) {
   const name = route.name === "contrastEdit" ? route.rule : undefined;
   const rules = useCoreCall(() => getCore().contrastRules(files), [files]);
   const values = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
-  const rule = rules.value?.find(candidate => candidate.id === name);
+  const currentRule = rules.value?.find(candidate => candidate.id === name);
+  const [isApplying, setApplying] = useState(false);
+  const held = useRef({ name, rule: currentRule });
+  // A host publishes edited files before its write and derivation finish.
+  // Keep this transaction's record identity until EditPage can navigate.
+  if (held.current.name !== name || !isApplying) held.current = { name, rule: currentRule };
+  const rule = isApplying ? held.current.rule : currentRule;
   const error = rules.error ?? values.error;
   return <main id="main" class="view edit" aria-labelledby="contrast-edit-title">
     <h1 id="contrast-edit-title">{name === undefined ? "New contrast rule" : <>Edit contrast rule <code>{name}</code></>}</h1>
@@ -143,6 +150,6 @@ export function ContrastEdit({ route }: { route: Route }) {
       : !rules.value || !values.value ? <p class="view__note">Reading…</p>
       : name !== undefined && !rule ? <p class="alert" role="alert">This rule was removed or renamed. Return to Contrast to select the current rule.</p>
       : rule?.inherited ? <InheritedRule rule={rule} />
-      : <Properties key={name ?? "new"} rule={rule} axes={values.value.axes} tokens={values.value.tokens.filter(token => token.type === "color").map(token => token.name)} />}
+      : <Properties key={name ?? "new"} onApplying={setApplying} rule={rule} axes={values.value.axes} tokens={values.value.tokens.filter(token => token.type === "color").map(token => token.name)} />}
   </main>;
 }

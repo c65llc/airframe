@@ -39,6 +39,8 @@ interface Props {
   renderField?(field: Field, value: string, set: (value: string) => void, disabled: boolean): ComponentChildren;
   sourceLabel?: string;
   studio?: boolean;
+  /** Keep a record editor owned while its host transaction is in flight. */
+  onApplying?: ((isApplying: boolean) => void) | undefined;
   /** Applied current fields, for identity/create navigation; never a stale completion. */
   onApplied?: ((set: Record<string, unknown>) => void) | undefined;
   /** The core's edit of files with set, computed and not written. */
@@ -229,7 +231,7 @@ export function Preview({ result }: { result: EditResult }) {
   );
 }
 
-export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, run, onApplied }: Props) {
+export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, run, onApplied, onApplying }: Props) {
   const files = app.files.value;
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<{ result: EditResult; base: Record<string, string | null>; set: Record<string, unknown> } | null>(null);
@@ -320,6 +322,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     if (!plan || plan.result.refused) return;
     const createdSources = new Set<string>();
     const owner = ownership(createdSources);
+    onApplying?.(true);
     setBusy(true);
     setStatus(null);
     try {
@@ -368,7 +371,10 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     } catch (err) {
       if (owner.current()) setStatus(message(err));
     } finally {
-      if (owner.active()) setBusy(false);
+      if (owner.active()) {
+        setBusy(false);
+        onApplying?.(false);
+      }
     }
   }
 
