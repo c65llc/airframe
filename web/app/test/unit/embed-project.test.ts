@@ -130,7 +130,7 @@ it("ignores an older reload error after switching projects", async () => {
 
 it("offers component inventory and authoring beside tokens and contrast", async () => {
   const { availableRoutes } = await import("../../src/router.ts");
-  expect([...availableRoutes.value ?? []].sort()).toEqual(["componentEdit", "components", "contrast", "tokenEdit", "tokens"]);
+  expect([...availableRoutes.value ?? []].sort()).toEqual(["componentEdit", "components", "contrast", "contrastEdit", "tokenEdit", "tokens"]);
   const tab = [...root.querySelectorAll("nav a")].find(link => link.textContent === "Components");
   expect(tab?.getAttribute("href")).toBe("#/components");
 });

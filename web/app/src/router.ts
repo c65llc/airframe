@@ -21,6 +21,7 @@ export type Route =
   | { name: "tokens"; token?: string }
   | { name: "tokenEdit"; token: string }
   | { name: "contrast" }
+  | { name: "contrastEdit"; rule?: string }
   | { name: "modes" }
   | { name: "components"; component?: string }
   | { name: "componentEdit"; component: string }
@@ -60,6 +61,8 @@ export function parseRoute(hash: string): Route {
   }
   const [head, id, ...rest] = parts;
   const edit = id !== undefined && id !== "" && rest.length === 1 && rest[0] === "edit";
+  if (head === "contrast" && edit) return { name: "contrastEdit", rule: id };
+  if (head === "contrast" && id === "new" && rest.length === 0) return { name: "contrastEdit" };
   if (head === "tokens" && edit) return { name: "tokenEdit", token: id };
   if (head === "components" && edit) return { name: "componentEdit", component: id };
   if (rest.length > 0) return { name: "notFound" };
@@ -88,6 +91,8 @@ export function hrefFor(route: Route): string {
       return `#/tokens/${e(route.token)}/edit`;
     case "tokens":
       return route.token === undefined ? "#/tokens" : `#/tokens/${e(route.token)}`;
+    case "contrastEdit":
+      return route.rule === undefined ? "#/contrast/new" : `#/contrast/${e(route.rule)}/edit`;
     case "componentEdit":
       return `#/components/${e(route.component)}/edit`;
     default:

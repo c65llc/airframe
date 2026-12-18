@@ -30,17 +30,19 @@ import { app } from "./store.ts";
 import { Components } from "./views/Components.tsx";
 import { ComponentEdit } from "./views/ComponentEdit.tsx";
 import { Contrast } from "./views/Contrast.tsx";
+import { ContrastEdit } from "./views/ContrastEdit.tsx";
 import { NotFound } from "./views/NotFound.tsx";
 import { TokenEdit } from "./views/TokenEdit.tsx";
 import { Tokens } from "./views/Tokens.tsx";
 
 /** The routes the panel can show, and no others. */
-const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(["tokens", "tokenEdit", "contrast", "components", "componentEdit"]);
+const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>(["tokens", "tokenEdit", "contrast", "contrastEdit", "components", "componentEdit"]);
 
 const views: Partial<Record<RouteName, ComponentType<{ route: Route }>>> = {
   tokens: Tokens,
   tokenEdit: TokenEdit,
   contrast: Contrast,
+  contrastEdit: ContrastEdit,
   components: Components,
   componentEdit: ComponentEdit,
 };
@@ -48,7 +50,7 @@ const views: Partial<Record<RouteName, ComponentType<{ route: Route }>>> = {
 const tabs: { label: string; to: Route; match: RouteName[] }[] = [
   { label: "Tokens", to: { name: "tokens" }, match: ["tokens", "tokenEdit"] },
   { label: "Components", to: { name: "components" }, match: ["components", "componentEdit"] },
-  { label: "Contrast", to: { name: "contrast" }, match: ["contrast"] },
+  { label: "Contrast", to: { name: "contrast" }, match: ["contrast", "contrastEdit"] },
 ];
 
 /** The project's name: the host's at the start, then whatever the extension says. */

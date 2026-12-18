@@ -14,7 +14,7 @@ import { useState } from "preact/hooks";
 import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
 import type { ContrastColumn } from "../contrast/matrix.ts";
 import { getCore } from "../core.ts";
-import { hrefFor } from "../router.ts";
+import { hrefFor, navigate, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
@@ -57,6 +57,7 @@ function Head({ columns }: { columns: ContrastColumn[] }) {
 export function Contrast() {
   const files = app.files.value;
   const { value: cells, error } = useCoreCall(() => getCore().matrix(files), [files]);
+  const rules = useCoreCall(() => getCore().contrastRules(files), [files]);
   const [failingOnly, setFailingOnly] = useState(false);
   const [invariant, setInvariant] = useState("");
 
@@ -70,7 +71,18 @@ export function Contrast() {
   return (
     <main id="main" class="view inventory" aria-labelledby="contrast-title">
       <h1 id="contrast-title">Contrast</h1>
-      {error ? (
+      {routeAvailable("contrastEdit") ? <div class="inventory__actions">
+        <button type="button" class="button" disabled={Boolean(rules.error)} onClick={() => navigate({ name: "contrastEdit" })}>New contrast rule</button>
+      </div> : null}
+      {rules.error ? <p class="alert" role="alert">{rules.error} Reload the project and retry.</p> : null}
+      {!rules.error && rules.value && rules.value.length > 0 ? <section aria-label="Contrast rules">
+        <h2>Rules</h2>
+        <ul>{rules.value.map(rule => <li key={rule.id}>
+          {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit", rule: rule.id })} aria-label={`${rule.inherited ? "Inspect" : "Edit"} contrast rule ${rule.id}`}>{rule.id}</a> : <code>{rule.id}</code>}
+          <span class="inventory__sub"> — {rule.file}{rule.inherited ? " (inherited; read-only)" : ""}</span>
+        </li>)}</ul>
+      </section> : null}
+      {rules.error ? null : error ? (
         <p class="alert" role="alert">
           {error}
         </p>
@@ -78,7 +90,7 @@ export function Contrast() {
         <p class="view__note">Measuring…</p>
       ) : all.length === 0 ? (
         <p class="view__note">
-          The project declares no contrast invariants. Declare one in <code>invariants.yaml</code> (kind: contrast) to see it here.
+          {rules.value?.length ? "These rules currently produce no measured cells. Open a rule to review its fields, or check Lint." : "The project declares no contrast invariants. Create a rule to measure its colors across the chosen contexts."}
         </p>
       ) : (
         <>

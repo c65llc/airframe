@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Page } from "@playwright/test";
 
-import { expectNoAxeViolations, openConsumers, openFiles, toDarkTheme } from "./helpers.ts";
+import { expectNoAxeViolations, hostFiles, openConsumers, openFiles, toDarkTheme } from "./helpers.ts";
 import type { Files } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
@@ -130,6 +130,10 @@ test.describe("Contrast", () => {
     await openConsumers(page);
     await go(page, "#/contrast");
     await expect(page.getByText("The project declares no contrast invariants.")).toBeVisible({ timeout: 30_000 });
+    const before = await hostFiles(page);
+    await page.getByRole("button", {name: "New contrast rule", exact: true}).click();
+    await expect(page.getByRole("form", {name: "Edit contrast rule new", exact: true})).toBeVisible();
+    expect(await hostFiles(page)).toEqual(before);
   });
 });
 
