@@ -16,6 +16,7 @@ import (
 	"github.com/c65llc/airframe/internal/format"
 	"github.com/c65llc/airframe/internal/invariants"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/schema"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -40,9 +41,9 @@ type ContrastRuleSetArgs struct {
 }
 
 func contrastDocument(data []byte) (*yaml.Node, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+	doc, bad := schema.DecodeYAML(data)
+	if bad != nil {
+		return nil, failf("%s; fix the policy file and retry", bad.Message)
 	}
 	if doc.Kind == 0 {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.SequenceNode, Tag: "!!seq"}}}
@@ -166,7 +167,7 @@ func PlanContrastRuleSet(fsys fs.FS, a ContrastRuleSetArgs) (*Plan, error) {
 	}
 	doc, err := contrastDocument(data)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read %s: %w", file, err)
 	}
 	node, index, err := contrastNode(doc, a.ID)
 	if err != nil {

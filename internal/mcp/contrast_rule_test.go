@@ -207,3 +207,27 @@ func TestContrastRulePreservationFixtureStartsWithValidPolicies(t *testing.T) {
 	require.Empty(t, plan.Refused)
 	assert.NotContains(t, string(plan.Lint), "schema-invalid", "Unrelated-policy preservation must exercise a valid policy, not silently carry an invalid fixture")
 }
+
+func TestContrastRulePlansRejectAdditionalYAMLDocumentsWithoutDroppingSource(t *testing.T) {
+	for name, suffix := range map[string]string{
+		"valid second document":     "---\n- id: preserve-this\n  kind: max-chroma\n  only: [surface]\n  max: 0.1\n",
+		"empty second document":     "---\n",
+		"malformed second document": "---\n[unterminated\n",
+	} {
+		for operation, request := range map[string]ContrastRuleSetArgs{
+			"create": {ID: "new-policy", Create: true, Set: contrastRuleSet()},
+			"edit":   {ID: "body", Set: map[string]json.RawMessage{"min": json.RawMessage(`7`)}},
+			"remove": {ID: "body", Remove: true},
+		} {
+			t.Run(name+"/"+operation, func(t *testing.T) {
+				files := contrastRuleFiles()
+				files["ds/invariants.yaml"] += suffix
+				before := maps.Clone(files)
+				plan, err := PlanContrastRuleSet(files, request)
+				require.ErrorContains(t, err, "fix the policy file")
+				assert.Nil(t, plan, "Never return a truncated source proposal")
+				assert.Equal(t, before, files)
+			})
+		}
+	}
+}
