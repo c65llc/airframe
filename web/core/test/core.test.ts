@@ -482,6 +482,10 @@ describe("airframe.wasm", () => {
     expect(invalid.refused).toMatch(/^refused:/);
     expect(invalid.generated).toEqual({});
     expect(project).toEqual(before);
+    const broken = { ...saved, "ds/invariants.yaml": saved["ds/invariants.yaml"] + "---\n[]\n" };
+    const brokenBefore = { ...broken };
+    await expect(core.contrastRules(broken)).rejects.toThrow(/ds\/invariants.yaml.*fix the policy file/);
+    expect(broken).toEqual(brokenBefore);
   });
 
   it("tokenSet returns what the edit would write, and writes nothing", async () => {

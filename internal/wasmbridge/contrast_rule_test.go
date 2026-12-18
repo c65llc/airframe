@@ -96,3 +96,14 @@ func TestContrastRuleBridgeRejectsAdditionalYAMLDocumentsWithoutWrites(t *testin
 		assert.Equal(t, before, files)
 	}
 }
+
+func TestContrastRuleBridgeReportsInvalidSourceOnRead(t *testing.T) {
+	files := contrastAuthoringFiles()
+	files["ds/invariants.yaml"] = "- id: body\n  kind: contrast\n  fg: ink\n  bg: surface\n  min: large\n"
+	before := maps.Clone(files)
+	ok, _, message := call(t, "contrastRules", map[string]any{"files": files})
+	assert.False(t, ok)
+	assert.Contains(t, message, "ds/invariants.yaml")
+	assert.Contains(t, message, "fix the policy file")
+	assert.Equal(t, before, files)
+}
