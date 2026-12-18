@@ -24,11 +24,11 @@ editors for them. Contrast remains calculated by the core.
 - An additional failing regression caught an invalid preservation fixture:
   max-chroma selects with `only`/`match`, not `tokens`. Fixtures now exercise an
   actual valid unrelated policy. The validation rule was unchanged.
-- Final core commit `50c01b5107e3cd170e7d3c8e1eeaec2deae487bb` passed
+- Final core commit `69bca2a3c637b006e4984ebb3539387bb7442a4e` passed
   gofmt, Go vet, the complete Go test suite, and WASM vet/link/dependency checks
   and linked classic-JSON tests in an independent exact-commit archive.
 - The complete web lint/typecheck/production/embed build and budgets passed
-  after the final fixes: 737 app, 87 extension unit and 63 core tests.
+  after the final fixes: 739 app, 87 extension unit and 63 core tests.
 - The broad browser run passed 453 functional cases with 15 existing platform
   skips. Its performance lane passed the supported Chromium case; the existing
   WebKit/Firefox exclusions remained unchanged. Before that pass, all three
@@ -46,13 +46,24 @@ editors for them. Contrast remains calculated by the core.
   forged extra paths and invalid YAML streams preserved source/disk bytes. A
   missing-file case observed the real SDK deletion notification before testing
   fresh creation; its original stale attempt was correctly refused, not overwritten.
-- Desktop build, 144 Rust tests, clippy and 40 desktop-host tests passed after
-  the final fixes. Existing build caches were used; no dependencies or jobs added.
+- Desktop build, 145 Rust tests, clippy and 40 desktop-host tests passed after
+  the asset-name regression fix. Existing build caches were used; no dependencies or jobs added.
 - Automated core review found that a second YAML document could be silently
   dropped. Nine failing-first create/edit/remove cases reproduced valid, empty
   and malformed suffix loss. The existing single-document decoder now rejects
   all of them before planning, with source path, cause and next step. Core,
   bridge, real browser and native-webview rejection cases passed.
+- A subsequent review reproduced invalid invariant sources reported as an empty
+  successful rule list. Reader diagnostics now retain syntax/schema causes and
+  their source path before enumeration. Core, bridge and real-worker regressions
+  pass; the UI shows an error instead of an empty inventory and prevents editing
+  invalid source. Native controls observe that error view without waiting for a
+  form. The full top-level and independent layer gates passed after this change.
+- Windows CI exposed a test false positive for the legitimate hashed bundle
+  `desktop-B5rA5-sw.js`. A deterministic failing test reproduced it locally.
+  The check now matches the worker basename `sw.js` and still rejects Workbox;
+  complete desktop tests passed at `6ad3774a1a142074d162d2fd8021b0e07dd59622`.
+  The fix is test-only and propagates through append-only parent merges.
 - The source-preservation audit additionally reproduced comments lost when
   creating the first rule, then on reopening/removing it. Retaining file-leading
   YAML notes on creation/removal passes consumer and actual browser cycle tests,
@@ -81,11 +92,22 @@ inspected, and no local visual baseline was committed.
 
 ## Remaining verification
 
-The core layer is published in PR #355; its addressed review finding was resolved
-and fresh current-head automated review and CI are required. Split and publish
-the remaining bridge, shared form, UI and native-host layers with exact-commit
-evidence and independent validation. No layer may merge on partial CI or a stale
-review. The feature is not merged yet.
+The five layers are published as PRs #355–#359 in stack #360. Independent
+exact-commit validation passed for:
+
+| Layer | Tested commit | Local gate |
+| --- | --- | --- |
+| Core | `69bca2a3c637b006e4984ebb3539387bb7442a4e` | Full Go and WASM |
+| Bridge | `ada922018be00ee0d6367a8a92d17c19f0e36efd` | Full Go, WASM, web and native |
+| Form | `0ca39bb91d53d8d272bea58d4415cfe5aba7ad1f` | Complete web |
+| UI | `d0d54433b3597b68a29927f84d8865ead1cba5e2` | Complete web and 24 browser cases |
+| Native | `684a5c738560fab862384d946ca96324b05c6ee7` | Complete web, 24 browser and 64 native cases |
+
+The later Rust test-only fix has the separate complete desktop evidence above;
+parent merge commits preserve reviewed history. This documentation update changes
+no runtime code. Current-head clean automated reviews, resolved threads and all
+required CI remain mandatory. No layer may merge on partial CI or stale review.
+The feature is not merged yet.
 
 This does not close broader #310 or Corten's scene/lifecycle follow-up #120.
 VoiceOver/TalkBack, IME, device/performance and complete native-shell acceptance
