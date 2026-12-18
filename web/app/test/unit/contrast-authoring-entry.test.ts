@@ -12,8 +12,9 @@ const initialRoute = route.value;
 const initialRoutes = availableRoutes.value;
 let container: HTMLDivElement;
 afterEach(async () => { if (container) { await act(async () => render(null, container)); container.remove(); } route.value = initialRoute; availableRoutes.value = initialRoutes; vi.clearAllMocks(); });
-async function matrix(rules: unknown[]) {
- core.matrix.mockResolvedValue([]); core.contrastRules.mockResolvedValue(rules);
+async function matrix(rules: unknown[], error?: Error) {
+ core.matrix.mockResolvedValue([]);
+ if (error) core.contrastRules.mockRejectedValue(error); else core.contrastRules.mockResolvedValue(rules);
  container = document.body.appendChild(document.createElement("div"));
  await act(async () => render(h(Contrast, {}), container));
 }
@@ -30,4 +31,12 @@ it("keeps existing rules inspectable even when they produce no measured cells", 
  expect(container.querySelector('[aria-label="Edit contrast rule missing-color"]')?.getAttribute("href")).toBe("#/contrast/missing-color/edit");
  expect(container.querySelector('[aria-label="Inspect contrast rule base-text"]')?.getAttribute("href")).toBe("#/contrast/base-text/edit");
  expect(container.textContent).toContain("read-only");
+});
+
+it("reports invalid policy sources without claiming no rules or offering creation", async () => {
+ await matrix([], new Error("ds/invariants.yaml: invalid minimum; fix the policy file"));
+ expect(container.querySelector('[role="alert"]')?.textContent).toContain("ds/invariants.yaml");
+ expect(container.textContent).not.toContain("declares no contrast invariants");
+ const button = [...container.querySelectorAll("button")].find(button => button.textContent === "New contrast rule");
+ expect(button?.disabled).toBe(true);
 });

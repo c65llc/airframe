@@ -72,17 +72,17 @@ export function Contrast() {
     <main id="main" class="view inventory" aria-labelledby="contrast-title">
       <h1 id="contrast-title">Contrast</h1>
       {routeAvailable("contrastEdit") ? <div class="inventory__actions">
-        <button type="button" class="button" onClick={() => navigate({ name: "contrastEdit" })}>New contrast rule</button>
+        <button type="button" class="button" disabled={Boolean(rules.error)} onClick={() => navigate({ name: "contrastEdit" })}>New contrast rule</button>
       </div> : null}
       {rules.error ? <p class="alert" role="alert">{rules.error} Reload the project and retry.</p> : null}
-      {rules.value && rules.value.length > 0 ? <section aria-label="Contrast rules">
+      {!rules.error && rules.value && rules.value.length > 0 ? <section aria-label="Contrast rules">
         <h2>Rules</h2>
         <ul>{rules.value.map(rule => <li key={rule.id}>
           {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit", rule: rule.id })} aria-label={`${rule.inherited ? "Inspect" : "Edit"} contrast rule ${rule.id}`}>{rule.id}</a> : <code>{rule.id}</code>}
           <span class="inventory__sub"> — {rule.file}{rule.inherited ? " (inherited; read-only)" : ""}</span>
         </li>)}</ul>
       </section> : null}
-      {error ? (
+      {rules.error ? null : error ? (
         <p class="alert" role="alert">
           {error}
         </p>

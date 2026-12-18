@@ -125,22 +125,21 @@ test("inherited policies expose their fields without offering edits or changing 
   await expectNoAxeViolations(page); await toDarkTheme(page); await expectNoAxeViolations(page);
 });
 
-test("additional YAML documents refuse Preview without losing source bytes", async ({page}) => {
+test("additional YAML documents report source errors without losing bytes", async ({page}) => {
   const errors: string[] = [], csp = cspViolations(page);
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("./");
   for (const suffix of ["---\n- id: preserve-this\n  kind: max-chroma\n  only: [surface]\n  max: 0.1\n", "---\n", "---\n[unterminated\n"]) {
     await openFiles(page, {...fixture, [source]: fixture[source] + suffix});
     const before = await hostFiles(page);
+    await page.evaluate(() => {location.hash = "#/contrast";});
+    await expect(page.locator("main [role=alert]")).toContainText("fix the policy file");
+    await expect(page.locator("main [role=alert]")).toContainText(source);
+    await expect(page.getByRole("button", {name: "New contrast rule", exact: true})).toBeDisabled();
+    await expect(page.locator("main")).not.toContainText("declares no contrast invariants");
     await page.evaluate(() => {location.hash = "#/contrast/new";});
-    const form = page.getByRole("form", {name: "Edit contrast rule new", exact: true});
-    await form.getByLabel("Rule ID", {exact: true}).fill("new-policy");
-    await form.getByLabel("Foreground", {exact: true}).selectOption("ink");
-    await form.getByLabel("Background layer 1", {exact: true}).selectOption("surface");
-    await form.getByRole("button", {name: "Preview", exact: true}).click();
-    await expect(page.locator("main .edit__status")).toContainText("fix the policy file");
-    await expect(page.locator("main .edit__status")).toContainText(source);
-    await expect(form.getByRole("button", {name: "Save", exact: true})).toBeDisabled();
+    await expect(page.locator("main [role=alert]")).toContainText("fix the policy file");
+    await expect(page.locator("form.edit__form")).toHaveCount(0);
     expect(await hostFiles(page)).toEqual(before);
   }
   expect(errors).toEqual([]); expect(csp).toEqual([]);
