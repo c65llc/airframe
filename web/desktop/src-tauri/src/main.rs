@@ -1324,6 +1324,18 @@ mod tests {
         );
     }
 
+    fn is_service_worker_asset(key: &str) -> bool {
+        key.rsplit('/').next() == Some("sw.js") || key.contains("workbox")
+    }
+
+    #[test]
+    fn hashed_asset_suffix_is_not_a_service_worker() {
+        assert!(!is_service_worker_asset("/assets/desktop-B5rA5-sw.js"));
+        for key in ["/sw.js", "/app/sw.js", "/workbox-abc123.js"] {
+            assert!(is_service_worker_asset(key), "{key}");
+        }
+    }
+
     /// The smoke test: the context the app runs with embeds the PWA's
     /// desktop build, served under /app/ without the web's CSP meta tag,
     /// with its core, and nothing a release does not need (Review Focus 5).
@@ -1358,7 +1370,7 @@ mod tests {
                 "a build manifest is embedded: {k}"
             );
             assert!(
-                !k.ends_with("sw.js") && !k.contains("workbox"),
+                !is_service_worker_asset(k),
                 "a service worker is embedded: {k}"
             );
         }
