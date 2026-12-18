@@ -231,3 +231,37 @@ func TestContrastRulePlansRejectAdditionalYAMLDocumentsWithoutDroppingSource(t *
 		}
 	}
 }
+
+func TestContrastRuleCreationPreservesCommentsInAnOtherwiseEmptyPolicyFile(t *testing.T) {
+	files := contrastRuleFiles()
+	files["ds/invariants.yaml"] = "# Keep the project policy notes\n# Link to the design review\n"
+	before := maps.Clone(files)
+	plan, err := PlanContrastRuleSet(files, ContrastRuleSetArgs{ID: "new-policy", Create: true, Set: contrastRuleSet()})
+	require.NoError(t, err)
+	require.Empty(t, plan.Refused)
+	assert.Contains(t, string(plan.Sources["ds/invariants.yaml"]), "# Keep the project policy notes")
+	assert.Contains(t, string(plan.Sources["ds/invariants.yaml"]), "# Link to the design review")
+	assert.Equal(t, before, files)
+	reopened := maps.Clone(files)
+	for name, data := range plan.Sources {
+		reopened[name] = string(data)
+	}
+	removed, err := PlanContrastRuleSet(reopened, ContrastRuleSetArgs{ID: "new-policy", Remove: true})
+	require.NoError(t, err)
+	require.Empty(t, removed.Refused)
+	assert.Contains(t, string(removed.Sources["ds/invariants.yaml"]), "# Keep the project policy notes")
+	assert.Contains(t, string(removed.Sources["ds/invariants.yaml"]), "# Link to the design review")
+}
+
+func TestContrastRuleRemovalPreservesFileLeadingNotesBeforeOtherPolicies(t *testing.T) {
+	files := contrastRuleFiles()
+	before := maps.Clone(files)
+	plan, err := PlanContrastRuleSet(files, ContrastRuleSetArgs{ID: "body", Remove: true})
+	require.NoError(t, err)
+	require.Empty(t, plan.Refused)
+	source := string(plan.Sources["ds/invariants.yaml"])
+	assert.Contains(t, source, "# keep the policy comment")
+	assert.Contains(t, source, "id: neutral")
+	assert.NotContains(t, source, "id: body")
+	assert.Equal(t, before, files)
+}

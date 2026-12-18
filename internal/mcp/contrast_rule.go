@@ -11,6 +11,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/diag"
 	"github.com/c65llc/airframe/internal/format"
@@ -46,7 +47,9 @@ func contrastDocument(data []byte) (*yaml.Node, error) {
 		return nil, failf("%s; fix the policy file and retry", bad.Message)
 	}
 	if doc.Kind == 0 {
-		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.SequenceNode, Tag: "!!seq"}}}
+		// The YAML decoder returns no node for comments-only input. Keep the
+		// file-level notes on the new sequence instead of losing them on create.
+		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.SequenceNode, Tag: "!!seq", HeadComment: strings.TrimSpace(string(data))}}}
 	}
 	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.SequenceNode {
 		return nil, failf("invariants must be a list; fix the policy file and retry")
@@ -228,6 +231,11 @@ func PlanContrastRuleSet(fsys fs.FS, a ContrastRuleSetArgs) (*Plan, error) {
 		}
 	}
 	if a.Remove {
+		// YAML attaches file-leading notes to the first record on reopen.
+		// Keep those notes at the file boundary when that record is removed.
+		if index == 0 && node.HeadComment != "" {
+			doc.Content[0].HeadComment = strings.TrimSpace(doc.Content[0].HeadComment + "\n" + node.HeadComment)
+		}
 		doc.Content[0].Content = slices.Delete(doc.Content[0].Content, index, index+1)
 	} else {
 		for _, key := range slices.Sorted(maps.Keys(a.Set)) {
