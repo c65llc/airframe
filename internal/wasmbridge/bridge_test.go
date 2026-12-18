@@ -74,7 +74,7 @@ func mustCall(t *testing.T, fn string, args, v any) json.RawMessage {
 }
 
 func TestNamesAreTheBridge(t *testing.T) {
-	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS", "extract", "init", "rename"}, Names)
+	assert.Equal(t, []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "contrastRules", "contrastRuleSet", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS", "extract", "init", "rename"}, Names)
 	for _, n := range Names {
 		assert.Contains(t, funcs, n)
 	}
@@ -528,7 +528,7 @@ func TestComponentSet(t *testing.T) {
 }
 
 func TestNoConfigIsAnError(t *testing.T) {
-	for _, fn := range []string{"format", "show", "find", "usages", "canRead", "matrix", "components", "specimen", "tokenSet", "componentSet"} {
+	for _, fn := range []string{"format", "show", "find", "usages", "canRead", "matrix", "contrastRules", "contrastRuleSet", "components", "specimen", "tokenSet", "componentSet"} {
 		ok, _, msg := call(t, fn, map[string]any{"files": map[string]string{}})
 		assert.False(t, ok, fn)
 		assert.Contains(t, msg, fn+": no airframe.yaml", fn)

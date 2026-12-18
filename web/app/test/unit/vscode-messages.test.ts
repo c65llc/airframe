@@ -212,3 +212,22 @@ it("bounds semantic native state and event controls without scripts or writes",(
   }
   expect(checkFromExtension({...message,defaults:{text:"x".repeat(MAX_TEST_TEXT-20)}}).ok).toBe(false);
 });
+
+describe("contrast authoring requests", () => {
+  it("accepts bounded rule reads and preview operations", () => {
+    for (const request of [
+      { fn: "contrastRules", args: [] },
+      { fn: "contrastRuleSet", args: [{ id: "body", set: { min: 7 }, baseVersion: "sha256:previous" }] },
+      { fn: "contrastRuleSet", args: [{ id: "new", create: true, set: { fg: "ink", bg: ["surface"], min: 4.5 } }] },
+      { fn: "contrastRuleSet", args: [{ id: "body", remove: true, baseVersion: "sha256:previous" }] },
+    ]) expect(checkToExtension({ type: "core", id: 71, ...request })).toEqual({ ok: true, value: { type: "core", id: 71, ...request } });
+  });
+  it("rejects snapshot replacement, ambiguous operations and malformed identities before invoking core", () => {
+    for (const options of [
+      { id: "body", set: {}, files: {} }, { id: "body", set: {}, path: "outside.yaml" },
+      { id: "", set: {} }, { id: "body", set: [] },
+      { id: "body", remove: true, set: {} }, { id: "body", remove: true, create: true },
+      { id: "body", set: {}, baseVersion: 1 }, { id: "body", set: {}, create: "yes" },
+    ]) expect(checkToExtension({ type: "core", id: 71, fn: "contrastRuleSet", args: [options] }).ok).toBe(false);
+  });
+});

@@ -25,6 +25,8 @@ import type {
   ComponentsResult,
   ComponentSetArgs,
   ContrastCell,
+  ContrastRule,
+  ContrastRuleSetArgs,
   DiffReport,
   EditResult,
   Files,
@@ -94,6 +96,10 @@ export interface AirframeCore {
   canRead(files: Files, file: string, token: string): Promise<CanReadResult>;
   /** Every declared contrast pair in each of its contexts, as contrast-below measures it. */
   matrix(files: Files, repairs?: boolean): Promise<ContrastCell[]>;
+  /** Contrast policies, including their source ownership, versions and editable fields. */
+  contrastRules(files: Files): Promise<ContrastRule[]>;
+  /** Create, edit or remove one local contrast policy, computed and not written. */
+  contrastRuleSet(files: Files, args: ContrastRuleSetArgs): Promise<EditResult>;
   /** `airframe show --component --json` for every component, by ID, with the configured platforms. */
   components(files: Files): Promise<ComponentsResult>;
   /** How the tokens changed from base to head, as `airframe diff --format json`. */
@@ -299,6 +305,8 @@ export function createClient(spawn: TransportFactory, opts: ClientOptions = {}):
     usages: (files, token, platform, opts = {}) => call("usages", { ...opts, ...(platform ? { platform } : {}), files, token }),
     canRead: (files, file, token) => call("canRead", { files, file, token }),
     matrix: (files, repairs) => call("matrix", repairs ? { files, repairs } : { files }),
+    contrastRules: (files) => call("contrastRules", { files }),
+    contrastRuleSet: (files, args) => call("contrastRuleSet", { ...args, files }),
     components: (files) => call("components", { files }),
     diff: (base, head, aliasPropagation) => call("diff", aliasPropagation ? { base, head, aliasPropagation } : { base, head }),
     specimen: (files, sheet, variant) => call("specimen", variant ? { files, sheet, variant } : { files, sheet }),

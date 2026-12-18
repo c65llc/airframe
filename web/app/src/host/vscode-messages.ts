@@ -25,7 +25,7 @@ import { checkPath } from "./host.ts";
  * The bounded token/component calls the webview may make (show is the
  * inspector's resolved chains, find the token search). Never scope or diff.
  */
-export const CORE_FNS = ["values", "matrix", "lint", "tokenSet", "components", "componentSet", "gamut", "show", "find"] as const;
+export const CORE_FNS = ["values", "matrix", "contrastRules", "contrastRuleSet", "lint", "tokenSet", "components", "componentSet", "gamut", "show", "find"] as const;
 export type CoreFn = (typeof CORE_FNS)[number];
 
 /** The most text one write may carry, all its files together, in UTF-16 code units (counted without encoding). */
@@ -199,6 +199,7 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
   }
   switch (fn) {
     case "components":
+    case "contrastRules":
     case "matrix":
       return args.length === 0 ? undefined : `${fn} takes no arguments`;
     case "lint":
@@ -209,6 +210,18 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
       if (args.length !== 1 || !isPlain(o)) return "values takes no arguments or one object of options";
       const bad = Object.keys(o).find((k) => !VALUES_OPTIONS.includes(k));
       return bad === undefined ? undefined : `values has no option ${JSON.stringify(bad)}`;
+    }
+    case "contrastRuleSet": {
+      const options = args[0];
+      if (args.length !== 1 || !isPlain(options)) return "contrastRuleSet takes one rule operation object";
+      const extra = Object.keys(options).find(key => !["id", "set", "create", "remove", "baseVersion"].includes(key));
+      if (extra !== undefined) return `contrastRuleSet has no option ${JSON.stringify(extra)}; remove it and retry`;
+      if (typeof options["id"] !== "string" || options["id"] === "") return "contrastRuleSet needs a nonempty rule ID; choose a rule and retry";
+      for (const flag of ["create", "remove"]) if (options[flag] !== undefined && typeof options[flag] !== "boolean") return `contrastRuleSet ${flag} must be true or false; fix it and retry`;
+      if (options["baseVersion"] !== undefined && typeof options["baseVersion"] !== "string") return "contrastRuleSet baseVersion must be a record version string; reload the rule and retry";
+      if (options["remove"] === true) return options["create"] === true || options["set"] !== undefined ? "rule removal cannot include create or set; choose one operation" : undefined;
+      if (!isPlain(options["set"])) return "contrastRuleSet needs an object of field changes in set; fix set and retry";
+      return options["create"] === true && options["baseVersion"] !== undefined ? "a new rule has no baseVersion; remove it and preview again" : undefined;
     }
     case "componentSet": {
       const options = args[0];

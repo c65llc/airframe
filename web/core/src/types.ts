@@ -380,6 +380,31 @@ export interface CanReadResult {
   why: string;
 }
 
+/** A contrast policy record, including policies that produce no matrix cells. */
+export interface ContrastRule {
+  id: string;
+  /** Its source path; inherited records are read-only. */
+  file: string;
+  inherited: boolean;
+  /** Version of this record, independent of unrelated rules in its source. */
+  recordVersion: string;
+  /** Original schema fields, retaining scalar/list background and axis forms. */
+  set: Record<string, unknown>;
+}
+
+/** A planned local contrast edit; the caller applies its source/output transaction. */
+export interface ContrastRuleSetArgs {
+  id: string;
+  /** Changed id, fg, bg, min or forEach fields; null removes a field. */
+  set?: Record<string, unknown>;
+  /** Create requires a new ID and cannot include baseVersion. */
+  create?: boolean;
+  /** Remove cannot include create or set. */
+  remove?: boolean;
+  /** Refuse an edit when this rule has changed since it was read. */
+  baseVersion?: string;
+}
+
 /** lint.ContrastCell: one declared contrast pair in one context. */
 export interface ContrastCell {
   invariant: string;

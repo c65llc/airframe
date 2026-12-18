@@ -21,7 +21,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import * as vscode from "vscode";
 
-import type { ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
+import type { ContrastRuleSetArgs, ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
 import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction, ContractControlAction } from "../../app/src/host/vscode-messages.ts";
@@ -54,7 +54,8 @@ export class PanelRefusal extends Error {
 /** The exact core operation that produced a preview; replay keeps its method. */
 export type PanelEditOperation =
   | { method: "tokenSet"; args: TokenSetArgs }
-  | { method: "componentSet"; args: ComponentSetArgs };
+  | { method: "componentSet"; args: ComponentSetArgs }
+  | { method: "contrastRuleSet"; args: ContrastRuleSetArgs };
 
 /**
  * HeldEdit is the one edit result the extension's own core produced and
@@ -514,16 +515,17 @@ export class TokenPanel implements vscode.Disposable {
         // Core speaks only of the files the extension reads itself, now;
         // the page's arguments are those checkToExtension let through.
         const gen = this.generation;
-        const previewRequest = req.fn === "tokenSet" || req.fn === "componentSet" ? ++this.previewRequest : null;
+        const previewRequest = req.fn === "tokenSet" || req.fn === "componentSet" || req.fn === "contrastRuleSet" ? ++this.previewRequest : null;
         if (previewRequest !== null) this.held.clear();
         const files = await this.projects.files(p);
         const fn = p.core[req.fn] as (...args: unknown[]) => Promise<unknown>;
         const value = await fn.call(p.core, files, ...req.args);
-        if (req.fn === "tokenSet" || req.fn === "componentSet") {
+        if (req.fn === "tokenSet" || req.fn === "componentSet" || req.fn === "contrastRuleSet") {
           const result = value as EditResult;
           const operation: PanelEditOperation = req.fn === "tokenSet"
             ? { method: "tokenSet", args: req.args[0] as TokenSetArgs }
-            : { method: "componentSet", args: req.args[0] as ComponentSetArgs };
+            : req.fn === "componentSet" ? { method: "componentSet", args: req.args[0] as ComponentSetArgs }
+              : { method: "contrastRuleSet", args: req.args[0] as ContrastRuleSetArgs };
           if (!this.current(gen, p) || previewRequest !== this.previewRequest) {
             // A newer draft or a different page owns authorization now.
           } else if (result.refused === undefined) {
@@ -561,13 +563,14 @@ export class TokenPanel implements vscode.Disposable {
     const files = await this.projects.files(p);
     const again = operation.method === "tokenSet"
       ? await p.core.tokenSet(files, operation.args)
-      : await p.core.componentSet(files, operation.args);
+      : operation.method === "componentSet" ? await p.core.componentSet(files, operation.args)
+        : await p.core.contrastRuleSet(files, operation.args);
     if (again.refused !== undefined || !isDeepStrictEqual(writes(again), want)) {
       throw new PanelRefusal("The edit no longer gives what the preview showed: preview it again.");
     }
     // Only the core's freshly reproduced creation may introduce a source path.
     // A webview-supplied map never expands the project's write scope.
-    const scopeFiles = operation.method === "componentSet" && operation.args.create === true
+    const scopeFiles = (operation.method === "componentSet" || operation.method === "contrastRuleSet") && operation.args.create === true
       ? { ...files, ...again.files }
       : files;
     const scope = await p.core.scope(scopeFiles);
