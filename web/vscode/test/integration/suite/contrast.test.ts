@@ -53,9 +53,12 @@ describe("native contrast authoring", () => {
     return doc;
   };
   const saveOwned = async () => {
-    for (const document of vscode.workspace.textDocuments.filter(document => document.isDirty && document.uri.fsPath.startsWith(workspace))) {
-      assert.ok(await document.save(), `Could not save owned fixture ${document.uri.fsPath}`);
-    }
+    // VS Code normalizes Windows drive-letter casing independently of the fixture path.
+    const document = await vscode.workspace.openTextDocument(fileIn(workspace, source));
+    assert.ok(document.isDirty, "The owned policy buffer must be dirty before explicit Save");
+    assert.ok(await document.save(), `Could not save owned fixture ${document.uri.fsPath}`);
+    assert.equal(document.isDirty, false);
+    assert.equal(disk(), document.getText(), "Explicit Save must persist the owned policy buffer");
   };
   before(async () => {
     airframe = await api();
