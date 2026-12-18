@@ -64,7 +64,7 @@ import (
 var baseSource project.BaseSource = project.Vendored{}
 
 // Names are the functions the bridge exposes.
-var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS", "extract", "init", "rename"}
+var Names = []string{"lint", "format", "build", "show", "find", "usages", "canRead", "matrix", "contrastRules", "contrastRuleSet", "components", "diff", "specimen", "tokenSet", "componentSet", "axisSet", "scope", "values", "refs", "complete", "literals", "gamut", "triggers", "agentTools", "agentCall", "exportFigma", "exportSpecimen", "declareWidget", "retireTreatment", "importCSS", "extract", "init", "rename"}
 
 // Files is a project as the bridge takes it: each file's content by its
 // slash path from the project root.
@@ -242,6 +242,22 @@ var funcs = map[string]func(arg []byte) (any, error){
 			mcp.SpecimenArgs
 		}
 		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.Specimen(m, a.SpecimenArgs) })
+	},
+	"contrastRules": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) { return mcp.ContrastRules(m) })
+	},
+	"contrastRuleSet": func(arg []byte) (any, error) {
+		var a struct {
+			Files Files `json:"files"`
+			mcp.ContrastRuleSetArgs
+		}
+		return withProject(arg, &a, &a.Files, func(m fs.FS) (any, error) {
+			pl, err := mcp.PlanContrastRuleSet(m, a.ContrastRuleSetArgs)
+			return edited(m, pl, err)
+		})
 	},
 	"tokenSet": func(arg []byte) (any, error) {
 		var a struct {

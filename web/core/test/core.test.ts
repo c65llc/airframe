@@ -450,6 +450,44 @@ describe("airframe.wasm", () => {
     }
   });
 
+  it("authors contrast policies through the real worker without losing source ownership or versions", async () => {
+    const project: Files = {
+      "airframe.yaml": "version: 1\ncontent: ds\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime}\nplatforms:\n  web: {emit: [css], out: {css: generated.css}}\n",
+      "ds/tokens/main.tokens.json": JSON.stringify({ ink: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } }, surface: { $type: "color", $value: { colorSpace: "srgb", components: [1, 1, 1] } } }),
+    };
+    const before = { ...project };
+    const created = await core.contrastRuleSet(project, { id: "error-text", create: true, set: { fg: "ink", bg: ["surface"], min: 4.5, forEach: ["appearance"] } });
+    expect(created.refused).toBeUndefined();
+    expect(project).toEqual(before);
+    expect(Object.keys(created.generated)).toContain("generated.css");
+    const saved = { ...project, ...created.files };
+    const rules = await core.contrastRules(saved);
+    expect(rules).toHaveLength(1);
+    const rule = rules[0];
+    if (!rule) throw new Error("Created contrast rule was not returned");
+    expect(rule).toMatchObject({ id: "error-text", file: "ds/invariants.yaml", inherited: false, set: { bg: ["surface"], forEach: ["appearance"] } });
+    expect(rule.recordVersion).toMatch(/^sha256:/);
+    expect(await core.matrix(saved)).toHaveLength(2);
+    const changed = await core.contrastRuleSet(saved, { id: rule.id, baseVersion: rule.recordVersion, set: { id: "renamed-café", min: 7 } });
+    const edited = { ...saved, ...changed.files };
+    await expect(core.contrastRuleSet(edited, { id: rule.id, baseVersion: rule.recordVersion, remove: true })).rejects.toThrow(/does not exist/);
+    await expect(core.contrastRuleSet(edited, { id: "renamed-café", baseVersion: rule.recordVersion, remove: true })).rejects.toThrow(/conflict/);
+    const current = (await core.contrastRules(edited))[0];
+    if (!current) throw new Error("Edited contrast rule was not returned");
+    expect(current.id).toBe("renamed-café");
+    expect(current.recordVersion).not.toBe(rule.recordVersion);
+    const removed = await core.contrastRuleSet(edited, { id: current.id, baseVersion: current.recordVersion, remove: true });
+    expect(await core.contrastRules({ ...edited, ...removed.files })).toEqual([]);
+    const invalid = await core.contrastRuleSet(saved, { id: rule.id, set: { min: "large" } });
+    expect(invalid.refused).toMatch(/^refused:/);
+    expect(invalid.generated).toEqual({});
+    expect(project).toEqual(before);
+    const broken = { ...saved, "ds/invariants.yaml": saved["ds/invariants.yaml"] + "---\n[]\n" };
+    const brokenBefore = { ...broken };
+    await expect(core.contrastRules(broken)).rejects.toThrow(/ds\/invariants.yaml.*fix the policy file/);
+    expect(broken).toEqual(brokenBefore);
+  });
+
   it("tokenSet returns what the edit would write, and writes nothing", async () => {
     const before = { ...files };
     const res = await core.tokenSet(files, { name: "accent", set: { $description: "The accent." } });

@@ -49,6 +49,21 @@ function calls(fake: Fake): (Omit<CallMessage, "arg"> & { arg: unknown })[] {
 }
 
 describe("createClient", () => {
+  it("forwards contrast rule ownership and stale-version arguments while keeping the caller's files", () => {
+    const { spawned, factory } = fakes();
+    const core = createClient(factory);
+    const set = { fg: "ink", bg: ["surface", "selection"], min: 4.5, forEach: ["appearance", "platform"] };
+    void core.contrastRules(files);
+    const create = { id: "body", set, create: true, files: { "wrong.yaml": "wrong" } };
+    void core.contrastRuleSet(files, create);
+    void core.contrastRuleSet(files, { id: "body", remove: true, baseVersion: "sha256:previous" });
+    expect(calls(at(spawned, 0))).toEqual([
+      { type: "call", id: 1, fn: "contrastRules", arg: { files } },
+      { type: "call", id: 2, fn: "contrastRuleSet", arg: { id: "body", set, create: true, files } },
+      { type: "call", id: 3, fn: "contrastRuleSet", arg: { id: "body", remove: true, baseVersion: "sha256:previous", files } },
+    ]);
+  });
+
 
   it("forwards transitive usage options without allowing them to replace files", () => {
     const { spawned, factory } = fakes();

@@ -13,6 +13,8 @@ export type FnName =
   | "usages"
   | "canRead"
   | "matrix"
+  | "contrastRules"
+  | "contrastRuleSet"
   | "components"
   | "diff"
   | "specimen"
