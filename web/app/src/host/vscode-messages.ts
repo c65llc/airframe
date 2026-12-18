@@ -107,6 +107,16 @@ export type VariantControlAction =
   | {kind: "id" | "description"; index: number; value: string}
   | {kind: "token"; index: number; name: string; checked: boolean};
 
+/** Bounded integration-only values for the contrast editor's existing controls. */
+export interface ContrastTestFields {
+  id?: string;
+  fg?: string;
+  bg?: string;
+  min?: string;
+  remove?: boolean;
+  contexts?: Record<string, boolean>;
+}
+
 export type FromExtension =
   | { type: "reply"; id: number; ok: true; value: unknown }
   | { type: "reply"; id: number; ok: false; error: string; name: string }
@@ -117,6 +127,7 @@ export type FromExtension =
   /** Test-only: open token's edit form, fill these fields (by key) and preview. */
   | { type: "test-preview"; token: string; fields: Record<string, string>; variation?: Record<string, string> }
   /** Test-only: press the edit form's Apply. */
+  | { type: "test-contrast-preview"; rule?: string; fields: ContrastTestFields }
   | { type: "test-apply" }
   /** Test-only: fill labelled default controls in one component form and preview. */
   | { type: "test-component-preview"; component: string; defaults: Record<string, string | boolean>; reset?: boolean; properties?: PropertyControlAction[]; contract?: ContractControlAction[] }
@@ -321,6 +332,17 @@ export function checkFromExtension(msg: unknown): Checked<FromExtension> {
       if (variation !== undefined && (!isPlain(variation) || Object.keys(variation).length > 16 || !Object.values(variation).every(value => typeof value === "string") || JSON.stringify(variation).length > MAX_TEST_TEXT)) return refuse("test-preview variation is a bounded map of selector values");
       if (!isObject(fields) || !Object.values(fields).every((v) => typeof v === "string")) return refuse("test-preview's fields are text");
       return { ok: true, value: msg as unknown as FromExtension };
+    }
+    case "test-contrast-preview": {
+      const fields = msg["fields"];
+      if (Object.keys(msg).some(key => !["type", "rule", "fields"].includes(key))
+        || (msg["rule"] !== undefined && (typeof msg["rule"] !== "string" || !msg["rule"]))
+        || !isPlain(fields) || Object.keys(fields).some(key => !["id", "fg", "bg", "min", "remove", "contexts"].includes(key))
+        || ["id", "fg", "bg", "min"].some(key => fields[key] !== undefined && typeof fields[key] !== "string")
+        || (fields["remove"] !== undefined && typeof fields["remove"] !== "boolean")
+        || (fields["contexts"] !== undefined && (!isPlain(fields["contexts"]) || Object.keys(fields["contexts"]).length > 128 || !Object.values(fields["contexts"]).every(value => typeof value === "boolean")))
+        || JSON.stringify(msg).length > MAX_TEST_TEXT) return refuse("test-contrast-preview takes bounded named contrast controls");
+      return {ok: true, value: msg as unknown as FromExtension};
     }
     case "test-component-variants": {
       const actions = msg["actions"];

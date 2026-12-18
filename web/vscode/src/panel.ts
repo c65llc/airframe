@@ -24,7 +24,7 @@ import * as vscode from "vscode";
 import type { ContrastRuleSetArgs, ComponentSetArgs, EditResult, Files, TokenSetArgs } from "@c65llc/airframe-core";
 
 import { checkToExtension } from "../../app/src/host/vscode-messages.ts";
-import type { EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction, ContractControlAction } from "../../app/src/host/vscode-messages.ts";
+import type { ContrastTestFields, EmbedConfig, FromExtension, TestStatus, ToExtension, VariantControlAction, PropertyControlAction, ContractControlAction } from "../../app/src/host/vscode-messages.ts";
 
 import { USAGES_COMMAND } from "./card.ts";
 import { csp, pageHtml } from "./page.ts";
@@ -428,6 +428,13 @@ export class TokenPanel implements vscode.Disposable {
     // A new asynchronous action must not inherit the previous Preview result.
     this.testStatus = undefined;
     this.post({type: "test-component-variants", component, actions});
+  }
+
+  /** Drive bounded contrast controls under integration tests; normal Preview/Apply owns writes. */
+  testContrastPreview(rule: string | undefined, fields: ContrastTestFields): void {
+    this.mustTest();
+    this.testStatus = undefined;
+    this.post({type: "test-contrast-preview", ...(rule === undefined ? {} : {rule}), fields});
   }
 
   /** testApply has the page press Apply, under the integration tests alone. */

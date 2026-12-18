@@ -19,11 +19,13 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it.each(["current", "switch during read", "switch before submit", "obsolete read error", "current read error", "host replaced"])("owns the editor buffer read and Preview: %s", async (scenario) => {
+it.each(["token", "contrast"].flatMap(kind => ["current", "switch during read", "switch before submit", "obsolete read error", "current read error", "host replaced"].map(scenario => ({kind, scenario}))))("owns the editor buffer read and Preview: $kind / $scenario", async ({kind, scenario}) => {
   vi.useFakeTimers();
   vi.stubGlobal("CSS", { escape: (value: string) => value });
   vi.stubGlobal("MutationObserver", class { observe() {} });
-  document.body.innerHTML = '<main id="main"><form class="edit__form" aria-label="Edit token accent"><input id="field-description"></form></main>';
+  document.body.innerHTML = kind === "token"
+    ? '<main id="main"><form class="edit__form" aria-label="Edit token accent"><input id="field-description"></form></main>'
+    : '<main id="main"><form class="edit__form" aria-label="Edit contrast rule body"><label for="minimum">Minimum ratio</label><input id="minimum"></form></main>';
   const form = document.querySelector("form");
   const input = document.querySelector("input");
   if (!form || !input) throw new Error("Missing Preview controls");
@@ -43,13 +45,14 @@ it.each(["current", "switch during read", "switch before submit", "obsolete read
   });
   const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {
     expect(app.files.value).toEqual({ "tokens.json": "restored fixture" });
-    expect(input.value).toBe("Fresh draft");
+    expect(input.value).toBe(kind === "token" ? "Fresh draft" : "7");
   });
   startTestHook(channel, signal("demo"), revision);
   try {
-    const preview = handlers.get("test-preview");
+    const preview = handlers.get(kind === "token" ? "test-preview" : "test-contrast-preview");
     if (!preview) throw new Error("Missing Preview handler");
-    preview({ type: "test-preview", token: "accent", fields: { description: "Fresh draft" } });
+    preview(kind === "token" ? { type: "test-preview", token: "accent", fields: { description: "Fresh draft" } }
+      : {type: "test-contrast-preview", rule: "body", fields: {min: "7"}});
     await vi.advanceTimersByTimeAsync(100);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(input.value).toBe("");

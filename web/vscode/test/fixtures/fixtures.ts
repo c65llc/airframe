@@ -25,6 +25,8 @@ export const HOSTILE_DESCRIPTION =
 export const HOSTILE_TOKEN = "accent";
 
 export interface Fixtures {
+  /** Isolated contrast policies for the native authoring suite. */
+  contrast: string;
   /** A clean copy of testdata/demo, for the diagnostics suite. */
   single: string;
   /** Inherited contracts and local cross-platform tokens, isolated from the token panel suite. */
@@ -107,6 +109,8 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   const demo = join(testdata, "demo");
   const single = join(out, "single");
   cpSync(demo, single, { recursive: true });
+  const contrast = join(out, "contrast");
+  cpSync(demo, contrast, { recursive: true });
   const tokens = join(out, "tokens");
   cpSync(demo, tokens, { recursive: true });
   const restricted = join(out, "restricted");
@@ -192,7 +196,7 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
 
   const components = join(out, "components");
   buildComponents(components);
-  return { single, tokens, restricted, hostile, perf, panel, multiroot, components };
+  return { single, tokens, restricted, hostile, perf, panel, multiroot, components, contrast };
 }
 
 /** redescribe gives accent and gap, in the project at root, another description. */

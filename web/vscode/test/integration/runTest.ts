@@ -43,6 +43,7 @@ async function main(): Promise<void> {
       ["perf", fixtures.perf, true],
       ["panel", fixtures.panel, true],
       ["components", fixtures.components, true],
+      ["contrast", fixtures.contrast, true],
       // A .code-workspace, not a folder: VS Code opens its roots as one multi-root workspace.
       ["multiroot", fixtures.multiroot, true],
     ] as const) {
