@@ -13,7 +13,9 @@ import { startTestHook } from "../../src/embed/test-hook.ts";
 
 const originalFiles = app.files.value;
 const originalHost = app.host.value;
+const cleanups: Array<() => void> = [];
 afterEach(() => {
+  for (const dispose of cleanups.splice(0)) dispose();
   vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
   app.files.value = originalFiles; app.host.value = originalHost; app.notice.value = null;
   document.body.replaceChildren();
@@ -22,7 +24,7 @@ afterEach(() => {
 it.each(["token", "contrast"].flatMap(kind => ["current", "switch during read", "switch before submit", "obsolete read error", "current read error", "host replaced"].map(scenario => ({kind, scenario}))))("owns the editor buffer read and Preview: $kind / $scenario", async ({kind, scenario}) => {
   vi.useFakeTimers();
   vi.stubGlobal("CSS", { escape: (value: string) => value });
-  vi.stubGlobal("MutationObserver", class { observe() {} });
+  vi.stubGlobal("MutationObserver", class { observe() {} disconnect() {} });
   document.body.innerHTML = kind === "token"
     ? '<main id="main"><form class="edit__form" aria-label="Edit token accent"><input id="field-description"></form></main>'
     : '<main id="main"><form class="edit__form" aria-label="Edit contrast rule body"><label for="minimum">Minimum ratio</label><input id="minimum"></form></main>';
@@ -47,7 +49,7 @@ it.each(["token", "contrast"].flatMap(kind => ["current", "switch during read", 
     expect(app.files.value).toEqual({ "tokens.json": "restored fixture" });
     expect(input.value).toBe(kind === "token" ? "Fresh draft" : "7");
   });
-  startTestHook(channel, signal("demo"), revision);
+  cleanups.push(startTestHook(channel, signal("demo"), revision));
   try {
     const preview = handlers.get(kind === "token" ? "test-preview" : "test-contrast-preview");
     if (!preview) throw new Error("Missing Preview handler");
@@ -72,16 +74,34 @@ it.each(["token", "contrast"].flatMap(kind => ["current", "switch during read", 
 
 it("stops contrast controls when the real editor reports a source error", async () => {
   vi.useFakeTimers();
-  vi.stubGlobal("MutationObserver", class {observe() {}});
+  vi.stubGlobal("MutationObserver", class {observe() {} disconnect() {}});
   document.body.innerHTML = '<main id="main"><h1 id="contrast-edit-title">New contrast rule</h1><p role="alert">ds/invariants.yaml: fix the policy file</p></main>';
   app.host.value = new MemoryHost({}, {name: "demo"});
   vi.spyOn(app, "reload").mockResolvedValue(undefined);
   const handlers = new Map<string, (message: FromExtension) => void>();
   const channel: Channel = {request: vi.fn(), post: vi.fn(), on(type, handler) {handlers.set(type, handler); return () => handlers.delete(type);}};
-  startTestHook(channel, signal("demo"), signal(1));
+  cleanups.push(startTestHook(channel, signal("demo"), signal(1)));
   const preview = handlers.get("test-contrast-preview");
   if (!preview) throw new Error("Missing contrast controls");
   preview({type: "test-contrast-preview", fields: {id: "new-policy"}});
   await vi.advanceTimersByTimeAsync(30_100);
   expect(app.notice.value).toBeNull();
+});
+
+it("disposes status observers, subscriptions and pending reports before its document closes", async () => {
+  vi.useFakeTimers();
+  const disconnect = vi.fn();
+  vi.stubGlobal("MutationObserver", class {observe() {} disconnect = disconnect;});
+  const handlers = new Map<string, (message: FromExtension) => void>();
+  const channel: Channel = {request: vi.fn(), post: vi.fn(), on(type, handler) {handlers.set(type, handler); return () => {handlers.delete(type);};}};
+  const dispose = startTestHook(channel, signal("demo"), signal(1));
+  expect(dispose).toBeTypeOf("function");
+  dispose();
+  expect(disconnect).toHaveBeenCalledTimes(1);
+  expect(handlers.size).toBe(0);
+  const reports = vi.mocked(channel.post).mock.calls.length;
+  app.notice.value = "A later project notice";
+  await vi.advanceTimersByTimeAsync(100);
+  expect(channel.post).toHaveBeenCalledTimes(reports);
+  expect(vi.getTimerCount()).toBe(0);
 });

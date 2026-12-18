@@ -270,12 +270,15 @@ async function apply(): Promise<void> {
   button.click();
 }
 
-/** startTestHook reports the page's status over channel whenever it changes, and answers test-preview and test-apply. */
-export function startTestHook(channel: Channel, project: ReadonlySignal<string>, projectRevision: ReadonlySignal<number>): void {
+/** Report test-only status and drive controls; return cleanup for the owning document. */
+export function startTestHook(channel: Channel, project: ReadonlySignal<string>, projectRevision: ReadonlySignal<number>): () => void {
+  let stopped = false;
+  const subscriptions: Array<() => void> = [];
   let last = "";
   let timer: ReturnType<typeof setTimeout> | undefined;
   const report = () => {
     timer = undefined;
+    if (stopped) return;
     const s = status(project.value);
     const key = JSON.stringify(s);
     if (key === last) return;
@@ -283,11 +286,12 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     channel.post({ type: "test-status", ...s });
   };
   const soon = () => {
-    timer ??= setTimeout(report, 50);
+    if (!stopped) timer ??= setTimeout(report, 50);
   };
-  new MutationObserver(soon).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  const observer = new MutationObserver(soon);
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   // The signals the report reads that the page may not render at once.
-  effect(() => {
+  const stopEffect = effect(() => {
     void project.value;
     void app.notice.value;
     void route.value;
@@ -296,37 +300,47 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   let editSequence = 0;
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
+    if (stopped) return;
     app.notice.value = `test hook: ${err instanceof Error ? err.message : String(err)}`;
   };
-  channel.on("test-preview", (msg) => {
+  subscriptions.push(channel.on("test-preview", (msg) => {
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-contrast-preview", msg => {
+  }));
+  subscriptions.push(channel.on("test-contrast-preview", msg => {
     if (msg.type !== "test-contrast-preview") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-component-preview", msg => {
+  }));
+  subscriptions.push(channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-component-variants", msg => {
+  }));
+  subscriptions.push(channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
     const revision = projectRevision.value;
     const sequence = ++editSequence;
-    const isCurrent = () => projectRevision.value === revision && editSequence === sequence;
+    const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
-  });
-  channel.on("test-apply", () => {
+  }));
+  subscriptions.push(channel.on("test-apply", () => {
     apply().catch(failed);
-  });
+  }));
+  return () => {
+    stopped = true;
+    editSequence++;
+    observer.disconnect();
+    stopEffect();
+    for (const unsubscribe of subscriptions) unsubscribe();
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
 }
