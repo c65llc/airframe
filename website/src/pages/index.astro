@@ -21,6 +21,7 @@ import HomeVisual from '../components/HomeVisual.astro';
 import RelatedTools from '@uijig/site-kit/components/RelatedTools.astro';
 import '../styles/home-redesign.css';
 import DesktopDownload from '@uijig/site-kit/components/DesktopDownload.astro';
+import AgentSetup from '@uijig/site-kit/components/AgentSetup.astro';
 import SocialMeta from '@uijig/site-kit/components/SocialMeta.astro';
 // Written by scripts/version.mjs (sync-content.sh): the release the site was built for, or "dev".
 import built from '../generated/version.json';
@@ -34,7 +35,7 @@ const goRef = released ? version : 'latest';
 const releaseLabel = released ? `Early release · ${version}` : 'Development build';
 const landing = await getEntry('site', 'landing');
 if (!landing) throw new Error('Missing Sagegrouse homepage at content/site/landing/index.md');
-const { title, description, hero, features, app, workflow } = landing.data;
+const { title, description, hero, features, app, workflow, agents } = landing.data;
 const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`, 'airframe init', 'airframe lint', 'airframe build'];
 ---
 
@@ -106,7 +107,7 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
           <div class="feature-grid feature-grid-more">
             <article>
               <h3>{features.agents.title}</h3>
-              <p>{features.agents.summary} <a href="/guides/agents/">Agents guide</a>.</p>
+              <p>{features.agents.summary} <a href="/agents/get-started/">Get started with your agent</a>.</p>
             </article>
             <article>
               <h3>{features.migrate.title}</h3>
@@ -182,6 +183,19 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
           </ol>
         </div>
       </section>
+      <AgentSetup
+        tools={['airframe']}
+        heading={agents.heading}
+        lede={agents.lede}
+        prompts={agents.prompts}
+        panel={{ text: 'Rather stay in the app? The web and desktop apps have an agent panel that edits tokens through the same tools, and shows each change before it is saved.', href: '/guides/agent-panel/' }}
+        links={[
+          { href: '/agents/get-started/', label: 'Get started with your agent' },
+          { href: '/agents/skills/', label: 'The skills' },
+          { href: '/agents/mcp/', label: 'The MCP server' },
+          { href: '/agents/walkthrough/', label: 'A whole session' },
+        ]}
+      />
       <DesktopDownload
         app="Airframe"
         github={github}

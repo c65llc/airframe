@@ -23,11 +23,14 @@ async function groupLinks(page: Page, label: string): Promise<string[]> {
   return group.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
 }
 
-test("the sidebar's groups are Start, Tutorials, Guides, Rules, Reference, Blog and Project", async ({ page }) => {
+test("the sidebar's groups are Start, Use with agents, Tutorials, Guides, Rules, Reference, Blog and Project", async ({ page }) => {
   await page.goto("/start/");
   const labels = await page.locator("#starlight__sidebar details > summary").allInnerTexts();
-  expect(labels.map((l) => l.trim())).toEqual(["Start", "Tutorials", "Guides", "Rules", "Reference", "Blog", "Project"]);
+  expect(labels.map((l) => l.trim())).toEqual(["Start", "Use with agents", "Tutorials", "Guides", "Rules", "Reference", "Blog", "Project"]);
   expect(await groupLinks(page, "Start")).toEqual(["/start/"]);
+  expect(await groupLinks(page, "Use with agents")).toEqual(
+    ["get-started", "command-line", "skills", "mcp", "walkthrough"].map((slug) => `/agents/${slug}/`),
+  );
   expect(await groupLinks(page, "Reference")).toEqual(["/spec/", "/schemas/"]);
   expect(await groupLinks(page, "Project")).toEqual(["/releases/", "/app/", "/releasing/", "/license/"]);
 });

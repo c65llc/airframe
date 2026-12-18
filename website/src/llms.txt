@@ -76,6 +76,11 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 ## Docs
 
 - [Start](https://airframe.uijig.com/start/): install, quick start and the GitHub Action
+- [Get started with your agent](https://airframe.uijig.com/agents/get-started/): the command, the skills and the MCP server for Claude Code, Codex, Cursor, Copilot, Gemini or Aider
+- [The command line for agents](https://airframe.uijig.com/agents/command-line/): the commands, JSON output and exit codes an agent relies on
+- [Install and use the skills](https://airframe.uijig.com/agents/skills/): each skill, the hooks, and prompts that use them
+- [Connect the MCP server](https://airframe.uijig.com/agents/mcp/): set up per agent, preview then write, read-only for CI
+- [Walkthrough: add a token with an agent](https://airframe.uijig.com/agents/walkthrough/): a whole agent session, from a request to a token that passes contrast
 - [The project format](https://airframe.uijig.com/guides/project-format/): airframe.yaml, token files and their types (typography and border composites included), tiers, modes, invariants and components
 - [Components and retired treatments](https://airframe.uijig.com/guides/components/): `ruling: "@ruling:<id>"`, owners and implementations
 - [Consumers](https://airframe.uijig.com/guides/consumers/): checking where app code reads tokens

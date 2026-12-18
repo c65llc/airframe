@@ -20,7 +20,7 @@ features:
     summary: Generate CSS custom properties scoped to each mode and a JSON contract with resolved values, and Swift, Kotlin and XAML for native apps, all from the same source.
   agents:
     title: Work with coding agents
-    summary: An MCP server with ten tools lets an agent find, read and edit tokens through typed calls, with a preview before each write and a read-only mode. Four skills teach Claude Code, Cursor, Copilot, Codex, Gemini and Aider the workflow.
+    summary: An MCP server with twelve tools lets an agent find, read and edit tokens through typed calls, with a preview before each write and a read-only mode. Four skills teach Claude Code, Cursor, Copilot, Codex, Gemini and Aider the workflow.
   migrate:
     title: Adopt and change safely
     summary: Import an existing CSS theme as tokens, with a check that the built CSS resolves to the same values. Diff tokens between git refs. Rename a token everywhere it is spelled, then rebuild.
@@ -54,4 +54,11 @@ workflow:
   heading: From source
   continuation: to build.
   summary: Initialize a starter project, check the token source, and generate CSS, JSON, Swift, Kotlin and XAML. Install with Go or download a release.
+agents:
+  heading: Use with your agent.
+  lede: Claude Code, Codex, Cursor, Copilot, Gemini and Aider style with your tokens instead of hard-coded values, and add new ones in the right tier with a value for every mode. airframe lint checks every change they make, contrast included.
+  prompts:
+    - Add a danger colour for destructive actions. It must be readable on the surface in light and dark.
+    - Style the Delete button in the note list with the danger token.
+    - Which tokens does the settings screen read, and which of them are retired?
 ---

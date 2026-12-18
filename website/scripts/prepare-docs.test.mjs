@@ -19,6 +19,7 @@ import {
   ruleMeta,
   rulesIndex,
   rewriteLinks,
+  sidebarOrder,
   splitFrontMatter,
   takeTitle,
 } from './prepare-docs.mjs';
@@ -53,6 +54,13 @@ test('a tutorial titled in its front matter keeps its body whole; any other page
   const guide = splitFrontMatter('---\nart:\n  image: /showcase/editor.webp\n---\n\n# The desktop app\n\nA window.\n');
   assert.deepEqual(pageTitle(guide.data, guide.body, 'docs/guides/desktop.md'), { title: 'The desktop app', body: 'A window.\n' });
   assert.throws(() => pageTitle({ title: ' ' }, 'No title\n', 'x.md'), /must open with a "# Title" line/);
+});
+
+test('a page sorts by its front matter sidebar.order, and one without it goes last', () => {
+  assert.equal(sidebarOrder('---\ntitle: Skills\nsidebar:\n  order: 3\n---\n\nText.\n'), 3);
+  assert.equal(sidebarOrder('---\r\ntitle: Skills\r\nsidebar:\r\n  order: 2\r\n---\r\n'), 2);
+  assert.equal(sidebarOrder('---\ntitle: Skills\n---\n'), Infinity);
+  assert.equal(sidebarOrder('# Skills\n'), Infinity);
 });
 
 test('links between published pages become their URLs, fragments kept', () => {

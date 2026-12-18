@@ -56,8 +56,8 @@ test("the landing page links to the start guide and the web app", async ({ page 
 
 test("Get started links use the button minimum heights", async ({ page }) => {
   await page.goto("/");
-  const header = page.getByRole("banner").getByRole("link", { name: "Get started" });
-  const hero = page.getByRole("main").getByRole("link", { name: "Get started" });
+  const header = page.getByRole("banner").getByRole("link", { name: "Get started", exact: true });
+  const hero = page.getByRole("main").getByRole("link", { name: "Get started", exact: true });
   await expect(header).toHaveCSS("min-height", "44px");
   await expect(hero).toHaveCSS("min-height", "52px");
 });
