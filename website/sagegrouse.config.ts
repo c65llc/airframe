@@ -26,6 +26,7 @@ export const landingSchema = z.object({
   }),
   app: z.object({ heading: text, continuation: text, summary: text, shotAlt: text, views: feature, agent: feature, desktop: feature }),
   workflow: z.object({ heading: text, continuation: text, summary: text }),
+  agents: z.object({ heading: text, lede: text, prompts: z.array(text).min(1) }),
 });
 
 const docsRoot = 'src/content/docs';

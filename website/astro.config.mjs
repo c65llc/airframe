@@ -84,6 +84,8 @@ export default defineConfig({
       sidebar: [
         // The README's install, quick start and GitHub Action.
         { label: 'Start', items: ['start'] },
+        // Using Airframe with coding agents (docs/agents/), in sidebar.order.
+        { label: 'Use with agents', items: docsSidebar.agents },
         // One tutorial per feature of the app (docs/tutorials/), each with
         // screenshots replayed by scripts/tutorial-tours.mjs.
         { label: 'Tutorials', items: docsSidebar.tutorials },

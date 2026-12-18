@@ -21,6 +21,10 @@ server: setting it up, every tool with a real call and its result,
 previews, record versions and conflicts, `--read-only`, how results fence
 the project's text, and the audit line.
 
+New to this? [Get started with your agent](../agents/get-started.md) sets it
+all up in ten minutes, and the [walkthrough](../agents/walkthrough.md) follows
+a whole session that adds a token. This guide is the reference.
+
 ## 1. The skills
 
 | Skill | The agent uses it when |

@@ -14,6 +14,7 @@ export const landingMarkdown = (landing) =>
     tool: 'airframe',
     next: [
       'Start: /start/ (install, a first project, the GitHub Action)',
+      'Use with your agent: /agents/get-started/',
       'Download the desktop app: /#download',
       'Web app: /app/',
       'Every command and MCP tool: /llms.txt',
