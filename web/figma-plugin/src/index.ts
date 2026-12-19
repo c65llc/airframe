@@ -2,3 +2,4 @@
 // Copyright 2026 C65 LLC
 
 export * from "./collection-modes.ts";
+export * from "./variable-identities.ts";
