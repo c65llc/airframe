@@ -294,18 +294,49 @@ func skipSpace(s string, i int) int {
 const maxFallback = 4096
 
 // fallbackLimit keeps a diagnostic's source slice inside the byte budget without
-// cutting a valid UTF-8 character in half.
-func fallbackLimit(s string, start int) int {
-	limit := min(len(s), start+maxFallback)
-	for limit < len(s) && limit > start && !utf8.RuneStart(s[limit]) {
+// cutting a valid UTF-8 character in half. It counts the inspected bytes.
+func fallbackLimit(s string, start int) (limit, inspected int) {
+	limit = min(len(s), start+maxFallback)
+	for limit < len(s) && limit > start {
+		inspected++
+		if utf8.RuneStart(s[limit]) {
+			break
+		}
 		limit--
 	}
-	return limit
+	return limit, inspected
 }
 
 type fallbackSpan struct {
 	end       int
 	truncated bool
+	inspected int
+}
+
+// fallbackScanner accounts for the logical bytes inspected by every search,
+// including failed searches. IndexByte may use SIMD, so count the searched
+// prefix rather than wall-clock time or machine instructions.
+type fallbackScanner struct {
+	source    string
+	inspected int
+}
+
+func (s *fallbackScanner) byteAt(i int) byte {
+	s.inspected++
+	return s.source[i]
+}
+
+func (s *fallbackScanner) indexByte(start, end int, needle byte) int {
+	if offset := strings.IndexByte(s.source[start:end], needle); offset >= 0 {
+		s.inspected += offset + 1
+		return start + offset
+	}
+	s.inspected += end - start
+	return -1
+}
+
+func (s *fallbackScanner) span(end int, truncated bool) fallbackSpan {
+	return fallbackSpan{end: end, truncated: truncated, inspected: s.inspected}
 }
 
 // fallbackEnd is the offset of the ")" that closes the var( whose fallback
@@ -314,45 +345,50 @@ type fallbackSpan struct {
 // unclosedEnd.
 func fallbackEnd(s string, start int) fallbackSpan {
 	depth := 0
-	limit := fallbackLimit(s, start)
+	limit, inspected := fallbackLimit(s, start)
 	limited := limit < len(s)
 	// Recovery and quote helpers share this window; bounding only the loop
 	// lets either helper scan an unbounded line beyond the work budget (#305).
-	s = s[:limit]
+	scan := fallbackScanner{source: s[:limit], inspected: inspected}
+	quoteEnd := -1
 	for i := start; i < limit; i++ {
-		switch c := s[i]; c {
+		switch c := scan.byteAt(i); c {
 		case '(':
 			depth++
 		case ')':
 			if depth == 0 {
-				return fallbackSpan{end: i}
+				return scan.span(i, false)
 			}
 			depth--
 		case '"', '\'':
-			quoteEnd := lineEnd(s, i+1)
-			if q := strings.IndexByte(s[i+1:quoteEnd], c); q >= 0 {
-				i += q + 1
+			// The same source line can contain many quoted strings. Find its
+			// end once, so repeated searches cannot rescan that line.
+			if i > quoteEnd {
+				quoteEnd = scan.lineEnd(i + 1)
+			}
+			if q := scan.indexByte(i+1, quoteEnd, c); q >= 0 {
+				i = q
 			} else if limited && quoteEnd == limit {
 				// A closing quote may be outside the window. Its prefix remains
 				// quoted; punctuation here cannot close the fallback (#305).
-				return fallbackSpan{end: limit, truncated: true}
+				return scan.span(limit, true)
 			}
 		case ';', '{', '}', '!':
 			if depth == 0 {
-				return fallbackSpan{end: unclosedEnd(s, start)}
+				return scan.span(scan.unclosedEnd(start), false)
 			}
 		}
 	}
-	end := unclosedEnd(s, start)
-	return fallbackSpan{end: end, truncated: limited && end == limit}
+	end := scan.unclosedEnd(start)
+	return scan.span(end, limited && end == limit)
 }
 
 // unclosedEnd ends an unclosed fallback at its first depth-0 ";", "{",
 // "}" or "!", or at the end of its line, whichever comes first.
-func unclosedEnd(s string, start int) int {
-	end, depth := lineEnd(s, start), 0
+func (s *fallbackScanner) unclosedEnd(start int) int {
+	end, depth := s.lineEnd(start), 0
 	for i := start; i < end; i++ {
-		switch s[i] {
+		switch s.byteAt(i) {
 		case '(':
 			depth++
 		case ')':
@@ -367,11 +403,11 @@ func unclosedEnd(s string, start int) int {
 }
 
 // lineEnd is the offset of the newline ending the line holding i, or len(s).
-func lineEnd(s string, i int) int {
-	if nl := strings.IndexByte(s[i:], '\n'); nl >= 0 {
-		return i + nl
+func (s *fallbackScanner) lineEnd(i int) int {
+	if nl := s.indexByte(i, len(s.source), '\n'); nl >= 0 {
+		return nl
 	}
-	return len(s)
+	return len(s.source)
 }
 
 // stylesheetExts are the extensions whose /* … */ comments are blanked

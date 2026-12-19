@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,7 +27,7 @@ const fixtureDir = "../../testdata/consumers"
 // fixture is testdata/consumers as a MemFS. With consumers false it holds
 // only airframe.yaml and the content root, so a test can add its own
 // consumer files; files then replace or add entries.
-func fixture(t *testing.T, consumers bool, files map[string]string) project.MemFS {
+func fixture(t testing.TB, consumers bool, files map[string]string) project.MemFS {
 	t.Helper()
 	m := project.MemFS{}
 	require.NoError(t, fs.WalkDir(os.DirFS(fixtureDir), ".", func(p string, d fs.DirEntry, err error) error {
@@ -48,7 +47,7 @@ func fixture(t *testing.T, consumers bool, files map[string]string) project.MemF
 	return m
 }
 
-func scan(t *testing.T, fsys fs.FS) Result {
+func scan(t testing.TB, fsys fs.FS) Result {
 	t.Helper()
 	p, ds, err := project.Load(fsys)
 	require.NoError(t, err)
@@ -530,31 +529,31 @@ func unclosedFallbacks(n int) string {
 	return b.String()
 }
 
-// fastestScan is the quickest of three scans of one stylesheet, so a busy
-// machine slows the measurement less than it slows any single run.
-func fastestScan(t *testing.T, css string) (Result, time.Duration) {
+// fallbackWork measures the same fallback spans cssVars searches. Each span's
+// counted accesses are bounded by the UTF-8 clipping, main scan, line/quote
+// searches and recovery passes, independently of the host scheduler.
+func fallbackWork(t *testing.T, css string) int {
 	t.Helper()
-	var res Result
-	best := time.Duration(-1)
-	for range 3 {
-		fsys := fixture(t, false, map[string]string{"web/src/a.css": css})
-		start := time.Now()
-		res = scan(t, fsys)
-		if d := time.Since(start); best < 0 || d < best {
-			best = d
-		}
+	work := 0
+	for _, reference := range cssVars(css) {
+		require.GreaterOrEqual(t, reference.fbOff, 0)
+		span := fallbackEnd(css, reference.fbOff)
+		require.Positive(t, span.inspected)
+		require.LessOrEqual(t, span.inspected, 8*min(maxFallback, len(css)-reference.fbOff))
+		work += span.inspected
 	}
-	return res, best
+	return work
 }
 
 func TestFallbackBound(t *testing.T) {
-	// Linear work grows 4x from n to 4n; the quadratic scan this guards
-	// against grows 16x. A ratio, not a wall-clock bound, so a loaded
-	// machine cannot fail it.
-	_, small := fastestScan(t, unclosedFallbacks(1500))
-	res, large := fastestScan(t, unclosedFallbacks(6000))
-	assert.Less(t, float64(large), 9*float64(small)+float64(50*time.Millisecond),
-		"unclosed var( must not make the scan quadratic: %v for 1500 groups, %v for 6000", small, large)
+	// Linear fallback work grows 4x from n to 4n; the former quadratic
+	// scan grows 16x. Retain the full scanner's reference/problem checks.
+	small := fallbackWork(t, unclosedFallbacks(1500))
+	largeCSS := unclosedFallbacks(6000)
+	large := fallbackWork(t, largeCSS)
+	t.Logf("fallback byte work: %d for 1500 groups, %d for 6000", small, large)
+	assert.LessOrEqual(t, large, 5*small)
+	res := scan(t, fixture(t, false, map[string]string{"web/src/a.css": largeCSS}))
 	ps := problemsIn(res, "web/src/a.css")
 	require.Len(t, ps, 4*6000+2)
 	assert.Equal(t, []string{"7px", "4px", "1px 2px", "3px", "5px"}, raws(ps[:5], func(p Problem) string { return p.Raw }))
@@ -563,6 +562,22 @@ func TestFallbackBound(t *testing.T) {
 		assert.LessOrEqual(t, len(p.Raw), 8)
 	}
 	assert.Len(t, refsIn(res, "web/src/a.css"), 4*6000+2)
+}
+
+// BenchmarkFallbackScan retains the full-project scan measurement separately
+// from the deterministic fallback complexity assertion.
+func BenchmarkFallbackScan(b *testing.B) {
+	for _, groups := range []int{1500, 6000} {
+		b.Run(fmt.Sprint(groups), func(b *testing.B) {
+			css := unclosedFallbacks(groups)
+			fsys := fixture(b, false, map[string]string{"web/src/a.css": css})
+			b.ReportAllocs()
+			b.SetBytes(int64(len(css)))
+			for b.Loop() {
+				_ = scan(b, fsys)
+			}
+		})
+	}
 }
 
 func TestStylesheetCommentsBlanked(t *testing.T) {
