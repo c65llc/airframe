@@ -4,7 +4,7 @@ Part of #362. This layer follows the source and raw tool proposal guards; it doe
 not complete the broader component-authoring acceptance in #310.
 
 Seven new form assertions failed before implementation: Preview serialized rounded
-minimum/default/preset numbers. The form now reads original JSON Number tokens
+minimum/preset numbers. Additional default coverage uses the same raw-number boundary. The form now reads original JSON Number tokens
 before conversion. It reuses the typed minimum control's exact decimal predicate,
 preserves invalid draft text and sends no partial edit. Ordinary fractional and
 exponent values, zero, numeric strings and existing non-contract parsing remain.

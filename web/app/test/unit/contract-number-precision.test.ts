@@ -20,9 +20,11 @@ describe("original contract JSON numbers", () => {
     expect(texts[key]).toBe(text);
   });
 
-  it("qualifies nested preset assignments too", () => {
-    const key = "contract.states";
-    const result = changedSet([field(key)], { [key]: '{"active":{"depth":9007199254740993}}' });
+  it.each([
+    ["contract.properties", '{"depth":{"type":"integer","default":9007199254740993}}'],
+    ["contract.states", '{"active":{"depth":9007199254740993}}'],
+  ])("qualifies rounded defaults and preset assignments in %s", (key, text) => {
+    const result = changedSet([field(key)], { [key]: text });
     expect(result.set).toEqual({});
     expect(result.problems.join(" ")).toContain("precision");
   });
