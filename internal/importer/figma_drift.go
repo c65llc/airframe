@@ -180,38 +180,54 @@ func driftMatch(records []figmaMappedVariable, ctx config.Context, budget *drift
 	return selected, nil
 }
 
-func driftResolve(record *figmaMappedVariable, records driftVariables, ctx config.Context, budget *driftBudget) (*figmaMappedVariable, error) {
+type driftResolution struct {
+	record  *figmaMappedVariable
+	problem string
+}
+
+func driftResolve(record *figmaMappedVariable, records driftVariables, ctx config.Context, typ string, remBase float64, budget *driftBudget) (driftResolution, error) {
 	seen := map[string]bool{}
 	for record != nil && record.Alias != "" {
 		if seen[record.Token] {
-			return nil, nil
+			return driftResolution{}, nil
 		}
 		seen[record.Token] = true
+		// A valid target alone cannot prove that an alias variable still has
+		// a compatible native type. Check every hop before resolving it.
+		if _, err := normalizeFigmaScalar(*record, typ, "", remBase); err != nil {
+			return driftResolution{problem: "Figma alias type is incompatible with the exported Airframe token: " + err.Error()}, nil
+		}
 		next, err := driftMatch(records[record.Alias], ctx, budget)
 		if err != nil {
-			return nil, err
+			return driftResolution{}, err
 		}
 		record = next
 	}
-	return record, nil
+	return driftResolution{record: record}, nil
 }
 
 func driftValue(want, got *figmaMappedVariable, expected, actual driftVariables, ctx config.Context, typ string, remBase float64, budget *driftBudget) (string, error) {
 	if want.Alias != got.Alias {
 		return "Figma and Airframe use different alias targets or literal values", nil
 	}
-	resolvedWant, err := driftResolve(want, expected, ctx, budget)
+	resolvedWant, err := driftResolve(want, expected, ctx, typ, remBase, budget)
 	if err != nil {
 		return "", err
 	}
-	resolvedGot, err := driftResolve(got, actual, ctx, budget)
+	resolvedGot, err := driftResolve(got, actual, ctx, typ, remBase, budget)
 	if err != nil {
 		return "", err
 	}
-	if resolvedWant == nil || resolvedGot == nil {
+	if resolvedGot.problem != "" {
+		return resolvedGot.problem, nil
+	}
+	if resolvedWant.problem != "" {
+		return resolvedWant.problem, nil
+	}
+	if resolvedWant.record == nil || resolvedGot.record == nil {
 		return "a Figma or Airframe alias cannot resolve in this context; check the target variable and its modes", nil
 	}
-	same, err := sameFigmaNativeValue(*resolvedGot, *resolvedWant, typ, remBase, true)
+	same, err := sameFigmaNativeValue(*resolvedGot.record, *resolvedWant.record, typ, remBase, true)
 	if err != nil {
 		return "Figma value or type is incompatible with the exported Airframe token: " + err.Error(), nil
 	}

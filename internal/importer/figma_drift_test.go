@@ -108,10 +108,10 @@ func TestFigmaDriftDetectsTypeChangeAndAliasCycle(t *testing.T) {
 }
 
 func TestFigmaDriftBudgetCoversAliasTraversal(t *testing.T) {
-	records := driftVariables{"first": {{Token: "first", Alias: "second"}}, "second": {{Token: "second"}}}
+	records := driftVariables{"first": {{Token: "first", Alias: "second", Source: figmaVariable{Type: "number"}}}, "second": {{Token: "second"}}}
 	_, err := driftAxes("first", records, nil, &driftBudget{remaining: 2})
 	require.ErrorContains(t, err, "1000000 work units")
-	_, err = driftResolve(&records["first"][0], records, config.Context{}, &driftBudget{remaining: 1})
+	_, err = driftResolve(&records["first"][0], records, config.Context{}, "number", 16, &driftBudget{remaining: 1})
 	require.ErrorContains(t, err, "1000000 work units")
 }
 
@@ -133,4 +133,30 @@ func TestFigmaDriftAgreesWithAppDesignExport(t *testing.T) {
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, report.Compared, 272)
 	assert.Empty(t, report.Differences)
+}
+
+func TestFigmaDriftDetectsChangedAliasTypeWithSameTarget(t *testing.T) {
+	p, platform := driftSnapshot(t)
+	changeDriftSnapshot(t, p, "snapshot/Tokens/Value.tokens.json", func(mode map[string]any) {
+		alias := mode["alias"].(map[string]any)
+		alias["$type"] = "color"
+		alias["$value"] = map[string]any{"colorSpace": "srgb", "components": []float64{1, 0, 0}, "alpha": 1}
+	})
+	report, err := CompareFigmaSnapshot(p, platform, "snapshot")
+	require.NoError(t, err)
+	require.Len(t, report.Differences, 1)
+	assert.Equal(t, "alias", report.Differences[0].Token)
+	assert.Contains(t, report.Differences[0].Detail, "type")
+}
+
+func TestFigmaDriftValidatesIntermediateAliasTypes(t *testing.T) {
+	records := driftVariables{
+		"first":  {{Token: "first", Alias: "second", Source: figmaVariable{Type: "number"}}},
+		"second": {{Token: "second", Alias: "third", Source: figmaVariable{Type: "color"}}},
+		"third":  {{Token: "third", Source: figmaVariable{Type: "number"}}},
+	}
+	resolution, err := driftResolve(&records["first"][0], records, config.Context{}, "number", 16, &driftBudget{remaining: 100})
+	require.NoError(t, err)
+	assert.Nil(t, resolution.record)
+	assert.Contains(t, resolution.problem, "type")
 }
