@@ -377,6 +377,7 @@ var funcs = map[string]func(arg []byte) (any, error){
 			Contexts    []config.Context `json:"contexts"`
 			File        *string          `json:"file"`
 			UsageCounts bool             `json:"usageCounts"`
+			Origins     bool             `json:"origins"`
 		}
 		if err := decode(arg, &a); err != nil {
 			return nil, err
@@ -392,7 +393,7 @@ var funcs = map[string]func(arg []byte) (any, error){
 		if err != nil {
 			return nil, err
 		}
-		values, err := report.Values(p, a.Contexts, a.File)
+		values, err := report.Values(p, a.Contexts, a.File, a.Origins)
 		if err != nil {
 			return nil, err
 		}

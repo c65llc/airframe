@@ -50,7 +50,7 @@ func TestDerivedColourShownAndValued(t *testing.T) {
 		Chain: []string{"accent-hover", "accent", "brand"}, Resolved: "oklch(50% 0.15 255 / 0.5)",
 	}, shown.Values[0])
 
-	v, err := Values(p, []config.Context{{"appearance": "light"}, {"appearance": "dark"}}, nil)
+	v, err := Values(p, []config.Context{{"appearance": "light"}, {"appearance": "dark"}}, nil, false)
 	require.NoError(t, err)
 	hover := tokenNamed(t, v, "accent-hover")
 	assert.Equal(t, []string{"appearance"}, hover.Varies)

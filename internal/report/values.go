@@ -75,8 +75,17 @@ type ValuesToken struct {
 	Set         map[string]any    `json:"set"`
 	Varies      []string          `json:"varies"`
 	Values      []tokendiff.Value `json:"values"`
+	Origins     []ValueOrigin     `json:"origins,omitempty"`
 	Names       []EmitName        `json:"names"`
 	Readable    *CanRead          `json:"readable,omitempty"`
+}
+
+// ValueOrigin identifies the authored value selected for a context, before
+// following an alias. An empty mode selects the shared default value.
+type ValueOrigin struct {
+	Mode config.ModeKey `json:"mode"`
+	File string         `json:"file"`
+	Line int            `json:"line"`
 }
 
 // EmitName is one name an emitter writes for a token: Key is "" for its
@@ -120,8 +129,9 @@ func checkContext(cfg *config.Config, ctx config.Context) error {
 
 // Values resolves every token of p in each of contexts (an axis a context
 // leaves out is at its base) and, when file is set, says whether that
-// file may read each one.
-func Values(p *project.Project, contexts []config.Context, file *string) (ValuesReport, error) {
+// file may read each one. When origins is requested, the parallel origin list
+// records which authored value supplies each selected context.
+func Values(p *project.Project, contexts []config.Context, file *string, origins bool) (ValuesReport, error) {
 	for _, ctx := range contexts {
 		if err := checkContext(p.Config, ctx); err != nil {
 			return ValuesReport{}, err
@@ -179,8 +189,16 @@ func Values(p *project.Project, contexts []config.Context, file *string) (Values
 		if vt.Names == nil {
 			vt.Names = []EmitName{}
 		}
+		if origins {
+			vt.Origins = make([]ValueOrigin, len(contexts))
+		}
 		for i, ctx := range contexts {
 			vt.Values[i] = tokendiff.Resolve(p.Tokens, t.Name, ctx)
+			if origins {
+				if authored, mode := p.Tokens.ValueFor(t.Name, ctx); authored != nil {
+					vt.Origins[i] = ValueOrigin{Mode: mode, File: p.Tokens.FileOf(authored), Line: authored.Line}
+				}
+			}
 		}
 		if file != nil {
 			ok, why := lint.CanRead(p, *file, t)
@@ -281,6 +299,9 @@ func tokenSetFields(s *tokens.Set, t *tokens.Token) map[string]any {
 	}
 	if t.XAML != "" {
 		out["xaml"] = t.XAML
+	}
+	if t.FigmaScopes != nil {
+		out["figma.scopes"] = append([]string{}, t.FigmaScopes...)
 	}
 	for format, name := range t.Names {
 		out["names."+format] = name

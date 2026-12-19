@@ -604,11 +604,13 @@ export interface ValuesToken {
   file: string;
   /** The 1-based line of its base declaration in file. */
   line: number;
-  /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, names.<format>); $type and tier, which may be inherited, are left out. */
+  /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, figma.scopes, names.<format>); $type and tier, which may be inherited, are left out. */
   set: Record<string, unknown>;
   /** The axes a mode key it can reach names, in config order. */
   varies: string[];
   values: DiffValue[];
+  /** The authored value selected for each requested context, when origins were requested. */
+  origins?: { mode: string; file: string; line: number }[];
   names: EmitName[];
   /** Whether values' file may read it, as canRead says; set only when a file was given. */
   readable?: CanReadResult;
@@ -631,6 +633,8 @@ export interface ValuesResult {
 export interface ValuesOptions {
   /** Count direct consumer reads in one project scan. */
   usageCounts?: boolean;
+  /** Include which authored value supplies each requested context, before following an alias. */
+  origins?: boolean;
   /** The contexts to resolve each token in. */
   contexts?: Context[];
   /** A consumer file, from the project root: say whether it may read each token. */
