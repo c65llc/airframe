@@ -51,3 +51,15 @@ func TestDecimalAgreesWithRat(t *testing.T) {
 		require.False(t, ok, bad)
 	}
 }
+
+func TestNumberRoundTripsWithoutChangingDecimalValue(t *testing.T) {
+	for _, original := range []string{"0.1", "1.50", "1e0", "-0.0", "0e9999999999999999999999"} {
+		decoded, _ := strconv.ParseFloat(original, 64)
+		require.True(t, NumberRoundTrips(original, decoded), original)
+	}
+	for _, original := range []string{"1.00000000000000000001", "-9007199254740993", "1e-10000", "invalid", "01", "1.", "+1", "1e", "[0]"} {
+		decoded, _ := strconv.ParseFloat(original, 64)
+		require.False(t, NumberRoundTrips(original, decoded), original)
+	}
+	require.False(t, NumberRoundTrips("1", 2))
+}

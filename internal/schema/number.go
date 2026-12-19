@@ -111,3 +111,21 @@ func float(n string) float64 {
 	f, _ := strconv.ParseFloat(n, 64)
 	return f
 }
+
+// NumberRoundTrips reports whether original and decoded retain the same decimal
+// value after native numeric export. original must be JSON number text; equivalent
+// fractions/exponents and signed zero compare by value. Invalid or rounded inputs
+// return false. It reuses the schema evaluator's exact decimal representation.
+func NumberRoundTrips(original string, decoded float64) bool {
+	if !json.Valid([]byte(original)) {
+		return false
+	}
+	// Zero remains exact even when its exponent exceeds the machine integer range.
+	mantissa, _, _ := strings.Cut(strings.ToLower(original), "e")
+	if decoded == 0 && strings.Trim(mantissa, "-0.") == "" {
+		return true
+	}
+	authored, authoredOK := parseDecimal(original)
+	emitted, emittedOK := parseDecimal(strconv.FormatFloat(decoded, 'g', -1, 64))
+	return authoredOK && emittedOK && authored.cmp(emitted) == 0
+}
