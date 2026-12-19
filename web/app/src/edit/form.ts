@@ -8,7 +8,7 @@
 // the file. The edit itself, its diff and its lint delta are the core's.
 
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
-import { duplicateContractNames } from "./runtime-contract-draft.ts";
+import { duplicateContractNames, roundedContractNumber } from "./runtime-contract-draft.ts";
 
 /**
  * json: DTCG JSON (an alias in quotes); text: a string; list: comma
@@ -180,6 +180,10 @@ function parse(field: Field, text: string): { value: unknown } | { problem: stri
     case "json":
       try {
         if (field.key.startsWith("contract.") && duplicateContractNames(text)) return {problem: `${field.key}: duplicate ${field.key === "contract.properties" ? "property" : "contract"} names; give each member a unique name in its JSON field, then preview again`};
+        if (field.key.startsWith("contract.")) {
+          const rounded = roundedContractNumber(text);
+          if (rounded !== undefined) return { problem: `${field.key}: ${rounded} loses numeric precision before native export; choose a number that round-trips unchanged and preview again` };
+        }
         return { value: JSON.parse(text) as unknown };
       } catch {
         return { problem: `${field.key}: not JSON; an alias is written in quotes, such as "{gray.50}"` };

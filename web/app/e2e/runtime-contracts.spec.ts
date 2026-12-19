@@ -147,3 +147,58 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
     expect((await hostFiles(page))["airframe.yaml"]).not.toContain(`${name}:`);
   }
 });
+
+test("raw contract numbers refuse rounding without writes and valid fractions save and reopen", async ({ page, browserName }) => {
+  await page.goto("./");
+  await openFiles(page, fixture);
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  const properties = form.locator('[id="field-contract.properties"]');
+  const preview = form.getByRole("button", { name: "Preview", exact: true });
+  const save = form.getByRole("button", { name: "Save", exact: true });
+  const before = await hostFiles(page);
+  const draft = (minimum: string) => `{"text":{"type":"string","default":"Café 🐟"},"enabled":{"type":"boolean","default":true},"depth":{"type":"integer","default":2,"minimum":${minimum}}}`;
+
+  await properties.fill(draft("1.5"));
+  await preview.click();
+  await expect(save).toBeEnabled();
+  for (const literal of ["1.00000000000000000001", "9007199254740993", "1e-10000"]) {
+    await properties.fill(draft(literal));
+    await expect(save).toBeDisabled();
+    await preview.click();
+    await expect(form.getByRole("alert")).toContainText("loses numeric precision");
+    await expect(form.getByRole("alert")).toContainText("preview again");
+    await expect(properties).toHaveValue(draft(literal));
+    await expect(save).toBeDisabled();
+    expect(await hostFiles(page)).toEqual(before);
+  }
+
+  await properties.fill(draft("0.1"));
+  await preview.click();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
+  const saved = await hostFiles(page);
+  expect(saved[component]).toContain("minimum: 0.1");
+  expect(saved["generated/Tokens.swift"]).toContain("guard Swift.Double(_value) >= 0.1");
+  expect(saved["generated/Tokens.kt"]).toContain("if (_value.toDouble() < (0.1).toDouble())");
+  expect(saved["design-system/tokens/a.tokens.json"]).toBe(before["design-system/tokens/a.tokens.json"]);
+  await openFiles(page, saved, "reopened exact contract");
+  await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  expect(JSON.parse(await properties.inputValue()).depth.minimum).toBe(0.1);
+  await expect(properties).toHaveValue(/Café 🐟/);
+  expect(JSON.parse(await form.locator('[id="field-contract.states"]').inputValue())).toEqual({ disabled: { enabled: false } });
+  expect(JSON.parse(await form.locator('[id="field-contract.events"]').inputValue())).toEqual({ commit: ["text"] });
+  if (browserName === "chromium") {
+    await test.info().attach("Authored contract files", { body: Buffer.from(JSON.stringify(saved)), contentType: "application/json" });
+    await properties.scrollIntoViewIfNeeded();
+    await expect(properties).toBeInViewport({ ratio: 1 });
+    await test.info().attach("Contract precision desktop", { body: await page.screenshot(), contentType: "image/png" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "Close panel", exact: true }).click();
+    await properties.scrollIntoViewIfNeeded();
+    await expect(properties).toBeInViewport({ ratio: 1 });
+    await test.info().attach("Contract precision narrow", { body: await page.screenshot(), contentType: "image/png" });
+  }
+  await expectNoAxeViolations(page);
+});
