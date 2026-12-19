@@ -180,7 +180,7 @@ func TestEmitListSkipsFormat(t *testing.T) {
 // default out, with no diagnostic: emit-unsupported is retired.
 func TestBuildEveryFormat(t *testing.T) {
 	fsys := memFS(t, minimalDir)
-	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "platforms:", "platforms:\n  apple: {emit: [swift, colorsets]}\n  android: {emit: [kotlin], options: {package: com.example.design}}\n  windows: {emit: [xaml]}\n  design: {emit: [tokens-studio], tokens: {exclude: [duration-*, ease-*, motion-*]}}\n  figma: {emit: [figma], tokens: {exclude: [elevation-*, motion-ease, motion-standard, ease-*, shadow-*]}}", 1)
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "platforms:", "platforms:\n  apple: {emit: [swift, colorsets]}\n  android: {emit: [kotlin], options: {package: com.example.design}}\n  windows: {emit: [xaml]}\n  design: {emit: [tokens-studio], tokens: {exclude: [duration-*, ease-*, motion-*]}}\n  figma: {emit: [figma], tokens: {exclude: [elevation-*, motion-ease, motion-standard, ease-*, shadow-*]}}\n  storybook: {emit: [storybook]}", 1)
 	p := loadFS(t, fsys)
 	var formats []string
 	for _, pl := range p.Config.Platforms {
@@ -197,6 +197,7 @@ func TestBuildEveryFormat(t *testing.T) {
 	assert.Contains(t, out, "design-system/generated/windows/DesignTokens.xaml", "xaml is built, at its default out")
 	assert.Contains(t, out, "design-system/generated/tokens-studio/$themes.json", "tokens-studio is built, at its default out")
 	assert.Contains(t, out, "design-system/generated/figma/IMPORT.md", "figma is built, at its default out")
+	assert.Contains(t, out, ".storybook/airframe-modes.ts", "storybook is built, at its default out")
 }
 
 // TestBuildEveryAcceptedFormatHasAnEmitter: config.Load accepts only

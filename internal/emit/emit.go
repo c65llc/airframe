@@ -30,10 +30,10 @@ type Emitter func(p *project.Project, pl config.Platform) (map[string][]byte, er
 
 // Emitters maps each emit format to its emitter.
 // Every format config.Formats accepts has one.
-var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
+var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "swift": Swift, "storybook": Storybook, "tokens-studio": TokensStudio, "xaml": XAML}
 
-// defaultOut is where a format is written, under the content directory,
-// when its platform sets no out.
+// defaultOut is where a format is written when its platform sets no out.
+// Storybook is relative to the project root; other formats use the content directory.
 var defaultOut = map[string]string{
 	"css":   "generated/css/tokens.css",
 	"json":  "generated/json/tokens.json",
@@ -48,6 +48,8 @@ var defaultOut = map[string]string{
 	"tokens-studio": "generated/tokens-studio",
 	// figma is a folder of collections, one file per mode.
 	"figma": config.DefaultFigmaOutput,
+	// Storybook discovers its preview configuration at the repository root.
+	"storybook": ".storybook/airframe-modes.ts",
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
@@ -173,6 +175,9 @@ func failure(pl config.Platform, format string, err error) diag.Diagnostic {
 func outPath(p *project.Project, pl config.Platform, format string) string {
 	if o := pl.Out[format]; o != "" {
 		return o
+	}
+	if format == "storybook" {
+		return defaultOut[format]
 	}
 	return path.Join(p.Config.Content, defaultOut[format])
 }

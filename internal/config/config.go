@@ -235,7 +235,7 @@ var defaultNaming = map[string]string{
 // FixedNaming lists the formats whose emitters do not read naming or a
 // token's names yet: each accepts only its default spelling, so a custom
 // one is rejected rather than silently ignored.
-var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio", "figma"}
+var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio", "figma", "storybook"}
 
 // FixedNamingError is the problem with spelling got for format, or "" when
 // format reads custom naming or got is want, its default spelling. accepted
@@ -787,7 +787,7 @@ func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
 // emitter: css, json, swift, colorsets, kotlin, xaml, tokens-studio
 // (a Tokens Studio folder, which Penpot reads too) and figma (a folder
 // Figma's variables import reads).
-var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma"}
+var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma", "storybook"}
 
 func buildPlatform(key, n *yaml.Node, axes []Axis, inherits bool) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}

@@ -162,3 +162,24 @@ func TestEmittedStaleOrphanColorset(t *testing.T) {
 	require.Len(t, got, 1, "only the edited Contents.json, not the orphan: %v", got)
 	assert.Equal(t, "ios/notes/Assets.xcassets/Tokens/Contents.json", got[0].File)
 }
+
+func TestStorybookOutputParticipatesInEmittedStale(t *testing.T) {
+	fsys := minimal(t)
+	fsys["airframe.yaml"] = strings.Replace(fsys["airframe.yaml"], "platforms:", "platforms:\n  storybook: {emit: [storybook]}", 1)
+	p, ds, err := project.Load(fsys)
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	outputs, diagnostics := emit.Build(p, []string{"storybook"})
+	require.Empty(t, diagnostics)
+	const module = ".storybook/airframe-modes.ts"
+	require.Contains(t, outputs, module)
+	missing := byRule(lintFS(t, fsys, Options{}).Diagnostics, "emitted-stale")
+	require.Len(t, missing, 1)
+	assert.Equal(t, module, missing[0].File)
+	fsys[module] = string(outputs[module])
+	assert.Empty(t, byRule(lintFS(t, fsys, Options{}).Diagnostics, "emitted-stale"))
+	fsys[module] += "// manual alteration\n"
+	stale := byRule(lintFS(t, fsys, Options{}).Diagnostics, "emitted-stale")
+	require.Len(t, stale, 1)
+	assert.Equal(t, module, stale[0].File)
+}
