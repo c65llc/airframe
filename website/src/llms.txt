@@ -88,6 +88,7 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 - [Working with coding agents](https://airframe.uijig.com/guides/agents/): skills, hooks and every MCP tool with examples
 - [Importing existing CSS](https://airframe.uijig.com/guides/importing/)
 - [Colours](https://airframe.uijig.com/guides/colors/): hex input and relative colours
+- [Motion](https://airframe.uijig.com/guides/motion/): transition tokens, springs, the reduced-motion axis and the motion lint rules ([tutorial](https://airframe.uijig.com/tutorials/motion/))
 - [Widgets](https://airframe.uijig.com/guides/widgets/): declaring a widget's style picks as tokens
 - [Extending a base project](https://airframe.uijig.com/guides/extends/)
 - [Apple](https://airframe.uijig.com/guides/apple/), [Android](https://airframe.uijig.com/guides/android/) and [Windows](https://airframe.uijig.com/guides/windows/) outputs
