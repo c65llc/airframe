@@ -47,7 +47,7 @@ Open **Modes** and choose **motion**. Its values are `standard` (the base) and `
 
 ## Edit a transition
 
-**Edit** opens the token's fields. A transition's `$value` holds the three parts as JSON, each one an alias to a primitive. To change how fast the sheet rises, alias another duration, such as `{motion.duration.slow}`, then **Preview** the CSS, Swift and Kotlin it will write before you **Save**.
+**Edit** opens the token's fields. A transition's `$value` holds the three parts as JSON, each one an alias to a primitive. To change how fast the sheet rises, alias another duration, such as `{motion.duration.slow}`, then **Preview** the CSS, Swift and Kotlin it will write before you **Save**. `sheet-enter`'s curve, `settle`, carries a spring, and SwiftUI and Compose play a spring by its mass, stiffness and damping, not its duration. So a new duration retimes the web's sheet but not the native ones. To change how fast the spring settles on every platform, edit the `spring` extension on `motion.ease.settle` instead. Durations on transitions without a spring, such as `fade`, apply everywhere.
 
 <figure class="shot">
   <a href="/tutorials/motion/edit.webp"><img src="/tutorials/motion/edit.webp" width="1400" height="880" alt="Edit token sheet-enter: the variation pickers for appearance and motion, and the value field holding duration, delay and timingFunction aliases." loading="lazy" decoding="async"></a>
