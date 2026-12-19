@@ -22,3 +22,26 @@ remain visible.
 Value projection (including type and alias validation), neutral contract input,
 styles, the native adapter, plugin UI and actual Figma round-trip remain in
 subsequent layers.
+
+## Native value and alias projection
+
+The next failing-first tests map native color, number, dimension, font family,
+font weight, duration and cubic Bézier inputs to the Plugin API's COLOR, FLOAT,
+STRING, TIMING and EASING shapes. They check sRGB and HSL, alpha, rem-to-pixel
+and millisecond-to-second conversion, finite numeric bounds and unsupported
+input types. Same-collection paths and explicit cross-collection alias metadata
+are resolved against the full selected source inventory. Published alias IDs
+remain in metadata; they cannot authorize writes against native local IDs.
+Every mode in a collection must carry the same variable names and Figma types.
+Ambiguous paths, missing targets, malformed alias data and incompatible target
+types are rejected before any mutation.
+
+The committed native `app-design` golden fixture contains eight mode files and
+272 variable-mode cells. Projection preserves all of them, including 160
+cross-collection aliases and 14 same-collection aliases (174 total). The
+plugin typecheck, production build and all 31 tests pass at 100% line, branch
+and function coverage. Official API shapes were checked against the
+[Figma VariableValue documentation](https://developers.figma.com/docs/plugins/api/VariableValue/)
+and [Motion easing definitions](https://developers.figma.com/docs/plugins/api/Motion/).
+Metadata consistency, alias-cycle preflight, identity application, neutral
+contract and styles, actual native writes and review UI remain subsequent layers.
