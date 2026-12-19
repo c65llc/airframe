@@ -3,3 +3,4 @@
 
 export * from "./collection-modes.ts";
 export * from "./variable-identities.ts";
+export * from "./native-input.ts";

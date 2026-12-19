@@ -1,10 +1,11 @@
 # UI Jig Figma plugin
 
 The pure planning core for the offline suite plugin in Airframe #146. The
-current layer plans collection modes and variable identities, preserving IDs,
-retaining orphans and checking a declared mode capacity before writes. It is not yet a runnable Figma
-plugin: native adapters, the bundled manifest/UI, variable and style push/pull,
-and the CLI transport are still being implemented.
+current layers read native mode files and plan collection modes and variable
+identities, preserving IDs, retaining orphans and checking a declared mode
+capacity before writes. The runnable Figma plugin, native adapters, bundled
+manifest/UI, value and style push/pull, and CLI transport are still being
+implemented.
 
 Use Node 24 and the pnpm version pinned by the parent workspace. From `web/`:
 
@@ -29,6 +30,15 @@ unambiguous name within the selected collection. It returns create, identity
 and inferred-name decisions for review, plus retained orphans in owned
 collections. A wrong collection, stale ID, type change, duplicate claim or
 conflicting rename is refused before values can be written.
+
+`readNativeModes(files)` accepts selected native JSON files with their relative
+collection paths. It derives the collection from the containing folder and the
+mode from the root extension, flattens grouped names including `$root`, and
+retains typed raw values, descriptions and extensions for projection. It rejects
+duplicate JSON keys, ambiguous collection/mode or variable names, invalid
+structure, overflowing numbers and oversized inventories before returning any
+mode records. The subsequent projection will validate native value types and
+alias targets before the review can be applied.
 
 No Figma or DOM globals, configuration file, credentials or runtime dependency
 are needed by this domain layer. See the design, plan and ADR in `docs/` for the
