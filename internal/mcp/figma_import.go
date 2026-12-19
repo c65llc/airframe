@@ -4,16 +4,22 @@
 package mcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"io/fs"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/importer"
 	"github.com/c65llc/airframe/internal/project"
 )
+
+// FigmaIdentityFile stores file-scoped native identities at the project root.
+const FigmaIdentityFile = "figma.lock.json"
 
 // FigmaImportOptions selects projection policy and explicit native mappings.
 // Platform is a configured platform emitting figma. Empty selects the sole
@@ -22,13 +28,20 @@ import (
 type FigmaImportOptions struct {
 	Platform string
 	Values   importer.FigmaValueOptions
+	// FileKey enables identity-lock planning for the caller-established export
+	// file. IdentityLock is its original bytes (nil means absent). With a key,
+	// Values.Identities must be empty: the lock supplies the authoritative index.
+	FileKey      string
+	IdentityLock []byte
 }
 
 // FigmaImportPlan is a read-only canonical source proposal, generated outputs,
 // lint and mapping evidence. Findings describe native metadata that canonical
-// policy cannot represent. It carries no identity-lock changes or authorization
-// to write; adapters must check source/input versions and ownership separately.
+// policy cannot represent. With FileKey it also plans observed identity changes
+// in Edit.Sources, retaining original lock bytes in Edit.Current when present.
+// Adapters must check source/input versions and file ownership before writes.
 type FigmaImportPlan struct {
+	FileKey            string
 	Edit               *Plan
 	Mappings           []importer.FigmaValueMapping
 	Findings           []importer.FigmaMetadataFinding
@@ -41,8 +54,13 @@ type FigmaImportPlan struct {
 // paths are relative to native. Neither filesystem is written or mutated. Errors
 // preserve the original cause and return no partial proposal. For example, pass
 // os.DirFS(projectDir), os.DirFS(exportDir), FigmaImportOptions{} and ".".
-// Identity persistence and conflict-checked writes are separate adapter steps.
+// FileKey additionally plans observed identity bytes; file ownership and
+// conflict-checked persistence remain separate adapter responsibilities.
 func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...string) (*FigmaImportPlan, error) {
+	mappingOptions, err := figmaImportIdentityOptions(options)
+	if err != nil {
+		return nil, err
+	}
 	before, ds, err := loadIn(fsys, "")
 	if err != nil {
 		return nil, err
@@ -54,7 +72,7 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if err != nil {
 		return nil, err
 	}
-	values, err := importer.PlanFigmaValues(native, before, platform, options.Values, paths...)
+	values, err := importer.PlanFigmaValues(native, before, platform, mappingOptions, paths...)
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +125,32 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if len(report.Errors) > 0 {
 		return nil, failf("the proposed import has lint errors (%s); correct the source or mapping choices and preview again", ruleList(report.Errors))
 	}
-
-	return &FigmaImportPlan{Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}, nil
+	// Check every generated path, including unchanged outputs. Portable
+	// projects must keep the identity file distinct on case-insensitive hosts.
+	generated, findings := emit.Build(after, nil)
+	if hasErrors(findings) {
+		return nil, failf("cannot validate identity output paths (%s); correct the platform output settings and preview again", ruleList(findings))
+	}
+	for name := range generated {
+		output := strings.ToLower(name)
+		if output == FigmaIdentityFile || strings.HasPrefix(output, FigmaIdentityFile+"/") {
+			return nil, &importer.FigmaError{File: FigmaIdentityFile, Problem: "a generated output uses the reserved identity file path", NextStep: "choose a different platform output path and preview again"}
+		}
+	}
+	if options.FileKey != "" {
+		lock, err := importer.PlanFigmaObservedIdentities(options.IdentityLock, options.FileKey, values)
+		if err != nil {
+			return nil, err
+		}
+		if options.IdentityLock != nil {
+			combined.Current = maps.Clone(combined.Current)
+			combined.Current[FigmaIdentityFile] = bytes.Clone(options.IdentityLock)
+		}
+		if !bytes.Equal(lock, options.IdentityLock) {
+			combined.Sources[FigmaIdentityFile] = lock
+		}
+	}
+	return &FigmaImportPlan{FileKey: options.FileKey, Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}, nil
 }
 
 func figmaImportPlatform(p *project.Project, name string) (config.Platform, error) {
@@ -170,4 +212,23 @@ func figmaImportProject(fsys fs.FS, proposal *Plan) (*project.Project, error) {
 		return nil, failf("the proposed source cannot load (%s); correct the mappings and preview again", ruleList(ds))
 	}
 	return p, nil
+}
+
+func figmaImportIdentityOptions(options FigmaImportOptions) (importer.FigmaValueOptions, error) {
+	values := options.Values
+	if options.FileKey == "" {
+		if options.IdentityLock != nil {
+			return values, &importer.FigmaError{File: FigmaIdentityFile, Problem: "identity lock bytes require a selected Figma file key", NextStep: "select the native export's Figma file key and preview again"}
+		}
+		return values, nil
+	}
+	if len(values.Identities) > 0 {
+		return values, &importer.FigmaError{File: FigmaIdentityFile, Problem: "a separate identity index conflicts with selected-file lock provenance", NextStep: "supply identities through the selected file's lock and preview again"}
+	}
+	identities, err := importer.ReadFigmaIdentities(options.IdentityLock, options.FileKey)
+	if err != nil {
+		return values, err
+	}
+	values.Identities = identities
+	return values, nil
 }
