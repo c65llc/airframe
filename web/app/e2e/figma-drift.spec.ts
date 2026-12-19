@@ -28,6 +28,31 @@ test("configured native Figma drift appears in lint and clears when the snapshot
   const changed = files[snapshot]?.replace('"$value":5', '"$value":4');
   if (!changed || changed === files[snapshot]) throw new Error("the fixture no longer has the drifted variable");
   await putFile(page, snapshot, changed);
+  // Folder hosts check their stamps when the app returns to the foreground.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(rule).toHaveCount(0);
+  expect(csp).toEqual([]);
+});
+
+
+test("the scoped desktop watcher relints a changed Figma snapshot", async ({ page }) => {
+  const files = Object.fromEntries(
+    ["airframe.yaml", "design-system/a.tokens.json", snapshot].map((path) => [path, readFileSync(new URL(path, fixture), "utf8")]),
+  );
+  const csp = cspViolations(page);
+  await page.goto("./");
+  await page.waitForFunction(() => "__airframeE2E" in globalThis);
+  type DesktopHook = {
+    desktopOpen(files: Record<string, string>, name: string): Promise<void>;
+    desktopChange(path: string, text: string): void;
+  };
+  await page.evaluate((initial) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(initial, "figma-drift"), files);
+  await page.getByRole("link", { name: EXAMPLE_LINT }).click();
+  const rule = page.getByRole("link", { name: "Rule figma-drift" });
+  await expect(rule).toBeVisible();
+  const changed = files[snapshot]?.replace('"$value":5', '"$value":4');
+  if (!changed || changed === files[snapshot]) throw new Error("the fixture no longer has the drifted variable");
+  await page.evaluate(([path, text]) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopChange(path, text), [snapshot, changed] as const);
   await expect(rule).toHaveCount(0);
   expect(csp).toEqual([]);
 });
