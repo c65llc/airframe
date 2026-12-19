@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,12 +72,15 @@ type figmaMode struct {
 	Collection, Name, File string
 	Variables              []figmaVariable
 }
-type figmaDocument struct{ Modes []figmaMode }
+type figmaDocument struct {
+	Modes        []figmaMode
+	inputDigests map[string][sha256.Size]byte
+}
 
 // readFigma reads unzipped native mode files, preserving values and identity
 // before mapping. Collection names come from containing folders, never values.
 func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
-	document := &figmaDocument{}
+	document := &figmaDocument{inputDigests: map[string][sha256.Size]byte{}}
 	seen := map[struct{ collection, mode string }]bool{}
 	totalBytes, totalVariables, files, totalPathBytes := 0, 0, 0, 0
 	for _, input := range inputs {
@@ -134,6 +138,7 @@ func readFigma(fsys fs.FS, inputs ...string) (*figmaDocument, error) {
 				totalPathBytes += len(variable.Name)
 			}
 			document.Modes = append(document.Modes, mode)
+			document.inputDigests[name] = sha256.Sum256(data)
 			return nil
 		})
 		if err != nil {
