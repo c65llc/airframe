@@ -31,8 +31,9 @@ Local evidence:
   step. All 37 owned file/directory entries, bytes and modification times stay
   unchanged; throwaway compiler/project output is removed.
 
-Still required: accepted toolbar foundation, full exact-head gates and clean review
-for every precision layer, and upstream integration. These consumers do not prove
+The toolbar foundation is accepted. Full exact-head local/remote gate evidence and
+clean reviews belong to each precision layer's PR; upstream integration remains
+required. These consumers do not prove
 Android Activity rendering, macOS scene lifecycle, physical IME, assistive technology
 or every platform/environment variation. No dependency, CI or snapshot-baseline
 changes are included.
