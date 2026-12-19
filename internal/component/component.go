@@ -165,6 +165,12 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 	if ds := schema.Validate("component", &root); len(ds) > 0 {
 		for i := range ds {
 			ds[i].File = file
+			// Unlike ordinary schema values, a rejected copied link
+			// may contain authentication material. Keep its location
+			// and severity without including the supplied URL.
+			if ds[i].Path == "figma" {
+				ds[i].Message = figmaLinkProblem + ", or null to clear an inherited mapping; " + figmaLinkRecovery
+			}
 		}
 		return nil, ds
 	}

@@ -69,3 +69,29 @@ func TestFigmaMappingRejectsCredentialLikeQueryWithoutEchoingIt(t *testing.T) {
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "example-secret")
 }
+
+func TestFigmaComponentLoadingDoesNotEchoRejectedURL(t *testing.T) {
+	const sentinel = "fixture-confidential-marker"
+	base := mustParse(t, "id: tabstrip\nshared: true\nfigma: https://www.figma.com/design/Base?node-id=1-2\n")
+	for _, tc := range []struct{ name, input string }{
+		{"userinfo", "https://person:" + sentinel + "@www.figma.com/design/Key?node-id=1-2"},
+		{"fragment", "https://www.figma.com/design/Key?node-id=1-2#" + sentinel},
+		{"query", "https://www.figma.com/design/Key?node-id=1-2&token=" + sentinel},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte("id: tabstrip\nshared: true\nfigma: " + strconv.Quote(tc.input) + "\n")
+			for _, inherited := range []*Component{nil, FromBase(base)} {
+				c, findings := Over(inherited, file, data)
+				require.Nil(t, c)
+				require.NotEmpty(t, findings)
+				assert.Equal(t, file, findings[0].File)
+				assert.Equal(t, "figma", findings[0].Path)
+				assert.Equal(t, 3, findings[0].Line)
+				for _, finding := range findings {
+					assert.NotContains(t, finding.Message, sentinel)
+				}
+				assert.Contains(t, findings[0].Message, "copy the component's link from Figma")
+			}
+		})
+	}
+}

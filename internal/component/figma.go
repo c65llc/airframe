@@ -11,6 +11,9 @@ import (
 	"unicode"
 )
 
+const figmaLinkProblem = "figma must be an HTTPS Figma design or file URL with one numeric node-id"
+const figmaLinkRecovery = "copy the component's link from Figma and retry"
+
 var (
 	figmaFileKey = regexp.MustCompile(`^[A-Za-z0-9]{1,128}$`)
 	figmaNodeID  = regexp.MustCompile(`^[0-9]+[:-][0-9]+$`)
@@ -27,7 +30,7 @@ type FigmaNode struct {
 // accessing the network. A branch node belongs to the branch's own file key.
 // A nil error guarantees a single canonical node ID and a safe Figma origin.
 func ParseFigmaComponentURL(raw string) (FigmaNode, error) {
-	invalid := errors.New("figma must be an HTTPS Figma design or file URL with one numeric node-id; copy the component's link from Figma and retry")
+	invalid := errors.New(figmaLinkProblem + "; " + figmaLinkRecovery)
 	if len(raw) == 0 || len(raw) > 4096 || strings.ContainsFunc(raw, unicode.IsSpace) {
 		return FigmaNode{}, invalid
 	}
