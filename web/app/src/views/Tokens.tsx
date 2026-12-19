@@ -23,6 +23,7 @@ import { Icon } from "../components/icons.tsx";
 import { InInspector, InSidebar } from "../components/Slots.tsx";
 import { TokenInspector } from "../components/TokenInspector.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
+import { chosenContrastFix, repairFor } from "../contrast/fix.ts";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, sectionColumns, tierTitle, visibleColumns } from "../tokens/browse.ts";
@@ -530,7 +531,7 @@ export function Tokens({ route }: { route: Route }) {
           })}
         </div>
         <InInspector>{inspected ? <TokenInspector token={inspected} close={close} studio={studio}
-          contrast={contrastAnswer.value?.find((cell) => cell.fg === inspected.name && !cell.pass && cell.repair)}
+          contrast={repairFor(contrastAnswer.value, inspected.name, chosenContrastFix.value)}
           draft={setDraftFiles} /> : null}</InInspector>
       </div>
     </main>

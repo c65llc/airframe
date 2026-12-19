@@ -12,6 +12,7 @@ import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { ContrastCell } from "@c65llc/airframe-core";
 
+import { chosenContrastFix } from "../contrast/fix.ts";
 import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
 import type { ContrastColumn } from "../contrast/matrix.ts";
 import { getCore } from "../core.ts";
@@ -58,12 +59,15 @@ function Head({ columns }: { columns: ContrastColumn[] }) {
 /**
  * FixLink is a failing cell's way to a fix: in the studio, the foreground
  * token's inspector, which offers the nearest passing value the core
- * found; elsewhere, the token's editor and its colour picker.
+ * found for this cell (its invariant and context ride along in
+ * chosenContrastFix); elsewhere, the token's editor and its colour picker.
  */
 export function FixLink({ cell, studio }: { cell: ContrastCell; studio: boolean }) {
   if (studio && cell.repair) {
     return (
-      <a class="contrast__fix" href={hrefFor({ name: "tokens", token: cell.fg })} aria-label={`Fix ${cell.fg}: a suggested value reaches ${cell.repair.ratioText}`}>
+      <a class="contrast__fix" href={hrefFor({ name: "tokens", token: cell.fg })}
+        onClick={() => { chosenContrastFix.value = { invariant: cell.invariant, fg: cell.fg, bg: cell.bg, context: cell.context }; }}
+        aria-label={`Fix ${cell.fg}: a suggested value reaches ${cell.repair.ratioText}`}>
         Fix: {cell.repair.ratioText}
       </a>
     );
