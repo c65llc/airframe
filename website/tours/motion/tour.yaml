@@ -1,0 +1,24 @@
+project: {repo: c65llc/ui-jig, commit: 6587a8c186811969297b4c587a73a7e7f9b212e5, path: examples/lull}
+viewport: {width: 1400, height: 880}
+shots:
+  - id: tokens
+    app: airframe
+    route: "#/tokens"
+    steps:
+      - click: "text=/^motion$/ >> nth=0"
+      - wait: 500
+  - {id: token, app: airframe, route: "#/tokens/sheet-enter"}
+  - {id: exempt, app: airframe, route: "#/tokens/breath-in"}
+  - {id: edit, app: airframe, route: "#/tokens/sheet-enter/edit"}
+  - id: axis
+    app: airframe
+    route: "#/modes"
+    steps:
+      - select: {selector: "main select >> nth=0", value: motion}
+      - wait: 500
+  - id: reduced
+    app: airframe
+    route: "#/tokens/sheet-enter/edit"
+    steps:
+      - select: {selector: "main select >> nth=1", value: reduced}
+      - wait: 600

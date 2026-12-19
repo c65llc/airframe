@@ -35,7 +35,7 @@ const goRef = released ? version : 'latest';
 const releaseLabel = released ? `Early release · ${version}` : 'Development build';
 const landing = await getEntry('site', 'landing');
 if (!landing) throw new Error('Missing Sagegrouse homepage at content/site/landing/index.md');
-const { title, description, hero, features, app, workflow, agents } = landing.data;
+const { title, description, hero, features, motion, app, workflow, agents } = landing.data;
 const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`, 'airframe init', 'airframe lint', 'airframe build'];
 ---
 
@@ -133,6 +133,25 @@ const commands = [`go install github.com/c65llc/airframe/cmd/airframe@${goRef}`,
             <article>
               <h3>{features.extends.title}</h3>
               <p>{features.extends.summary} <a href="/guides/extends/">Extending a base project</a>.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="features" id="motion" aria-labelledby="motion-title">
+        <div class="wrap">
+          <h2 class="corners" id="motion-title">{motion.heading}<br class="desktop-break" /> {motion.continuation}</h2>
+          <div class="feature-grid">
+            <article>
+              <h3>{motion.transitions.title}</h3>
+              <p>{motion.transitions.summary} <a href="/guides/motion/">Motion</a>.</p>
+            </article>
+            <article>
+              <h3>{motion.springs.title}</h3>
+              <p>{motion.springs.summary} <a href="/rules/spring-fallback-drift/">spring-fallback-drift</a>.</p>
+            </article>
+            <article>
+              <h3>{motion.reduced.title}</h3>
+              <p>{motion.reduced.summary} <a href="/tutorials/motion/">Work with motion tokens</a>.</p>
             </article>
           </div>
         </div>

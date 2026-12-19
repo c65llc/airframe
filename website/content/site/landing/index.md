@@ -36,6 +36,18 @@ features:
   extends:
     title: Share one design system
     summary: An app's airframe.yaml can extend a base project, pinned at a commit, from another repository or a folder in one, with its tokens, components, modes and invariants. The three uijig desktop apps share one base this way.
+motion:
+  heading: Motion is
+  continuation: a design decision too.
+  transitions:
+    title: Name how things move
+    summary: A transition token holds a duration, a delay and an easing curve, named for what it carries, like sheet-enter or reveal. CSS gets a shorthand, SwiftUI an Animation, Compose an AnimationSpec and WinUI its storyboard resources.
+  springs:
+    title: Spring where it counts
+    summary: Give a curve a spring, and SwiftUI and Compose play it as one, CSS as a sampled linear() easing, and every other reader the curve itself. Lint warns when the two move apart.
+  reduced:
+    title: Less motion, on request
+    summary: A motion axis follows Reduce Motion and prefers-reduced-motion. Each transition says what it does then, and lint warns about one that still moves and about durations written by hand in your code.
 app:
   heading: Edit tokens
   continuation: in the app.

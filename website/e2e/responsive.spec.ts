@@ -26,7 +26,7 @@ for (const width of WIDTHS) {
 test("the landing page has one H1, its landmarks and its section anchors", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toHaveCount(1);
-  for (const id of ["features", "workflow"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
+  for (const id of ["features", "motion", "workflow"]) await expect(page.locator(`#${id}`)).toHaveCount(1);
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
