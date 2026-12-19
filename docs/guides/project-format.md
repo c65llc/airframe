@@ -102,6 +102,7 @@ lint:
 | `lint` | `rules: {<rule>: error \| warn \| off}`: a rule's severity for this project. |
 | `gantry` | The Gantry project that `@ruling:` references resolve against. Default `gantry.yaml`, used when it exists ([Components](components.md#3-rulings-and-gantry)). |
 | `comps` | Globs of HTML design comps lint reads for patterns no component models ([`comp-pattern-unmodelled`](../rules/comp-pattern-unmodelled.md)). |
+| `figma` | Optional offline native variable snapshot (`snapshot`) and the Figma output platform (`platform`) to compare with it ([`figma-drift`](../rules/figma-drift.md)). |
 | `extends` | A base project, pinned at a commit, that this one builds on ([Extending a base project](extends.md)). |
 
 ### Modes, axes and base values

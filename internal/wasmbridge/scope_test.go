@@ -241,3 +241,24 @@ func TestScopeLeavesOutASheetPathTheHostWouldRefuse(t *testing.T) {
 		assert.True(t, fsValid(name), "scope names %q, which the desktop host refuses", name)
 	}
 }
+
+func TestScopeReadsConfiguredFigmaSnapshot(t *testing.T) {
+	const mode = `{"gap":{"$type":"number","$value":6},"$extensions":{"com.figma.modeName":"Value"}}`
+	for _, snapshot := range []string{"snapshot", "snapshot/Primitives/Value.tokens.json"} {
+		all := map[string]string{
+			"airframe.yaml":                         "version: 1\ncontent: ds\nfigma:\n  snapshot: " + snapshot + "\n",
+			"ds/gap.tokens.json":                    `{"gap":{"$type":"number","$value":4,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`,
+			"snapshot/Primitives/Value.tokens.json": mode,
+			"snapshot/notes.md":                     "not a mode", "other/file.json": "{}",
+		}
+		files, full := hostSelect(t, all)
+		assert.Contains(t, full, "snapshot/Primitives/Value.tokens.json")
+		assert.NotContains(t, full, "snapshot/notes.md")
+		assert.NotContains(t, full, "other/file.json")
+		want := mustCall(t, "lint", map[string]any{"files": all}, nil)
+		got := mustCall(t, "lint", map[string]any{"files": files}, nil)
+		assert.JSONEq(t, string(want), string(got))
+		assert.Contains(t, string(got), "figma-drift")
+		assert.Contains(t, string(got), "Figma's resolved value differs")
+	}
+}

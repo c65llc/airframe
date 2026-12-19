@@ -27,6 +27,8 @@ export const HOSTILE_TOKEN = "accent";
 export interface Fixtures {
   /** Isolated contrast policies for the native authoring suite. */
   contrast: string;
+  /** The native Figma drift self-test project, isolated for editor diagnostics. */
+  figma: string;
   /** A clean copy of testdata/demo, for the diagnostics suite. */
   single: string;
   /** Inherited contracts and local cross-platform tokens, isolated from the token panel suite. */
@@ -109,6 +111,8 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
   const demo = join(testdata, "demo");
   const single = join(out, "single");
   cpSync(demo, single, { recursive: true });
+  const figma = join(out, "figma");
+  cpSync(join(testdata, "..", "internal", "selftest", "fixtures", "flag", "figma-drift"), figma, { recursive: true });
   const contrast = join(out, "contrast");
   cpSync(demo, contrast, { recursive: true });
   const tokens = join(out, "tokens");
@@ -196,7 +200,7 @@ export function buildFixtures(testdata: string, out: string): Fixtures {
 
   const components = join(out, "components");
   buildComponents(components);
-  return { single, tokens, restricted, hostile, perf, panel, multiroot, components, contrast };
+  return { single, tokens, restricted, hostile, perf, panel, multiroot, components, contrast, figma };
 }
 
 /** redescribe gives accent and gap, in the project at root, another description. */

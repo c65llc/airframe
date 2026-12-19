@@ -106,6 +106,15 @@ func scope(f Files) (Scope, error) {
 		globs = append(globs, g)
 		comps = append(comps, g)
 	}
+	figmaSnapshot := ""
+	if cfg.Figma != nil {
+		figmaSnapshot = cfg.Figma.Snapshot
+		if strings.HasSuffix(figmaSnapshot, ".json") {
+			named.add(figmaSnapshot)
+		} else {
+			walk.add(figmaSnapshot)
+		}
+	}
 	gantry := cmp.Or(cfg.Gantry, rulingref.DefaultFile)
 	named.add(gantry)
 	rulings, baseRulings := "", ""
@@ -130,6 +139,8 @@ func scope(f Files) (Scope, error) {
 	for name := range f {
 		switch {
 		case content == "." || strings.HasPrefix(name, content+"/"):
+			read.add(name)
+		case figmaSnapshot != "" && (name == figmaSnapshot || strings.HasPrefix(name, figmaSnapshot+"/") && strings.HasSuffix(name, ".json")):
 			read.add(name)
 		case vendored != "" && strings.HasPrefix(name, vendored+"/"):
 			read.add(name)

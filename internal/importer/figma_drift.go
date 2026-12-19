@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ type FigmaDriftDifference struct {
 // variable values, including values present on only one side.
 type FigmaDriftReport struct {
 	Snapshot    string                 `json:"snapshot"`
+	Files       int                    `json:"files"`
 	Compared    int                    `json:"compared"`
 	Differences []FigmaDriftDifference `json:"differences"`
 }
@@ -42,12 +44,37 @@ func (b *driftBudget) consume(count int) error {
 	return nil
 }
 
+// FigmaDriftPlatform selects the project's unique Figma emitter or the same
+// default projection as native export. A supplied name must emit Figma.
+func FigmaDriftPlatform(cfg *config.Config, name string) (config.Platform, error) {
+	candidates := []config.Platform{}
+	for _, platform := range cfg.Platforms {
+		if slices.Contains(platform.Emit, "figma") && (name == "" || name == platform.Name) {
+			candidates = append(candidates, platform)
+		}
+	}
+	if len(candidates) == 1 {
+		return candidates[0], nil
+	}
+	if len(candidates) > 1 {
+		return config.Platform{}, &FigmaError{File: config.File, Problem: "more than one platform emits figma; choose one with figma.platform"}
+	}
+	if name != "" {
+		return config.Platform{}, &FigmaError{File: config.File, Problem: fmt.Sprintf("platform %q does not emit figma; choose a configured Figma platform", name)}
+	}
+	return config.Platform{Name: "figma", Emit: []string{"figma"}}, nil
+}
+
 // CompareFigmaSnapshot compares a configured platform's actual Figma output
 // with an unzipped snapshot in the project's filesystem. It uses native import
 // mapping and comparison tolerances. It reads no network resource, writes no
 // files, and returns no partial report if the snapshot cannot be read or mapped.
 func CompareFigmaSnapshot(p *project.Project, platform config.Platform, snapshot string) (FigmaDriftReport, error) {
-	baseline, err := projectFigmaValues(p, platform)
+	files, remBase, err := projectFigmaFiles(p, platform)
+	if err != nil {
+		return FigmaDriftReport{}, err
+	}
+	baseline, err := mapFigmaProjection(p, files)
 	if err != nil {
 		return FigmaDriftReport{}, err
 	}
@@ -62,16 +89,22 @@ func CompareFigmaSnapshot(p *project.Project, platform config.Platform, snapshot
 	expected, actual := driftVariables{}, driftVariables{}
 	names := map[string]bool{}
 	types := map[string]string{}
-	for _, record := range baseline.records {
-		expected[record.Token] = append(expected[record.Token], record.figmaMappedVariable)
-		names[record.Token], types[record.Token] = true, record.Type
+	if baseline != nil {
+		for _, record := range baseline.Records {
+			token := p.Tokens.Tokens[record.Token]
+			if token == nil {
+				return FigmaDriftReport{}, &FigmaError{File: record.File, Token: record.Token, Problem: "exported variable does not map to its canonical token; check the Figma platform naming"}
+			}
+			expected[record.Token] = append(expected[record.Token], record)
+			names[record.Token], types[record.Token] = true, token.Type
+		}
 	}
 	for _, record := range mapping.Records {
 		actual[record.Token] = append(actual[record.Token], record)
 		names[record.Token] = true
 	}
 	budget := driftBudget{remaining: 1000000}
-	report := FigmaDriftReport{Snapshot: snapshot, Differences: []FigmaDriftDifference{}}
+	report := FigmaDriftReport{Snapshot: snapshot, Files: len(document.Modes), Differences: []FigmaDriftDifference{}}
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		axes, err := driftAxes(name, expected, actual, &budget)
 		if err != nil {
@@ -110,7 +143,7 @@ func CompareFigmaSnapshot(p *project.Project, platform config.Platform, snapshot
 				difference.Kind, difference.Detail = "missing", "Figma is missing an exported Airframe variable in this context"
 			default:
 				difference.File = got.File
-				detail, err := driftValue(want, got, expected, actual, ctx, types[name], baseline.remBase, &budget)
+				detail, err := driftValue(want, got, expected, actual, ctx, types[name], remBase, &budget)
 				if err != nil {
 					return FigmaDriftReport{}, err
 				}

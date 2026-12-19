@@ -160,3 +160,22 @@ func TestFigmaDriftValidatesIntermediateAliasTypes(t *testing.T) {
 	assert.Nil(t, resolution.record)
 	assert.Contains(t, resolution.problem, "type")
 }
+
+func TestFigmaDriftPlatformMatchesExportSelection(t *testing.T) {
+	cfg := &config.Config{Platforms: []config.Platform{{Name: "web", Emit: []string{"css"}}}}
+	platform, err := FigmaDriftPlatform(cfg, "")
+	require.NoError(t, err)
+	assert.Equal(t, "figma", platform.Name)
+	cfg.Platforms = append(cfg.Platforms, config.Platform{Name: "design", Emit: []string{"figma"}})
+	platform, err = FigmaDriftPlatform(cfg, "")
+	require.NoError(t, err)
+	assert.Equal(t, "design", platform.Name)
+	cfg.Platforms = append(cfg.Platforms, config.Platform{Name: "review", Emit: []string{"figma"}})
+	_, err = FigmaDriftPlatform(cfg, "")
+	require.ErrorContains(t, err, "figma.platform")
+	platform, err = FigmaDriftPlatform(cfg, "review")
+	require.NoError(t, err)
+	assert.Equal(t, "review", platform.Name)
+	_, err = FigmaDriftPlatform(cfg, "web")
+	require.ErrorContains(t, err, "does not emit figma")
+}

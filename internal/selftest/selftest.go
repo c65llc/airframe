@@ -51,7 +51,7 @@ const (
 )
 
 // cleanDirs are the fixtures that must produce no finding, in order.
-var cleanDirs = []string{cleanDir, "fixtures/clean-consumers"}
+var cleanDirs = []string{cleanDir, "fixtures/clean-consumers", "fixtures/clean-figma"}
 
 // Result is a self-test run. Flagged counts the rule IDs that fired on
 // their flag fixture; Ignored counts the IDs that stayed silent on every

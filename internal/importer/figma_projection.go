@@ -28,30 +28,40 @@ type figmaProjectedRecord struct {
 // projectFigmaValues uses the real emitter so preservation follows its
 // filters, alias flattening, fonts and color mapping without copying policy.
 func projectFigmaValues(p *project.Project, platform config.Platform) (*figmaProjection, error) {
+	files, remBase, err := projectFigmaFiles(p, platform)
+	if err != nil {
+		return nil, err
+	}
+	return readFigmaProjection(p, remBase, files)
+}
+
+// projectFigmaFiles builds the native projection before import-specific type
+// inference. Drift uses the same files and canonical token types directly.
+func projectFigmaFiles(p *project.Project, platform config.Platform) (map[string][]byte, float64, error) {
 	if p == nil || p.Config == nil || p.Tokens == nil {
-		return nil, &FigmaError{Problem: "projection needs a loaded project; load airframe.yaml before retrying"}
+		return nil, 0, &FigmaError{Problem: "projection needs a loaded project; load airframe.yaml before retrying"}
 	}
 	remBase := float64(16)
 	if raw, hasOption := platform.Option("remBase"); hasOption {
 		value, err := strconv.ParseFloat(raw, 64)
 		if err != nil || value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
-			return nil, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be finite and positive; correct options.remBase", Cause: err}
+			return nil, 0, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be finite and positive; correct options.remBase", Cause: err}
 		}
 		remBase = value
 	} else if _, isPresent := platform.Options["remBase"]; isPresent {
-		return nil, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be a numeric scalar; correct options.remBase"}
+		return nil, 0, &FigmaError{File: config.File, Problem: "platform " + platform.Name + " remBase must be a numeric scalar; correct options.remBase"}
 	}
 	if err := checkFigmaProjectionWork(p); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	files, err := emit.Figma(p, platform)
 	if err != nil {
-		return nil, &FigmaError{File: config.File, Problem: "cannot project the current system; fix its Figma platform options or token values", Cause: err}
+		return nil, 0, &FigmaError{File: config.File, Problem: "cannot project the current system; fix its Figma platform options or token values", Cause: err}
 	}
-	return readFigmaProjection(p, remBase, files)
+	return files, remBase, nil
 }
 
-func readFigmaProjection(p *project.Project, remBase float64, files map[string][]byte) (*figmaProjection, error) {
+func mapFigmaProjection(p *project.Project, files map[string][]byte) (*figmaMapping, error) {
 	memory := project.MemFS{}
 	for name, data := range files {
 		if strings.HasSuffix(name, ".json") {
@@ -59,15 +69,22 @@ func readFigmaProjection(p *project.Project, remBase float64, files map[string][
 		}
 	}
 	if len(memory) == 0 {
-		return &figmaProjection{records: []figmaNormalizedRecord{}, remBase: remBase}, nil
+		return nil, nil
 	}
 	document, err := readFigma(memory, ".")
 	if err != nil {
 		return nil, err
 	}
-	mapping, err := mapFigma(p.Config, p.Tokens, document, figmaMappingOptions{})
+	return mapFigma(p.Config, p.Tokens, document, figmaMappingOptions{})
+}
+
+func readFigmaProjection(p *project.Project, remBase float64, files map[string][]byte) (*figmaProjection, error) {
+	mapping, err := mapFigmaProjection(p, files)
 	if err != nil {
 		return nil, err
+	}
+	if mapping == nil {
+		return &figmaProjection{records: []figmaNormalizedRecord{}, remBase: remBase}, nil
 	}
 	records, err := normalizeFigmaMapping(p.Tokens, mapping, figmaNormalizationOptions{RemBase: remBase})
 	if err != nil {

@@ -83,6 +83,47 @@ func TestGateCountsConsumerFiles(t *testing.T) {
 	assert.Equal(t, 4, doc.Scanned.Files, "airframe.yaml, the token file and the two stylesheets")
 }
 
+func TestGateReportsFigmaSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	writeApp(t, dir, map[string]string{
+		"airframe.yaml":                         "version: 1\ncontent: ds\n",
+		"ds/tokens/primitive.tokens.json":       `{"gap":{"$type":"number","$value":4,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`,
+		"snapshot/Primitives/Value.tokens.json": `{"gap":{"$type":"number","$value":4},"$extensions":{"com.figma.modeName":"Value"}}`,
+	})
+	_, stdout, stderr := run("--root", dir, "lint", "--format", "gate")
+	var doc struct {
+		Checks []struct {
+			ID      string `json:"id"`
+			Scanned int    `json:"scanned"`
+			Note    string `json:"note"`
+		} `json:"checks"`
+		NotApplicable []struct {
+			ID     string `json:"id"`
+			Reason string `json:"reason"`
+		} `json:"notApplicable"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &doc), stderr)
+	assert.Contains(t, stdout, `"reason": "no figma.snapshot configured"`)
+	for _, check := range doc.Checks {
+		assert.NotEqual(t, "figma-drift", check.ID)
+	}
+	writeApp(t, dir, map[string]string{"airframe.yaml": "version: 1\ncontent: ds\nfigma:\n  snapshot: snapshot\n"})
+	_, stdout, stderr = run("--root", dir, "lint", "--format", "gate")
+	require.NoError(t, json.Unmarshal([]byte(stdout), &doc), stderr)
+	found := false
+	for _, check := range doc.Checks {
+		if check.ID == "figma-drift" {
+			found = true
+			assert.Equal(t, 1, check.Scanned)
+			assert.Equal(t, "snapshot snapshot", check.Note)
+		}
+	}
+	assert.True(t, found, "configured snapshot is included in the gate's checks")
+	for _, check := range doc.NotApplicable {
+		assert.NotEqual(t, "figma-drift", check.ID)
+	}
+}
+
 func TestGateWithoutProject(t *testing.T) {
 	dir := t.TempDir()
 	code, stdout, _ := run("--root", dir, "lint", "--format", "gate")
