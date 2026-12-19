@@ -61,6 +61,7 @@ type Component struct {
 	ID                    string              `json:"id"`
 	Noun                  string              `json:"noun"`
 	Description           string              `json:"description"`
+	Figma                 string              `json:"figma,omitempty"`
 	// Ruling is the first of Rulings (with an empty ref when there are
 	// none), kept for readers of the one-ruling form.
 	Ruling          Ruling                    `json:"ruling"`
@@ -121,7 +122,7 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 	s := Component{
 		File: c.File, Inherited: c.Base,
 		Contract: c.Contract,
-		ID:       c.ID, Noun: c.Noun, Description: c.Description, Shared: c.Shared, HostedBy: c.HostedBy,
+		ID:       c.ID, Noun: c.Noun, Description: c.Description, Figma: c.Figma, Shared: c.Shared, HostedBy: c.HostedBy,
 		Rulings:         []Ruling{},
 		Variants:        []Variant{},
 		Hosts:           []string{},

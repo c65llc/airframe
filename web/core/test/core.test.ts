@@ -415,6 +415,17 @@ describe("airframe.wasm", () => {
     for (const f of Object.values(button.consumers).flat()) expect(keysMatch(f, CONSUMER_FILE)).toEqual(none);
   });
 
+  it("components exposes a validated Figma mapping through the worker", async () => {
+    const path = "design-system/components/button.yaml";
+    const figma = "https://www.figma.com/design/ExampleKey/Button?node-id=12-34";
+    const source = files[path];
+    if (!source) throw new Error("component fixture is missing");
+    const actual = await core.components({ ...files, [path]: source + `\nfigma: ${figma}\n` });
+    const button = at(actual.components, 0);
+    expect(button.figma).toBe(figma);
+    expect(keysMatch(button, COMPONENT)).toEqual(none);
+  });
+
   it("diff is diff --format json's report between two files maps", async () => {
     const name = "design-system/tokens/semantic.tokens.json";
     const head: Files = {

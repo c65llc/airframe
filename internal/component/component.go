@@ -49,6 +49,7 @@ type Component struct {
 	Tokens, Owners    []string
 	Shared            bool
 	Noun, Description string
+	Figma             string
 	Rulings           []string
 	Variants          []Variant
 	HostedBy          string
@@ -164,6 +165,12 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 	if ds := schema.Validate("component", &root); len(ds) > 0 {
 		for i := range ds {
 			ds[i].File = file
+			// Unlike ordinary schema values, a rejected copied link
+			// may contain authentication material. Keep its location
+			// and severity without including the supplied URL.
+			if ds[i].Path == "figma" {
+				ds[i].Message = figmaLinkProblem + ", or null to clear an inherited mapping; " + figmaLinkRecovery
+			}
 		}
 		return nil, ds
 	}
@@ -188,6 +195,14 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 			c.Noun, err = stringAt(k, v)
 		case "description":
 			c.Description, err = stringAt(k, v)
+		case "figma":
+			c.lines[k] = v.Line
+			if v.ShortTag() != "!!null" {
+				c.Figma = v.Value
+				if _, failure := ParseFigmaComponentURL(c.Figma); failure != nil {
+					return nil, []diag.Diagnostic{invalid(file, k, v.Line, "%v", failure)}
+				}
+			}
 		case "ruling":
 			c.lines[k] = v.Line
 			if v.Kind != yaml.SequenceNode {
@@ -314,6 +329,9 @@ func (c *Component) over(b *Component) {
 		c.Variants = slices.Clone(b.Variants)
 		c.variantDefinitions = b.VariantDefinitions()
 		c.variantsFile = variantSource
+	}
+	if _, ok := c.lines["figma"]; !ok {
+		c.Figma = b.Figma
 	}
 	if _, ok := c.lines["hostedBy"]; !ok {
 		c.HostedBy = b.HostedBy
