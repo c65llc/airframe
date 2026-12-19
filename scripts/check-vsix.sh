@@ -58,6 +58,7 @@ require '^extension/dist/wasm_exec\.js$' 'extension/dist/wasm_exec.js'
 require '^extension/dist-embed/embed\.js$' 'extension/dist-embed/embed.js (the token panel'"'"'s page)'
 require '^extension/dist-embed/embed\.css$' 'extension/dist-embed/embed.css'
 require '^extension/package\.json$' 'extension/package.json'
+require '^extension\.vsixmanifest$' 'extension.vsixmanifest'
 require '^extension/(README|readme)\.md$' 'extension/readme.md'
 require '^extension/LICENSE(\.txt)?$' 'extension/LICENSE'
 forbid '(^|/)node_modules/' 'node_modules'
@@ -67,6 +68,15 @@ forbid '^extension/(test|dist-test)/' 'the tests'
 forbid '^extension/\.vscode-test/' 'the downloaded VS Code'
 
 if [ "$status" -eq 0 ]; then
+  name=$(basename "$vsix")
+  version=${name#airframe-vscode-}
+  version=${version%.vsix}
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+  unzip -p "$vsix" extension/package.json > "$scratch/package.json"
+  unzip -p "$vsix" extension.vsixmanifest > "$scratch/extension.vsixmanifest"
+  script_dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
+  node "$script_dir/vscode-release.mjs" check-manifest "$version" "$scratch/package.json" "$scratch/extension.vsixmanifest"
   echo "check-vsix: $vsix ok"
 fi
 exit "$status"

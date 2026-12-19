@@ -4,6 +4,10 @@
   "description": "Airframe's design tokens in the editor: hover, colours, completion that honours ownership, lint as you type, quick fixes for literals, and a token panel to browse and edit them",
   "version": "0.0.0-dev",
   "publisher": "c65llc",
+  "icon": "icon.png",
+  "homepage": "https://airframe.uijig.com/",
+  "bugs": { "url": "https://github.com/c65llc/airframe/issues" },
+  "keywords": ["design tokens", "DTCG", "design system", "accessibility", "lint"],
   "private": true,
   "license": "AGPL-3.0-only",
   "repository": {
