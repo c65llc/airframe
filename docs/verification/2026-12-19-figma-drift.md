@@ -23,3 +23,18 @@ checks that a configured snapshot reaches the lint core without importing
 unrelated files. The gate JSON regression exercises both configured and absent
 snapshots with the real self-test. Browser and editor end-to-end runs remain
 pending.
+
+The first complete web gate on the lint layer failed the existing WASM raw-size
+budget (12,165,439 bytes versus 12,000,000). Separating the emitted native mapping
+from import-only type inference retained the same canonical token types, native
+reader and scalar tolerances, and brought the raw size to 12,128,698 bytes. A
+named WebAssembly function profile attributed most of the remaining growth to
+the native scalar conversion, source mapping and native-mode parser now reached
+by shared lint.
+
+Temporary builds evaluated disabling inlining for individual packages. The
+configuration package alone measured 11,884,079 raw bytes and 2,206,735 Brotli
+bytes; the emitter package alone measured 11,818,320 / 2,193,605. The WASM build
+uses the configuration-only setting to retain the emitter's compiler settings.
+The browser gate must still pass its existing 12,000,000 / 2,300,000 limits and
+its normal performance cases. Native CLI compiler settings are untouched.
