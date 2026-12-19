@@ -31,3 +31,11 @@ scope validity, explicit empty vs inference, fixed-name refusal, a custom
 native name, actual source/effective context origin, save/reopen/reset and
 unchanged sibling properties. Full cross-engine and desktop/extension gate
 results are recorded for the exact PR head before merge.
+
+The initial full browser lane passed the new token authoring cases on all
+three engines and identified an embedded protocol gap. A focused failing
+guard test now covers explicit true/false origin requests and refuses
+non-boolean values. The corrected message guard permits the bounded,
+read-only provenance option without relaxing the reserved-field or
+unknown-option checks. All 13 message guard tests and app and extension
+type checks pass. A fresh full browser and installed-editor gate is required.
