@@ -28,7 +28,7 @@ covers every feature and setting.
 
 ## Install
 
-The extension is not on the Marketplace yet. Download
+Find `c65llc.airframe-vscode` in the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=c65llc.airframe-vscode) when a Marketplace release is available, or run `code --install-extension c65llc.airframe-vscode`. You can also download
 `airframe-vscode-<version>.vsix` from the
 [latest release](https://github.com/c65llc/airframe/releases/latest), check
 it against `airframe-vscode.sha256`, and install it:

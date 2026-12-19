@@ -133,10 +133,13 @@ browser-vscode-test: build wasm web-install
 # scripts/check-vsix.sh checks the result.
 VERSION ?= 0.0.0-dev
 vscode-package: wasm web-install ## Package web/vscode as airframe-vscode-$(VERSION).vsix, with its SHA-256
+	node --test scripts/vscode-release.test.mjs
 	rm -f web/vscode/airframe-vscode-*.vsix web/vscode/airframe-vscode.sha256
 	cd web/vscode && pnpm run build
 	cp LICENSE web/vscode/LICENSE
-	cd web/vscode && pnpm exec vsce package $(VERSION) --no-dependencies --no-update-package-json --no-git-tag-version --out airframe-vscode-$(VERSION).vsix
+	@manifest_version="$$(node scripts/vscode-release.mjs version "$(VERSION)")" || exit 1; \
+	flags=(); if [[ "$(VERSION)" == *-* ]]; then flags+=(--pre-release); fi; \
+	cd web/vscode && pnpm exec vsce package "$$manifest_version" "$${flags[@]}" --no-dependencies --no-update-package-json --no-git-tag-version --out "airframe-vscode-$(VERSION).vsix"
 	cd web/vscode && (sha256sum airframe-vscode-$(VERSION).vsix 2>/dev/null || shasum -a 256 airframe-vscode-$(VERSION).vsix) > airframe-vscode.sha256
 
 # The desktop app (web/desktop, ported from Gantry's): Tauri embeds
