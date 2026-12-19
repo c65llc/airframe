@@ -4,10 +4,13 @@
 package mcp
 
 import (
-	"github.com/c65llc/airframe/internal/importer"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/c65llc/airframe/internal/importer"
+	"github.com/c65llc/airframe/internal/project"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -98,4 +101,35 @@ func TestFigmaRootApplyRejectsSourceEditsAndInvalidDiskLock(t *testing.T) {
 	assert.NotNil(t, nativeError.Cause)
 	_, err = PreviewFigmaImportRoot(nil, versionPreviewNative(), FigmaImportOptions{}, ".")
 	require.Error(t, err)
+}
+
+func TestFigmaOutputFailurePreservesCanonicalSuccessAndCause(t *testing.T) {
+	root := figmaWriteRoot(t)
+	const source = "ds/tokens/main.tokens.json"
+	before, err := root.ReadFile(source)
+	require.NoError(t, err)
+	native := versionPreviewNative()
+	preview, err := PreviewFigmaImportRoot(root, native, FigmaImportOptions{}, ".")
+	require.NoError(t, err)
+	require.NotEmpty(t, preview.Edit.Outputs)
+	calls := 0
+	write := func(root *os.Root, files map[string][]byte) ([]string, error) {
+		calls++
+		if calls == 1 {
+			require.Contains(t, files, source)
+			return project.WriteStaged(root, files)
+		}
+		require.NotEmpty(t, files)
+		return nil, fs.ErrPermission
+	}
+	result, err := applyFigmaImportRoot(root, native, FigmaImportOptions{}, preview.PlanVersion, true, write, ".")
+	require.NoError(t, err)
+	assert.Equal(t, 2, calls)
+	assert.Contains(t, result.Written, source)
+	assert.Empty(t, result.Generated)
+	assert.ErrorIs(t, result.OutputError, fs.ErrPermission)
+	after, err := root.ReadFile(source)
+	require.NoError(t, err)
+	assert.NotEqual(t, before, after)
+	assert.Equal(t, preview.Edit.Sources[source], after)
 }

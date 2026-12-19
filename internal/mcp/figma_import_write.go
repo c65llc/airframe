@@ -85,6 +85,13 @@ func PreviewFigmaImportRoot(root *os.Root, native fs.FS, options FigmaImportOpti
 // For example, pass the reviewed PreviewFigmaImportRoot.PlanVersion and explicit
 // force after the caller's write-permission and approval checks have succeeded.
 func ApplyFigmaImportRoot(root *os.Root, native fs.FS, options FigmaImportOptions, expected string, force bool, paths ...string) (*FigmaImportWriteResult, error) {
+	return applyFigmaImportRoot(root, native, options, expected, force, project.WriteStaged, paths...)
+}
+
+// applyFigmaImportRoot accepts the staged filesystem writer so the boundary
+// between primary and derived writes is testable without relying on the
+// process's filesystem privileges.
+func applyFigmaImportRoot(root *os.Root, native fs.FS, options FigmaImportOptions, expected string, force bool, write func(*os.Root, map[string][]byte) ([]string, error), paths ...string) (*FigmaImportWriteResult, error) {
 	fresh, err := PreviewFigmaImportRoot(root, native, options, paths...)
 	if err != nil {
 		return nil, err
@@ -115,11 +122,11 @@ func ApplyFigmaImportRoot(root *os.Root, native fs.FS, options FigmaImportOption
 		}
 	}
 	result := &FigmaImportWriteResult{}
-	result.Written, err = project.WriteStaged(root, fresh.Edit.Sources)
+	result.Written, err = write(root, fresh.Edit.Sources)
 	if err != nil {
 		return result, figmaWriteError("cannot finish writing canonical import files; some listed files may already be committed", err)
 	}
-	result.Generated, err = project.WriteStaged(root, fresh.Edit.Outputs)
+	result.Generated, err = write(root, fresh.Edit.Outputs)
 	if err != nil {
 		result.OutputError = figmaWriteError("canonical import succeeded but generated outputs could not be completed", err)
 	}
