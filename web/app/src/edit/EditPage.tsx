@@ -58,6 +58,27 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/**
+ * AliasPicker sets a value field to an alias of another token, picked by
+ * name, so nobody has to type the "{path}" syntax. The field's own text
+ * stays editable beside it.
+ */
+function AliasPicker({ id, label, aliases, value, set, disabled }: { id: string; label: string; aliases: string[]; value: string; set(v: string): void; disabled: boolean }) {
+  const current = /^"\{(.+)\}"$/.exec(value.trim())?.[1] ?? "";
+  return (
+    <label class="field edit__alias" for={id}>
+      <span>Alias for {label}</span>
+      <select id={id} disabled={disabled} value={aliases.includes(current) ? current : ""} onChange={(e) => {
+        const path = e.currentTarget.value;
+        if (path !== "") set(JSON.stringify(`{${path}}`));
+      }}>
+        <option value="">{current && !aliases.includes(current) ? `{${current}}` : "Not an alias"}</option>
+        {aliases.map((path) => <option key={path} value={path}>{path}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function FieldInput({ field, value, set, files, disabled, properties }: { properties: string; field: Field; value: string; set(v: string): void; files: Files; disabled: boolean }) {
   const id = `field-${field.key}`;
   const [picking, setPicking] = useState(false);
@@ -100,8 +121,15 @@ function FieldInput({ field, value, set, files, disabled, properties }: { proper
           onInput={(e) => set(e.currentTarget.value)}
         />
       ) : (
-        <input id={id} type="text" value={value} aria-describedby={hint} spellcheck={false} onInput={(e) => set(e.currentTarget.value)} />
+        <input id={id} type="text" value={value} aria-describedby={hint} spellcheck={false} list={field.choices ? `${id}-choices` : undefined}
+          onInput={(e) => set(e.currentTarget.value)} />
       )}
+      {field.choices ? (
+        <datalist id={`${id}-choices`}>
+          {field.choices.map((choice) => <option key={choice} value={choice} />)}
+        </datalist>
+      ) : null}
+      {field.aliases ? <AliasPicker id={`${id}-alias`} label={field.label} aliases={field.aliases} value={value} set={set} disabled={disabled} /> : null}
       {hint ? (
         <small id={hint} class="field__hint">
           {field.hint}

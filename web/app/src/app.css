@@ -1681,3 +1681,9 @@ code {
   justify-content: flex-end;
   margin-top: var(--space-4);
 }
+
+/* A detail page's sidebar list (components/SectionNav.tsx). */
+.section-nav__sub {
+  font-size: var(--text-caption);
+  color: var(--label-secondary);
+}

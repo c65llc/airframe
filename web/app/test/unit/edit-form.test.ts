@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { modeKey, changedSet, componentFields, diffLines, showsKey, tokenFields } from "../../src/edit/form.ts";
+import { modeKey, changedSet, componentFields, diffLines, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -312,4 +312,34 @@ it("refuses duplicate names in every contract map before serialization discards 
       expect(changed.set).toEqual({}); expect(changed.problems.join(" ")).toContain("duplicate");
     }
   }
+});
+
+describe("tokenChoices", () => {
+  const gray50: ValuesToken = { ...surface, name: "gray-50", path: ["gray", "50"], tier: "primitive", set: {} };
+  const button: ValuesToken = { ...surface, name: "button-bg", path: ["button", "bg"], tier: "component", component: "button", set: { widget: "toolbar" } };
+  const gap: ValuesToken = { ...surface, name: "gap", path: ["gap"], type: "dimension", set: {} };
+  const old: ValuesToken = { ...surface, name: "old-ink", path: ["old", "ink"], retired: true, set: {} };
+
+  it("should offer the project's components and widgets, and same-type live tokens to alias", () => {
+    expect(tokenChoices(surface, [surface, gray50, button, gap, old])).toEqual({
+      components: ["button"],
+      widgets: ["toolbar"],
+      aliases: ["button.bg", "gray.50"],
+    });
+  });
+
+  it("should give the form tier, component and widget suggestions and the alias list", () => {
+    const fields = tokenFields(surface, axes, [], tokenChoices(surface, [surface, gray50, button]));
+    expect(fields.find((f) => f.key === "tier")?.choices).toEqual(["primitive", "semantic", "component"]);
+    expect(fields.find((f) => f.key === "component")?.choices).toEqual(["button"]);
+    expect(fields.find((f) => f.key === "widget")?.choices).toEqual(["toolbar"]);
+    expect(fields.find((f) => f.key === "$value")?.aliases).toEqual(["button.bg", "gray.50"]);
+    expect(fields.find((f) => f.key === "modes.appearance:dark")?.aliases).toEqual(["button.bg", "gray.50"]);
+  });
+
+  it("should leave out empty suggestion lists", () => {
+    const fields = tokenFields(surface, axes, [], tokenChoices(surface, [surface]));
+    expect(fields.find((f) => f.key === "component")?.choices).toBeUndefined();
+    expect(fields.find((f) => f.key === "$value")?.aliases).toBeUndefined();
+  });
 });

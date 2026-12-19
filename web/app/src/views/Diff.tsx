@@ -411,7 +411,8 @@ export function Diff() {
         <>
           <p class="view__note">
             Compare two versions of this project: any two of its branches, tags and the working tree, read from git without
-            checking either out. Or open a second folder, or import what <code>airframe diff --format json</code> printed.
+            checking either out. Or compare with a second folder, such as a checkout of another branch, or import a saved
+            diff report.
           </p>
           <CompareRefs
             host={host as DesktopHost}

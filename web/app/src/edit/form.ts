@@ -38,6 +38,31 @@ export interface Field {
   resolved?: string;
   /** A lines field whose one line is sent as a string, not a list: a component's ruling. */
   oneAsString?: boolean;
+  /** Values the form suggests for a text field (a tier, a component, a widget); any other text is still accepted. */
+  choices?: string[];
+  /** Tokens a value field may alias, by DTCG path ("space.2"): the form offers them in a picker that writes "{space.2}". */
+  aliases?: string[];
+}
+
+/** The tiers the core knows by name; a project may use others, which the form keeps. */
+export const TIERS = ["primitive", "semantic", "component"] as const;
+
+/** Choices for a token's form, drawn from the project's other tokens. */
+export interface TokenChoices {
+  components: string[];
+  widgets: string[];
+  /** DTCG paths of the tokens this one may alias: same type, not itself. */
+  aliases: string[];
+}
+
+/** tokenChoices gathers the components, widgets and alias targets the project's tokens name, sorted. */
+export function tokenChoices(token: ValuesToken, tokens: readonly ValuesToken[]): TokenChoices {
+  const sorted = (values: Iterable<string>) => [...new Set(values)].filter((value) => value !== "").sort();
+  return {
+    components: sorted(tokens.map((t) => t.component)),
+    widgets: sorted(tokens.map((t) => t.set["widget"]).filter((w): w is string => typeof w === "string")),
+    aliases: sorted(tokens.filter((t) => t.type === token.type && t.name !== token.name && !t.retired).map((t) => t.path.join("."))),
+  };
 }
 
 /** The axis whose values get a field each, whether or not the token has one yet. */
@@ -67,7 +92,7 @@ export function showsKey(field: Pick<Field, "key" | "label">): boolean {
 }
 
 /** tokenFields offers writable metadata, native names and configured or added contexts. */
-export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = []): Field[] {
+export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = [], choices?: TokenChoices): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
     key,
     label,
@@ -79,8 +104,10 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   });
   // A colour token's value fields get the colour picker, which starts from
   // the field's literal or, for an alias, the token's resolved base value.
-  const color: Partial<Field> =
-    t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {};
+  const color: Partial<Field> = {
+    ...(t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {}),
+    ...(choices && choices.aliases.length > 0 ? { aliases: choices.aliases } : {}),
+  };
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'
     : JSON_HINT;
@@ -88,9 +115,15 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
     f("$value", "Value", "json", t.set["$value"], { removable: false, hint: valueHint, ...color }),
     f("$type", "Type", "text", t.type),
     f("$description", "Description", "text", t.set["$description"]),
-    f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
-    f("component", "Component", "text", t.set["component"], { hint: "The component that owns it, for a component-tier token" }),
-    f("widget", "Widget", "text", t.set["widget"], { hint: "The reusable layout widget that owns this token, if any" }),
+    f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component", choices: [...TIERS] }),
+    f("component", "Component", "text", t.set["component"], {
+      hint: "The component that owns it, for a component-tier token",
+      ...(choices && choices.components.length > 0 ? { choices: choices.components } : {}),
+    }),
+    f("widget", "Widget", "text", t.set["widget"], {
+      hint: "The reusable layout widget that owns this token, if any",
+      ...(choices && choices.widgets.length > 0 ? { choices: choices.widgets } : {}),
+    }),
     f("emit", "Emit", "list", t.set["emit"], { hint: "Formats it is emitted in, comma separated; empty for all" }),
     f("retired", "Retired", "bool", t.set["retired"]),
   ];

@@ -195,7 +195,8 @@ test("raw contract numbers refuse rounding without writes and valid fractions sa
     await expect(properties).toBeInViewport({ ratio: 1 });
     await test.info().attach("Contract precision desktop", { body: await page.screenshot(), contentType: "image/png" });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Close panel", exact: true }).click();
+    // An edit page puts nothing in the Inspector, so no pane covers the narrow form.
+    await expect(page.locator(".pane")).toBeHidden();
     await properties.scrollIntoViewIfNeeded();
     await expect(properties).toBeInViewport({ ratio: 1 });
     await test.info().attach("Contract precision narrow", { body: await page.screenshot(), contentType: "image/png" });

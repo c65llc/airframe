@@ -40,3 +40,19 @@ it("reports invalid policy sources without claiming no rules or offering creatio
  const button = [...container.querySelectorAll("button")].find(button => button.textContent === "New contrast rule");
  expect(button?.disabled).toBe(true);
 });
+
+it("gives a failing cell a way to fix it: the suggested value in the studio, the token editor elsewhere", async () => {
+  const { FixLink } = await import("../../src/views/Contrast.tsx");
+  const failing = { invariant: "ink-on-surface", fg: "ink", bg: "surface", context: "", ratio: 3.1, ratioText: "3.10:1", min: 4.5, pass: false };
+  const repair = { modeKey: "", aliasChain: ["ink"], lightness: 0.4, chroma: 0, hue: 0, alpha: 1, ratio: 4.6, ratioText: "4.60:1" };
+  container = document.body.appendChild(document.createElement("div"));
+  await act(async () => render(h(FixLink, { cell: { ...failing, repair }, studio: true }), container));
+  const fix = container.querySelector("a");
+  expect(fix?.getAttribute("href")).toBe("#/tokens/ink");
+  expect(fix?.textContent).toBe("Fix: 4.60:1");
+  await act(async () => render(h(FixLink, { cell: failing, studio: false }), container));
+  expect(container.querySelector("a")?.getAttribute("href")).toBe("#/tokens/ink/edit");
+  availableRoutes.value = new Set(["contrast"]) as never;
+  await act(async () => render(h(FixLink, { cell: failing, studio: false }), container));
+  expect(container.querySelector("a")).toBeNull();
+});

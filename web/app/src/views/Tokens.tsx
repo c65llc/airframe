@@ -25,7 +25,7 @@ import { TokenInspector } from "../components/TokenInspector.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
-import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, tierTitle, visibleColumns } from "../tokens/browse.ts";
+import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, sectionColumns, tierTitle, visibleColumns } from "../tokens/browse.ts";
 import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
 import { hrefFor, replaceRoute } from "../router.ts";
 import { openPane } from "../shell.ts";
@@ -348,9 +348,14 @@ export function Tokens({ route }: { route: Route }) {
   const visible = sections.flatMap((section) => section.groups.flatMap((group) => group.tokens));
   const total = grid?.result.tokens.length ?? 0;
   const indexedColumns = visibleColumns(grid?.columns ?? [], visible, !studio || showEmpty);
-  const shownColumns = indexedColumns.map(({ column }) => column);
   const optionalColumns = meta ? columnsFor(layout, sel, meta.tokens, true) : [];
   const hiddenColumns = optionalColumns.length - visibleColumns(optionalColumns, visible, false).length;
+  // A tier whose tokens are the same in every main-axis value shows one column for them (sectionColumns).
+  const sharedColumns = studio && grid !== null && sections.some((section) => {
+    const tokens = section.groups.flatMap((group) => group.tokens);
+    return sectionColumns(grid.columns, tokens, false).length < visibleColumns(grid.columns, tokens, false).length;
+  });
+  const canToggleColumns = hiddenColumns > 0 || sharedColumns;
   const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
@@ -359,7 +364,7 @@ export function Tokens({ route }: { route: Route }) {
       event.preventDefault();
       contrastToggle.current?.focus();
       setOnlyContrastFailures((active) => !active);
-    } else if (hiddenColumns > 0 && matchesDesktopShortcut(event, "d")) {
+    } else if (canToggleColumns && matchesDesktopShortcut(event, "d")) {
       event.preventDefault();
       setShowEmpty((active) => !active);
     }
@@ -381,9 +386,9 @@ export function Tokens({ route }: { route: Route }) {
             onChange={(event) => setOnlyContrastFailures(event.currentTarget.checked)} />
           Failing contrast only
         </label>}
-        {studio && hiddenColumns > 0 && <label class="radio">
+        {studio && canToggleColumns && <label class="radio">
           <input type="checkbox" aria-keyshortcuts="D" checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
-          {showEmpty ? "Showing" : "Hiding"} {hiddenColumns} empty mode {hiddenColumns === 1 ? "column" : "columns"}
+          {showEmpty ? "Showing" : "Hiding"} {hiddenColumns > 0 ? `${hiddenColumns} empty mode ${hiddenColumns === 1 ? "column" : "columns"}` : "repeated mode columns"}
         </label>}
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />
       </div>
@@ -407,7 +412,7 @@ export function Tokens({ route }: { route: Route }) {
             </button>)}
           </div>}
           {tiers.map((t) => (
-            <section key={t.tier} aria-labelledby={`nav-tier-${t.tier || "untiered"}`}>
+            <div key={t.tier} role="group" aria-labelledby={`nav-tier-${t.tier || "untiered"}`}>
               <p id={`nav-tier-${t.tier || "untiered"}`} class="src-head">
                 {tierTitle(t.tier)}
               </p>
@@ -426,7 +431,7 @@ export function Tokens({ route }: { route: Route }) {
                   </button>
                 );
               })}
-            </section>
+            </div>
           ))}
           <form class="tokens__form tokens-nav__readable" aria-label="Readable by file" onSubmit={applyFile}>
             <label class="field">
@@ -489,25 +494,30 @@ export function Tokens({ route }: { route: Route }) {
         <div class="tokens__tables">
           {!grid && !error ? <p class="view__note">Resolving…</p> : null}
           {grid && visible.length === 0 ? <p class="view__note">No tokens to show.</p> : null}
-          {sections.map((s) => (
+          {sections.map((s) => {
+            // In the studio, a section drops the columns none of its own tokens varies on.
+            const sectionTokens = s.groups.flatMap((g) => g.tokens);
+            const columnsHere = studio && !showEmpty ? sectionColumns(grid?.columns ?? [], sectionTokens, false) : indexedColumns;
+            const shownHere = columnsHere.map(({ column }) => column);
+            return (
             <section key={s.tier} class="tokens__section" aria-labelledby={`tier-${s.tier || "untiered"}`}>
               <h2 id={`tier-${s.tier || "untiered"}`} class="tokens__tier">
                 {tierTitle(s.tier)}
               </h2>
               <div class="tokens__scroll">
                 <table class="tokens__table" aria-labelledby={`tier-${s.tier || "untiered"}`}>
-                  <Header columns={shownColumns} why={why} studio={studio} />
+                  <Header columns={shownHere} why={why} studio={studio} />
                   {s.groups.map((g) => (
                     <tbody key={g.name}>
                       {g.heading ? (
                         <tr>
-                          <th scope="rowgroup" colSpan={shownColumns.length + 1 + (why ? 1 : 0) + (studio ? 2 : 0)} class="tokens__group">
+                          <th scope="rowgroup" colSpan={shownHere.length + 1 + (why ? 1 : 0) + (studio ? 2 : 0)} class="tokens__group">
                             {g.name}
                           </th>
                         </tr>
                       ) : null}
                       {g.tokens.map((t) => (
-                        <Row key={t.name} token={t} columns={indexedColumns} why={why} selected={t.name === inspected?.name}
+                        <Row key={t.name} token={t} columns={columnsHere} why={why} selected={t.name === inspected?.name}
                           studio={studio} mainAxis={grid?.columns[0]?.axis} contrast={contrast.get(t.name)}
                           usage={meta?.usageCounts ? meta?.usageCounts[t.name] ?? 0 : undefined} open={open} />
                       ))}
@@ -516,7 +526,8 @@ export function Tokens({ route }: { route: Route }) {
                 </table>
               </div>
             </section>
-          ))}
+            );
+          })}
         </div>
         <InInspector>{inspected ? <TokenInspector token={inspected} close={close} studio={studio}
           contrast={contrastAnswer.value?.find((cell) => cell.fg === inspected.name && !cell.pass && cell.repair)}

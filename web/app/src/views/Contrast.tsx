@@ -10,12 +10,13 @@
 
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
+import type { ContrastCell } from "@c65llc/airframe-core";
 
 import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
 import type { ContrastColumn } from "../contrast/matrix.ts";
 import { getCore } from "../core.ts";
 import { hrefFor, navigate, routeAvailable } from "../router.ts";
-import { app } from "../store.ts";
+import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
 
@@ -54,9 +55,32 @@ function Head({ columns }: { columns: ContrastColumn[] }) {
   );
 }
 
+/**
+ * FixLink is a failing cell's way to a fix: in the studio, the foreground
+ * token's inspector, which offers the nearest passing value the core
+ * found; elsewhere, the token's editor and its colour picker.
+ */
+export function FixLink({ cell, studio }: { cell: ContrastCell; studio: boolean }) {
+  if (studio && cell.repair) {
+    return (
+      <a class="contrast__fix" href={hrefFor({ name: "tokens", token: cell.fg })} aria-label={`Fix ${cell.fg}: a suggested value reaches ${cell.repair.ratioText}`}>
+        Fix: {cell.repair.ratioText}
+      </a>
+    );
+  }
+  if (!routeAvailable("tokenEdit")) return null;
+  return (
+    <a class="contrast__fix" href={hrefFor({ name: "tokenEdit", token: cell.fg })} aria-label={`Edit ${cell.fg} to raise its contrast`}>
+      Edit {cell.fg}
+    </a>
+  );
+}
+
 export function Contrast() {
   const files = app.files.value;
-  const { value: cells, error } = useCoreCall(() => getCore().matrix(files), [files]);
+  const studio = desktop || app.host.value?.kind === "desktop";
+  // The studio asks for each failing cell's nearest passing value, which the token inspector applies.
+  const { value: cells, error } = useCoreCall(() => getCore().matrix(files, studio), [files, studio]);
   const rules = useCoreCall(() => getCore().contrastRules(files), [files]);
   const [failingOnly, setFailingOnly] = useState(false);
   const [invariant, setInvariant] = useState("");
@@ -167,6 +191,7 @@ export function Contrast() {
                             </span>
                             <span class="contrast__min">min {minText(cell.min)}</span>
                             {cell.composite ? <span class="contrast__min">on {cell.composite}</span> : null}
+                            {cell.pass ? null : <FixLink cell={cell} studio={studio} />}
                           </td>
                         );
                       })}

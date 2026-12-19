@@ -6,6 +6,7 @@
 // form starts from the component as components reports it.
 
 import { useState } from "preact/hooks";
+import { SectionNav } from "../components/SectionNav.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { TokenProperties } from "../edit/TokenProperties.tsx";
 
@@ -36,6 +37,10 @@ export function ComponentEdit({ route }: { route: Route }) {
       <p class="view__note">
         <a href={hrefFor({ name: "components", component: id })}>Back to the component</a>
       </p>
+      {value ? <SectionNav label="Components" back={{ text: "All components", href: hrefFor({ name: "components" }) }}
+        items={[...value.components].sort((a, b) => a.id.localeCompare(b.id)).map((x) => ({
+          key: x.id, label: x.id, current: x.id === id, href: hrefFor({ name: "componentEdit", component: x.id }),
+        }))} /> : null}
       {error ? (
         <p class="alert" role="alert">
           {error}
@@ -68,7 +73,7 @@ export function ComponentEdit({ route }: { route: Route }) {
             <option value="">Choose a property</option>
             {c.tokens.map((owned) => <option key={owned.name} value={owned.name}>{owned.name}</option>)}
           </select></label>
-          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} studio={studio} /> : null}
+          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} tokens={properties.value.tokens} studio={studio} /> : null}
         </section>
         <div hidden={studio && tab === "properties"}>
         <h2>{studio && tab === "runtime" ? "Runtime contract" : "Component inventory"}</h2>

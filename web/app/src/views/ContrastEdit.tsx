@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { ContrastRule, ValuesAxis } from "@c65llc/airframe-core";
+import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import type { Field } from "../edit/form.ts";
@@ -116,7 +117,7 @@ function Properties({ rule, axes, tokens, onApplying }: { rule?: ContrastRule | 
 }
 
 function InheritedRule({rule}: {rule: ContrastRule}) {
-  const list = (value: unknown) => typeof value === "string" ? [value] : Array.isArray(value) && value.every(item => typeof item === "string") ? value as string[] : [];
+  const list = names;
   return <>
     <p class="view__note">This rule belongs to <code>{rule.file}</code> and is read-only here. Edit its base project, then update the project's pin.</p>
     <dl>
@@ -127,6 +128,11 @@ function InheritedRule({rule}: {rule: ContrastRule}) {
       <dt>Checked contexts</dt><dd>{list(rule.set.forEach).length === 0 ? "Base context" : <ul>{list(rule.set.forEach).map(axis => <li key={axis}><code>{axis}</code></li>)}</ul>}</dd>
     </dl>
   </>;
+}
+
+/** names reads a rule field that holds one token name or a list of them. */
+function names(value: unknown): string[] {
+  return typeof value === "string" ? [value] : Array.isArray(value) && value.every(item => typeof item === "string") ? value as string[] : [];
 }
 
 /** Edit policy fields through the same source transaction used by other records. */
@@ -146,6 +152,11 @@ export function ContrastEdit({ route }: { route: Route }) {
   return <main id="main" class="view edit" aria-labelledby="contrast-edit-title">
     <h1 id="contrast-edit-title">{name === undefined ? "New contrast rule" : <>Edit contrast rule <code>{name}</code></>}</h1>
     <p class="view__note"><a href={hrefFor({ name: "contrast" })}>Back to Contrast</a></p>
+    {rules.value ? <SectionNav label="Contrast rules" back={{ text: "Contrast", href: hrefFor({ name: "contrast" }) }}
+      items={[...rules.value].sort((a, b) => a.id.localeCompare(b.id)).map((r) => ({
+        key: r.id, label: r.id, sub: `${String(r.set["fg"] ?? "")} on ${names(r.set["bg"]).join(" + ")}`.trim(),
+        current: r.id === name, href: hrefFor({ name: "contrastEdit", rule: r.id }),
+      }))} /> : null}
     {error ? <p class="alert" role="alert">{error} Reload the project and retry.</p>
       : !rules.value || !values.value ? <p class="view__note">Reading…</p>
       : name !== undefined && !rule ? <p class="alert" role="alert">This rule was removed or renamed. Return to Contrast to select the current rule.</p>

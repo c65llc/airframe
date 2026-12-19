@@ -146,8 +146,8 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
         <dd>
           <RulingText c={c} />
         </dd>
-        <dt>Shared</dt>
-        <dd>{c.shared ? "yes: any consumer may read its tokens" : "no"}</dd>
+        <dt>Who may read its tokens</dt>
+        <dd>{c.shared ? "Any file in the project (shared)" : "Only the files that own it"}</dd>
         {c.hostedBy ? (
           <>
             <dt>Hosted by</dt>
@@ -156,10 +156,10 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
             </dd>
           </>
         ) : null}
-        <dt>Hosts</dt>
+        <dt>Components it hosts</dt>
         <dd>
           {c.hosts.length === 0
-            ? "none"
+            ? "None: no component names it as its host"
             : c.hosts.map((h, i) => (
                 <span key={h}>
                   {i > 0 ? ", " : null}

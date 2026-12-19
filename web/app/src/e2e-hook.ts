@@ -17,7 +17,9 @@ import type { Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
 import { StubDesktop } from "./e2e-desktop.ts";
+import { DesktopHost } from "./host/desktop.ts";
 import { MemoryHost } from "./host/memory.ts";
+import { enableStudio } from "./shell-adapter.ts";
 import { app, createProject, openDesktopOn, openMemory } from "./store.ts";
 
 export interface E2EHook {
@@ -25,8 +27,12 @@ export interface E2EHook {
   files(): Promise<Files | null>;
   format(files: Files): Promise<Files>;
   put(path: string, text: string): Promise<void>;
-  /** Opens files in the desktop app's host, over a stand-in for Rust whose git holds refs (each ref's files, by its full name). */
-  desktopOpen(files: Files, name: string, refs?: Record<string, Files>): Promise<void>;
+  /**
+   * Opens files in the desktop app's host, over a stand-in for Rust whose git
+   * holds refs (each ref's files, by its full name); studio also turns on the
+   * desktop app's workspace chrome, as main.tsx does inside the desktop app.
+   */
+  desktopOpen(files: Files, name: string, refs?: Record<string, Files>, studio?: boolean): Promise<void>;
   /** Changes a file under the desktop stand-in, as an outside editor would. */
   desktopChange(path: string, text: string): void;
   /** A file's text under the desktop stand-in. */
@@ -53,9 +59,11 @@ export function install(): void {
       host.put(path, text);
       return Promise.resolve();
     },
-    desktopOpen: (files, name, refs) => {
+    desktopOpen: (files, name, refs, studio = false) => {
       desktop = new StubDesktop(files, name, refs);
-      return openDesktopOn(desktop.bridge());
+      const bridge = desktop.bridge();
+      if (studio) enableStudio(bridge, host => host instanceof DesktopHost ? host.rootId : undefined);
+      return openDesktopOn(bridge);
     },
     desktopChange: (path, text) => desktop?.change(path, text),
     desktopText: (path) => desktop?.text(path) ?? null,

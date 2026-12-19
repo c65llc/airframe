@@ -1,12 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { useState } from "preact/hooks";
+import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
+import { hrefFor } from "../router.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import { ModeValues, SelectorMappings } from "../edit/ModeAxisFields.tsx";
 import type { Field } from "../edit/form.ts";
+import type { ValuesAxis } from "@c65llc/airframe-core";
 import { app, desktop } from "../store.ts";
+import "./inventory.css";
 import { useCoreCall } from "../use-core.ts";
+
+/**
+ * AxesOverview lists every mode axis with its values, the base one marked,
+ * so the page says what the project varies over before anyone picks an axis.
+ */
+export function AxesOverview({ axes, selected, onEdit }: { axes: readonly ValuesAxis[]; selected: string; onEdit: (name: string) => void }) {
+  if (axes.length === 0) {
+    return <p class="view__note">This project has no mode axes yet. Name one below, such as appearance or density, to add it.</p>;
+  }
+  return <div class="inventory__scroll"><table class="inventory__table modes__axes">
+    <caption class="visually-hidden">Mode axes</caption>
+    <thead><tr><th scope="col">Axis</th><th scope="col">Values</th><th scope="col">Binding</th><th scope="col">Defined in</th><th scope="col"><span class="visually-hidden">Edit</span></th></tr></thead>
+    <tbody>
+      {axes.map((item) => {
+        const base = item.base ?? item.values[0];
+        return <tr key={item.name} aria-current={item.name === selected ? "true" : undefined}>
+          <th scope="row">{item.name}</th>
+          <td>{item.values.map((v, i) => <span key={v}>{i > 0 ? ", " : ""}{v === base ? <strong>{v}<span class="inventory__sub"> (base)</span></strong> : v}</span>)}</td>
+          <td>{item.binding === "build" ? "Build" : "Runtime"}</td>
+          <td>{item.inheritedFrom ? (item.isOverride ? `This project, over ${item.inheritedFrom}` : item.inheritedFrom) : "This project"}</td>
+          <td><button type="button" class="button button--small" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item.name)}>Edit</button></td>
+        </tr>;
+      })}
+    </tbody>
+  </table></div>;
+}
 
 /** Mode definitions use the same project transaction/conflict guard as record edits. */
 export function Modes() {
@@ -35,6 +65,9 @@ export function Modes() {
     <h1 id="edit-title">Mode axes</h1>
     <p class="view__note">Prepare shared, platform and environment variations. Invalid or referenced removals are refused before saving.</p>
     {error ? <p role="alert">{error}</p> : null}
+    {value ? <AxesOverview axes={value.axes} selected={axis ? selected : ""} onEdit={select} /> : null}
+    {value ? <SectionNav label="Mode axes" back={{ text: "Tokens", href: hrefFor({ name: "tokens" }) }} empty="No axes yet."
+      items={value.axes.map((item) => ({ key: item.name, label: item.name, sub: item.values.join(", "), current: item.name === selected, onSelect: () => select(item.name) }))} /> : null}
     <label class="field"><span>Existing axis</span><select value={axis ? selected : ""} onChange={(event) => select(event.currentTarget.value)}>
       <option value="">Choose an axis</option>
       {value?.axes.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
