@@ -214,6 +214,9 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 				c.HostedBy, err = stringAt(k, v)
 			}
 		case "contract":
+			if problem := contractNumberPrecision(file, v, k); problem != nil {
+				return nil, []diag.Diagnostic{*problem}
+			}
 			c.Contract = &Contract{}
 			if failure := v.Decode(c.Contract); failure != nil {
 				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
