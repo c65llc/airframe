@@ -62,3 +62,20 @@ func TestBudgetInsideQuotedFallbackPreservesItsPrefixAndLimitFlag(t *testing.T) 
 		}
 	}
 }
+
+func TestFallbackWorkIsLinearWithinTheWindow(t *testing.T) {
+	// Each quoted pair previously looked for the same newline again. With
+	// many pairs, counting that actual search work exposes the repeated scan.
+	for _, value := range []string{
+		strings.Repeat(`"a" 'b' `, 100) + ")",
+		strings.Repeat(`"a" 'b' `, 400) + ")",
+		strings.Repeat(`"a" 'b' `, 700),
+		strings.Repeat("var(--gap,a ", 500),
+		strings.Repeat("x", maxFallback) + "\n",
+		"'unterminated \"other\nvar(--gap, x);\n",
+	} {
+		span := fallbackEnd(value, 0)
+		require.Positive(t, span.inspected)
+		require.LessOrEqual(t, span.inspected, 8*min(len(value), maxFallback), "each byte is examined only a bounded number of times")
+	}
+}
