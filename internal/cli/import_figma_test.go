@@ -88,6 +88,38 @@ func TestFigmaCLIMappingPreservesCollectionAndGroupedNames(t *testing.T) {
 	}
 }
 
+func TestFigmaCLIMappingRequiresAnExplicitStringValue(t *testing.T) {
+	dir, native := figmaCLIProject(t)
+	mapping := filepath.Join(t.TempDir(), "mapping.json")
+	canonical := filepath.Join(dir, "ds/tokens/main.tokens.json")
+	before, err := os.ReadFile(canonical)
+	require.NoError(t, err)
+	for _, data := range []string{
+		`{"modes":[{"collection":"Tokens","name":"Value"}]}`,
+		`{"modes":[{"collection":"Tokens","name":"Value","value":null}]}`,
+	} {
+		require.NoError(t, os.WriteFile(mapping, []byte(data), 0644))
+		_, err := readFigmaCLIMapping(mapping)
+		require.ErrorContains(t, err, "value must be an explicit JSON string")
+		assert.ErrorContains(t, err, "Tokens")
+		assert.ErrorContains(t, err, "Value")
+		code, _, stderr := run("--root", dir, "import", "figma", native, "--mapping", mapping, "--dry-run")
+		assert.NotEqual(t, ExitOK, code)
+		assert.Contains(t, stderr, "value must be an explicit JSON string")
+		current, err := os.ReadFile(canonical)
+		require.NoError(t, err)
+		assert.Equal(t, before, current)
+	}
+	require.NoError(t, os.WriteFile(mapping, []byte(`{"modes":[{"collection":"Tokens","name":"Value","value":""}]}`), 0644))
+	choices, err := readFigmaCLIMapping(mapping)
+	require.NoError(t, err)
+	mode, exists := choices.Modes[importer.FigmaReference{Collection: "Tokens", Name: "Value"}]
+	assert.True(t, exists)
+	assert.Empty(t, mode, "an explicitly supplied empty string may map to base")
+	code, _, stderr := run("--root", dir, "import", "figma", native, "--mapping", mapping, "--dry-run")
+	assert.Equal(t, ExitOK, code, stderr)
+}
+
 func TestFigmaCLIInvalidInputDoesNotWrite(t *testing.T) {
 	dir, native := figmaCLIProject(t)
 	for _, args := range [][]string{

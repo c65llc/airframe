@@ -155,7 +155,10 @@ func readFigmaCLIMapping(name string) (importer.FigmaValueOptions, error) {
 	if parsed.Kind != ojson.Object {
 		return fail("mapping must be a JSON object", nil)
 	}
-	type choice struct{ Collection, Name, Value string }
+	type choice struct {
+		Collection, Name string
+		Value            *string
+	}
 	var document struct {
 		Names, Modes, Tiers []choice
 		Types               map[string]importer.FigmaTypeChoice
@@ -178,19 +181,24 @@ func readFigmaCLIMapping(name string) (importer.FigmaValueOptions, error) {
 			if _, exists := target[ref]; exists {
 				return fmt.Errorf("duplicate choice for collection %q name %q", choice.Collection, choice.Name)
 			}
-			target[ref] = choice.Value
+			// An explicit empty mode key means base. An absent or null
+			// value cannot carry that intent, and must not become base.
+			if choice.Value == nil {
+				return fmt.Errorf("choice for collection %q name %q: value must be an explicit JSON string", choice.Collection, choice.Name)
+			}
+			target[ref] = *choice.Value
 		}
 		return nil
 	}
 	if err := fill(document.Names, result.Names); err != nil {
-		return fail("ambiguous name mapping", err)
+		return fail("invalid name mapping", err)
 	}
 	if err := fill(document.Tiers, result.Tiers); err != nil {
-		return fail("ambiguous tier mapping", err)
+		return fail("invalid tier mapping", err)
 	}
 	modes := map[importer.FigmaReference]string{}
 	if err := fill(document.Modes, modes); err != nil {
-		return fail("ambiguous mode mapping", err)
+		return fail("invalid mode mapping", err)
 	}
 	for ref, value := range modes {
 		result.Modes[ref] = config.ModeKey(value)
