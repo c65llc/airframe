@@ -284,6 +284,8 @@ export interface Component {
   id: string;
   noun: string;
   description: string;
+  /** Effective HTTPS Figma component or component-set node URL, when mapped. */
+  figma?: string;
   /** The first of rulings (an empty ref when there are none), for readers of one ruling. */
   ruling: Ruling;
   /** Every ruling the component answers to, in file order. */
