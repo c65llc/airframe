@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -21,6 +23,7 @@ import (
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/schema"
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
@@ -845,11 +848,16 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 	case isNull(raw):
 		return nil, nil
 	case k == "contract":
+		if err := validateContractJSONMembers(raw, key, false); err != nil {
+			return nil, failf("%s must be an object, or null to remove it: %v", key, err)
+		}
 		var v map[string]any
-		if json.Unmarshal(raw, &v) != nil || v == nil {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
+		if decoder.Decode(&v) != nil || v == nil {
 			return nil, failf("%s must be an object, or null to remove it", key)
 		}
-		return v, nil
+		return contractProposalNumbers(v, key)
 	case k == "tokens" || k == "owners":
 		return stringsValue(key, raw)
 	case k == "ruling":
@@ -942,6 +950,112 @@ func setYAML(m *yaml.Node, key string, v any) error {
 	return nil
 }
 
+// Validate before map decoding can discard duplicate members. UseNumber keeps
+// numeric tokens intact; precision qualification happens after this syntax pass.
+func validateContractJSONMembers(raw json.RawMessage, fieldPath string, shouldMatchArguments bool) error {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := validateContractJSONValue(decoder, fieldPath, shouldMatchArguments); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		if err != nil {
+			return failf("%s: cannot read JSON: %v; fix this JSON input and preview again", fieldPath, err)
+		}
+		return failf("%s: more than one JSON value; remove trailing data and preview again", fieldPath)
+	}
+	return nil
+}
+
+func readContractJSONToken(decoder *json.Decoder, fieldPath string) (json.Token, error) {
+	token, err := decoder.Token()
+	if err != nil {
+		return nil, failf("%s: cannot read JSON: %v; fix this JSON input and preview again", fieldPath, err)
+	}
+	return token, nil
+}
+
+func validateContractJSONValue(decoder *json.Decoder, fieldPath string, shouldMatchArguments bool) error {
+	token, err := readContractJSONToken(decoder, fieldPath)
+	if err != nil {
+		return err
+	}
+	switch token {
+	case json.Delim('{'):
+		seen := map[string]struct{}{}
+		for decoder.More() {
+			member, err := readContractJSONToken(decoder, fieldPath)
+			if err != nil {
+				return err
+			}
+			name := fmt.Sprint(member)
+			identity := name
+			if shouldMatchArguments {
+				// Match the typed decoder's argument aliases before it can merge sets.
+				for _, argument := range []string{"id", "set", "create", "preview", "format", "baseVersion"} {
+					if strings.EqualFold(name, argument) {
+						identity = argument
+						break
+					}
+				}
+			}
+			if _, exists := seen[identity]; exists {
+				if shouldMatchArguments {
+					return failf("%s: duplicate argument %q after case matching; supply each argument once and preview again", fieldPath, identity)
+				}
+				return failf("%s: duplicate JSON member %q; give each member a unique name and preview again", fieldPath, name)
+			}
+			seen[identity] = struct{}{}
+			if err := validateContractJSONValue(decoder, fieldPath+"."+name, false); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		for index := 0; decoder.More(); index++ {
+			if err := validateContractJSONValue(decoder, fieldPath+"["+strconv.Itoa(index)+"]", false); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	_, err = readContractJSONToken(decoder, fieldPath)
+	return err
+}
+
+// Keep original JSON numbers until qualification; decoding straight into any
+// would erase the authored precision before the YAML source guard can inspect it.
+func contractProposalNumbers(value any, at string) (any, error) {
+	switch node := value.(type) {
+	case map[string]any:
+		for _, key := range slices.Sorted(keysOf(node)) {
+			converted, err := contractProposalNumbers(node[key], at+"."+key)
+			if err != nil {
+				return nil, err
+			}
+			node[key] = converted
+		}
+	case []any:
+		for index, item := range node {
+			converted, err := contractProposalNumbers(item, at+"["+strconv.Itoa(index)+"]")
+			if err != nil {
+				return nil, err
+			}
+			node[index] = converted
+		}
+	case json.Number:
+		decoded, err := node.Float64()
+		if err != nil {
+			return nil, failf("%s: cannot decode number: %v; fix this numeric input and preview again", at, err)
+		}
+		if !schema.NumberRoundTrips(node.String(), decoded) {
+			return nil, failf("%s loses numeric precision before native export; choose a number that round-trips unchanged and preview again", at)
+		}
+		return decoded, nil
+	}
+	return value, nil
+}
+
 // ComponentSetArgs are airframe_component_set's arguments for the edit
 // itself, as TokenSetArgs are airframe_token_set's.
 type ComponentSetArgs struct {
@@ -961,6 +1075,11 @@ func PlanComponentSet(fsys fs.FS, a ComponentSetArgs) (*Plan, error) {
 }
 
 func componentSet(s *server, raw json.RawMessage) (toolResult, error) {
+	if len(bytes.TrimSpace(raw)) > 0 && !isNull(raw) {
+		if err := validateContractJSONMembers(raw, "arguments", true); err != nil {
+			return toolResult{}, forMCP(err)
+		}
+	}
 	var a struct {
 		ComponentSetArgs
 		Preview     bool   `json:"preview"`
