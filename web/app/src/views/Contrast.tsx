@@ -17,6 +17,7 @@ import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } 
 import type { ContrastColumn } from "../contrast/matrix.ts";
 import { getCore } from "../core.ts";
 import { hrefFor, navigate, routeAvailable } from "../router.ts";
+import { openPane } from "../shell.ts";
 import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
@@ -66,7 +67,11 @@ export function FixLink({ cell, studio }: { cell: ContrastCell; studio: boolean 
   if (studio && cell.repair) {
     return (
       <a class="contrast__fix" href={hrefFor({ name: "tokens", token: cell.fg })}
-        onClick={() => { chosenContrastFix.value = { invariant: cell.invariant, fg: cell.fg, bg: cell.bg, context: cell.context }; }}
+        onClick={() => {
+          chosenContrastFix.value = { invariant: cell.invariant, fg: cell.fg, bg: cell.bg, context: cell.context };
+          // The repair is offered in the inspector: show it even if the pane was closed or on the Agent tab.
+          openPane("inspector");
+        }}
         aria-label={`Fix ${cell.fg}: a suggested value reaches ${cell.repair.ratioText}`}>
         Fix: {cell.repair.ratioText}
       </a>

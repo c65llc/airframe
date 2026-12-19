@@ -51,9 +51,15 @@ it("gives a failing cell a way to fix it: the suggested value in the studio, the
   expect(fix?.getAttribute("href")).toBe("#/tokens/ink");
   expect(fix?.textContent).toBe("Fix: 4.60:1");
   const { chosenContrastFix } = await import("../../src/contrast/fix.ts");
+  const shell = await import("../../src/shell.ts");
+  shell.paneOpen.value = false;
+  const { agentOpen } = await import("../../src/agent/store.ts");
+  agentOpen.value = true;
   fix?.addEventListener("click", (event) => event.preventDefault());
   await act(async () => fix?.click());
   expect(chosenContrastFix.value).toEqual({ invariant: "ink-on-surface", fg: "ink", bg: "surface", context: "" });
+  expect(shell.paneShows()).toBe("inspector");
+  expect(agentOpen.value).toBe(false);
   chosenContrastFix.value = null;
   await act(async () => render(h(FixLink, { cell: failing, studio: false }), container));
   expect(container.querySelector("a")?.getAttribute("href")).toBe("#/tokens/ink/edit");
