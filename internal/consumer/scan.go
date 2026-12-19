@@ -143,7 +143,7 @@ type Exemption struct {
 // fails to render the names its scan needs gets a NamesUnavailable problem
 // and is not read further. The error is only for an I/O failure.
 func Scan(p *project.Project) (Result, error) {
-	return scanWith(&scanner{p: p, names: map[[2]string]map[string]string{}})
+	return scanWith(&scanner{p: p, names: map[[2]string]map[string]emit.Variant{}})
 }
 
 // ScanFile is Scan as one consumer file sees it: what it finds in file is
@@ -153,7 +153,7 @@ func Scan(p *project.Project) (Result, error) {
 // Problems and Exempt hold file's alone; Files and Paths are Scan's. An
 // editor asks it about the file open in it.
 func ScanFile(p *project.Project, file string) (Result, error) {
-	res, err := scanWith(&scanner{p: p, names: map[[2]string]map[string]string{}, only: file})
+	res, err := scanWith(&scanner{p: p, names: map[[2]string]map[string]emit.Variant{}, only: file})
 	if err != nil {
 		return Result{}, err
 	}
@@ -181,21 +181,21 @@ func scanWith(s *scanner) (Result, error) {
 
 type scanner struct {
 	p     *project.Project
-	names map[[2]string]map[string]string // (platform, format) → ReferenceNames
-	excl  []string                        // globs of generated outputs
-	only  string                          // ScanFile's file: the only one read for references; "" for all
+	names map[[2]string]map[string]emit.Variant // (platform, format) → ReferenceVariants
+	excl  []string                              // globs of generated outputs
+	only  string                                // ScanFile's file: the only one read for references; "" for all
 }
 
 // skip reports whether f's references go unread: ScanFile reads one file's.
 func (s *scanner) skip(f *file) bool { return s.only != "" && f.path != s.only }
 
-// refNames is ReferenceNames for (pl, format), rendered once.
-func (s *scanner) refNames(pl config.Platform, format string) (map[string]string, error) {
+// refNames is ReferenceVariants for (pl, format), rendered once.
+func (s *scanner) refNames(pl config.Platform, format string) (map[string]emit.Variant, error) {
 	k := [2]string{pl.Name, format}
 	if m, ok := s.names[k]; ok {
 		return m, nil
 	}
-	m, err := emit.ReferenceNames(s.p, pl, format)
+	m, err := emit.ReferenceVariants(s.p, pl, format)
 	if err != nil {
 		return nil, fmt.Errorf("platform %s: %s reference names: %w", pl.Name, format, err)
 	}

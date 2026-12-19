@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/c65llc/airframe/internal/config"
 )
@@ -42,13 +43,17 @@ func (r *platformRun) wrappers(f *file) error {
 				continue
 			}
 			raw, via := f.code[off:m[5]], "wrapper:"+w.Root
-			tok, why, err := r.resolveMember(w, member)
+			tok, why, err := r.resolveMember(w, member, f.code[m[5]:])
 			if err != nil {
 				return err
 			}
 			if why != "" {
 				r.ref(f, off, raw, "", via)
 				r.problem(f, off, WrapperUnmapped, raw, fmt.Sprintf("%s: %s", raw, why))
+				continue
+			}
+			if tok == "" {
+				r.claim(f, off) // Generated context metadata is not a token reference.
 				continue
 			}
 			r.ref(f, off, raw, tok, via)
@@ -60,8 +65,9 @@ func (r *platformRun) wrappers(f *file) error {
 // resolveMember is the token member of wrapper w stands for, or why it
 // stands for none. A map entry wins over the patterns, which are tried in
 // order; a generated wrapper reads the platform's names, its native
-// formats first and then css (as --<member>).
-func (r *platformRun) resolveMember(w config.Wrapper, member string) (tok, why string, err error) {
+// formats first and then css (as --<member>). A standalone context property
+// resolves without a token or a failure.
+func (r *platformRun) resolveMember(w config.Wrapper, member, tail string) (tok, why string, err error) {
 	if w.Generated {
 		for _, format := range append(slices.Clone(nativeFormats), "css") {
 			if !slices.Contains(r.pl.Emit, format) {
@@ -75,11 +81,17 @@ func (r *platformRun) resolveMember(w config.Wrapper, member string) (tok, why s
 			if format == "css" {
 				key = "--" + member
 			}
-			if t, ok := names[key]; ok {
-				if t == "" {
+			if v, ok := names[key]; ok {
+				if v.IsContextProperty() {
+					if hasMetadataSelector(tail) {
+						return "", fmt.Sprintf("%s is generated context metadata; read a complete context property or the generated token member directly", member), nil
+					}
+					return "", "", nil
+				}
+				if v.Token == "" {
 					return "", fmt.Sprintf("%s is a generated %s symbol of platform %s, not a token", member, format, r.pl.Name), nil
 				}
-				return t, "", nil
+				return v.Token, "", nil
 			}
 		}
 		return "", fmt.Sprintf("%s is not a name platform %s generates; wrapper %s is generated: true", member, r.pl.Name, w.Root), nil
@@ -102,6 +114,58 @@ func (r *platformRun) resolveMember(w config.Wrapper, member string) (tok, why s
 		return "", fmt.Sprintf("wrapper %s's %s maps %s to %s, which is not a token", w.Root, how, member, tok), nil
 	}
 	return tok, "", nil
+}
+
+// hasMetadataSelector keeps nested members and subscripts on native metadata out
+// of the standalone-property exception, even when comments separate the selector.
+// Bound the lookahead so long or malformed trivia cannot expand scan work.
+func hasMetadataSelector(tail string) bool {
+	const maxContextTrivia = 4096
+	clipped := len(tail) > maxContextTrivia
+	if clipped {
+		tail = tail[:maxContextTrivia]
+	}
+	for {
+		tail = strings.TrimLeftFunc(tail, unicode.IsSpace)
+		switch {
+		case strings.HasPrefix(tail, "//"):
+			_, tail, _ = strings.Cut(tail, "\n")
+		case strings.HasPrefix(tail, "/*"):
+			var complete bool
+			tail, complete = afterNativeBlockComment(tail)
+			if !complete {
+				return true
+			}
+		default:
+			if tail == "" || clipped && len(tail) < 4 {
+				return clipped
+			}
+			for _, prefix := range []string{".", "?.", "!.", "!!.", "[", "?[", "![", "("} {
+				if strings.HasPrefix(tail, prefix) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+}
+
+// Swift and Kotlin both allow nested block comments.
+func afterNativeBlockComment(text string) (string, bool) {
+	for index, depth := 2, 1; index+1 < len(text); index++ {
+		switch text[index : index+2] {
+		case "/*":
+			depth++
+			index++
+		case "*/":
+			depth--
+			index++
+			if depth == 0 {
+				return text[index+1:], true
+			}
+		}
+	}
+	return "", false
 }
 
 // fillTemplate replaces {1}…{9} in t with groups[1]…groups[9].
