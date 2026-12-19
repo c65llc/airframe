@@ -15,8 +15,9 @@ is added to the public protocol.
 
 Focused tests pass for refused preview/write requests with unchanged complete
 filesystem snapshots, ordinary fractional/exponent spellings, signed and huge
-exponent zero, partial proposals, range causes and trailing-data rejection. Full
-Go/WASM and upstream integration gates remain pending for this layer.
+exponent zero, partial proposals, range causes and trailing-data rejection.
+Full local and remote gate evidence belongs to this layer's PR; focused results
+alone do not establish upstream integration.
 
 Not verified: raw JSON form Preview/Save/reopen, native Swift/Kotlin consumption
 of the final authored values, platform/environment UI variants, packaged UI or
