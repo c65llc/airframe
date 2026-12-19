@@ -117,13 +117,13 @@ func (r *platformRun) native(f *file, off int, raw, ident, format string) error 
 		return err
 	}
 	bare := strings.Trim(ident, "`")
-	tok, ok := names[ident]
+	variant, ok := names[ident]
 	if !ok {
-		tok, ok = names[bare]
+		variant, ok = names[bare]
 	}
 	switch {
-	case ok && tok != "":
-		r.ref(f, off, raw, tok, Direct)
+	case ok && variant.Token != "":
+		r.ref(f, off, raw, variant.Token, Direct)
 	case ok:
 		r.claim(f, off)
 	default:
@@ -419,7 +419,7 @@ func scanCSS(r *platformRun, f *file) error {
 		return err
 	}
 	for _, v := range cssVars(f.code) {
-		tok := names[v.name]
+		tok := names[v.name].Token
 		switch {
 		case tok != "":
 			r.ref(f, v.nameOff, v.name, tok, Direct)

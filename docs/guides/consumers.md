@@ -268,7 +268,22 @@ import com.example.design.DesignTokens
 val ink = DesignTokens.ink
 val darkSurface = DesignColorValues.dark.surface
 val gap = LocalTokens.current.gap
+val compact = DesignTokens(LocalTokens.current.colors,
+    density = DesignTokens.Density.Compact)
 ```
+
+Stored native context properties are also available through a generated wrapper.
+The Kotlin example preserves the color bundle while selecting compact density.
+A project that emits additional appearance, platform or text-scale context
+properties can carry those into the alternate context too.
+
+Swift uses the same rule for its emitted initializer properties, such as
+`tokens.density` or `tokens.textScale`. A property must actually be generated for
+the configured platform and can be read as a complete context value. These reads
+do not count as token references. Access token values through their generated
+token members (`tokens.ink`, for example); selecting members through context
+metadata, misspelling an emitted name or reading a disallowed primitive still
+produces the corresponding consumer finding.
 
 **Precedence.** A member resolves through `map` first (an exact match),
 then `patterns` in order, then, for `generated: true`, the platform's
@@ -278,8 +293,8 @@ entry is either `generated: true` or has a `map`, `patterns` or both; two
 entries on one platform may not share a root.
 
 **What `wrapper-unmapped` reports.** A member none of these resolves
-(`AppTheme.spacing.large` above), or one that resolves to a name that is
-not a token:
+(`AppTheme.spacing.large` above), or one that resolves to another generated
+symbol rather than a token or a complete context property:
 
 ```text
 apple/Sources/ContentView.swift:12:22: error wrapper-unmapped: AppTheme.spacing.large: wrapper AppTheme.spacing maps no member large: no map entry, no pattern matches; reads are always declared, never inferred

@@ -35,11 +35,17 @@ func TestReferenceVariants(t *testing.T) {
 	assert.Equal(t, Variant{"", "values:light"}, kt["light"])
 	assert.Equal(t, Variant{"", "scheme:light"}, kt["lightScheme"])
 	assert.Equal(t, Variant{"", "symbol:Companion"}, kt["Companion"])
+	assert.True(t, kt["colors"].IsContextProperty())
+	assert.True(t, kt["density"].IsContextProperty())
+	assert.False(t, kt["Density"].IsContextProperty())
+	assert.False(t, kt["surface"].IsContextProperty())
 
 	sw := variants(t, appleDir, "apple", "swift")
 	assert.Equal(t, Variant{"default", ""}, sw["`default`"])
 	assert.Equal(t, Variant{"default", ""}, sw["default"])
 	assert.Equal(t, Variant{"", "symbol:DesignTokens"}, sw["DesignTokens"])
+	assert.True(t, sw["density"].IsContextProperty())
+	assert.False(t, sw["Density"].IsContextProperty())
 
 	css := variants(t, minimalDir, "web", "css")
 	assert.Equal(t, Variant{"accent-ink", ""}, css["--accent-ink"])

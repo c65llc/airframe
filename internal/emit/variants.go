@@ -29,11 +29,17 @@ import (
 //     (slot:density=compact, slot:layer1:density=compact);
 //   - for a symbol: values:<appearance> (a ColorValues val), scheme:<kind>
 //     (a Material 3 ColorScheme val), theme:<key> (a XAML theme
-//     dictionary), or symbol:<name> (any other: the type, an axis enum or
-//     property, Shadow, Companion …).
+//     dictionary), context:<name> (a stored native context property), or
+//     symbol:<name> (any other: a type, an axis enum, Shadow, Companion …).
 type Variant struct {
 	Token string
 	Key   string
+}
+
+// IsContextProperty reports whether this name is a stored native context
+// property, independent of token reads and of other generated symbols.
+func (v Variant) IsContextProperty() bool {
+	return v.Token == "" && strings.HasPrefix(v.Key, "context:")
 }
 
 // ReferenceVariants maps every name ReferenceNames lists to its Variant.
@@ -139,10 +145,10 @@ func (r vrefs) ident(name string, v Variant) {
 	}
 }
 
-func (r vrefs) symbolIdent(names ...string) {
-	for _, n := range names {
-		r.symbol(n, strings.Trim(n, "`"))
-	}
+func (r vrefs) contextProperty(name string) {
+	bare := strings.Trim(name, "`")
+	r.symbolAs(name, "context:"+bare)
+	r.symbolAs(bare, "context:"+bare)
 }
 
 // ctxKey is ctx's suffix key: axis=value for each axis ctx sets, in
@@ -192,7 +198,8 @@ func (r vrefs) swift(sw *swifter) {
 		r.symbol("MotionTransition")
 	}
 	for _, a := range sw.params {
-		r.symbolIdent(swiftEnum(a), swiftProp(a))
+		r.symbol(swiftEnum(a))
+		r.contextProperty(swiftProp(a))
 	}
 }
 
@@ -205,7 +212,8 @@ func (r vrefs) kotlin(k *kotliner) {
 	}
 	r.symbol(k.typ, k.valuesType())
 	if len(k.slotList) > 0 {
-		r.symbol(k.colorsType(), "colors")
+		r.symbol(k.colorsType())
+		r.contextProperty("colors")
 		for _, av := range k.appearances() {
 			n := kotlinValuesVal(av)
 			r.symbolAs(n, "values:"+av)
@@ -232,7 +240,8 @@ func (r vrefs) kotlin(k *kotliner) {
 		r.symbol("MotionTransition")
 	}
 	for _, a := range k.params {
-		r.symbolIdent(kotlinEnum(a), kotlinProp(a))
+		r.symbol(kotlinEnum(a))
+		r.contextProperty(kotlinProp(a))
 	}
 }
 

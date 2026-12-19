@@ -266,6 +266,61 @@ func TestWrapperPrecedence(t *testing.T) {
 	assert.Contains(t, ps[0].Detail, "not a token")
 }
 
+func TestGeneratedWrapperContextMetadata(t *testing.T) {
+	m := fixture(t, false, map[string]string{
+		"apple/Sources/A.swift": strings.Join([]string{
+			"let changed = DesignTokens(appearance: Theme.appearance, density: Theme.density, platform: Theme.platform, textScale: Theme.textScale)",
+			"let gap = Theme.gap",
+			"let primitive = Theme.space2",
+			"let directPrimitive = DesignTokens.space2",
+			"let typo = Theme.textScael",
+			"let unknown = Theme.unused",
+			"let typeName = Theme.Density",
+			"let nested = Theme.density.unknown",
+			"let annotated = Theme.density /* preserve this context */",
+			"let annotatedNested = Theme.density /* outer /* inner */ comment */ .unknown",
+		}, "\n"),
+		"android/src/A.kt": strings.Join([]string{
+			"val changed = DesignTokens(LocalTokens.current.colors, LocalTokens.current.appearance, LocalTokens.current.density, LocalTokens.current.platform, LocalTokens.current.textScale)",
+			"val gap = LocalTokens.current.gap",
+			"val primitive = LocalTokens.current.blue500",
+			"val directPrimitive = DesignTokens.blue500",
+			"val typo = LocalTokens.current.textScael",
+			"val unknown = LocalTokens.current.unused",
+			"val typeName = LocalTokens.current.Density",
+			"val nested = LocalTokens.current.colors.blue500",
+			"val annotated = LocalTokens.current.colors /* preserve this context */",
+			"val annotatedNested = LocalTokens.current.colors /* outer /* inner */ comment */ ?.blue500",
+		}, "\n"),
+	})
+	m["airframe.yaml"] = strings.Replace(m["airframe.yaml"], "platforms:\n", `  platform: {values: [desktop, phone], base: desktop, binding: runtime}
+  text-scale: {values: [standard, large], base: standard, binding: runtime}
+  unused: {values: [a, b], base: a, binding: runtime}
+platforms:
+`, 1)
+	path := "design-system/tokens/semantic.tokens.json"
+	m[path] = strings.Replace(m[path], `"density:compact": "{space.2}"`, `"density:compact": "{space.2}", "appearance:dark": "{space.4}", "platform:phone": "{space.4}", "text-scale:large": "{space.4}"`, 1)
+	res := scan(t, m)
+	for _, tc := range []struct {
+		file, root, primitiveToken, nested string
+	}{
+		{"apple/Sources/A.swift", "Theme.", "space-2", "density"},
+		{"android/src/A.kt", "LocalTokens.current.", "blue-500", "colors"},
+	} {
+		assert.Equal(t, []string{tc.root + "textScael", tc.root + "unused", tc.root + "Density", tc.root + tc.nested, tc.root + tc.nested}, raws(problemsIn(res, tc.file), func(p Problem) string { return p.Raw }))
+		assert.Equal(t, []string{"gap", tc.primitiveToken, tc.primitiveToken}, raws(slices.DeleteFunc(refsIn(res, tc.file), func(ref Reference) bool { return ref.Token == "" }), func(ref Reference) string { return ref.Token }))
+	}
+}
+
+func TestMetadataSelectorLookaheadIsBounded(t *testing.T) {
+	for _, tail := range []string{" .slot", "?.slot", "!!.slot", "[0]", " /* unfinished", " // note\n .slot", strings.Repeat(" ", 4096) + ".slot", strings.Repeat(" ", 4095) + "?.slot"} {
+		assert.True(t, hasMetadataSelector(tail), "selector or ambiguous tail must remain checked")
+	}
+	for _, tail := range []string{"", ",", " /* keep */ ,", " // end of line\n let next = 1", " != other", " // end of file"} {
+		assert.False(t, hasMetadataSelector(tail), "complete metadata read")
+	}
+}
+
 func TestWrapperMapsMissingToken(t *testing.T) {
 	m := fixture(t, false, map[string]string{"web/src/a.tsx": "f(theme.space.gone, theme.space.space9)\n"})
 	m["airframe.yaml"] = strings.Replace(m["airframe.yaml"], "space4: gap}", "space4: gap, gone: no-such-token}", 1)
