@@ -2,6 +2,7 @@
 // Copyright 2026 C65 LLC
 import { jsonLanguage } from "@codemirror/lang-json";
 import { runtimeDefaultFields } from "./runtime-property-defaults.ts";
+import { runtimeNumberRoundTrips } from "./runtime-number.ts";
 
 interface Member { name: string; from: number; to: number; valueFrom: number; valueTo: number }
 
@@ -36,19 +37,6 @@ export function runtimeMinimumFields(text: string): { name: string; text: string
   });
 }
 
-// Compare decimal values without converting the user's mantissa to binary64.
-// Equivalent spelling is fine; a changed coefficient would silently lose digits
-// when the shared form serializes its numeric JSON value for Preview.
-function decimalKey(value: string): string {
-  const [mantissa = "", exponent = "0"] = value.toLowerCase().split("e");
-  const isNegative = mantissa.startsWith("-");
-  const [whole = "", fraction = ""] = mantissa.replace("-", "").split(".");
-  const digits = (whole + fraction).replace(/^0+/, "");
-  if (!digits) return "0";
-  const coefficient = digits.replace(/0+$/, "");
-  return `${isNegative ? "-" : ""}${coefficient}e${Number(exponent) - fraction.length + digits.length - coefficient.length}`;
-}
-
 /** Change one minimum while retaining unrelated draft bytes and unfinished input.
  * Empty removes the optional member. Finite JSON numbers keep their exact source
  * spelling, including fractions/exponents; incomplete/nonfinite/rounded inputs stay strings
@@ -79,8 +67,7 @@ export function setRuntimeMinimum(text: string, name: string, input: string): st
     for (const span of spans.reverse()) text = text.slice(0, span.from) + text.slice(span.to);
     return text;
   }
-  const isNumber = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(input) && Number.isFinite(Number(input));
-  const canRoundTrip = isNumber && decimalKey(input) === decimalKey(Number(input).toString());
+  const canRoundTrip = runtimeNumberRoundTrips(input);
   const literal = canRoundTrip ? input : JSON.stringify(input);
   const member = members.findLast(member => member.name === "minimum");
   if (member) return text.slice(0, member.valueFrom) + literal + text.slice(member.valueTo);
