@@ -104,3 +104,24 @@ describe("native variant test action synchronization", () => {
     expect(harness.state.messages).toEqual([{type: "test-component-variants", component: "outline-row", actions: [{kind: "id", index: 1, value: ""}]}]);
   });
 });
+
+describe("explicit panel snapshot refresh", () => {
+  it("reads the current scoped project before a delayed watcher notification", async () => {
+    harness.state.ready = true;
+    const project = projects.all()[0];
+    const panel = TokenPanel.current;
+    if (!project || !panel) throw new Error("Missing fixture project or panel");
+    const old = { "airframe.yaml": "version: 1\n", "generated/tokens.css": "old" };
+    const current = { "airframe.yaml": "version: 1\n" };
+    const read = vi.spyOn(project.host, "readAll").mockResolvedValueOnce(old).mockResolvedValueOnce(current);
+    expect(await projects.files(project)).toEqual(old);
+    // Providers keep their cache until a watcher signals the change.
+    expect(await projects.files(project)).toEqual(old);
+    const result = await panel.testRequest({ type: "readAll", id: 43 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value).toEqual(current);
+    expect(await projects.files(project)).toEqual(current);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+});

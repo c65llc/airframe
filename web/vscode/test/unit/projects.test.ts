@@ -189,3 +189,21 @@ it("reports a failed asynchronous refresh without throwing from a filesystem eve
   configWatchers[0]?.watcher.emit("change","rename","airframe.yaml");
   await vi.waitFor(()=>expect(log).toHaveBeenCalledWith("Airframe could not refresh a deleted project; reload the workspace to retry.",{operation:"refresh-deleted-project",cause}));
 });
+
+it("a fresh panel read clears the old model and a later old failure cannot drop the fresh cache", async () => {
+  const project = projects.all()[0];
+  if (!project) throw new Error("Missing fixture project");
+  let failOld: (reason: Error) => void = () => undefined;
+  const old = new Promise<import("@c65llc/airframe-core").Files>((_resolve, reject) => { failOld = reject; });
+  const current = { "airframe.yaml": "version: 1\n" };
+  const read = vi.spyOn(project.host, "readAll").mockReturnValueOnce(old).mockResolvedValueOnce(current);
+  const previous = projects.files(project);
+  project.modelCache = Promise.resolve({ files: {}, grid: { main: null, extra: [], contexts: [], index: new Map() }, tokens: new Map(), components: new Map() });
+  expect(await projects.files(project, true)).toEqual(current);
+  expect(project.modelCache).toBeUndefined();
+  const failure = new Error("Old workspace read failed");
+  failOld(failure);
+  await expect(previous).rejects.toBe(failure);
+  expect(await projects.files(project)).toEqual(current);
+  expect(read).toHaveBeenCalledTimes(2);
+});
