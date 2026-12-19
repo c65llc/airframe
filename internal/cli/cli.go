@@ -154,6 +154,14 @@ var Commands = []Command{
 		}}},
 	},
 	{
+		Name: "figma",
+		Subcommands: []Command{{Name: "diff", Summary: "Compare exported Airframe variables with an offline Figma snapshot; exit 1 on drift.", Flags: []Flag{
+			{Name: "snapshot", Arg: "FILE", Summary: "native mode file or collection folder under the project root; defaults to figma.snapshot"},
+			{Name: "platform", Arg: "NAME", Summary: "configured platform emitting figma; defaults to figma.platform or the unique emitter"},
+			{Name: "format", Arg: "F", Summary: "print as F: text, md or json"},
+		}}},
+	},
+	{
 		Name:    "import",
 		Args:    "css <file>... | tokens-studio <folder|file>",
 		Short:   "css|tokens-studio [--dry-run] [--force] …",
@@ -237,6 +245,7 @@ var Commands = []Command{
 // handlers run each command by name.
 var handlers = map[string]func(*invocation) int{
 	"export figma": runExportFigma,
+	"figma diff":   runFigmaDiff,
 	"init":         runInit,
 	"fmt":          runFmt,
 	"lint":         runLint,
@@ -270,6 +279,8 @@ type invocation struct {
 	// offline loads the base from the cache only, never fetching it: the
 	// editor hook's loads.
 	offline bool
+	// figmaSnapshot is an optional one-off native input excluded from authored token loading.
+	figmaSnapshot string
 	// warned is set once load has printed the load warnings, so a command
 	// that loads twice prints them once.
 	warned bool
@@ -566,7 +577,7 @@ func (inv *invocation) load() (string, *project.Project, []diag.Diagnostic, erro
 	if err != nil {
 		return "", nil, nil, err
 	}
-	p, ds, err := loadDir(dir, inv.offline)
+	p, ds, err := loadDirWithFigmaSnapshot(dir, inv.offline, inv.figmaSnapshot)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -598,6 +609,10 @@ var loadWarnings = []string{"extends-local", "override-unused"}
 // found. offline, when DefaultBase is the git-backed extends.Source,
 // serves the base from the cache only.
 func loadDir(dir string, offline bool) (*project.Project, []diag.Diagnostic, error) {
+	return loadDirWithFigmaSnapshot(dir, offline, "")
+}
+
+func loadDirWithFigmaSnapshot(dir string, offline bool, snapshot string) (*project.Project, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, nil, err
@@ -607,7 +622,7 @@ func loadDir(dir string, offline bool) (*project.Project, []diag.Diagnostic, err
 		s.Offline = true
 		src = s
 	}
-	return project.LoadWith(os.DirFS(dir), src, abs)
+	return project.LoadWithFigmaSnapshot(os.DirFS(dir), src, abs, snapshot)
 }
 
 // writeFile is project.WriteFile: an atomic write through root.

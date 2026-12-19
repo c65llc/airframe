@@ -1,7 +1,7 @@
 # Figma drift verification
 
 - **Related:** #148
-- **Status:** Shared comparison and configured lint layers
+- **Status:** Shared, lint and CLI implementation layers
 
 Failing-first tests required an offline comparator and identified changed,
 missing and extra variable contexts. The implementation reuses the actual Figma
@@ -21,8 +21,7 @@ on the tally. It reports `no figma.snapshot configured` in the gate's
 fixtures use real native-mode documents; the shared WASM scope regression
 checks that a configured snapshot reaches the lint core without importing
 unrelated files. The gate JSON regression exercises both configured and absent
-snapshots with the real self-test. Browser and editor end-to-end runs remain
-pending.
+snapshots with the real self-test. The preceding lint head passed all 468 functional browser cases (15 existing skips), including focus and desktop watcher reloads, and all 65 actual VS Code cases. The review correction is independently retested.
 
 The first complete web gate on the lint layer failed the existing WASM raw-size
 budget (12,165,439 bytes versus 12,000,000). Separating the emitted native mapping
@@ -48,3 +47,10 @@ variables, snapshot load/comparison failures and empty exemption reasons remain
 findings; an unused exemption produces no audit entry. The focused drift rule
 suite passes at the corrected source. The standalone comparator continues to
 report raw differences for an explicit review.
+
+The CLI tests failed first because `figma diff` was unavailable. They now check
+an actual export, change a native variable, and compare the text, Markdown and
+versioned JSON reports and exit codes. They also exercise configured and explicit
+inputs under the project root, an ambiguous platform resolved by selection,
+path traversal refusal, missing snapshots, unknown formats, and an uncached git
+base refused offline. The native snapshot is byte-identical after comparison.

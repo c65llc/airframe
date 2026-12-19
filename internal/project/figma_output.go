@@ -24,7 +24,7 @@ const FigmaExportMarker = "com.c65llc.airframe.figmaExport"
 // to configured or default export folders and their actual native marker; malformed or
 // authored canonical documents must remain visible to diagnostics and collision
 // checks. A folder alone cannot establish that a file is generated.
-func isGeneratedFigmaMode(fsys fs.FS, cfg *config.Config, file string, data []byte) bool {
+func isGeneratedFigmaMode(fsys fs.FS, cfg *config.Config, file string, data []byte, snapshot string) bool {
 	root, err := ojson.Parse(data)
 	if err != nil || root.Kind != ojson.Object {
 		return false
@@ -45,6 +45,9 @@ func isGeneratedFigmaMode(fsys fs.FS, cfg *config.Config, file string, data []by
 	// authored token. The native-mode and canonical-facts checks above still
 	// prevent a configured snapshot path from hiding actual source files.
 	if cfg.Figma != nil && (file == cfg.Figma.Snapshot || strings.HasPrefix(file, cfg.Figma.Snapshot+"/")) {
+		return true
+	}
+	if snapshot != "" && (file == snapshot || strings.HasPrefix(file, snapshot+"/")) {
 		return true
 	}
 	folders := []string{(config.Platform{}).FigmaOutputPath(cfg.Content)}
