@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { jsonLanguage } from "@codemirror/lang-json";
+import { runtimeNumberRoundTrips } from "./runtime-number.ts";
 
 type Node = ReturnType<typeof jsonLanguage.parser.parse>["topNode"];
 interface Member { name: string; node: Node; key: Node; value: Node }
@@ -86,4 +87,21 @@ export function editContractMember(source: string, path: string[], name: string,
   if (edit.kind === "rename") return splice(member.key.from,member.key.to,JSON.stringify(edit.name));
   const next = entries[index+1]; const previous = entries[index-1];
   return next ? splice(member.node.from,next.node.from,"") : splice(previous?.node.to ?? member.node.from,member.node.to,"");
+}
+
+/** Find numeric precision loss before JSON.parse erases a contract's source digits.
+ * @param text Current raw JSON contract draft; malformed JSON retains its existing parser error.
+ * @returns First nonfinite or rounded number literal, or undefined; numbers inside strings are ignored.
+ */
+export function roundedContractNumber(text: string): string | undefined {
+  try { JSON.parse(text); } catch { return; }
+  let rounded: string | undefined;
+  jsonLanguage.parser.parse(text).iterate({ enter(node) {
+    if (rounded !== undefined) return false;
+    if (node.name === "Number") {
+      const original = text.slice(node.from, node.to);
+      if (!runtimeNumberRoundTrips(original)) rounded = original;
+    }
+  } });
+  return rounded;
 }
