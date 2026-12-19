@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     const fixtures = buildFixtures(testdata, out);
     for (const [suite, workspace, trusted] of [
       ["diagnostics", fixtures.single, true],
+      ["figma", fixtures.figma, true],
       ["tokens", fixtures.tokens, true],
       ["hostile", fixtures.hostile, true],
       ["restricted", fixtures.restricted, false],
