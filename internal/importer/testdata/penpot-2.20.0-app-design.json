@@ -1,0 +1,1842 @@
+{
+  "appearance/dark": {
+    "status-warn": {
+      "$value": "{amber.400}",
+      "$type": "color",
+      "$description": "A warning glyph or dot beside text. Never a filled pill."
+    },
+    "bg-control": {
+      "$value": "{gray.58}",
+      "$type": "color",
+      "$description": "A bordered control at rest: button, field, select, selected segment."
+    },
+    "fill-hover": {
+      "$value": "{white.a070}",
+      "$type": "color",
+      "$description": "A row or toolbar button under the pointer."
+    },
+    "bg-window": {
+      "$value": "{gray.30}",
+      "$type": "color",
+      "$description": "Content and panes: the window's own background."
+    },
+    "fill-selected": {
+      "$value": "{white.a130}",
+      "$type": "color",
+      "$description": "A selected row, pressed toolbar button or selected table row. Selection is grey, never a hue."
+    },
+    "status-error-text": {
+      "$value": "{red.300}",
+      "$type": "color",
+      "$description": "Error text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-error is for glyphs only."
+    },
+    "status-ok": {
+      "$value": "{white.a580}",
+      "$type": "color",
+      "$description": "An OK glyph or dot: grey, not green."
+    },
+    "shadow-control": {
+      "$value": "{elevation.hairline-dark}",
+      "$type": "shadow",
+      "$description": "The drop under a bordered control."
+    },
+    "bg-canvas": {
+      "$value": "{gray.21}",
+      "$type": "color",
+      "$description": "Behind the user's wireframes, maps and frames."
+    },
+    "accent-hover": {
+      "$value": "{gray.255}",
+      "$type": "color",
+      "$description": "The neutral accent under the pointer."
+    },
+    "status-error": {
+      "$value": "{red.400}",
+      "$type": "color",
+      "$description": "An error glyph or dot beside text. Never a filled pill."
+    },
+    "status-warn-text": {
+      "$value": "{amber.400}",
+      "$type": "color",
+      "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only."
+    },
+    "on-accent": {
+      "$value": "{gray.26}",
+      "$type": "color",
+      "$description": "Text and glyphs on the neutral accent."
+    },
+    "bg-control-hover": {
+      "$value": "{gray.68}",
+      "$type": "color",
+      "$description": "A bordered control under the pointer."
+    },
+    "bg-toolbar": {
+      "$value": "{gray.35}",
+      "$type": "color",
+      "$description": "The unified toolbar, with a separator below."
+    },
+    "label-tertiary": {
+      "$value": "{white.a520}",
+      "$type": "color",
+      "$description": "Placeholders, n/a and disabled text only."
+    },
+    "label-primary": {
+      "$value": "{white.a880}",
+      "$type": "color",
+      "$description": "Body text and titles."
+    },
+    "bg-sidebar": {
+      "$value": "{gray.38}",
+      "$type": "color",
+      "$description": "The full-height sidebar (source list) and table group headers."
+    },
+    "fill-quiet": {
+      "$value": "{white.a070}",
+      "$type": "color",
+      "$description": "A recessed track: the segmented control and the search field."
+    },
+    "label-secondary": {
+      "$value": "{white.a580}",
+      "$type": "color",
+      "$description": "Captions, form labels, counts and toolbar icons; at least 4.5:1 on window and sidebar."
+    },
+    "shadow-popover": {
+      "$value": "{elevation.float-dark}",
+      "$type": "shadow",
+      "$description": "A popover or menu."
+    },
+    "focus-ring": {
+      "$value": "{white.a500}",
+      "$type": "color",
+      "$description": "The :focus-visible outline."
+    },
+    "accent": {
+      "$value": "{gray.232}",
+      "$type": "color",
+      "$description": "The neutral accent: the primary button, a checked box, the menu highlight and canvas selection. No hue."
+    },
+    "separator": {
+      "$value": "{white.a100}",
+      "$type": "color",
+      "$description": "1px hairlines between regions and rows. No card shadows."
+    },
+    "border-control": {
+      "$value": "{white.a130}",
+      "$type": "color",
+      "$description": "The 0.5px border of a bordered control."
+    }
+  },
+  "semantic": {
+    "status-warn": {
+      "$value": "{orange.600}",
+      "$type": "color",
+      "$description": "A warning glyph or dot beside text. Never a filled pill."
+    },
+    "suite-text-secondary": {
+      "$value": "{gray.160}",
+      "$type": "color",
+      "$description": "Desktop metadata and secondary labels."
+    },
+    "bg-control": {
+      "$value": "{gray.255}",
+      "$type": "color",
+      "$description": "A bordered control at rest: button, field, select, selected segment."
+    },
+    "fill-hover": {
+      "$value": "{black.a050}",
+      "$type": "color",
+      "$description": "A row or toolbar button under the pointer."
+    },
+    "suite-action-primary-bg": {
+      "$value": "{suite-text-primary}",
+      "$type": "color",
+      "$description": "Desktop primary action fill."
+    },
+    "bg-window": {
+      "$value": "{gray.255}",
+      "$type": "color",
+      "$description": "Content and panes: the window's own background."
+    },
+    "backdrop-mid": {
+      "$value": "{gray.118}",
+      "$type": "color",
+      "$description": "Mid-gray evidence and specimen backdrop."
+    },
+    "search-field": {
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "The search field's height."
+      },
+      "bg": {
+        "$value": "{fill-quiet}",
+        "$type": "color",
+        "$description": "The filled, borderless search field."
+      },
+      "placeholder": {
+        "$value": "{label-tertiary}",
+        "$type": "color",
+        "$description": "The placeholder text."
+      },
+      "glyph": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "The magnifier."
+      }
+    },
+    "fill-selected": {
+      "$value": "{black.a090}",
+      "$type": "color",
+      "$description": "A selected row, pressed toolbar button or selected table row. Selection is grey, never a hue."
+    },
+    "status-error-text": {
+      "$value": "{red.700}",
+      "$type": "color",
+      "$description": "Error text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-error is for glyphs only."
+    },
+    "status-ok": {
+      "$value": "{black.a560}",
+      "$type": "color",
+      "$description": "An OK glyph or dot: grey, not green."
+    },
+    "shadow-control": {
+      "$value": "{elevation.hairline}",
+      "$type": "shadow",
+      "$description": "The drop under a bordered control."
+    },
+    "suite-glyph-airframe": {
+      "$value": "{airframe.glyph}",
+      "$type": "color",
+      "$description": "Airframe suite-switcher and command-palette glyph."
+    },
+    "space-2": {
+      "$value": "{dim.8}",
+      "$type": "dimension",
+      "$description": "8px step of the spacing scale."
+    },
+    "suite-glyph-gantry": {
+      "$value": "{gantry.glyph}",
+      "$type": "color",
+      "$description": "Gantry suite-switcher and command-palette glyph."
+    },
+    "segmented-control": {
+      "segment-radius": {
+        "$value": "5px",
+        "$type": "dimension",
+        "$description": "A segment's corner radius."
+      },
+      "track-padding": {
+        "$value": "2px",
+        "$type": "dimension",
+        "$description": "The track's inset around the segments."
+      },
+      "track-radius": {
+        "$value": "7px",
+        "$type": "dimension",
+        "$description": "The track's corner radius."
+      },
+      "h": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "A segment's height inside the 2px track (the control is 28px)."
+      },
+      "selected-bg": {
+        "$value": "{bg-control}",
+        "$type": "color",
+        "$description": "The raised, selected segment. Grey, never a hue."
+      },
+      "track-bg": {
+        "$value": "{fill-quiet}",
+        "$type": "color",
+        "$description": "The recessed track."
+      },
+      "h-small": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "A small segment's height (the control is 24px)."
+      },
+      "selected-shadow": {
+        "$value": "{shadow-raised}",
+        "$type": "shadow",
+        "$description": "The selected segment's lift."
+      }
+    },
+    "suite-surface-canvas": {
+      "$value": "{gray.18}",
+      "$type": "color",
+      "$description": "Desktop canvas around editable or inspected content."
+    },
+    "font-ui": {
+      "$value": [
+        "{font.system-ui}"
+      ],
+      "$type": "fontFamilies",
+      "$description": "All chrome text: the system UI font."
+    },
+    "traffic-inset": {
+      "$value": "{dim.0}",
+      "$type": "dimension",
+      "$description": "Room reserved for the macOS traffic lights; 72px only with the overlay title bar."
+    },
+    "suite-surface-panel": {
+      "$value": "{gray.27}",
+      "$type": "color",
+      "$description": "Desktop titlebar, workspace bar, navigators, inspectors and table surfaces."
+    },
+    "bg-canvas": {
+      "$value": "{gray.235}",
+      "$type": "color",
+      "$description": "Behind the user's wireframes, maps and frames."
+    },
+    "shadow-raised": {
+      "$value": "{elevation.raised}",
+      "$type": "shadow",
+      "$description": "The lift of a selected segment off its track."
+    },
+    "accent-hover": {
+      "$value": "{gray.17}",
+      "$type": "color",
+      "$description": "The neutral accent under the pointer."
+    },
+    "suite-status-warn-text": {
+      "$value": "{warning.text}",
+      "$type": "color",
+      "$description": "Desktop warning text on dark chrome."
+    },
+    "toolbar": {
+      "button-label": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A toolbar button's glyph and label at rest."
+      },
+      "bg": {
+        "$value": "{bg-toolbar}",
+        "$type": "color",
+        "$description": "The toolbar's fill."
+      },
+      "button-bg-hover": {
+        "$value": "{fill-hover}",
+        "$type": "color",
+        "$description": "A toolbar button under the pointer."
+      },
+      "button-bg-pressed": {
+        "$value": "{fill-selected}",
+        "$type": "color",
+        "$description": "A toggled toolbar button (pane toggles)."
+      }
+    },
+    "suite-status-pass": {
+      "$value": "{pass.glyph}",
+      "$type": "color",
+      "$description": "Desktop success indicator and pass glyph."
+    },
+    "sidebar": {
+      "heading": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A source-list section heading."
+      },
+      "bg": {
+        "$value": "{bg-sidebar}",
+        "$type": "color",
+        "$description": "The sidebar's fill."
+      },
+      "bottom-h": {
+        "$value": "36px",
+        "$type": "dimension",
+        "$description": "The bottom bar (add button and count)."
+      }
+    },
+    "text-body": {
+      "$value": "{dim.13}",
+      "$type": "dimension",
+      "$description": "13px. Body text and controls."
+    },
+    "status-error": {
+      "$value": "{red.600}",
+      "$type": "color",
+      "$description": "An error glyph or dot beside text. Never a filled pill."
+    },
+    "status-warn-text": {
+      "$value": "{orange.700}",
+      "$type": "color",
+      "$description": "Warning text: a message in words, not a glyph. 4.5:1 on window, sidebar and fill-quiet, where status-warn is for glyphs only."
+    },
+    "on-accent": {
+      "$value": "{gray.255}",
+      "$type": "color",
+      "$description": "Text and glyphs on the neutral accent."
+    },
+    "pane-w": {
+      "$value": "{dim.300}",
+      "$type": "dimension",
+      "$description": "The right pane's width (Inspector, Agent)."
+    },
+    "toolbar-h": {
+      "$value": "{dim.52}",
+      "$type": "dimension",
+      "$description": "The unified toolbar's height, and the sidebar's top strip."
+    },
+    "inspector-form-row": {
+      "label-w": {
+        "$value": "76px",
+        "$type": "dimension",
+        "$description": "The right-aligned label column."
+      },
+      "label": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A form label."
+      },
+      "gap": {
+        "$value": "{space-2}",
+        "$type": "dimension",
+        "$description": "The gap between the label and the control."
+      }
+    },
+    "suite-glyph-size": {
+      "$value": "{dim.16}",
+      "$type": "dimension",
+      "$description": "Size of app identity glyphs in the desktop switcher and command palette."
+    },
+    "suite-status-warn": {
+      "$value": "{warning.glyph}",
+      "$type": "color",
+      "$description": "Desktop warning indicator and warning glyph."
+    },
+    "text-large": {
+      "$value": "{dim.20}",
+      "$type": "dimension",
+      "$description": "20px. The start screen heading. There is no display size."
+    },
+    "bg-control-hover": {
+      "$value": "{gray.245}",
+      "$type": "color",
+      "$description": "A bordered control under the pointer."
+    },
+    "font-mono": {
+      "$value": [
+        "{font.system-mono}"
+      ],
+      "$type": "fontFamilies",
+      "$description": "IDs, paths and values."
+    },
+    "bg-toolbar": {
+      "$value": "{gray.255}",
+      "$type": "color",
+      "$description": "The unified toolbar, with a separator below."
+    },
+    "space-3": {
+      "$value": "{dim.12}",
+      "$type": "dimension",
+      "$description": "12px step of the spacing scale."
+    },
+    "label-tertiary": {
+      "$value": "{black.a550}",
+      "$type": "color",
+      "$description": "Placeholders, n/a and disabled text only."
+    },
+    "suite-status-pass-text": {
+      "$value": "{pass.text}",
+      "$type": "color",
+      "$description": "Desktop success text on dark chrome."
+    },
+    "label-primary": {
+      "$value": "{black.a880}",
+      "$type": "color",
+      "$description": "Body text and titles."
+    },
+    "control-h": {
+      "$value": "{dim.28}",
+      "$type": "dimension",
+      "$description": "A regular control's height; 36px under a coarse pointer."
+    },
+    "row-h": {
+      "$value": "{dim.28}",
+      "$type": "dimension",
+      "$description": "A source-list or table row; 36px under a coarse pointer."
+    },
+    "leading-body": {
+      "$value": "{ratio.138}",
+      "$type": "number",
+      "$description": "The body line height."
+    },
+    "space-4": {
+      "$value": "{dim.16}",
+      "$type": "dimension",
+      "$description": "16px step of the spacing scale."
+    },
+    "space-5": {
+      "$value": "{dim.20}",
+      "$type": "dimension",
+      "$description": "20px step of the spacing scale."
+    },
+    "source-list-row": {
+      "bg-hover": {
+        "$value": "{fill-hover}",
+        "$type": "color",
+        "$description": "A row under the pointer."
+      },
+      "radius": {
+        "$value": "{radius-md}",
+        "$type": "dimension",
+        "$description": "The row's selection radius."
+      },
+      "badge": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A row's count."
+      },
+      "h": {
+        "$value": "{row-h}",
+        "$type": "dimension",
+        "$description": "A one-line row."
+      },
+      "h-two-line": {
+        "$value": "44px",
+        "$type": "dimension",
+        "$description": "A two-line row (title and caption)."
+      },
+      "bg-selected": {
+        "$value": "{fill-selected}",
+        "$type": "color",
+        "$description": "The current row. Grey, never a hue."
+      },
+      "glyph": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A row's icon."
+      }
+    },
+    "suite-text-muted": {
+      "$value": "{gray.144}",
+      "$type": "color",
+      "$description": "Desktop placeholders and section labels, with a 4.5:1 floor on active surfaces."
+    },
+    "space-6": {
+      "$value": "{dim.24}",
+      "$type": "dimension",
+      "$description": "24px step of the spacing scale."
+    },
+    "suite-border-hairline": {
+      "$value": "{gray.46}",
+      "$type": "color",
+      "$description": "Desktop panel and table dividers."
+    },
+    "focus-canvas": {
+      "$value": "{canvas.focus}",
+      "$type": "color",
+      "$description": "Desktop canvas selection and walkthrough callouts."
+    },
+    "select": {
+      "chevron": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "The double chevron."
+      },
+      "h-small": {
+        "$value": "{control-h-sm}",
+        "$type": "dimension",
+        "$description": "A small select's height."
+      },
+      "bg": {
+        "$value": "{bg-control}",
+        "$type": "color",
+        "$description": "The select's fill: it is drawn as a bordered button."
+      },
+      "border": {
+        "$value": "{border-control}",
+        "$type": "color",
+        "$description": "The select's 0.5px border."
+      },
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "A regular select's height."
+      }
+    },
+    "bg-sidebar": {
+      "$value": "{gray.244}",
+      "$type": "color",
+      "$description": "The full-height sidebar (source list) and table group headers."
+    },
+    "space-1": {
+      "$value": "{dim.4}",
+      "$type": "dimension",
+      "$description": "4px step of the spacing scale."
+    },
+    "fill-quiet": {
+      "$value": "{black.a055}",
+      "$type": "color",
+      "$description": "A recessed track: the segmented control and the search field."
+    },
+    "sidebar-w": {
+      "$value": "{dim.236}",
+      "$type": "dimension",
+      "$description": "The sidebar's width."
+    },
+    "suite-workspace-height": {
+      "$value": "{dim.42}",
+      "$type": "dimension",
+      "$description": "Height of the desktop workspace bar containing project context, navigation and validation."
+    },
+    "suite-titlebar-height": {
+      "$value": "{dim.38}",
+      "$type": "dimension",
+      "$description": "Height of the desktop titlebar containing the suite switcher and command palette trigger."
+    },
+    "radius-lg": {
+      "$value": "{dim.10}",
+      "$type": "dimension",
+      "$description": "10px: group boxes and popovers."
+    },
+    "suite-action-primary-ink": {
+      "$value": "{suite-surface-canvas}",
+      "$type": "color",
+      "$description": "Desktop primary action text and glyphs."
+    },
+    "text-title": {
+      "$value": "{dim.15}",
+      "$type": "dimension",
+      "$description": "15px. A view title in the subbar."
+    },
+    "label-secondary": {
+      "$value": "{black.a560}",
+      "$type": "color",
+      "$description": "Captions, form labels, counts and toolbar icons; at least 4.5:1 on window and sidebar."
+    },
+    "shadow-popover": {
+      "$value": "{elevation.float}",
+      "$type": "shadow",
+      "$description": "A popover or menu."
+    },
+    "weight-regular": {
+      "$value": "{weight.400}",
+      "$type": "fontWeights",
+      "$description": "Body text."
+    },
+    "weight-medium": {
+      "$value": "{weight.500}",
+      "$type": "fontWeights",
+      "$description": "A selected segment and table headers."
+    },
+    "suite-surface-elevated": {
+      "$value": "{gray.34}",
+      "$type": "color",
+      "$description": "Desktop inputs, cards and transient surfaces."
+    },
+    "group-box": {
+      "bg": {
+        "$value": "{bg-window}",
+        "$type": "color",
+        "$description": "The group box's fill."
+      },
+      "radius": {
+        "$value": "{radius-lg}",
+        "$type": "dimension",
+        "$description": "The group box's corner radius."
+      },
+      "padding-x": {
+        "$value": "14px",
+        "$type": "dimension",
+        "$description": "A row's side padding."
+      },
+      "padding-y": {
+        "$value": "{space-3}",
+        "$type": "dimension",
+        "$description": "A row's top and bottom padding."
+      },
+      "border": {
+        "$value": "{separator}",
+        "$type": "color",
+        "$description": "The group box's 1px border and the hairline between its rows."
+      }
+    },
+    "suite-text-primary": {
+      "$value": "{gray.242}",
+      "$type": "color",
+      "$description": "Desktop headings and primary labels."
+    },
+    "focus-ring-width": {
+      "$value": "{dim.3}",
+      "$type": "dimension",
+      "$description": "The :focus-visible outline width."
+    },
+    "status-ok-text": {
+      "$value": "{label-secondary}",
+      "$type": "color",
+      "$description": "OK text: grey, as label-secondary, not green."
+    },
+    "focus-ring": {
+      "$value": "{black.a380}",
+      "$type": "color",
+      "$description": "The :focus-visible outline."
+    },
+    "backdrop-light": {
+      "$value": "{gray.235}",
+      "$type": "color",
+      "$description": "Light evidence and specimen backdrop."
+    },
+    "radius-sm": {
+      "$value": "{dim.4}",
+      "$type": "dimension",
+      "$description": "4px: small marks and swatches."
+    },
+    "accent": {
+      "$value": "{gray.44}",
+      "$type": "color",
+      "$description": "The neutral accent: the primary button, a checked box, the menu highlight and canvas selection. No hue."
+    },
+    "suite-border-strong": {
+      "$value": "{gray.66}",
+      "$type": "color",
+      "$description": "Desktop popover frames and hover borders."
+    },
+    "text-small": {
+      "$value": "{dim.12}",
+      "$type": "dimension",
+      "$description": "12px. Small controls, form labels and table headers."
+    },
+    "weight-semibold": {
+      "$value": "{weight.600}",
+      "$type": "fontWeights",
+      "$description": "Titles and section heads."
+    },
+    "separator": {
+      "$value": "{black.a110}",
+      "$type": "color",
+      "$description": "1px hairlines between regions and rows. No card shadows."
+    },
+    "control-h-sm": {
+      "$value": "{dim.22}",
+      "$type": "dimension",
+      "$description": "A small control's height; 28px under a coarse pointer."
+    },
+    "border-control": {
+      "$value": "{black.a170}",
+      "$type": "color",
+      "$description": "The 0.5px border of a bordered control."
+    },
+    "radius-md": {
+      "$value": "{dim.6}",
+      "$type": "dimension",
+      "$description": "6px: controls and source-list rows."
+    },
+    "suite-status-fail": {
+      "$value": "{failure.glyph}",
+      "$type": "color",
+      "$description": "Desktop failure indicator and failure glyph."
+    },
+    "suite-glyph-starboard": {
+      "$value": "{starboard.glyph}",
+      "$type": "color",
+      "$description": "Starboard suite-switcher and command-palette glyph."
+    },
+    "suite-status-fail-text": {
+      "$value": "{failure.text}",
+      "$type": "color",
+      "$description": "Desktop failure text on dark chrome."
+    },
+    "button": {
+      "primary-bg-hover": {
+        "$value": "{accent-hover}",
+        "$type": "color",
+        "$description": "The primary button's fill under the pointer."
+      },
+      "padding-x": {
+        "$value": "{space-3}",
+        "$type": "dimension",
+        "$description": "A regular button's side padding."
+      },
+      "label": {
+        "$value": "{label-primary}",
+        "$type": "color",
+        "$description": "The default button's label."
+      },
+      "border": {
+        "$value": "{border-control}",
+        "$type": "color",
+        "$description": "The default button's 0.5px border."
+      },
+      "radius": {
+        "$value": "{radius-md}",
+        "$type": "dimension",
+        "$description": "A regular button's corner radius."
+      },
+      "radius-small": {
+        "$value": "5px",
+        "$type": "dimension",
+        "$description": "A small button's corner radius."
+      },
+      "primary-bg": {
+        "$value": "{accent}",
+        "$type": "color",
+        "$description": "The primary button's fill: near-black in light, near-white in dark. One per screen."
+      },
+      "plain-label": {
+        "$value": "{label-secondary}",
+        "$type": "color",
+        "$description": "A plain (borderless) button's label."
+      },
+      "h-small": {
+        "$value": "{control-h-sm}",
+        "$type": "dimension",
+        "$description": "A small button's height."
+      },
+      "primary-label": {
+        "$value": "{on-accent}",
+        "$type": "color",
+        "$description": "The primary button's label."
+      },
+      "bg-hover": {
+        "$value": "{bg-control-hover}",
+        "$type": "color",
+        "$description": "The default button's fill under the pointer."
+      },
+      "bg": {
+        "$value": "{bg-control}",
+        "$type": "color",
+        "$description": "The default button's fill."
+      },
+      "plain-bg-hover": {
+        "$value": "{fill-hover}",
+        "$type": "color",
+        "$description": "A plain button's fill under the pointer."
+      },
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "A regular button's height."
+      },
+      "padding-x-small": {
+        "$value": "{space-2}",
+        "$type": "dimension",
+        "$description": "A small button's side padding."
+      }
+    },
+    "text-caption": {
+      "$value": "{dim.11}",
+      "$type": "dimension",
+      "$description": "11px. Captions, section heads and badges."
+    },
+    "suite-surface-active": {
+      "$value": "{gray.40}",
+      "$type": "color",
+      "$description": "Desktop selected rows, tabs and pressed controls."
+    }
+  },
+  "widgets/window-toolbar": {
+    "window-toolbar": {
+      "bar": {
+        "border": {
+          "$value": "{separator}",
+          "$type": "color",
+          "$description": "The border of region bar in widget window-toolbar."
+        },
+        "surface": {
+          "$value": "{bg-toolbar}",
+          "$type": "color",
+          "$description": "The surface of region bar in widget window-toolbar."
+        },
+        "text": {
+          "$value": "{label-secondary}",
+          "$type": "color",
+          "$description": "The text of region bar in widget window-toolbar."
+        }
+      },
+      "views": {
+        "radius": {
+          "$value": "{radius-md}",
+          "$type": "dimension",
+          "$description": "The radius of region views in widget window-toolbar."
+        },
+        "surface": {
+          "$value": "{fill-quiet}",
+          "$type": "color",
+          "$description": "The surface of region views in widget window-toolbar."
+        }
+      }
+    }
+  },
+  "widgets/sidebar": {
+    "sidebar": {
+      "column": {
+        "border": {
+          "$value": "{separator}",
+          "$type": "color",
+          "$description": "The border of region column in widget sidebar."
+        },
+        "surface": {
+          "$value": "{bg-sidebar}",
+          "$type": "color",
+          "$description": "The surface of region column in widget sidebar."
+        },
+        "text": {
+          "$value": "{label-primary}",
+          "$type": "color",
+          "$description": "The text of region column in widget sidebar."
+        }
+      }
+    }
+  },
+  "primitive": {
+    "canvas": {
+      "focus": {
+        "$value": "#3b82f6",
+        "$type": "color",
+        "$description": "Desktop canvas selection and walkthrough callouts."
+      }
+    },
+    "white": {
+      "a520": {
+        "$value": "#ffffff85",
+        "$type": "color",
+        "$description": "White at 52% opacity."
+      },
+      "a130": {
+        "$value": "#ffffff21",
+        "$type": "color",
+        "$description": "White at 13% opacity."
+      },
+      "a880": {
+        "$value": "#ffffffe0",
+        "$type": "color",
+        "$description": "White at 88% opacity."
+      },
+      "a500": {
+        "$value": "#ffffff80",
+        "$type": "color",
+        "$description": "White at 50% opacity."
+      },
+      "a580": {
+        "$value": "#ffffff94",
+        "$type": "color",
+        "$description": "White at 58% opacity."
+      },
+      "a100": {
+        "$value": "#ffffff1a",
+        "$type": "color",
+        "$description": "White at 10% opacity."
+      },
+      "a070": {
+        "$value": "#ffffff12",
+        "$type": "color",
+        "$description": "White at 7% opacity."
+      }
+    },
+    "ratio": {
+      "138": {
+        "$value": "1.38",
+        "$type": "number",
+        "$description": "1.38, the body line height."
+      }
+    },
+    "warning": {
+      "glyph": {
+        "$value": "#e5a00d",
+        "$type": "color",
+        "$description": "Desktop warning indicator and warning glyph."
+      },
+      "text": {
+        "$value": "#ffca75",
+        "$type": "color",
+        "$description": "Desktop warning text on dark chrome."
+      }
+    },
+    "pass": {
+      "text": {
+        "$value": "#72d3a1",
+        "$type": "color",
+        "$description": "Desktop success text on dark chrome."
+      },
+      "glyph": {
+        "$value": "#30a46c",
+        "$type": "color",
+        "$description": "Desktop success indicator and pass glyph."
+      }
+    },
+    "starboard": {
+      "glyph": {
+        "$value": "#2dd4bf",
+        "$type": "color",
+        "$description": "Starboard suite-switcher and command-palette glyph."
+      }
+    },
+    "orange": {
+      "600": {
+        "$value": "#b25d00",
+        "$type": "color",
+        "$description": "Warning orange for light surfaces."
+      },
+      "700": {
+        "$value": "#9a5001",
+        "$type": "color",
+        "$description": "Warning orange for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet."
+      }
+    },
+    "elevation": {
+      "float": {
+        "$value": [
+          {
+            "offsetX": "0px",
+            "offsetY": "10px",
+            "blur": "30px",
+            "spread": "0px",
+            "color": "#00000029",
+            "inset": false
+          },
+          {
+            "offsetX": "0px",
+            "offsetY": "0px",
+            "blur": "0px",
+            "spread": "0.5px",
+            "color": "#0000002e",
+            "inset": false
+          }
+        ],
+        "$type": "shadow",
+        "$description": "A popover or menu over a light window."
+      },
+      "hairline": {
+        "$value": [
+          {
+            "offsetX": "0px",
+            "offsetY": "0.5px",
+            "blur": "1px",
+            "spread": "0px",
+            "color": "#0000001f",
+            "inset": false
+          }
+        ],
+        "$type": "shadow",
+        "$description": "A half-pixel drop under a control on a light surface."
+      },
+      "float-dark": {
+        "$value": [
+          {
+            "offsetX": "0px",
+            "offsetY": "10px",
+            "blur": "30px",
+            "spread": "0px",
+            "color": "#00000080",
+            "inset": false
+          },
+          {
+            "offsetX": "0px",
+            "offsetY": "0px",
+            "blur": "0px",
+            "spread": "0.5px",
+            "color": "#ffffff26",
+            "inset": false
+          }
+        ],
+        "$type": "shadow",
+        "$description": "A popover or menu over a dark window: a deeper drop and a light hairline."
+      },
+      "raised": {
+        "$value": [
+          {
+            "offsetX": "0px",
+            "offsetY": "0.5px",
+            "blur": "2px",
+            "spread": "0px",
+            "color": "#0000002e",
+            "inset": false
+          },
+          {
+            "offsetX": "0px",
+            "offsetY": "0px",
+            "blur": "0px",
+            "spread": "0.5px",
+            "color": "#0000000f",
+            "inset": false
+          }
+        ],
+        "$type": "shadow",
+        "$description": "The lift of a selected segment off its track."
+      },
+      "hairline-dark": {
+        "$value": [
+          {
+            "offsetX": "0px",
+            "offsetY": "0.5px",
+            "blur": "1px",
+            "spread": "0px",
+            "color": "#00000066",
+            "inset": false
+          }
+        ],
+        "$type": "shadow",
+        "$description": "A half-pixel drop under a control on a dark surface."
+      }
+    },
+    "gray": {
+      "17": {
+        "$value": "#111111",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 17/17/17. Zero chroma."
+      },
+      "18": {
+        "$value": "#121212",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 18/18/18. Zero chroma."
+      },
+      "21": {
+        "$value": "#151515",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 21/21/21. Zero chroma."
+      },
+      "26": {
+        "$value": "#1a1a1a",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 26/26/26. Zero chroma."
+      },
+      "27": {
+        "$value": "#1b1b1b",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 27/27/27. Zero chroma."
+      },
+      "30": {
+        "$value": "#1e1e1e",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 30/30/30. Zero chroma."
+      },
+      "34": {
+        "$value": "#222222",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 34/34/34. Zero chroma."
+      },
+      "35": {
+        "$value": "#232323",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 35/35/35. Zero chroma."
+      },
+      "38": {
+        "$value": "#262626",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 38/38/38. Zero chroma."
+      },
+      "40": {
+        "$value": "#282828",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 40/40/40. Zero chroma."
+      },
+      "44": {
+        "$value": "#2c2c2c",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 44/44/44. Zero chroma."
+      },
+      "46": {
+        "$value": "#2e2e2e",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 46/46/46. Zero chroma."
+      },
+      "58": {
+        "$value": "#3a3a3a",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 58/58/58. Zero chroma."
+      },
+      "66": {
+        "$value": "#424242",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 66/66/66. Zero chroma."
+      },
+      "68": {
+        "$value": "#444444",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 68/68/68. Zero chroma."
+      },
+      "118": {
+        "$value": "#767676",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 118/118/118. Zero chroma."
+      },
+      "144": {
+        "$value": "#909090",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 144/144/144. Zero chroma."
+      },
+      "160": {
+        "$value": "#a0a0a0",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 160/160/160. Zero chroma."
+      },
+      "232": {
+        "$value": "#e8e8e8",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 232/232/232. Zero chroma."
+      },
+      "235": {
+        "$value": "#ebebeb",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 235/235/235. Zero chroma."
+      },
+      "242": {
+        "$value": "#f2f2f2",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 242/242/242. Zero chroma."
+      },
+      "244": {
+        "$value": "#f4f4f4",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 244/244/244. Zero chroma."
+      },
+      "245": {
+        "$value": "#f5f5f5",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 245/245/245. Zero chroma."
+      },
+      "255": {
+        "$value": "#ffffff",
+        "$type": "color",
+        "$description": "Neutral grey, sRGB 255/255/255. Zero chroma."
+      }
+    },
+    "gantry": {
+      "glyph": {
+        "$value": "#60a5fa",
+        "$type": "color",
+        "$description": "Gantry suite-switcher and command-palette glyph."
+      }
+    },
+    "failure": {
+      "text": {
+        "$value": "#ff9093",
+        "$type": "color",
+        "$description": "Desktop failure text on dark chrome."
+      },
+      "glyph": {
+        "$value": "#e5484d",
+        "$type": "color",
+        "$description": "Desktop failure indicator and failure glyph."
+      }
+    },
+    "red": {
+      "300": {
+        "$value": "#ff7c6f",
+        "$type": "color",
+        "$description": "Error red for text on dark surfaces: 4.5:1 on window, sidebar and fill-quiet."
+      },
+      "400": {
+        "$value": "#ff6b5e",
+        "$type": "color",
+        "$description": "Error red for dark surfaces."
+      },
+      "600": {
+        "$value": "#d1291b",
+        "$type": "color",
+        "$description": "Error red for light surfaces."
+      },
+      "700": {
+        "$value": "#c31d11",
+        "$type": "color",
+        "$description": "Error red for text on light surfaces: 4.5:1 on window, sidebar and fill-quiet."
+      }
+    },
+    "font": {
+      "system-ui": {
+        "$value": [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI Variable Text",
+          "Segoe UI",
+          "system-ui",
+          "Ubuntu",
+          "Cantarell",
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "$type": "fontFamilies",
+        "$description": "The platform's own UI typeface: San Francisco, Segoe UI, Ubuntu or Cantarell."
+      },
+      "system-mono": {
+        "$value": [
+          "ui-monospace",
+          "SF Mono",
+          "SFMono-Regular",
+          "Cascadia Mono",
+          "Menlo",
+          "Consolas",
+          "Liberation Mono",
+          "monospace"
+        ],
+        "$type": "fontFamilies",
+        "$description": "The platform's own monospace typeface."
+      }
+    },
+    "black": {
+      "a050": {
+        "$value": "#0000000d",
+        "$type": "color",
+        "$description": "Black at 5% opacity."
+      },
+      "a560": {
+        "$value": "#0000008f",
+        "$type": "color",
+        "$description": "Black at 56% opacity."
+      },
+      "a170": {
+        "$value": "#0000002b",
+        "$type": "color",
+        "$description": "Black at 17% opacity."
+      },
+      "a380": {
+        "$value": "#00000061",
+        "$type": "color",
+        "$description": "Black at 38% opacity."
+      },
+      "a550": {
+        "$value": "#0000008c",
+        "$type": "color",
+        "$description": "Black at 55% opacity."
+      },
+      "a880": {
+        "$value": "#000000e0",
+        "$type": "color",
+        "$description": "Black at 88% opacity."
+      },
+      "a110": {
+        "$value": "#0000001c",
+        "$type": "color",
+        "$description": "Black at 11% opacity."
+      },
+      "a090": {
+        "$value": "#00000017",
+        "$type": "color",
+        "$description": "Black at 9% opacity."
+      },
+      "a055": {
+        "$value": "#0000000e",
+        "$type": "color",
+        "$description": "Black at 5.5% opacity."
+      }
+    },
+    "amber": {
+      "400": {
+        "$value": "#f0a73a",
+        "$type": "color",
+        "$description": "Warning amber for dark surfaces."
+      }
+    },
+    "weight": {
+      "400": {
+        "$value": "400",
+        "$type": "fontWeights",
+        "$description": ""
+      },
+      "500": {
+        "$value": "500",
+        "$type": "fontWeights",
+        "$description": ""
+      },
+      "600": {
+        "$value": "600",
+        "$type": "fontWeights",
+        "$description": ""
+      }
+    },
+    "dim": {
+      "0": {
+        "$value": "0px",
+        "$type": "dimension",
+        "$description": "0px."
+      },
+      "3": {
+        "$value": "3px",
+        "$type": "dimension",
+        "$description": "3px."
+      },
+      "4": {
+        "$value": "4px",
+        "$type": "dimension",
+        "$description": "4px."
+      },
+      "6": {
+        "$value": "6px",
+        "$type": "dimension",
+        "$description": "6px."
+      },
+      "8": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "8px."
+      },
+      "10": {
+        "$value": "10px",
+        "$type": "dimension",
+        "$description": "10px."
+      },
+      "11": {
+        "$value": "11px",
+        "$type": "dimension",
+        "$description": "11px."
+      },
+      "12": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$description": "12px."
+      },
+      "13": {
+        "$value": "13px",
+        "$type": "dimension",
+        "$description": "13px."
+      },
+      "15": {
+        "$value": "15px",
+        "$type": "dimension",
+        "$description": "15px."
+      },
+      "16": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "16px."
+      },
+      "20": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "20px."
+      },
+      "22": {
+        "$value": "22px",
+        "$type": "dimension",
+        "$description": "22px."
+      },
+      "24": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "24px."
+      },
+      "28": {
+        "$value": "28px",
+        "$type": "dimension",
+        "$description": "28px."
+      },
+      "36": {
+        "$value": "36px",
+        "$type": "dimension",
+        "$description": "36px."
+      },
+      "38": {
+        "$value": "38px",
+        "$type": "dimension",
+        "$description": "38px."
+      },
+      "42": {
+        "$value": "42px",
+        "$type": "dimension",
+        "$description": "42px."
+      },
+      "52": {
+        "$value": "52px",
+        "$type": "dimension",
+        "$description": "52px."
+      },
+      "72": {
+        "$value": "72px",
+        "$type": "dimension",
+        "$description": "72px."
+      },
+      "236": {
+        "$value": "236px",
+        "$type": "dimension",
+        "$description": "236px."
+      },
+      "300": {
+        "$value": "300px",
+        "$type": "dimension",
+        "$description": "300px."
+      }
+    },
+    "airframe": {
+      "glyph": {
+        "$value": "#f59e0b",
+        "$type": "color",
+        "$description": "Airframe suite-switcher and command-palette glyph."
+      }
+    }
+  },
+  "widgets/source-list": {
+    "source-list": {
+      "rows-item": {
+        "surface": {
+          "$value": "{fill-selected}",
+          "$type": "color",
+          "$description": "The surface of region rows-item in widget source-list."
+        }
+      },
+      "rows": {
+        "radius": {
+          "$value": "{radius-md}",
+          "$type": "dimension",
+          "$description": "The radius of region rows in widget source-list."
+        },
+        "text": {
+          "$value": "{label-primary}",
+          "$type": "color",
+          "$description": "The text of region rows in widget source-list."
+        }
+      }
+    }
+  },
+  "widgets/right-pane": {
+    "right-pane": {
+      "column": {
+        "border": {
+          "$value": "{separator}",
+          "$type": "color",
+          "$description": "The border of region column in widget right-pane."
+        },
+        "surface": {
+          "$value": "{bg-window}",
+          "$type": "color",
+          "$description": "The surface of region column in widget right-pane."
+        }
+      }
+    }
+  },
+  "density/touch": {
+    "button": {
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "A regular button's height."
+      },
+      "h-small": {
+        "$value": "{control-h-sm}",
+        "$type": "dimension",
+        "$description": "A small button's height."
+      }
+    },
+    "search-field": {
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "The search field's height."
+      }
+    },
+    "select": {
+      "h-small": {
+        "$value": "{control-h-sm}",
+        "$type": "dimension",
+        "$description": "A small select's height."
+      },
+      "h": {
+        "$value": "{control-h}",
+        "$type": "dimension",
+        "$description": "A regular select's height."
+      }
+    },
+    "segmented-control": {
+      "h": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "A segment's height inside the 2px track (the control is 28px)."
+      },
+      "h-small": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "A small segment's height (the control is 24px)."
+      }
+    },
+    "control-h": {
+      "$value": "{dim.36}",
+      "$type": "dimension",
+      "$description": "A regular control's height; 36px under a coarse pointer."
+    },
+    "row-h": {
+      "$value": "{dim.36}",
+      "$type": "dimension",
+      "$description": "A source-list or table row; 36px under a coarse pointer."
+    },
+    "source-list-row": {
+      "h": {
+        "$value": "{row-h}",
+        "$type": "dimension",
+        "$description": "A one-line row."
+      },
+      "h-two-line": {
+        "$value": "52px",
+        "$type": "dimension",
+        "$description": "A two-line row (title and caption)."
+      }
+    },
+    "control-h-sm": {
+      "$value": "{dim.28}",
+      "$type": "dimension",
+      "$description": "A small control's height; 28px under a coarse pointer."
+    }
+  },
+  "widgets/inspector-form": {
+    "inspector-form": {
+      "form": {
+        "border": {
+          "$value": "{separator}",
+          "$type": "color",
+          "$description": "The border of region form in widget inspector-form."
+        },
+        "surface": {
+          "$value": "{bg-window}",
+          "$type": "color",
+          "$description": "The surface of region form in widget inspector-form."
+        },
+        "text": {
+          "$value": "{label-secondary}",
+          "$type": "color",
+          "$description": "The text of region form in widget inspector-form."
+        }
+      }
+    }
+  },
+  "$themes": [
+    {
+      "id": "7adefc069a7347d22a35b647cd054ae82eb40836",
+      "name": "light",
+      "group": "appearance",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "4b4feea120e7b883fd952feea5abdb189836e576",
+      "name": "dark",
+      "group": "appearance",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "appearance/dark": "enabled",
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "ae8f9ecb2cbe2ee600bee51d1d64e509b51858d4",
+      "name": "standard",
+      "group": "density",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "157ca4f15a83aa51e6fac16ba4bd8a1a3199a5b1",
+      "name": "touch",
+      "group": "density",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "density/touch": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "b1d3c184667a73afba97b1179dd46fa01b62a26b",
+      "name": "standard",
+      "group": "titlebar",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "18ef36da0f69b99d80d66a693d5624799501ab85",
+      "name": "mac-overlay",
+      "group": "titlebar",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "titlebar/mac-overlay": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "11139217445fa6a9c49a334d48add8936c021d7a",
+      "name": "standard",
+      "group": "motion",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    },
+    {
+      "id": "d7fe8d2ae01642b5566f6b6954132a0aec8661eb",
+      "name": "reduced",
+      "group": "motion",
+      "description": "",
+      "isSource": false,
+      "selectedTokenSets": {
+        "semantic": "enabled",
+        "widgets/window-toolbar": "enabled",
+        "widgets/sidebar": "enabled",
+        "primitive": "enabled",
+        "widgets/source-list": "enabled",
+        "widgets/right-pane": "enabled",
+        "widgets/inspector-form": "enabled",
+        "widgets/segmented": "enabled",
+        "widgets/button": "enabled",
+        "widgets/group-box": "enabled"
+      }
+    }
+  ],
+  "widgets/segmented": {
+    "segmented": {
+      "track": {
+        "radius": {
+          "$value": "{radius-md}",
+          "$type": "dimension",
+          "$description": "The radius of region track in widget segmented."
+        },
+        "surface": {
+          "$value": "{fill-quiet}",
+          "$type": "color",
+          "$description": "The surface of region track in widget segmented."
+        },
+        "text": {
+          "$value": "{label-primary}",
+          "$type": "color",
+          "$description": "The text of region track in widget segmented."
+        }
+      }
+    }
+  },
+  "$metadata": {
+    "tokenSetOrder": [
+      "primitive",
+      "semantic",
+      "widgets/button",
+      "widgets/group-box",
+      "widgets/inspector-form",
+      "widgets/right-pane",
+      "widgets/segmented",
+      "widgets/sidebar",
+      "widgets/source-list",
+      "widgets/window-toolbar",
+      "appearance/dark",
+      "density/touch",
+      "titlebar/mac-overlay"
+    ],
+    "activeThemes": [],
+    "activeSets": []
+  },
+  "widgets/button": {
+    "button": {
+      "face": {
+        "border": {
+          "$value": "{border-control}",
+          "$type": "color",
+          "$description": "The border of region face in widget button."
+        },
+        "radius": {
+          "$value": "{radius-md}",
+          "$type": "dimension",
+          "$description": "The radius of region face in widget button."
+        },
+        "surface": {
+          "$value": "{bg-control}",
+          "$type": "color",
+          "$description": "The surface of region face in widget button."
+        },
+        "text": {
+          "$value": "{label-primary}",
+          "$type": "color",
+          "$description": "The text of region face in widget button."
+        }
+      }
+    }
+  },
+  "titlebar/mac-overlay": {
+    "traffic-inset": {
+      "$value": "{dim.72}",
+      "$type": "dimension",
+      "$description": "Room reserved for the macOS traffic lights; 72px only with the overlay title bar."
+    }
+  },
+  "widgets/group-box": {
+    "group-box": {
+      "frame": {
+        "border": {
+          "$value": "{separator}",
+          "$type": "color",
+          "$description": "The border of region frame in widget group-box."
+        },
+        "radius": {
+          "$value": "{radius-lg}",
+          "$type": "dimension",
+          "$description": "The radius of region frame in widget group-box."
+        },
+        "surface": {
+          "$value": "{bg-window}",
+          "$type": "color",
+          "$description": "The surface of region frame in widget group-box."
+        }
+      }
+    }
+  }
+}
