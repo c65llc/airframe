@@ -56,11 +56,11 @@ Open **Modes** and choose **motion**. Its values are `standard` (the base) and `
 
 ## Set the reduced value
 
-Under **Platform and environment variation**, set **Variation motion** to **reduced** to edit the token's value for reduced motion. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. **Use inherited value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
+Under **Platform and environment variation**, set **Variation motion** to **reduced**. That previews the token's saved value for reduced motion but doesn't change which field you edit. Choose **Edit this variation** to jump to the `motion:reduced` field and change the value there, not in `$value`, which is the default. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. **Use inherited value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
 
 <figure class="shot">
   <a href="/tutorials/motion/reduced.webp"><img src="/tutorials/motion/reduced.webp" width="1400" height="880" alt="Edit token sheet-enter with Variation motion set to reduced: the saved effective value is 100ms cubic-bezier(0.2, 0, 0, 1) 0ms." loading="lazy" decoding="async"></a>
-  <figcaption>Changing the variation changes only the reduced value. The default stays as it was.</figcaption>
+  <figcaption>The preview shows the reduced value. Edit this variation moves to its own field, so the default stays as it was.</figcaption>
 </figure>
 
 ## From the command line
