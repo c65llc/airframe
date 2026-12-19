@@ -7,7 +7,8 @@
    reservation and manifest verification. Package stable and preview VSIX assets
    and check their identity, channel and checksum.
 2. Add the isolated OIDC publish job to the release workflow and a main-only
-   dispatch for existing releases. Validate workflow syntax, package inspection,
+   dispatch for existing releases. Have the successful tag release queue the same
+   main-only dispatch. Validate workflow syntax, package inspection,
    and the locked publishing tool. Add Marketplace metadata and installation
    documentation.
 3. Configure the dedicated GitHub environment and Trusted Publishing policy for

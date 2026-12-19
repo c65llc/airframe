@@ -15,8 +15,10 @@ and manifest validation unchanged.
 A fresh frozen workspace install with lifecycle scripts disabled loaded the
 pinned `@vscode/vsce` 4.1.1. Its command help confirms `--oidc`, `--packagePath`
 and `--pre-release`. No dependency manifest versions or lockfiles changed.
-The GitHub `vscode-marketplace` environment has custom deployment policies for
-branch `main` and release tags `v*.*.*`. Trusted Publishing is the approved
+The GitHub `vscode-marketplace` environment has a custom deployment policy
+for branch `main` only. A successful tag release queues a workflow dispatch
+on main without OIDC permissions. The main-only publishing job verifies the
+selected release tag is on main before downloading the VSIX. Trusted Publishing is the approved
 credential method; the `VSCODE_MARKETPLACE_ENABLED` variable is left unset while
 the publisher account setup is paused. No Marketplace request or credential
 exchange was made, and no extension was published. The issue remains open until

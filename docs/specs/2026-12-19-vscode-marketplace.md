@@ -6,8 +6,10 @@ Publish Airframe's existing VS Code extension, `c65llc.airframe-vscode`, through
 Visual Studio Marketplace Trusted Publishing. Microsoft is retiring global
 personal access tokens on 2027-01-27. GitHub's short-lived OIDC credential is
 scoped to the release workflow and a dedicated `vscode-marketplace` environment.
-The environment allows the protected main branch and release tags; it carries no
-personal access token or other long-lived publishing secret. The repository variable
+The environment allows only the protected main branch and carries no personal
+access token or other long-lived publishing secret. A successful tag release
+dispatches publication on main. The publication verifies the selected tag is
+an ancestor of the checked-out protected main commit. The repository variable
 `VSCODE_MARKETPLACE_ENABLED` is set to `true` when the publisher has configured its
 policy; until then GitHub release creation continues and the Marketplace job is skipped.
 

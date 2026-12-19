@@ -302,6 +302,23 @@ go run github.com/goreleaser/goreleaser/v2@v2.20.3 release --snapshot --clean   
 dist/airframe_*/airframe version
 ```
 
+
+## VS Code Marketplace
+
+A stable or preview release reserves its numeric `X.Y.Z` VSIX version. A
+`vX.Y.Z-pre` tag produces the preview channel with that version and retains
+its full tag in the asset filename. A subsequent stable release needs a
+different numeric version.
+
+Once Marketplace Trusted Publishing is configured and the repository variable
+`VSCODE_MARKETPLACE_ENABLED` is `true`, a successful release queues the same
+workflow on protected `main` to verify and publish the attached VSIX. The
+`vscode-marketplace` environment permits only `main` and uses a short-lived
+OIDC credential. To retry a published release, select the Release workflow,
+run it from `main`, and enter the full existing release tag. The publishing
+job verifies the release channel and exact checksum before using the VSIX
+without rebuilding it.
+
 ## Desktop updates
 
 The desktop app updates itself (`web/desktop/src-tauri/src/update.rs`, which

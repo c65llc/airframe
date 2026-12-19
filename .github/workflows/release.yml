@@ -48,7 +48,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: ${{ github.event_name == 'workflow_dispatch' && format('vscode-marketplace-{0}', inputs.tag) || 'release' }}
   cancel-in-progress: false
 
 jobs:
@@ -557,12 +557,26 @@ jobs:
             echo "$t -> $commit"
           done
 
-  # Published GitHub assets are immutable. This job downloads that exact VSIX
-  # and checksum; it never rebuilds or repackages it. The Marketplace Trusted
-  # Publishing policy binds this workflow and the protected environment.
-  publish-vscode:
+  # Dispatch on protected main so only the reviewed workflow can request the
+  # Marketplace credential. GITHUB_TOKEN can trigger workflow_dispatch events.
+  queue-vscode-publication:
     needs: release
-    if: ${{ always() && !cancelled() && vars.VSCODE_MARKETPLACE_ENABLED == 'true' && ((github.event_name == 'push' && needs.release.result == 'success') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    if: github.event_name == 'push' && vars.VSCODE_MARKETPLACE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Dispatch Marketplace publication on main
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main --field "tag=$TAG"
+
+  # The protected-main workflow downloads the published VSIX and checksum.
+  # It never executes or rebuilds project code from the selected release tag.
+  publish-vscode:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.VSCODE_MARKETPLACE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: vscode-marketplace
@@ -570,7 +584,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -587,6 +601,10 @@ jobs:
           set -euo pipefail
           git tag --list | node scripts/vscode-release.mjs check-tags "$TAG"
           version=$(node scripts/vscode-release.mjs version "$TAG")
+          if ! git merge-base --is-ancestor "refs/tags/$TAG^{commit}" HEAD; then
+            echo '::error::The selected release tag must point to a commit on protected main.'
+            exit 1
+          fi
           if [[ "$TAG" != v* ]]; then
             echo '::error::Use a full vX.Y.Z release tag.'
             exit 1
