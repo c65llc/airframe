@@ -1,4 +1,4 @@
-project: {repo: c65llc/ui-jig, commit: 6587a8c186811969297b4c587a73a7e7f9b212e5, path: examples/lull}
+project: {repo: c65llc/ui-jig, commit: 23d68ebb7a488ba831f32f1d27da145d0cf18ea2, path: examples/lull}
 viewport: {width: 1400, height: 880}
 shots:
   - id: tokens
