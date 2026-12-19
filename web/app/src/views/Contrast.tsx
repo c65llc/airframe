@@ -89,7 +89,8 @@ export function Contrast() {
   const files = app.files.value;
   const studio = desktop || app.host.value?.kind === "desktop";
   // The studio asks for each failing cell's nearest passing value, which the token inspector applies.
-  const { value: cells, error } = useCoreCall(() => getCore().matrix(files, studio), [files, studio]);
+  // Only the studio asks for repairs: the VS Code panel refuses matrix with any argument beyond the files (vscode-messages.ts).
+  const { value: cells, error } = useCoreCall(() => studio ? getCore().matrix(files, true) : getCore().matrix(files), [files, studio]);
   const rules = useCoreCall(() => getCore().contrastRules(files), [files]);
   const [failingOnly, setFailingOnly] = useState(false);
   const [invariant, setInvariant] = useState("");
