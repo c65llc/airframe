@@ -38,3 +38,13 @@ bytes; the emitter package alone measured 11,818,320 / 2,193,605. The WASM build
 uses the configuration-only setting to retain the emitter's compiler settings.
 The browser gate must still pass its existing 12,000,000 / 2,300,000 limits and
 its normal performance cases. Native CLI compiler settings are untouched.
+
+The automated lint-layer review identified that reasoned token exemptions were
+not honored by the new rule. A failing-first strict-lint test showed both the
+canonical difference and the extra snapshot variable despite the exemption.
+The rule now uses the shared token exemption recorder. The canonical finding
+is suppressed and the source reason is retained for gate auditing. Extra
+variables, snapshot load/comparison failures and empty exemption reasons remain
+findings; an unused exemption produces no audit entry. The focused drift rule
+suite passes at the corrected source. The standalone comparator continues to
+report raw differences for an explicit review.

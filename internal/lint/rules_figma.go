@@ -11,7 +11,7 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 )
 
-func ruleFigmaDrift(p *project.Project, _ *Context) ([]diag.Diagnostic, diag.Tally) {
+func ruleFigmaDrift(p *project.Project, c *Context) ([]diag.Diagnostic, diag.Tally) {
 	const id = "figma-drift"
 	tally := diag.Tally{Noun: "variable contexts"}
 	if p.Config.Figma == nil {
@@ -34,6 +34,9 @@ func ruleFigmaDrift(p *project.Project, _ *Context) ([]diag.Diagnostic, diag.Tal
 	tally.Files, tally.Items = report.Files, report.Compared
 	findings := make([]diag.Diagnostic, 0, len(report.Differences))
 	for _, difference := range report.Differences {
+		if token := p.Tokens.Tokens[difference.Token]; token != nil && c.exempt(id, token) {
+			continue
+		}
 		findings = append(findings, diag.Diagnostic{Rule: id, File: difference.File, Path: difference.Context, Token: difference.Token,
 			Message: fmt.Sprintf("Figma snapshot %s: %s (%s): %s. Review the design and token, then refresh the snapshot or import the intended change.", snapshot, difference.Token, difference.Context, difference.Detail)})
 	}
