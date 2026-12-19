@@ -13,6 +13,14 @@ float64/map/list representation. Errors identify the contract path and next step
 range errors retain the original decoder cause. No new dependency or numeric type
 is added to the public protocol.
 
+A separate failing-first public-plan and preview/write regression demonstrated
+that duplicate original numeric members could disappear before qualification.
+A UseNumber token pass now rejects duplicate contract members and repeated
+arguments before map/struct decoding, matching the typed decoder's existing
+argument spellings. Single spellings retain compatibility. Malformed/trailing
+JSON keeps its original cause and an explicit correction step. Preview tests
+compare complete file snapshots; their path list describes proposed changes.
+
 Focused tests pass for refused preview/write requests with unchanged complete
 filesystem snapshots, ordinary fractional/exponent spellings, signed and huge
 exponent zero, partial proposals, range causes and trailing-data rejection.
