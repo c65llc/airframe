@@ -271,7 +271,7 @@ export interface ConsumerFile {
 
 /** report.Component: a component as `airframe show --component --json` prints it. */
 export interface RuntimeProperty { type: "string" | "boolean" | "integer" | "enum"; default: string | boolean | number; values?: string[]; minimum?: number; }
-export interface RuntimeContract { properties: Record<string, RuntimeProperty>; states?: Record<string, Record<string, string | boolean | number>>; events?: Record<string, string[]>; }
+export interface RuntimeContract { properties: Record<string, RuntimeProperty>; states?: Record<string, Record<string, string | boolean | number>>; events?: Record<string, string[]>; transitions?: Record<string, string>; }
 export interface Component {
   /** Effective component source; inherited paths are read-only. */
   file?: string;

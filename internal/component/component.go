@@ -44,6 +44,7 @@ type Component struct {
 	Contract          *Contract
 	contractFile      string
 	baseContractFile  string
+	transitionLines   map[string]int
 	ID, File          string
 	Line              int
 	Tokens, Owners    []string
@@ -218,10 +219,14 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 				return nil, []diag.Diagnostic{*problem}
 			}
 			c.Contract = &Contract{}
+			c.transitionLines = transitionSourceLines(v)
 			if failure := v.Decode(c.Contract); failure != nil {
 				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
 			}
 			if failure := c.Contract.Validate(); failure != nil {
+				if problem, ok := failure.(*transitionProblem); ok {
+					return nil, []diag.Diagnostic{c.transitionFinding(problem.key, problem.reason)}
+				}
 				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
 			}
 		case "shared":
@@ -296,6 +301,7 @@ func (c *Component) over(b *Component) {
 	if c.Contract == nil {
 		c.Contract = b.Contract
 		c.contractFile = baseSource
+		c.transitionLines = b.transitionLines
 	}
 	if c.Noun == "" {
 		c.Noun = b.Noun
@@ -422,9 +428,10 @@ func ownerProblem(g string) string {
 }
 
 // Check runs the consistency checks between the loaded components and the
-// token set, each finding schema-invalid at the component file:
+// token set, with findings located at the declaring component or token:
 //   - every listed token exists, has tier component and names the component;
-//   - every component-tier token naming component X is in X's tokens list.
+//   - every component-tier token naming component X is in X's tokens list;
+//   - every contract transition names an owned transition token.
 //
 // A token whose component is not in cs is skipped: either its file did not
 // load (already reported) or it has none, which is not a load error (a
@@ -442,6 +449,7 @@ func Check(cs map[string]*Component, set *tokens.Set) []diag.Diagnostic {
 	slices.Sort(ids)
 	for _, id := range ids {
 		c := cs[id]
+		out = append(out, c.checkTransitions(set)...)
 		for i, name := range c.Tokens[c.inherited:] {
 			i += c.inherited
 			at, line := "tokens."+strconv.Itoa(i-c.inherited), c.tokenLines[i]
