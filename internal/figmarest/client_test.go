@@ -190,3 +190,17 @@ func TestClientCancellationPreservesCauseWithoutReplayingBatch(t *testing.T) {
 		t.Fatalf("invalid request preparation: %v", err)
 	}
 }
+
+func TestClientAndRequestErrorsNeverExposeCredentialsInFormatting(t *testing.T) {
+	client, err := NewClient(testToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"%v", "%+v", "%#v", "%s"} {
+		for _, value := range []any{client, *client, &RequestError{reason: "Figma request refused", cause: fmt.Errorf("transport refused %s", testToken)}, RequestError{reason: "Figma request refused", cause: fmt.Errorf("transport refused %s", testToken)}} {
+			if strings.Contains(fmt.Sprintf(format, value), testToken) {
+				t.Errorf("unsafe debug format %s", format)
+			}
+		}
+	}
+}

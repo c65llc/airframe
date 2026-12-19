@@ -39,6 +39,12 @@ type Client struct {
 	wait    func(context.Context, time.Duration) error
 }
 
+// String describes the client without its runtime credential.
+func (Client) String() string { return "Figma Variables REST client" }
+
+// GoString keeps debug representations credential-free.
+func (Client) GoString() string { return "figmarest.Client{}" }
+
 // RequestError is a safe, actionable transport refusal. Its message does not
 // include request headers, rejected input, provider response bodies or URLs.
 type RequestError struct {
@@ -49,7 +55,10 @@ type RequestError struct {
 }
 
 // Error returns the fixed reason and next step.
-func (e *RequestError) Error() string { return e.reason }
+func (e RequestError) Error() string { return e.reason }
+
+// GoString describes the safe error without expanding its retained cause.
+func (e RequestError) GoString() string { return e.Error() }
 
 // Unwrap retains the underlying local transport or decoder cause.
 func (e *RequestError) Unwrap() error { return e.cause }

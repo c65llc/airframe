@@ -18,3 +18,9 @@ race tests, and vet and golangci-lint pass.
 The adapter and planner still need independent semantic create/update/rename
 and alias tests; the CLI environment lookup, config, dry-run and actual
 Enterprise account compatibility remain to be verified.
+
+An additional failing-first diagnostic-format test found that formatting the
+client struct directly could include its credential. Both normal and debug
+representations of the client and its typed errors now surface fixed safe
+messages, while error matching still retains the original cause. Full package
+race tests retain 100% statement coverage.
