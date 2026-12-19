@@ -27,3 +27,10 @@ only no-inline build setting measured independently for the drift work in #148
 produced 11,778,733 bytes on this layer. The implementation uses that setting for
 WASM only, preserving the native build and both existing raw/Brotli limits. The
 full browser and bundle budget tests remain required on this corrected head.
+
+A further suite-consistency regression first demonstrated that a Figma component
+URL could carry an unrecognized credential-like query or fragment, unlike the
+existing Starboard/Gantry reference readers. The component parser now permits
+only the shared list of copied-link UI parameters and exactly one node ID. It
+refuses credential-like keys and fragments without echoing their values. The
+focused component and CLI link tests pass.

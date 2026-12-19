@@ -32,7 +32,7 @@ func ParseFigmaComponentURL(raw string) (FigmaNode, error) {
 		return FigmaNode{}, invalid
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.User != nil || (u.Host != "figma.com" && u.Host != "www.figma.com") {
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || (u.Host != "figma.com" && u.Host != "www.figma.com") {
 		return FigmaNode{}, invalid
 	}
 	parts := strings.Split(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
@@ -49,8 +49,20 @@ func ParseFigmaComponentURL(raw string) (FigmaNode, error) {
 		return FigmaNode{}, invalid
 	}
 	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return FigmaNode{}, invalid
+	}
+	for parameter := range query {
+		// Match the suite's copied design links. Authentication parameters
+		// never belong in a committed component mapping or its reports.
+		switch parameter {
+		case "node-id", "t", "m", "mode", "viewport", "scaling", "page-id", "p", "type", "starting-point-node-id", "show-proto-sidebar", "hide-ui":
+		default:
+			return FigmaNode{}, invalid
+		}
+	}
 	ids := query["node-id"]
-	if err != nil || len(ids) != 1 || !figmaNodeID.MatchString(ids[0]) {
+	if len(ids) != 1 || !figmaNodeID.MatchString(ids[0]) {
 		return FigmaNode{}, invalid
 	}
 	return FigmaNode{FileKey: key, ID: strings.Replace(ids[0], "-", ":", 1)}, nil

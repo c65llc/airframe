@@ -19,7 +19,7 @@
     },
     "figma": {
       "type": ["string", "null"],
-      "pattern": "^https://(www\\.)?figma\\.com/(design|file)/[A-Za-z0-9]+(/[^?#\\s]*)?\\?([^#\\s]*&)?node-id=[0-9]+(-|:|%3[Aa])[0-9]+(&[^#\\s]*)?(#[^\\s]*)?$",
+      "pattern": "^https://(www\\.)?figma\\.com/(design|file)/[A-Za-z0-9]+(/[^?#\\s]*)?\\?([^#\\s]*&)?node-id=[0-9]+(-|:|%3[Aa])[0-9]+(&[^#\\s]*)?$",
       "description": "HTTPS Figma component or component-set node URL; null clears an inherited mapping"
     },
     "tokens": {

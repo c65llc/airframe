@@ -33,6 +33,7 @@ func TestInvalidFigmaComponentURLs(t *testing.T) {
 		"", "http://www.figma.com/design/Key?node-id=1-2", "https://www.figma.com.evil.test/design/Key?node-id=1-2",
 		"https://user@www.figma.com/design/Key?node-id=1-2", "https://www.figma.com:443/design/Key?node-id=1-2",
 		"https://www.figma.com/design/Key?node-id=abc", "https://www.figma.com/design/Key?node-id=1-2&node-id=3-4",
+		"https://www.figma.com/design/Key?node-id=1-2&access_token=example-secret", "https://www.figma.com/design/Key?node-id=1-2#fragment",
 		"https://www.figma.com/design/Key?node-id=1-2&bad=%ZZ", "https://www.figma.com/design/key/branch?node-id=1-2",
 		"https://www.figma.com/design/key/branch/invalid-key?node-id=1-2", "https://www.figma.com/design/key/a/b?node-id=1-2",
 		"https://www.figma.com/board/Key?node-id=1-2", "https://www.figma.com/design/Key?other=1-2",
@@ -61,4 +62,10 @@ func TestFigmaMappingInheritanceAndExplicitReset(t *testing.T) {
 		assert.Equal(t, tc.expected, c.Figma)
 		assert.Equal(t, original, base.Figma)
 	}
+}
+
+func TestFigmaMappingRejectsCredentialLikeQueryWithoutEchoingIt(t *testing.T) {
+	_, err := ParseFigmaComponentURL("https://www.figma.com/design/Key?node-id=1-2&token=example-secret")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "example-secret")
 }
