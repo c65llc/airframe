@@ -20,3 +20,10 @@ The mapping does not prove whether the Figma node is a published component.
 Code Connect template generation, optional coverage and property-snapshot
 lint, Code Connect CLI verification and the publishing guide are subsequent
 layers; no publishing or Figma file mutation was performed.
+
+The first complete gate passed the component/CLI/worker mapping tests but the
+existing raw WASM limit rejected 12,015,720 bytes. The same configuration-package
+only no-inline build setting measured independently for the drift work in #148
+produced 11,778,733 bytes on this layer. The implementation uses that setting for
+WASM only, preserving the native build and both existing raw/Brotli limits. The
+full browser and bundle budget tests remain required on this corrected head.
