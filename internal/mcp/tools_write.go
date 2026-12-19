@@ -11,6 +11,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -21,6 +22,7 @@ import (
 	"github.com/c65llc/airframe/internal/ojson"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
+	"github.com/c65llc/airframe/internal/schema"
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
@@ -846,10 +848,12 @@ func componentValue(key string, raw json.RawMessage) (any, error) {
 		return nil, nil
 	case k == "contract":
 		var v map[string]any
-		if json.Unmarshal(raw, &v) != nil || v == nil {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.UseNumber()
+		if !json.Valid(raw) || decoder.Decode(&v) != nil || v == nil {
 			return nil, failf("%s must be an object, or null to remove it", key)
 		}
-		return v, nil
+		return contractProposalNumbers(v, key)
 	case k == "tokens" || k == "owners":
 		return stringsValue(key, raw)
 	case k == "ruling":
@@ -940,6 +944,39 @@ func setYAML(m *yaml.Node, key string, v any) error {
 	}
 	m.Content = append(m.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, &n)
 	return nil
+}
+
+// Keep original JSON numbers until qualification; decoding straight into any
+// would erase the authored precision before the YAML source guard can inspect it.
+func contractProposalNumbers(value any, at string) (any, error) {
+	switch node := value.(type) {
+	case map[string]any:
+		for _, key := range slices.Sorted(keysOf(node)) {
+			converted, err := contractProposalNumbers(node[key], at+"."+key)
+			if err != nil {
+				return nil, err
+			}
+			node[key] = converted
+		}
+	case []any:
+		for index, item := range node {
+			converted, err := contractProposalNumbers(item, at+"["+strconv.Itoa(index)+"]")
+			if err != nil {
+				return nil, err
+			}
+			node[index] = converted
+		}
+	case json.Number:
+		decoded, err := node.Float64()
+		if err != nil {
+			return nil, failf("%s: cannot decode number: %v; fix this numeric input and preview again", at, err)
+		}
+		if !schema.NumberRoundTrips(node.String(), decoded) {
+			return nil, failf("%s loses numeric precision before native export; choose a number that round-trips unchanged and preview again", at)
+		}
+		return decoded, nil
+	}
+	return value, nil
 }
 
 // ComponentSetArgs are airframe_component_set's arguments for the edit
