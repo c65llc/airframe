@@ -410,13 +410,9 @@ func build(root *yaml.Node) (*Config, *buildError) {
 	}
 	if n := field(root, "figma"); n != nil {
 		snapshot := field(n, "snapshot")
-		clean, err := underRoot("figma.snapshot", snapshot.Value, "figma.snapshot", snapshot.Line)
+		clean, err := FigmaSnapshotPath(snapshot.Value)
 		if err != nil {
-			return nil, err
-		}
-		clean = strings.TrimSuffix(clean, "/")
-		if clean == "." || strings.ContainsRune(clean, 0) {
-			return nil, &buildError{msg: "figma.snapshot must name a native mode file or collection folder under the project root", path: "figma.snapshot", line: snapshot.Line}
+			return nil, &buildError{msg: err.Error(), path: "figma.snapshot", line: snapshot.Line}
 		}
 		c.Figma = &Figma{Snapshot: clean}
 		if platform := field(n, "platform"); platform != nil {
@@ -706,6 +702,20 @@ func underRoot(key, v, at string, line int) (string, *buildError) {
 	}
 	if strings.HasSuffix(v, "/") && clean != "." {
 		clean += "/"
+	}
+	return clean, nil
+}
+
+// FigmaSnapshotPath validates a native mode file or collection directory
+// under the project root and returns its clean slash path.
+func FigmaSnapshotPath(value string) (string, error) {
+	clean, problem := underRoot("figma.snapshot", value, "figma.snapshot", 0)
+	if problem != nil {
+		return "", fmt.Errorf("%s", problem.msg)
+	}
+	clean = strings.TrimSuffix(clean, "/")
+	if clean == "." || strings.ContainsRune(clean, 0) {
+		return "", fmt.Errorf("figma.snapshot must name a native mode file or collection folder under the project root")
 	}
 	return clean, nil
 }

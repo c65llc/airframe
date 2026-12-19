@@ -282,3 +282,31 @@ keeps them off it. Styles for them are planned, through the Figma plugin.
 
 
 The shared token editor accepts `figma.scopes` through `airframe_token_set`: a canonical scope-name array sets an override, `[]` keeps it explicitly empty, and `null` restores inference. Preview first and use the source `recordVersion` as `baseVersion` for a write, as with other token edits. Unknown or type-incompatible scopes are refused by the canonical parser.
+
+## 5. Check a committed snapshot for drift
+
+Export the design's variables from Figma as native DTCG mode files. Commit the
+export under the project root, preferably in a separate review folder, and
+configure the comparison:
+
+```yaml
+figma:
+  snapshot: review/figma
+  platform: design
+```
+
+The platform is optional when only one configured platform emits Figma. Without
+one, Airframe compares its default Figma export. Every lint run compares the
+native snapshot with Airframe's emitted variables and modes, using the same
+value and color tolerances as its native import proof. The
+[`figma-drift`](../rules/figma-drift.md) rule reports changed, missing and extra
+variables and the relevant mode context. It names the snapshot in the scan tally
+and has warning severity by default. A strict lint run treats drift as an error.
+
+For a one-off comparison, run `airframe figma diff --snapshot review/figma`.
+The snapshot path is relative to the project root. Without `--snapshot`, the
+command uses the configured path. `--platform NAME` overrides the platform
+selection, and `--format json` or `--format md` writes a versioned machine-readable
+report or Markdown job summary. The command exits 0 when the values agree, 1
+when there are differences, and 2 for invalid input. Comparing snapshots works
+offline and leaves the project and native export files untouched.

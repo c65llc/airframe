@@ -117,6 +117,14 @@ func Load(fsys fs.FS) (*Project, []diag.Diagnostic, error) {
 //     token-file errors, Invariants lacks the app's after an invariants
 //     error, and Components lacks each component file that did not load.
 func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagnostic, error) {
+	return LoadWithFigmaSnapshot(fsys, src, appDir, "")
+}
+
+// LoadWithFigmaSnapshot additionally recognizes validated native mode files in
+// a one-off Figma snapshot selected by a command. It retains the configured
+// snapshot and authored token checks and does not change the configuration.
+// An empty snapshot uses the normal project-loading behavior.
+func LoadWithFigmaSnapshot(fsys fs.FS, src BaseSource, appDir, snapshot string) (*Project, []diag.Diagnostic, error) {
 	cfgData, err := fs.ReadFile(fsys, config.File)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, []diag.Diagnostic{diagnostic("config-missing", config.File, "no airframe.yaml at the project root")}, nil
@@ -163,7 +171,7 @@ func LoadWith(fsys fs.FS, src BaseSource, appDir string) (*Project, []diag.Diagn
 		if err != nil {
 			return nil, nil, fmt.Errorf("read %s: %w", f, err)
 		}
-		if isGeneratedFigmaMode(fsys, cfg, f, b) {
+		if isGeneratedFigmaMode(fsys, cfg, f, b, snapshot) {
 			generatedFigma[f] = true
 			continue
 		}
