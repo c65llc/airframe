@@ -4,6 +4,7 @@
 package importer
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ type FigmaDriftDifference struct {
 // variable values, including values present on only one side.
 type FigmaDriftReport struct {
 	Snapshot    string                 `json:"snapshot"`
+	Files       int                    `json:"files"`
 	Compared    int                    `json:"compared"`
 	Differences []FigmaDriftDifference `json:"differences"`
 }
@@ -40,6 +42,27 @@ func (b *driftBudget) consume(count int) error {
 	}
 	b.remaining -= count
 	return nil
+}
+
+// FigmaDriftPlatform selects the project's unique Figma emitter or the same
+// default projection as native export. A supplied name must emit Figma.
+func FigmaDriftPlatform(cfg *config.Config, name string) (config.Platform, error) {
+	candidates := []config.Platform{}
+	for _, platform := range cfg.Platforms {
+		if slices.Contains(platform.Emit, "figma") && (name == "" || name == platform.Name) {
+			candidates = append(candidates, platform)
+		}
+	}
+	if len(candidates) == 1 {
+		return candidates[0], nil
+	}
+	if len(candidates) > 1 {
+		return config.Platform{}, &FigmaError{File: config.File, Problem: "more than one platform emits figma; choose one with figma.platform"}
+	}
+	if name != "" {
+		return config.Platform{}, &FigmaError{File: config.File, Problem: fmt.Sprintf("platform %q does not emit figma; choose a configured Figma platform", name)}
+	}
+	return config.Platform{Name: "figma", Emit: []string{"figma"}}, nil
 }
 
 // CompareFigmaSnapshot compares a configured platform's actual Figma output
@@ -71,7 +94,7 @@ func CompareFigmaSnapshot(p *project.Project, platform config.Platform, snapshot
 		names[record.Token] = true
 	}
 	budget := driftBudget{remaining: 1000000}
-	report := FigmaDriftReport{Snapshot: snapshot, Differences: []FigmaDriftDifference{}}
+	report := FigmaDriftReport{Snapshot: snapshot, Files: len(document.Modes), Differences: []FigmaDriftDifference{}}
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		axes, err := driftAxes(name, expected, actual, &budget)
 		if err != nil {

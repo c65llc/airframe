@@ -8,6 +8,15 @@
     "version": { "const": 1 },
     "content": { "type": "string", "minLength": 1 },
     "gantry": { "type": "string", "minLength": 1 },
+    "figma": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot"],
+      "properties": {
+        "snapshot": { "type": "string", "minLength": 1, "description": "Project-relative native Figma mode file or collection directory to compare offline." },
+        "platform": { "type": "string", "minLength": 1, "description": "Figma-emitting platform to compare when more than one is configured." }
+      }
+    },
     "comps": {
       "description": "Design comps (HTML boards) lint reads for repeated patterns no component models: globs under the project root.",
       "type": "array",

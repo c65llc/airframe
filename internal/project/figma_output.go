@@ -41,6 +41,12 @@ func isGeneratedFigmaMode(fsys fs.FS, cfg *config.Config, file string, data []by
 	if marker != nil && marker.Kind == ojson.String && marker.Str == "v1" {
 		return true
 	}
+	// A selected native snapshot is data for offline comparison, not an
+	// authored token. The native-mode and canonical-facts checks above still
+	// prevent a configured snapshot path from hiding actual source files.
+	if cfg.Figma != nil && (file == cfg.Figma.Snapshot || strings.HasPrefix(file, cfg.Figma.Snapshot+"/")) {
+		return true
+	}
 	folders := []string{(config.Platform{}).FigmaOutputPath(cfg.Content)}
 	for _, platform := range cfg.Platforms {
 		if slices.Contains(platform.Emit, "figma") {

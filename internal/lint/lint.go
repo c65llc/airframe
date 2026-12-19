@@ -99,6 +99,8 @@ const tokensNoun = "tokens"
 
 // allRules is every rule, in no particular order; Rules sorts it.
 var allRules = []Rule{
+	{ID: "figma-drift", Default: diag.Warn, Run: ruleFigmaDrift,
+		Summary: "A committed Figma variable snapshot differs from Airframe's exported token values, or cannot be checked."},
 	{ID: "token-unclassified", Default: diag.Error, Run: ruleTokenUnclassified,
 		Summary: "A token has no tier, or is a component token that names no component."},
 	{ID: "tier-violation", Default: diag.Error, Run: ruleTierViolation,

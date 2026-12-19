@@ -1237,3 +1237,15 @@ func TestCSSPrefix(t *testing.T) {
 		assert.Contains(t, d.Message, "prefix must be lowercase letters, digits and single hyphens", bad)
 	}
 }
+
+func TestFigmaSnapshotConfig(t *testing.T) {
+	c := mustLoad(t, "version: 1\nfigma:\n  snapshot: snapshots/figma/\n  platform: design\n")
+	require.NotNil(t, c.Figma)
+	assert.Equal(t, "snapshots/figma", c.Figma.Snapshot)
+	assert.Equal(t, "design", c.Figma.Platform)
+	for _, name := range []string{"..", "../outside", "/outside", ".", "C:/outside"} {
+		_, diagnostics := Load([]byte("version: 1\nfigma:\n  snapshot: " + name + "\n"))
+		require.NotEmpty(t, diagnostics, name)
+		assert.Contains(t, diagnostics[0].Message, "snapshot")
+	}
+}

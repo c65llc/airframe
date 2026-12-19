@@ -42,9 +42,18 @@ type Config struct {
 	// models: slash globs (doublestar) under the project root, in file
 	// order. Only HTML boards are read.
 	Comps []string
+	// Figma configures an optional offline design-variable snapshot.
+	Figma *Figma
 	// Extends names the pinned base project this one builds on; nil when
 	// airframe.yaml has no extends block.
 	Extends *Extends
+}
+
+// Figma identifies a project-relative native Figma snapshot and, when
+// needed, the configured output platform to compare with it.
+type Figma struct {
+	Snapshot string
+	Platform string
 }
 
 // Extends is the extends block: a base project pinned to one commit.
@@ -398,6 +407,21 @@ func build(root *yaml.Node) (*Config, *buildError) {
 			return nil, &buildError{msg: fmt.Sprintf("gantry %q must name a gantry.yaml file, not a directory", n.Value), path: "gantry", line: n.Line}
 		}
 		c.Gantry = clean
+	}
+	if n := field(root, "figma"); n != nil {
+		snapshot := field(n, "snapshot")
+		clean, err := underRoot("figma.snapshot", snapshot.Value, "figma.snapshot", snapshot.Line)
+		if err != nil {
+			return nil, err
+		}
+		clean = strings.TrimSuffix(clean, "/")
+		if clean == "." || strings.ContainsRune(clean, 0) {
+			return nil, &buildError{msg: "figma.snapshot must name a native mode file or collection folder under the project root", path: "figma.snapshot", line: snapshot.Line}
+		}
+		c.Figma = &Figma{Snapshot: clean}
+		if platform := field(n, "platform"); platform != nil {
+			c.Figma.Platform = platform.Value
+		}
 	}
 	if n := field(root, "comps"); n != nil {
 		for i, item := range n.Content {
