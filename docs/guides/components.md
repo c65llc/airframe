@@ -153,9 +153,10 @@ payload properties; the host supplies those values to its own event handler. The
 records do not replace native text input or implement document commands.
 
 
-A component can also name transition tokens it owns:
+A component can also name transition tokens it owns. This fragment belongs in
+the component record.
 
-```yaml
+```text
 contract:
   transitions:
     "* -> editing": "@token:row-enter"
