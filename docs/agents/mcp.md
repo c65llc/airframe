@@ -87,6 +87,7 @@ Read tools are always served:
 | `airframe_diff` | How the tokens changed between two git refs, or since one. |
 | `airframe_specimen` | The colour, type or spacing sheet, as SVG. |
 | `airframe_figma_export` | The tokens as native Figma variable files. |
+| `airframe_figma_diff` | Native snapshot differences against the current Figma projection; read-only. |
 | `airframe_rules` | Every rule and its documentation page. |
 
 Write tools are left out with `--read-only`:
