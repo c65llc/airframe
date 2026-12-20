@@ -23,3 +23,14 @@ production implementation signatures, rendered Dev Mode examples or publishing.
 
 Automated parser CI, opt-in unmapped lint and snapshot-based property matching
 are subsequent work for #149.
+
+## WebAssembly size follow-up
+
+The first full gate stopped at the existing raw WebAssembly ceiling:
+12,003,983 bytes against the 12,000,000-byte budget. The concurrent plugin
+test run was cancelled when the workspace test command failed. The rebased
+build disables compiler inlining for the shared emitters, in addition to
+the existing config setting. No feature, dependency, or size threshold
+was removed or changed. The measured rebased artifact was 11,719,583 bytes
+raw and 2,168,267 bytes with Brotli. Its browser and worker gate is rerun
+with the committed compiler setting.
