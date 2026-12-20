@@ -22,3 +22,9 @@ Related #183.
 The native helper functions reached 100% statement coverage in the focused
 race-tested Go suite. Actual on-device animation traces and visual feedback
 remain scoped to the suite motion epic.
+
+Linux CI on the first PR head measured 12,003,608 raw WASM bytes, above the
+unchanged 12 MB threshold. The narrow emitter inlining configuration in
+`2026-12-19-wasm-emitter-size.md` reduces the motion branch's local bundle to
+11,688,278 raw and 2,162,717 Brotli bytes. The full gate is rerun on the changed
+head before it is submitted for review.
