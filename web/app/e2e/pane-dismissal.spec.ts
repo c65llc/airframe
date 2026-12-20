@@ -17,6 +17,9 @@ test("narrow inspector can be dismissed without losing access to edit and save",
   await expect(close).toBeHidden();
   await testInfo.attach("wide-pane", { body: await page.screenshot(), contentType: "image/png" });
   await page.setViewportSize({ width: 390, height: 844 });
+  // The edit page puts nothing in the Inspector, so the pane opens only when asked for.
+  await expect(close).toBeHidden();
+  await page.getByRole("button", { name: "Inspector", exact: true }).click();
   await expect(close).toBeVisible();
   await testInfo.attach("narrow-close", { body: await page.screenshot(), contentType: "image/png" });
   await close.click();

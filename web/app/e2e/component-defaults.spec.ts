@@ -140,7 +140,7 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await expect(form.getByLabel("Default for depth", { exact: true })).toHaveValue("2");
   await expectNoAxeViolations(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Close panel", exact: true }).click();
+  // An edit page puts nothing in the Inspector, so no pane covers the narrow form.
   await expect(page.locator(".pane")).toBeHidden();
   await minimum.scrollIntoViewIfNeeded();
   await minimum.click();
@@ -216,7 +216,7 @@ test("property definition controls create enum contracts, preserve references an
   await expect(await nameFor("mode")).toHaveValue("mode"); await expect(members).toHaveValue("plain\naccent");
   await expectNoAxeViolations(page);
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole("button",{name:"Close panel",exact:true}).click();
+  await expect(page.locator(".pane")).toBeHidden();
   await members.scrollIntoViewIfNeeded();
   const box = await members.boundingBox(); if (!box) throw new Error("Missing enum members control");
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x+box.width).toBeLessThanOrEqual(390);
@@ -300,7 +300,7 @@ test("state controls validate assignments, save and reopen without losing inheri
   await expect(form.getByLabel("Assign enabled in disabled",{exact:true})).toBeChecked();
   await expectNoAxeViolations(page);
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole("button",{name:"Close panel",exact:true}).click();
+  await expect(page.locator(".pane")).toBeHidden();
   await content.scrollIntoViewIfNeeded(); const box=await content.boundingBox();
   if (!box) throw new Error("State text is not visible");
   expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x+box.width).toBeLessThanOrEqual(390);
@@ -357,7 +357,7 @@ test("event controls preserve payload order, refuse unknown references and reope
   const raw=form.locator('[id="field-contract.events"]');
   expect(JSON.parse(await raw.inputValue())).toEqual({change:["depth","text"],commit:["text"]});
   await expectNoAxeViolations(page);
-  await page.setViewportSize({width:390,height:844});await page.getByRole("button",{name:"Close panel",exact:true}).click();
+  await page.setViewportSize({width:390,height:844});await expect(page.locator(".pane")).toBeHidden();
   const move=form.getByRole("button",{name:"Move down payload property 1 in change",exact:true});
   await move.scrollIntoViewIfNeeded();
   for(const button of await form.locator("[data-event-index]").getByRole("button").all()){

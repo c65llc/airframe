@@ -148,6 +148,11 @@
   color: var(--color-secondary);
 }
 
+.contrast__fix {
+  display: block;
+  font-size: var(--text-xs);
+}
+
 .contrast__none {
   color: var(--color-muted);
 }

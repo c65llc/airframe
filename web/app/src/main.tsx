@@ -42,6 +42,12 @@ if (__E2E_HOOK__ && navigator.webdriver) void import("./e2e-hook.ts").then((m) =
 // bar), so the chrome leaves room for them (the titlebar mode, data-chrome),
 // but for in full screen, where macOS hides them.
 if (desktop) {
+  // The native window takes the page's title, which names the open project.
+  void import("./host/window-chrome.ts")
+    .then((m) => m.followTitle(m.tauriWindow(), document))
+    .catch((err: unknown) => {
+      console.warn("Airframe could not name its window after the project; the window keeps the app's name.", err);
+    });
   if (/Mac/.test(navigator.platform)) {
     void import("./host/desktop.ts")
       .then(module => enableStudio(module.tauriBridge(), host => host instanceof module.DesktopHost ? host.rootId : undefined))
