@@ -24,8 +24,15 @@ test("Retire Treatment… writes what airframe retire --treatment writes", async
   await page.getByRole("menu", { name: "Project consumers" }).getByRole("menuitem", { name: "Retire Treatment…" }).click();
   const dialog = page.getByRole("dialog", { name: "Retire Treatment" });
   await dialog.getByRole("textbox", { name: "Id" }).fill("hairline-shadow");
+  const addSpelling = dialog.getByRole("button", { name: "Add Spelling" });
+  const beforePreview = await addSpelling.boundingBox();
+  if (!beforePreview) throw new Error("Add Spelling is missing before the preview");
   await dialog.getByRole("textbox", { name: "Spelling 1 pattern" }).fill("0 0 0 1px");
-  await dialog.getByRole("button", { name: "Add Spelling" }).click();
+  await expect(dialog.getByRole("status")).toContainText("(retired-used)");
+  const afterPreview = await addSpelling.boundingBox();
+  if (!afterPreview) throw new Error("Add Spelling is missing after the preview");
+  expect(Math.abs(afterPreview.y - beforePreview.y)).toBeLessThan(1);
+  await addSpelling.click();
   await dialog.getByRole("combobox", { name: "Spelling 2 adapter" }).selectOption("swift");
   await dialog.getByRole("textbox", { name: "Spelling 2 pattern" }).fill("\\.shadow\\(");
   await dialog.getByRole("textbox", { name: /^Ruling/ }).fill("@ruling:x");
