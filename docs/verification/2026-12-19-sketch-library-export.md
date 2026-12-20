@@ -22,3 +22,11 @@ composite typography token, so the text-style case uses that synthetic fixture.
 The user's chosen free CLI workflow does not exercise editor library swapping,
 interactive font selection or document re-theming. These acceptance criteria
 and editor screenshots remain open in #168.
+
+The portable archive implementation raised the rebased Go WASM build to
+12,545,820 bytes with the earlier configuration-only inlining restriction.
+Restricting the existing emitter and archive packages in isolation produced
+12,204,714 bytes. The WASM-only internal package inlining setting produces
+11,985,424 raw bytes and 2,131,981 Brotli bytes with the existing Go
+toolchain. The raw 12 MB and compressed 2.3 MB budgets are unchanged. The
+full existing browser and performance gate remains mandatory before merge.
