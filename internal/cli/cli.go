@@ -163,14 +163,19 @@ var Commands = []Command{
 	},
 	{
 		Name:    "import",
-		Args:    "css <file>... | tokens-studio <folder|file>",
-		Short:   "css|tokens-studio [--dry-run] [--force] …",
-		Summary: "Import CSS or Tokens Studio exports into token files, proving equivalent resolution.",
+		Args:    "css <file>... | tokens-studio <folder|file> | figma <folder>",
+		Short:   "css|tokens-studio|figma [--dry-run] [--force] …",
+		Summary: "Import CSS, Tokens Studio or native Figma variables into token files, proving equivalent resolution.",
 		Flags: []Flag{
 			{Name: "dry-run", Summary: "check the import, print what it would write, and write nothing"},
 			{Name: "force", Summary: "overwrite existing token files, removing one the import no longer produces"},
 			{Name: "base", Arg: "M", Summary: "Tokens Studio: choose base options with comma-separated axis:value pairs"},
-			{Name: "tier-map", Arg: "F", Summary: "Tokens Studio: a JSON file mapping token-path globs to primitive or semantic"},
+			{Name: "tier-map", Arg: "F", Summary: "Tokens Studio: JSON token-path globs to tiers; Figma: JSON object containing explicit tiers array"},
+			{Name: "json", Summary: "Figma: print mapping, proof and file report as JSON"},
+			{Name: "plan-version", Arg: "V", Summary: "Figma: apply the exact version from a reviewed dry run"},
+			{Name: "file-key", Arg: "K", Summary: "Figma: selected file key for file-scoped identity tracking"},
+			{Name: "platform", Arg: "P", Summary: "Figma: configured platform for projection policy"},
+			{Name: "mapping", Arg: "FILE", Summary: "Figma: explicit collection/name, mode, tier and type choices in JSON"},
 		},
 	},
 	{

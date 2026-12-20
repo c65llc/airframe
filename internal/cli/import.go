@@ -25,15 +25,21 @@ import (
 // result equivalent to them, and writes the token files. The stylesheets
 // are paths relative to the working directory, inside the project root.
 func runImport(inv *invocation) int {
+	if len(inv.args) > 0 && inv.args[0] == "figma" {
+		return runImportFigma(inv)
+	}
+	if inv.value("mapping") != "" || inv.value("file-key") != "" || inv.value("plan-version") != "" || inv.value("platform") != "" || *inv.bools["json"] {
+		return inv.usageError("--mapping, --file-key, --plan-version, --platform and --json apply only to import figma")
+	}
 	if len(inv.args) > 0 && inv.args[0] == "tokens-studio" {
 		return runStudioImport(inv)
 	}
 	if inv.value("base") != "" || inv.value("tier-map") != "" {
-		return inv.usageError("--base and --tier-map apply only to import tokens-studio")
+		return inv.usageError("--base applies to import tokens-studio; --tier-map applies to import tokens-studio or figma")
 	}
 
 	if len(inv.args) == 0 || inv.args[0] != "css" {
-		return inv.usageError("import takes css and one or more stylesheets")
+		return inv.usageError("import takes css, tokens-studio or figma and its export input")
 	}
 	names := inv.args[1:]
 	if len(names) == 0 {
