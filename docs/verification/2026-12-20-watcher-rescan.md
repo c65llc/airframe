@@ -13,3 +13,9 @@ An empty event sequence still fails.
 
 A real operating-system queue overflow was not deliberately induced. The earlier
 missing-event failure did not establish whether such an overflow occurred.
+
+A separate full-gate failure captured delayed startup notifications for
+`airframe.yaml` and `design-system/a.json`. Both native test entry points now
+wait for a real in-scope readiness marker before draining startup events.
+The focused `cargo test --locked watcher -- --nocapture` passed both actual
+filesystem tests with the explicit readiness marker.

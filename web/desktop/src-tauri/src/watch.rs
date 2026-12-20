@@ -797,6 +797,25 @@ mod tests {
         ))));
         let (sink, got) = collect();
         let _w = watch_project_in(mode, 2, root.clone(), suppress.clone(), scope, sink).unwrap();
+        let marker = "design-system/tokens/watch-ready.json";
+        std::fs::write(root.join(marker), "{}\n").unwrap();
+        let start = Instant::now();
+        while !got
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| event.paths.iter().any(|path| path == marker))
+            && start.elapsed().as_secs() < 10
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            got.lock()
+                .unwrap()
+                .iter()
+                .any(|event| { event.paths.iter().any(|path| path == marker) }),
+            "native watcher did not deliver the readiness marker"
+        );
         settle(&got);
         // Inside .git or node_modules, or out of scope: nothing.
         std::fs::write(root.join(".git/HEAD"), "ref: refs/heads/other\n").unwrap();
