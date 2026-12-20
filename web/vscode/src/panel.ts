@@ -514,7 +514,8 @@ export class TokenPanel implements vscode.Disposable {
     if (!p) throw new PanelRefusal("No Airframe project is open.");
     switch (req.type) {
       case "readAll":
-        return this.projects.files(p);
+        // The webview explicitly reloads its project before a new draft.
+        return this.projects.files(p, true);
       case "stat":
         statPath(req.path);
         return stampOf(this.uri(p, req.path));
