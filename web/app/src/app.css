@@ -1344,6 +1344,10 @@ code {
 
 .retire-treatment {
   width: min(540px, calc(100vw - 2 * var(--space-4)));
+  /* The async preview must not move controls while a designer interacts with them. */
+  margin-block: max(var(--space-4), 10vh) auto;
+  max-block-size: calc(100dvh - max(var(--space-4), 10vh) - var(--space-4));
+  overflow: auto;
   padding: var(--space-5);
   border: 0;
   border-radius: 12px;
