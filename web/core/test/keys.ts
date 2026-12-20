@@ -96,6 +96,7 @@ export const COMPONENT: Fields<Component> = {
   noun: true,
   description: true,
   figma: false,
+  storybook: false,
   ruling: true,
   rulings: true,
   variants: true,

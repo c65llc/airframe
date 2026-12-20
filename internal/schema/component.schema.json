@@ -22,6 +22,16 @@
       "pattern": "^https://(www\\.)?figma\\.com/(design|file)/[A-Za-z0-9]+(/[^?#\\s]*)?\\?([^#\\s]*&)?node-id=[0-9]+(-|:|%3[Aa])[0-9]+(&[^#\\s]*)?$",
       "description": "HTTPS Figma component or component-set node URL; null clears an inherited mapping"
     },
+    "storybook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["framework", "component", "stories"],
+      "properties": {
+        "framework": { "enum": ["react", "web-components", "vue3", "svelte"] },
+        "component": { "type": "string", "minLength": 1, "description": "exported component symbol or custom element tag" },
+        "stories": { "type": "string", "minLength": 1, "description": "repository-relative Storybook CSF source path" }
+      }
+    },
     "tokens": {
       "type": "array",
       "description": "the component-tier tokens this component owns",

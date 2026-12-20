@@ -286,6 +286,8 @@ export interface Component {
   description: string;
   /** Effective HTTPS Figma component or component-set node URL, when mapped. */
   figma?: string;
+  /** Local story mapping when the component opts into Storybook generation. */
+  storybook?: { framework: "react" | "web-components" | "vue3" | "svelte"; component: string; stories: string };
   /** The first of rulings (an empty ref when there are none), for readers of one ruling. */
   ruling: Ruling;
   /** Every ruling the component answers to, in file order. */

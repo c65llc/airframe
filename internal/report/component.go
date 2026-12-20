@@ -53,15 +53,16 @@ type ConsumerFile struct {
 // Component is a component as show reports it. Every list is sorted and
 // non-nil, so the JSON keys and shapes are stable.
 type Component struct {
-	File                  string              `json:"file,omitempty"`
-	Inherited             bool                `json:"inherited,omitempty"`
-	ContractInheritedFrom string              `json:"contractInheritedFrom,omitempty"`
-	ContractIsOverride    bool                `json:"contractIsOverride,omitempty"`
-	Contract              *component.Contract `json:"contract,omitempty"`
-	ID                    string              `json:"id"`
-	Noun                  string              `json:"noun"`
-	Description           string              `json:"description"`
-	Figma                 string              `json:"figma,omitempty"`
+	File                  string                      `json:"file,omitempty"`
+	Inherited             bool                        `json:"inherited,omitempty"`
+	ContractInheritedFrom string                      `json:"contractInheritedFrom,omitempty"`
+	ContractIsOverride    bool                        `json:"contractIsOverride,omitempty"`
+	Contract              *component.Contract         `json:"contract,omitempty"`
+	ID                    string                      `json:"id"`
+	Noun                  string                      `json:"noun"`
+	Description           string                      `json:"description"`
+	Figma                 string                      `json:"figma,omitempty"`
+	Storybook             *component.StorybookMapping `json:"storybook,omitempty"`
 	// Ruling is the first of Rulings (with an empty ref when there are
 	// none), kept for readers of the one-ruling form.
 	Ruling          Ruling                    `json:"ruling"`
@@ -121,8 +122,8 @@ func Components(p *project.Project) ([]Component, error) {
 func describeComponent(p *project.Project, c *component.Component, scan func() (consumer.Result, error)) (Component, error) {
 	s := Component{
 		File: c.File, Inherited: c.Base,
-		Contract: c.Contract,
-		ID:       c.ID, Noun: c.Noun, Description: c.Description, Figma: c.Figma, Shared: c.Shared, HostedBy: c.HostedBy,
+		Contract: c.Contract, Storybook: c.Storybook,
+		ID: c.ID, Noun: c.Noun, Description: c.Description, Figma: c.Figma, Shared: c.Shared, HostedBy: c.HostedBy,
 		Rulings:         []Ruling{},
 		Variants:        []Variant{},
 		Hosts:           []string{},

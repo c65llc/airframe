@@ -142,6 +142,12 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
             <dd>{c.description}</dd>
           </>
         ) : null}
+        {c.storybook ? (
+          <>
+            <dt>Storybook</dt>
+            <dd><code>{c.storybook.stories}</code></dd>
+          </>
+        ) : null}
         <dt>{c.rulings.length > 1 ? "Rulings" : "Ruling"}</dt>
         <dd>
           <RulingText c={c} />

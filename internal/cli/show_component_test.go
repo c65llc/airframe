@@ -241,3 +241,23 @@ func TestShowComponentFigmaLink(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(stdout), &doc))
 	assert.Equal(t, link, doc["figma"])
 }
+
+func TestShowComponentStorybookPathAndFormatPreserveMapping(t *testing.T) {
+	const source = "design-system/components/button.yaml"
+	const mapping = "storybook: {framework: react, component: Button, stories: web/button/Button.stories.tsx}\n"
+	dir := showProject(t, map[string]string{source: showFiles[source] + mapping})
+	code, stdout, stderr := run("--root", dir, "show", "button", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var document map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &document))
+	assert.Equal(t, map[string]any{"framework": "react", "component": "Button", "stories": "web/button/Button.stories.tsx"}, document["storybook"])
+	code, stdout, stderr = run("--root", dir, "show", "button")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "storybook: web/button/Button.stories.tsx")
+	code, _, stderr = run("--root", dir, "fmt")
+	require.Equal(t, ExitOK, code, stderr)
+	code, stdout, stderr = run("--root", dir, "show", "button", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	require.NoError(t, json.Unmarshal([]byte(stdout), &document))
+	assert.Equal(t, map[string]any{"framework": "react", "component": "Button", "stories": "web/button/Button.stories.tsx"}, document["storybook"])
+}

@@ -39,7 +39,8 @@ const Tier = "component"
 // In an app that extends a base, a component may come from the base's
 // components/ (see FromBase and Over). Base is then true when no app file
 // lays anything over it: File is the base's virtual path, and it has no
-// owners or implementations, which name files in the base's repository.
+// owners, implementations or Storybook mappings, which name files in the
+// base's repository.
 type Component struct {
 	Contract          *Contract
 	contractFile      string
@@ -51,6 +52,7 @@ type Component struct {
 	Shared            bool
 	Noun, Description string
 	Figma             string
+	Storybook         *StorybookMapping
 	Rulings           []string
 	Variants          []Variant
 	HostedBy          string
@@ -144,10 +146,11 @@ func (c *Component) ContractSources() (source, base string) {
 }
 
 // FromBase is base component c as an extending app sees it before any app
-// file is laid over it: Base set, and no owners or implementations.
+// file is laid over it: Base set, and no local owners, implementations or
+// Storybook mapping.
 func FromBase(c *Component) *Component {
 	b := *c
-	b.Base, b.Owners, b.Implementations = true, nil, nil
+	b.Base, b.Owners, b.Implementations, b.Storybook = true, nil, nil, nil
 	b.inherited = len(b.Tokens)
 	return &b
 }
@@ -204,6 +207,22 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 					return nil, []diag.Diagnostic{invalid(file, k, v.Line, "%v", failure)}
 				}
 			}
+		case "storybook":
+			mapping := &StorybookMapping{}
+			if failure := v.Decode(mapping); failure != nil {
+				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "invalid Storybook mapping; declare its framework, component and stories path")}
+			}
+			if field, problem := mapping.validate(); problem != "" {
+				line := v.Line
+				for j := 0; j+1 < len(v.Content); j += 2 {
+					if v.Content[j].Value == field {
+						line = v.Content[j+1].Line
+						break
+					}
+				}
+				return nil, []diag.Diagnostic{invalid(file, k+"."+field, line, "%s", problem)}
+			}
+			c.Storybook = mapping
 		case "ruling":
 			c.lines[k] = v.Line
 			if v.Kind != yaml.SequenceNode {
