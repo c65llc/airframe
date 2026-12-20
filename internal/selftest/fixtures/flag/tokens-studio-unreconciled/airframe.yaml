@@ -1,0 +1,3 @@
+version: 1
+platforms:
+  studio: {emit: [tokens-studio], out: ts/tokens.json, options: {singleFile: true}}

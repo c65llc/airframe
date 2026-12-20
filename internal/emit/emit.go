@@ -72,6 +72,19 @@ func (e *configError) Error() string { return e.msg }
 // filter allows. An unfiltered build of a project that extends a base
 // also writes LockFile at the project root.
 func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagnostic) {
+	if p == nil || p.Config == nil || p.Tokens == nil {
+		return BuildExpected(p, filter)
+	}
+	if findings, _ := StudioReviewFindings(p, filter); len(findings) > 0 {
+		return map[string][]byte{}, findings
+	}
+	return BuildExpected(p, filter)
+}
+
+// BuildExpected computes the current source projection for read-only scope and
+// lint comparisons. Normal write planning must call Build, which protects
+// unreconciled designer files.
+func BuildExpected(p *project.Project, filter []string) (map[string][]byte, []diag.Diagnostic) {
 	out := map[string][]byte{}
 	var ds []diag.Diagnostic
 	if p == nil || p.Config == nil || p.Tokens == nil {

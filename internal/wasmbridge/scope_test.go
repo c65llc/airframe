@@ -320,3 +320,26 @@ func TestScopeRetainsPreviousFigmaCollectionFilesWhenACombinedModeIsReset(t *tes
 	require.Empty(t, edit.Refused)
 	assert.NotContains(t, edit.Generated, oldModeFile, "the restored output is already byte-identical on disk")
 }
+
+func TestScopeReadsExternalStudioReceiptAndNewDesignerSet(t *testing.T) {
+	all := map[string]string{
+		"airframe.yaml":                    "version: 1\nplatforms:\n  studio: {emit: [tokens-studio], out: exports/studio/}\n",
+		"design-system/tokens.tokens.json": `{"gap":{"$type":"dimension","$value":{"value":4,"unit":"px"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`,
+		"notes/unrelated.json":             `{"ignore":true}`,
+	}
+	var built struct {
+		Files map[string]string `json:"files"`
+	}
+	mustCall(t, "build", map[string]any{"files": all}, &built)
+	maps.Copy(all, built.Files)
+	all["exports/studio/new.json"] = `{"fresh":{"$type":"number","$value":3}}`
+	files, full := hostSelect(t, all)
+	require.Contains(t, full, "airframe.lock.json")
+	require.Contains(t, full, "exports/studio/new.json")
+	require.Contains(t, full, "exports/studio/primitive.json")
+	require.NotContains(t, full, "notes/unrelated.json")
+	want := mustCall(t, "lint", map[string]any{"files": all}, nil)
+	got := mustCall(t, "lint", map[string]any{"files": files}, nil)
+	require.JSONEq(t, string(want), string(got))
+	require.Contains(t, string(got), "tokens-studio-unreconciled")
+}

@@ -142,7 +142,7 @@ func ReadStudioSnapshots(fsys fs.FS) (map[string]StudioSnapshot, error) {
 	}
 	for _, platform := range slices.Sorted(maps.Keys(doc.Studio)) {
 		snapshot := doc.Studio[platform]
-		if !fs.ValidPath(snapshot.Out) || (snapshot.SingleFile && len(snapshot.Files) != 1) {
+		if !validStudioPath(snapshot.Out) || (snapshot.SingleFile && len(snapshot.Files) != 1) {
 			return nil, fmt.Errorf("invalid Tokens Studio output layout in %s for platform %s; inspect the lock before reconciling", LockFile, platform)
 		}
 		for _, name := range slices.Sorted(maps.Keys(snapshot.Files)) {

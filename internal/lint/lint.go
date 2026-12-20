@@ -14,6 +14,7 @@ import (
 
 	"github.com/c65llc/airframe/internal/consumer"
 	"github.com/c65llc/airframe/internal/diag"
+	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/rulingref"
 	"github.com/c65llc/airframe/internal/tokens"
@@ -99,6 +100,7 @@ const tokensNoun = "tokens"
 
 // allRules is every rule, in no particular order; Rules sorts it.
 var allRules = []Rule{
+	{ID: emit.RuleStudioUnreconciled, Default: diag.Error, Run: ruleStudioUnreconciled, Summary: "A generated Tokens Studio token changed in the designer output since the accepted build and must be reconciled."},
 	{ID: "figma-drift", Default: diag.Warn, Run: ruleFigmaDrift,
 		Summary: "A committed Figma variable snapshot differs from Airframe's exported token values, or cannot be checked."},
 	{ID: "token-unclassified", Default: diag.Error, Run: ruleTokenUnclassified,

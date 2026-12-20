@@ -62,14 +62,22 @@ func tsSingle(pl config.Platform) bool {
 // tsOutPath is where pl writes tokens-studio: a folder, or with
 // singleFile one file.
 func tsOutPath(p *project.Project, pl config.Platform) string {
+	out, _ := StudioOutputLayout(p.Config.Content, pl)
+	return out
+}
+
+// StudioOutputLayout returns the project-relative configured Studio output
+// and whether it uses the single-file form.
+func StudioOutputLayout(content string, pl config.Platform) (string, bool) {
+	single := tsSingle(pl)
 	if o := pl.Out["tokens-studio"]; o != "" {
-		return strings.TrimSuffix(o, "/")
+		return strings.TrimSuffix(o, "/"), single
 	}
-	dir := path.Join(p.Config.Content, defaultOut["tokens-studio"])
-	if tsSingle(pl) {
-		return path.Join(dir, tsSingleFile)
+	dir := path.Join(content, defaultOut["tokens-studio"])
+	if single {
+		return path.Join(dir, tsSingleFile), single
 	}
-	return dir
+	return dir, single
 }
 
 // TokensStudio writes a Tokens Studio multi-file folder in DTCG token

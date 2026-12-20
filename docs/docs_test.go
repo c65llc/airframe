@@ -60,6 +60,7 @@ var laterRules = map[string]string{
 	"spring-fallback-drift": "v0.27.0", "duration-above": "v0.27.0", "motion-reduced-missing": "v0.27.0",
 	"motion-literal": "v0.27.0",
 	"figma-drift":    "v0.28.0", "transition-unknown": "v0.28.0",
+	"tokens-studio-unreconciled": "v0.28.0",
 }
 
 // pages is every documented ID: the lint rules at their default severity,

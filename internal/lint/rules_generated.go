@@ -47,7 +47,7 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 	gen := c.Generated
 	if gen == nil {
 		var bds []diag.Diagnostic
-		gen, bds = emit.Build(p, nil)
+		gen, bds = emit.BuildExpected(p, nil)
 		out = append(out, bds...)
 	}
 	staleConnect, err := emit.StaleFigmaConnect(p, gen)
@@ -107,4 +107,8 @@ func StaleLockMessage(ours bool) string {
 // StaleColorsetMessage says what to do about a colorset no token makes.
 func StaleColorsetMessage(path string) string {
 	return path + " is stale: no token makes this colorset — run `airframe build`, which removes it unless it holds files airframe did not write"
+}
+
+func ruleStudioUnreconciled(p *project.Project, _ *Context) ([]diag.Diagnostic, diag.Tally) {
+	return emit.StudioReviewFindings(p, nil)
 }

@@ -200,7 +200,7 @@ func isProjectFile(rel string, cfg *config.Config, p *project.Project) bool {
 	if p == nil {
 		return false
 	}
-	outs, _ := emit.Build(p, nil)
+	outs, _ := emit.BuildExpected(p, nil)
 	_, ok := outs[rel]
 	return ok
 }

@@ -76,7 +76,7 @@ func TestRulesStableOrder(t *testing.T) {
 		"density-missing", "dimension-below", "duration-above", "emitted-stale", "exemption-without-reason", "fallback-literal", "figma-drift",
 		"hue-reserved", "literal-in-semantic", "motion-literal", "motion-reduced-missing", "not-formatted", "prefix-multiple-hues", "primitive-read-by-consumer",
 		"reference-undeclared", "retired-used", "spring-fallback-drift", "tier-violation", "token-owner-violation", "token-unclassified",
-		"wrapper-unmapped",
+		"tokens-studio-unreconciled", "wrapper-unmapped",
 	}, ids)
 	for _, r := range Rules() {
 		want := diag.Error
@@ -95,7 +95,7 @@ func TestTalliesNameEveryRule(t *testing.T) {
 	var named []string
 	for _, tl := range res.Tallies {
 		named = append(named, tl.Rule)
-		if slices.Contains(consumerRuleIDs, tl.Rule) || slices.Contains(componentRuleIDs, tl.Rule) || tl.Rule == "motion-literal" || tl.Rule == "figma-drift" {
+		if slices.Contains(consumerRuleIDs, tl.Rule) || slices.Contains(componentRuleIDs, tl.Rule) || tl.Rule == "motion-literal" || tl.Rule == "figma-drift" || tl.Rule == "tokens-studio-unreconciled" {
 			continue // Each optional input is exercised in its dedicated rule tests.
 		}
 		assert.Positive(t, tl.Items, tl.Rule)
@@ -117,7 +117,7 @@ func TestTalliesNameEveryRule(t *testing.T) {
 	}
 	assert.Equal(t, ruleIDs(), named)
 	for _, id := range ruleIDs() {
-		if slices.Contains(consumerRuleIDs, id) || slices.Contains(componentRuleIDs, id) || id == "motion-literal" || id == "figma-drift" {
+		if slices.Contains(consumerRuleIDs, id) || slices.Contains(componentRuleIDs, id) || id == "motion-literal" || id == "figma-drift" || id == "tokens-studio-unreconciled" {
 			continue // The dedicated rule tests cover those optional inputs.
 		}
 		assert.NotEmpty(t, byRule(res.Diagnostics, id), "%s should fire on the flag fixture", id)

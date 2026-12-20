@@ -89,7 +89,29 @@ func scope(f Files) (Scope, error) {
 	}
 	var globs []string
 	var figmaOutputs []string
+	var studioFolders []string
+	studioFiles := map[string]bool{}
+	addStudioLayout := func(out string, single bool) {
+		if !fsValid(out) {
+			return
+		}
+		if single {
+			named.add(out)
+			studioFiles[out] = true
+		} else {
+			walk.add(out)
+			studioFolders = append(studioFolders, out)
+		}
+	}
 	for _, pl := range cfg.Platforms {
+		if slices.Contains(pl.Emit, "tokens-studio") {
+			output, single := emit.StudioOutputLayout(content, pl)
+			addStudioLayout(output, single)
+			named.add(project.LockFile)
+			if _, ok := f[project.LockFile]; ok {
+				read.add(project.LockFile)
+			}
+		}
 		if slices.Contains(pl.Emit, "figma") {
 			dir := pl.FigmaOutputPath(content)
 			if fsValid(dir) {
@@ -106,6 +128,11 @@ func scope(f Files) (Scope, error) {
 			}
 			walk.add(path.Clean(base))
 			globs = append(globs, g)
+		}
+	}
+	if previous, err := emit.ReadStudioSnapshots(m); err == nil {
+		for _, snapshot := range previous {
+			addStudioLayout(snapshot.Out, snapshot.SingleFile)
 		}
 	}
 	// The design boards comp-pattern-unmodelled and extract read.
@@ -150,6 +177,10 @@ func scope(f Files) (Scope, error) {
 		}
 	}
 	for name := range f {
+		if studioFiles[name] || slices.ContainsFunc(studioFolders, func(dir string) bool { return strings.HasPrefix(name, dir+"/") && strings.HasSuffix(name, ".json") }) {
+			read.add(name)
+			outputs.add(name)
+		}
 		// A token's mode dependencies can move it to another Figma
 		// collection. The old export can still be present and must be
 		// read and stamped before a later edit regenerates that path.
@@ -199,7 +230,7 @@ func scope(f Files) (Scope, error) {
 		return out(), nil
 	}
 	if p.Tokens != nil {
-		gen, _ := emit.Build(p, nil)
+		gen, _ := emit.BuildExpected(p, nil)
 		for name := range gen {
 			outputs.add(name)
 			named.add(name)
