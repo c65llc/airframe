@@ -17,11 +17,13 @@ type Property struct {
 	Minimum *float64 `json:"minimum,omitempty" yaml:"minimum,omitempty"`
 }
 
-// Contract defines typed values, named partial state presets and event payloads.
+// Contract defines typed values, named partial state presets, event payloads
+// and token-backed transitions between states.
 type Contract struct {
-	Properties map[string]Property       `json:"properties" yaml:"properties"`
-	States     map[string]map[string]any `json:"states,omitempty" yaml:"states,omitempty"`
-	Events     map[string][]string       `json:"events,omitempty" yaml:"events,omitempty"`
+	Properties  map[string]Property       `json:"properties" yaml:"properties"`
+	States      map[string]map[string]any `json:"states,omitempty" yaml:"states,omitempty"`
+	Events      map[string][]string       `json:"events,omitempty" yaml:"events,omitempty"`
+	Transitions map[string]string         `json:"transitions,omitempty" yaml:"transitions,omitempty"`
 }
 
 func (p Property) accepts(value any) bool {
@@ -78,7 +80,7 @@ func (c *Contract) Validate() error {
 			}
 		}
 	}
-	return nil
+	return c.validateTransitions()
 }
 
 // ResolveContract applies defaults, a named preset, then supplied runtime values, without

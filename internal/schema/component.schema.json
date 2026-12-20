@@ -169,6 +169,16 @@
               "minLength": 1
             }
           }
+        },
+        "transitions": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(\\*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*) -> (\\*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^@token:[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
         }
       }
     }
