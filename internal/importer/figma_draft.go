@@ -49,11 +49,12 @@ type FigmaValueMapping struct {
 // and is not an equivalence proof. Metadata, identity-lock and final project
 // validation must compose with it before a caller offers any import writes.
 type FigmaValueDraft struct {
-	Edits     []FigmaValueEdit
-	Mappings  []FigmaValueMapping
-	records   []figmaProjectedRecord
-	defaults  map[string]*tokens.Value
-	modeEdits map[string]map[config.ModeKey]*tokens.Value
+	Edits        []FigmaValueEdit
+	Mappings     []FigmaValueMapping
+	inputVersion string
+	records      []figmaProjectedRecord
+	defaults     map[string]*tokens.Value
+	modeEdits    map[string]map[config.ModeKey]*tokens.Value
 }
 
 // PlanFigmaValues reads native collection files/folders from fsys, using loaded p
@@ -92,7 +93,7 @@ func PlanFigmaValues(fsys fs.FS, p *project.Project, platform config.Platform, o
 	if err != nil {
 		return nil, err
 	}
-	result := &FigmaValueDraft{Edits: []FigmaValueEdit{}, Mappings: []FigmaValueMapping{}, records: records, defaults: map[string]*tokens.Value{}, modeEdits: map[string]map[config.ModeKey]*tokens.Value{}}
+	result := &FigmaValueDraft{Edits: []FigmaValueEdit{}, Mappings: []FigmaValueMapping{}, inputVersion: figmaInputVersion(document), records: records, defaults: map[string]*tokens.Value{}, modeEdits: map[string]map[config.ModeKey]*tokens.Value{}}
 	for _, record := range normalized {
 		result.Mappings = append(result.Mappings, FigmaValueMapping{File: record.File, Collection: record.Collection, Variable: record.Source.Name, VariableID: record.Source.Metadata.VariableID, Token: record.Token, Type: record.Type, Tier: record.Tier, Match: record.Match, Context: record.Context, IsTypeInferred: record.IsTypeInferred, IsUnitInferred: record.IsUnitInferred, IsTierInferred: record.TierInferred})
 	}
