@@ -43,7 +43,7 @@ pub const MAX_PATHS: usize = 1000;
 
 /// files-changed's payload: the root that changed and the project-relative
 /// paths that did (empty when the page asked for a check, refresh). truncated
-/// is true when more changed than MAX_PATHS.
+/// is true when more changed than MAX_PATHS or the native queue requests a rescan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FilesChanged {
@@ -255,6 +255,7 @@ pub struct Debounce {
     first: Option<Instant>,
     last: Option<Instant>,
     paths: BTreeSet<String>,
+    rescan_requested: bool,
 }
 
 impl Debounce {
@@ -263,6 +264,15 @@ impl Debounce {
         self.last = Some(now);
         if let Some(p) = path {
             self.paths.insert(p);
+        }
+    }
+
+    /// Native event queues may overflow. Treat an explicit rescan flag as
+    /// a full refresh even when concrete paths arrive in the same window.
+    fn note_rescan(&mut self, now: Instant, event: &notify::Event) {
+        if event.need_rescan() {
+            self.rescan_requested = true;
+            self.news(now, None);
         }
     }
 
@@ -283,7 +293,7 @@ impl Debounce {
         self.first = None;
         self.last = None;
         let all = std::mem::take(&mut self.paths);
-        let truncated = all.len() > MAX_PATHS;
+        let truncated = std::mem::take(&mut self.rescan_requested) || all.len() > MAX_PATHS;
         Some((all.into_iter().take(MAX_PATHS).collect(), truncated))
     }
 }
@@ -386,6 +396,7 @@ pub fn watch_project_in(
                     .unwrap_or(Duration::from_secs(3600));
                 match rx.recv_timeout(wait) {
                     Ok((arrived, Ok(event))) => {
+                        debounce.note_rescan(Instant::now(), &event);
                         if matches!(event.kind, EventKind::Access(_)) {
                             continue;
                         }
@@ -685,6 +696,27 @@ mod tests {
     }
 
     #[test]
+    fn dropped_native_events_request_a_full_refresh_even_with_named_paths() {
+        use notify::event::Flag;
+        let now = Instant::now();
+        let mut debounce = Debounce::default();
+        debounce.note_rescan(now, &notify::Event::new(EventKind::Other));
+        assert!(debounce.fire(now + DEBOUNCE).is_none());
+        let rescan = notify::Event::new(EventKind::Other).set_flag(Flag::Rescan);
+        debounce.note_rescan(now, &rescan);
+        debounce.news(now + Duration::from_millis(10), Some("a.json".into()));
+        assert_eq!(
+            debounce.fire(now + DEBOUNCE + Duration::from_millis(10)),
+            Some((vec!["a.json".into()], true))
+        );
+        debounce.news(now + MAX_WAIT, Some("b.json".into()));
+        assert_eq!(
+            debounce.fire(now + MAX_WAIT + DEBOUNCE),
+            Some((vec!["b.json".into()], false))
+        );
+    }
+
+    #[test]
     fn debounce_caps_the_paths_it_sends() {
         let t0 = Instant::now();
         let mut d = Debounce::default();
@@ -775,7 +807,16 @@ mod tests {
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::write(root.join("src/main.go"), "package main\n").unwrap();
         std::thread::sleep(Duration::from_millis(800));
-        assert!(got.lock().unwrap().is_empty(), "{:?}", got.lock().unwrap());
+        {
+            let mut events = got.lock().unwrap();
+            assert!(
+                events.iter().all(|e| e.truncated && e.paths.is_empty()),
+                "{events:?}"
+            );
+            // A native queue overflow is allowed to request a full refresh;
+            // it must not count as an event for the following test phase.
+            events.clear();
+        }
         // The app's own write: nothing.
         let rel = "design-system/tokens/a.json".to_string();
         suppress
@@ -785,7 +826,16 @@ mod tests {
                 crate::fsops::atomic_write(&root.join(&rel), b"{\"mine\": 1}\n").unwrap();
             });
         std::thread::sleep(Duration::from_millis(800));
-        assert!(got.lock().unwrap().is_empty(), "{:?}", got.lock().unwrap());
+        {
+            let mut events = got.lock().unwrap();
+            assert!(
+                events.iter().all(|e| e.truncated && e.paths.is_empty()),
+                "{events:?}"
+            );
+            // A native queue overflow is allowed to request a full refresh;
+            // it must not count as an event for the following test phase.
+            events.clear();
+        }
         // OS delivery may split rapid writes into several debounce windows
         // under scheduling pressure. Clock-controlled tests above check exact
         // batching; this native boundary must report every in-scope path.
@@ -802,11 +852,12 @@ mod tests {
         while start.elapsed() < Duration::from_secs(10) {
             let all_arrived = {
                 let events = got.lock().unwrap();
-                expected.iter().all(|path| {
-                    events
-                        .iter()
-                        .any(|event| event.paths.iter().any(|seen| seen.as_str() == *path))
-                })
+                events.iter().any(|event| event.truncated)
+                    || expected.iter().all(|path| {
+                        events
+                            .iter()
+                            .any(|event| event.paths.iter().any(|seen| seen.as_str() == *path))
+                    })
             };
             if all_arrived {
                 break;
@@ -817,12 +868,15 @@ mod tests {
         let sent = got.lock().unwrap().clone();
         for event in &sent {
             assert_eq!(event.root_id, 2);
-            assert!(!event.truncated);
         }
         let paths: BTreeSet<_> = sent
             .iter()
             .flat_map(|event| event.paths.iter().map(String::as_str))
             .collect();
-        assert_eq!(paths, expected, "{sent:?}");
+        if sent.iter().any(|event| event.truncated) {
+            assert!(paths.is_subset(&expected), "{sent:?}");
+        } else {
+            assert_eq!(paths, expected, "{sent:?}");
+        }
     }
 }
