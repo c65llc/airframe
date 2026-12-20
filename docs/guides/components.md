@@ -665,9 +665,10 @@ A component that has a web implementation may declare its Storybook mapping.
 `framework` identifies the integration (`react`, `web-components`, `vue3` or
 `svelte`), `component` identifies its export or custom-element tag, and
 `stories` is the local CSF source path. The component page and `airframe show`
-display the mapping.
+display the mapping. For example, this mapping fragment belongs in a component
+record.
 
-```yaml
+```text
 storybook:
   framework: react
   component: Button
