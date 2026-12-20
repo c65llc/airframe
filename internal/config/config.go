@@ -226,7 +226,7 @@ var defaultNaming = map[string]string{
 	"css": "--{name}", "json": "{name}", "colorsets": "{Pascal}",
 	"swift": "DesignTokens.{camel}", "kotlin": "DesignTokens.{camel}", "xaml": "Design{Pascal}",
 	// tokens-studio writes each token at its own path in nested groups.
-	"tokens-studio": "{name}",
+	"tokens-studio": "{name}", "resolver": "{name}",
 	// figma writes each token at its own path, and its code syntax from
 	// the other formats' names.
 	"figma": "{name}",
@@ -235,7 +235,7 @@ var defaultNaming = map[string]string{
 // FixedNaming lists the formats whose emitters do not read naming or a
 // token's names yet: each accepts only its default spelling, so a custom
 // one is rejected rather than silently ignored.
-var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio", "figma"}
+var FixedNaming = []string{"css", "json", "colorsets", "tokens-studio", "figma", "resolver"}
 
 // FixedNamingError is the problem with spelling got for format, or "" when
 // format reads custom naming or got is want, its default spelling. accepted
@@ -742,6 +742,8 @@ func outUnderRoot(p Platform, format, v, at string, line int) (string, *buildErr
 		if clean == "." {
 			return "", &buildError{msg: fmt.Sprintf("out %q must name a folder under the root; figma does not write the root itself", v), path: at, line: line}
 		}
+	} else if format == "resolver" && !strings.HasSuffix(clean, ".resolver.json") {
+		return "", &buildError{msg: fmt.Sprintf("out %s must name a .resolver.json file", v), path: at, line: line}
 	} else if format != "colorsets" && strings.HasSuffix(clean, "/") {
 		return "", &buildError{msg: fmt.Sprintf("out %s must name a file, not a directory; %s writes one file", v, format), path: at, line: line}
 	}
@@ -786,8 +788,8 @@ func outPlaceholders(p Platform, format, out, at string, line int) *buildError {
 // Formats are the emit formats airframe.yaml may name, each built by an
 // emitter: css, json, swift, colorsets, kotlin, xaml, tokens-studio
 // (a Tokens Studio folder, which Penpot reads too) and figma (a folder
-// Figma's variables import reads).
-var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma"}
+// Figma's variables import reads), and resolver (DTCG sets and modifiers).
+var Formats = []string{"css", "json", "swift", "colorsets", "kotlin", "xaml", "tokens-studio", "figma", "resolver"}
 
 func buildPlatform(key, n *yaml.Node, axes []Axis, inherits bool) (Platform, *buildError) {
 	p := Platform{Name: key.Value, Emit: stringList(field(n, "emit")), Consumers: stringList(field(n, "consumers"))}
