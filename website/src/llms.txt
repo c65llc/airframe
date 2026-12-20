@@ -98,6 +98,7 @@ Agent skills: `airframe skills install [--agent A]...` installs `airframe`, `air
 - [Tokens Studio and Penpot](https://airframe.uijig.com/guides/tokens-studio/): a token folder designers sync from git
 - [Figma](https://airframe.uijig.com/guides/figma/): variables for Figma's own import, collection by collection
 - [DTCG Resolver Module](https://airframe.uijig.com/guides/dtcg-resolver/): portable token sets and mode modifiers
+- [Sketch](https://airframe.uijig.com/guides/sketch/): mode-specific colour variables and shared styles with stable resource IDs
 - [Lint rules](https://airframe.uijig.com/rules/): one page per rule ID
 - [JSON Schemas](https://airframe.uijig.com/schemas/): every file kind and JSON output
 

@@ -148,8 +148,9 @@ Each key under `platforms` is a platform you name; what it gets is
 `emit`, the formats it writes: `css`, `json`, `swift`, `colorsets`,
 `kotlin`, `xaml`, `tokens-studio` (a folder Tokens Studio syncs and
 Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)),
-`figma` (a folder Figma's variables import reads; see [Figma](figma.md)), and
-`resolver` ([DTCG Resolver Module](dtcg-resolver.md)).
+`figma` (a folder Figma's variables import reads; see [Figma](figma.md)), 
+`resolver` ([DTCG Resolver Module](dtcg-resolver.md)), and `sketch`
+(mode-specific resource libraries; see [Sketch](sketch.md)).
 
 **From `airframe.yaml`**
 
@@ -169,7 +170,7 @@ Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)),
 | `emit` | The formats, one or a list. |
 | `out` | Where each format is written, from the project root: a path, or a map of format to path. Omitted, a path under `<content>/generated/` per format; [`storybook`](storybook.md) defaults to `.storybook/airframe-modes.ts`. |
 | `consumers` | Globs of the app code that reads the tokens. Lint checks every reference in them ([Consumers](consumers.md)). |
-| `options` | Per-format settings. `css` reads `declarations` and `prefix`; `colorsets`, `kotlin`, `xaml`, `tokens-studio` and `figma` read their own ([Apple](apple.md), [Android](android.md), [Windows](windows.md), [Tokens Studio](tokens-studio.md), [Figma](figma.md)). An option no emitted format reads is `schema-invalid`. |
+| `options` | Per-format settings. `css` reads `declarations` and `prefix`; `colorsets`, `kotlin`, `xaml`, `tokens-studio`, `figma` and `sketch` read their own ([Apple](apple.md), [Android](android.md), [Windows](windows.md), [Tokens Studio](tokens-studio.md), [Figma](figma.md), [Sketch](sketch.md)). An option no emitted format reads is `schema-invalid`. |
 | `wrappers` | Hand-written layers over the generated code, so a read through one counts like a direct read ([Consumers](consumers.md#3-wrappers)). |
 | `fanOut` | A `build` axis: one output set per value, with `{<axis>}` in `out` ([Apple](apple.md#1-configure-the-platform)). |
 | `tokens` | `include`, `exclude` (globs over token names) and `tiers`: which tokens this platform writes ([Extending a base project](extends.md#which-tokens-a-platform-gets)). |

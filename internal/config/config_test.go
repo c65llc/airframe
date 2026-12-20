@@ -756,12 +756,12 @@ func TestOptionsByEmittedFormat(t *testing.T) {
 		{
 			"swift alone", "  apple:\n    emit: [swift]\n    out: x.swift\n    options: { gamut: clip-p3 }\n",
 			"platforms.apple.options.gamut",
-			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml, tokens-studio, figma take options",
+			"platform apple: option gamut is not read by any format it emits (swift); only css, colorsets, kotlin, xaml, tokens-studio, figma, sketch take options",
 		},
 		{
 			"no emit", "  bare:\n    options: { gamut: clip-p3 }\n",
 			"platforms.bare.options.gamut",
-			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml, tokens-studio, figma take options",
+			"platform bare: option gamut is not read by any format it emits (none); only css, colorsets, kotlin, xaml, tokens-studio, figma, sketch take options",
 		},
 		{
 			// colorsets options are checked whatever the platform is called.
@@ -1247,5 +1247,23 @@ func TestFigmaSnapshotConfig(t *testing.T) {
 		_, diagnostics := Load([]byte("version: 1\nfigma:\n  snapshot: " + name + "\n"))
 		require.NotEmpty(t, diagnostics, name)
 		assert.Contains(t, diagnostics[0].Message, "snapshot")
+	}
+}
+
+func TestSketchPlatformOptionsRequireStableProjectID(t *testing.T) {
+	c := mustLoad(t, "version: 1\nplatforms:\n  design: {emit: sketch, out: libraries/, options: {sketch: {projectID: suite.design, axes: [], primitives: true}}}\n")
+	opts, err := c.Platforms[0].SketchOptions()
+	require.NoError(t, err)
+	assert.Equal(t, "suite.design", opts.ProjectID)
+	assert.True(t, opts.Primitives)
+	assert.True(t, opts.AxesSpecified)
+	assert.Empty(t, opts.Axes)
+	for _, options := range []string{"", "options: {sketch: {}}", "options: {sketch: {projectID: ''}}", "options: {sketch: {projectID: suite, primitives: 'yes'}}", "options: {sketch: {projectID: suite, axes: appearance}}", "options: {sketch: {projectID: suite, axes: [appearance, appearance]}}", "options: {sketch: {projectID: suite, bogus: true}}"} {
+		document := "version: 1\nplatforms:\n  design:\n    emit: sketch\n"
+		if options != "" {
+			document += "    " + options + "\n"
+		}
+		d := loadErr(t, document)
+		assert.Contains(t, d.Path, "options")
 	}
 }

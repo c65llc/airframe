@@ -1,0 +1,2041 @@
+{
+  "version": 1,
+  "projectId": "uijig.app-design",
+  "axes": [
+    "appearance"
+  ],
+  "fixedModes": {
+    "density": "standard",
+    "motion": "standard",
+    "titlebar": "standard"
+  },
+  "modes": [
+    {
+      "key": "appearance:light",
+      "file": "library-appearance=light.sketch",
+      "resources": [
+        {
+          "token": "accent",
+          "kind": "swatch",
+          "name": "accent",
+          "id": "40B7B0E2-78E3-5446-A19D-81DCCAA73D59"
+        },
+        {
+          "token": "accent-hover",
+          "kind": "swatch",
+          "name": "accent-hover",
+          "id": "C2816BED-1174-5F1D-8207-E03DA790675D"
+        },
+        {
+          "token": "backdrop-light",
+          "kind": "swatch",
+          "name": "backdrop-light",
+          "id": "033DBE6B-2CC8-5A85-B771-BB696B97496E"
+        },
+        {
+          "token": "backdrop-mid",
+          "kind": "swatch",
+          "name": "backdrop-mid",
+          "id": "7A4A4AE2-23BD-5D3D-8662-DAD870B6FF10"
+        },
+        {
+          "token": "bg-canvas",
+          "kind": "swatch",
+          "name": "bg-canvas",
+          "id": "E56EAFA8-5481-59BC-89DD-C38685936C7C"
+        },
+        {
+          "token": "bg-control",
+          "kind": "swatch",
+          "name": "bg-control",
+          "id": "AF1C4289-A96D-5FEA-A387-A394C740BA6C"
+        },
+        {
+          "token": "bg-control-hover",
+          "kind": "swatch",
+          "name": "bg-control-hover",
+          "id": "D63C5D32-C3F5-5554-8F0E-BF6038C31DF8"
+        },
+        {
+          "token": "bg-sidebar",
+          "kind": "swatch",
+          "name": "bg-sidebar",
+          "id": "29A8001A-E683-5A39-8A81-45FACCB9B169"
+        },
+        {
+          "token": "bg-toolbar",
+          "kind": "swatch",
+          "name": "bg-toolbar",
+          "id": "3FD64BD7-FD7F-5D73-8665-78BE8DABE5B5"
+        },
+        {
+          "token": "bg-window",
+          "kind": "swatch",
+          "name": "bg-window",
+          "id": "50895351-FCF9-5FC2-9DD8-F4C1503A9078"
+        },
+        {
+          "token": "border-control",
+          "kind": "swatch",
+          "name": "border-control",
+          "id": "CA015BED-47B2-5B9A-92B6-D0A2DB2E74C6"
+        },
+        {
+          "token": "button-bg",
+          "kind": "swatch",
+          "name": "button/bg",
+          "id": "77E32C19-CB8E-5B89-B36E-0D1555EB01BF"
+        },
+        {
+          "token": "button-bg-hover",
+          "kind": "swatch",
+          "name": "button/bg-hover",
+          "id": "50664F36-3287-5947-9FCC-87DFE866C8DC"
+        },
+        {
+          "token": "button-border",
+          "kind": "swatch",
+          "name": "button/border",
+          "id": "03D082DC-5096-55D0-8988-5C992CC2E3A4"
+        },
+        {
+          "token": "button-face-border",
+          "kind": "swatch",
+          "name": "button/face/border",
+          "id": "F4E2401C-FDFA-5A3F-A814-5D24CEEDE666"
+        },
+        {
+          "token": "button-face-surface",
+          "kind": "swatch",
+          "name": "button/face/surface",
+          "id": "570D68B5-75AF-5CD4-BD3E-0947BF9C146F"
+        },
+        {
+          "token": "button-face-text",
+          "kind": "swatch",
+          "name": "button/face/text",
+          "id": "5B8D52EA-5F18-5E82-A91D-23858303BEEF"
+        },
+        {
+          "token": "button-label",
+          "kind": "swatch",
+          "name": "button/label",
+          "id": "D30B36CC-445C-5F6C-BF83-07966E15275A"
+        },
+        {
+          "token": "button-plain-bg-hover",
+          "kind": "swatch",
+          "name": "button/plain-bg-hover",
+          "id": "BD15D455-C40D-5D35-80F3-C86CAD54926C"
+        },
+        {
+          "token": "button-plain-label",
+          "kind": "swatch",
+          "name": "button/plain-label",
+          "id": "C99379A4-86E3-5D2E-A26B-B40BFF5C5B18"
+        },
+        {
+          "token": "button-primary-bg",
+          "kind": "swatch",
+          "name": "button/primary-bg",
+          "id": "8656642F-7CBA-556D-B241-554E1161C2A7"
+        },
+        {
+          "token": "button-primary-bg-hover",
+          "kind": "swatch",
+          "name": "button/primary-bg-hover",
+          "id": "F97A4D16-C38B-5186-9227-7FA8CF4CE705"
+        },
+        {
+          "token": "button-primary-label",
+          "kind": "swatch",
+          "name": "button/primary-label",
+          "id": "E9E02CC4-E90D-521E-9627-BB02B516B02D"
+        },
+        {
+          "token": "elevation-float",
+          "kind": "layer-style",
+          "name": "elevation/float",
+          "id": "522112A5-7DDC-5F69-86AA-D8033DDDCD18"
+        },
+        {
+          "token": "elevation-float-dark",
+          "kind": "layer-style",
+          "name": "elevation/float-dark",
+          "id": "69F6219F-AC01-563E-98C1-3834A447FE0B"
+        },
+        {
+          "token": "elevation-hairline",
+          "kind": "layer-style",
+          "name": "elevation/hairline",
+          "id": "15CFC78D-5C24-5F8D-BF24-77D4F7347939"
+        },
+        {
+          "token": "elevation-hairline-dark",
+          "kind": "layer-style",
+          "name": "elevation/hairline-dark",
+          "id": "60D21D04-18BC-518A-9FD2-E6D62892A28D"
+        },
+        {
+          "token": "elevation-raised",
+          "kind": "layer-style",
+          "name": "elevation/raised",
+          "id": "8C62E8FD-FCE7-5104-8AA3-A59F6B4BCA5D"
+        },
+        {
+          "token": "fill-hover",
+          "kind": "swatch",
+          "name": "fill-hover",
+          "id": "C92ED35C-7254-5A30-B3BE-3D64529FCB2F"
+        },
+        {
+          "token": "fill-quiet",
+          "kind": "swatch",
+          "name": "fill-quiet",
+          "id": "97941BFD-651E-577F-B8BB-0E9A4103ED3A"
+        },
+        {
+          "token": "fill-selected",
+          "kind": "swatch",
+          "name": "fill-selected",
+          "id": "39F98BB3-9E55-5D45-8059-4B118B395715"
+        },
+        {
+          "token": "focus-canvas",
+          "kind": "swatch",
+          "name": "focus-canvas",
+          "id": "94C43C82-2DD5-587A-AE57-E5E3857CB172"
+        },
+        {
+          "token": "focus-ring",
+          "kind": "swatch",
+          "name": "focus-ring",
+          "id": "FFDDF4C4-1665-5253-875E-75289731F764"
+        },
+        {
+          "token": "group-box-bg",
+          "kind": "swatch",
+          "name": "group-box/bg",
+          "id": "FEF5C4C7-897F-5BF4-BE02-B624876BA60D"
+        },
+        {
+          "token": "group-box-border",
+          "kind": "swatch",
+          "name": "group-box/border",
+          "id": "E4E3EF9A-6463-50BA-AD53-AFF91F2DA7E3"
+        },
+        {
+          "token": "group-box-frame-border",
+          "kind": "swatch",
+          "name": "group-box/frame/border",
+          "id": "0D78C67F-DBA3-5559-8F4C-44117F22659D"
+        },
+        {
+          "token": "group-box-frame-surface",
+          "kind": "swatch",
+          "name": "group-box/frame/surface",
+          "id": "DAEF951A-2218-5530-A1D4-3E78430DFD32"
+        },
+        {
+          "token": "inspector-form-form-border",
+          "kind": "swatch",
+          "name": "inspector-form/form/border",
+          "id": "882C2585-A1BD-5DD4-A00B-442127E8197C"
+        },
+        {
+          "token": "inspector-form-form-surface",
+          "kind": "swatch",
+          "name": "inspector-form/form/surface",
+          "id": "C55BE443-3B00-50E9-9026-943397F83792"
+        },
+        {
+          "token": "inspector-form-form-text",
+          "kind": "swatch",
+          "name": "inspector-form/form/text",
+          "id": "9477E105-6794-575D-BFEA-B1C656894A8B"
+        },
+        {
+          "token": "inspector-form-row-label",
+          "kind": "swatch",
+          "name": "inspector-form-row/label",
+          "id": "DD5E7CFE-69D2-5D00-9326-1903FD1314A1"
+        },
+        {
+          "token": "label-primary",
+          "kind": "swatch",
+          "name": "label-primary",
+          "id": "F8B0E3E1-3AC5-5B02-95B3-8B060D08FA3D"
+        },
+        {
+          "token": "label-secondary",
+          "kind": "swatch",
+          "name": "label-secondary",
+          "id": "531EC16C-247F-5B99-BBA7-72944958A193"
+        },
+        {
+          "token": "label-tertiary",
+          "kind": "swatch",
+          "name": "label-tertiary",
+          "id": "4D04BDBD-FBE0-5932-8C13-9BF367717796"
+        },
+        {
+          "token": "on-accent",
+          "kind": "swatch",
+          "name": "on-accent",
+          "id": "78FE305A-30AE-5E47-B980-1FD205CF7985"
+        },
+        {
+          "token": "right-pane-column-border",
+          "kind": "swatch",
+          "name": "right-pane/column/border",
+          "id": "CD8B4030-8D42-50F2-B06B-B1498B00FD11"
+        },
+        {
+          "token": "right-pane-column-surface",
+          "kind": "swatch",
+          "name": "right-pane/column/surface",
+          "id": "EE0079EE-3394-50CB-B8F6-D5B56A718AAA"
+        },
+        {
+          "token": "search-field-bg",
+          "kind": "swatch",
+          "name": "search-field/bg",
+          "id": "5FAE60D2-E025-50F0-9631-8EDA0653F068"
+        },
+        {
+          "token": "search-field-glyph",
+          "kind": "swatch",
+          "name": "search-field/glyph",
+          "id": "43635CD2-5819-5B8B-A923-32F0F959EF7C"
+        },
+        {
+          "token": "search-field-placeholder",
+          "kind": "swatch",
+          "name": "search-field/placeholder",
+          "id": "E8C8872F-D35C-514A-A17F-C7625C1D7662"
+        },
+        {
+          "token": "segmented-control-selected-bg",
+          "kind": "swatch",
+          "name": "segmented-control/selected-bg",
+          "id": "3D17E3CD-281F-51F9-AF88-3B4A98C60398"
+        },
+        {
+          "token": "segmented-control-selected-shadow",
+          "kind": "layer-style",
+          "name": "segmented-control/selected-shadow",
+          "id": "A9786B3C-CC63-589A-8EB0-8D2A025057D6"
+        },
+        {
+          "token": "segmented-control-track-bg",
+          "kind": "swatch",
+          "name": "segmented-control/track-bg",
+          "id": "7C8F67FA-0093-528E-A4FC-6983B5EAD47E"
+        },
+        {
+          "token": "segmented-track-surface",
+          "kind": "swatch",
+          "name": "segmented/track/surface",
+          "id": "88200D91-4399-5736-8B2D-DFDC18E970B4"
+        },
+        {
+          "token": "segmented-track-text",
+          "kind": "swatch",
+          "name": "segmented/track/text",
+          "id": "9BDE2D82-BA62-552B-ACB0-8B616469E7E8"
+        },
+        {
+          "token": "select-bg",
+          "kind": "swatch",
+          "name": "select/bg",
+          "id": "8E25F35A-3F1B-5786-9A65-F46E91EA3520"
+        },
+        {
+          "token": "select-border",
+          "kind": "swatch",
+          "name": "select/border",
+          "id": "FD02EE70-2519-5FCA-B241-85924FF10EDB"
+        },
+        {
+          "token": "select-chevron",
+          "kind": "swatch",
+          "name": "select/chevron",
+          "id": "A21EE343-79FC-56A7-98C8-674D3CE28E6C"
+        },
+        {
+          "token": "separator",
+          "kind": "swatch",
+          "name": "separator",
+          "id": "EE64E096-49AC-5C44-819C-803F338D0269"
+        },
+        {
+          "token": "shadow-control",
+          "kind": "layer-style",
+          "name": "shadow-control",
+          "id": "4889D2A2-28A5-5FDF-A9E4-B0386A039237"
+        },
+        {
+          "token": "shadow-popover",
+          "kind": "layer-style",
+          "name": "shadow-popover",
+          "id": "C44B7C1A-17AB-5549-97C5-DF89032E4448"
+        },
+        {
+          "token": "shadow-raised",
+          "kind": "layer-style",
+          "name": "shadow-raised",
+          "id": "B8429124-98E1-50CD-A456-B39FF6616B9F"
+        },
+        {
+          "token": "sidebar-bg",
+          "kind": "swatch",
+          "name": "sidebar/bg",
+          "id": "B88B4EE1-1B3D-5B2B-8988-39A88096BD80"
+        },
+        {
+          "token": "sidebar-column-border",
+          "kind": "swatch",
+          "name": "sidebar/column/border",
+          "id": "DA5BAF81-4140-5173-9118-F9B11A188056"
+        },
+        {
+          "token": "sidebar-column-surface",
+          "kind": "swatch",
+          "name": "sidebar/column/surface",
+          "id": "673C2E40-BB01-5F3A-AD9C-6B3C8E4FBF32"
+        },
+        {
+          "token": "sidebar-column-text",
+          "kind": "swatch",
+          "name": "sidebar/column/text",
+          "id": "5F902698-94DA-50F0-B3CB-14CC5F338D3E"
+        },
+        {
+          "token": "sidebar-heading",
+          "kind": "swatch",
+          "name": "sidebar/heading",
+          "id": "278B7F39-49BA-5421-9530-F0E0A6ABBCBF"
+        },
+        {
+          "token": "source-list-row-badge",
+          "kind": "swatch",
+          "name": "source-list-row/badge",
+          "id": "6EE16FF9-2861-5853-B429-C28B42A4D885"
+        },
+        {
+          "token": "source-list-row-bg-hover",
+          "kind": "swatch",
+          "name": "source-list-row/bg-hover",
+          "id": "99AC5FA2-5A90-5DA5-9F60-3C94BA1D53F0"
+        },
+        {
+          "token": "source-list-row-bg-selected",
+          "kind": "swatch",
+          "name": "source-list-row/bg-selected",
+          "id": "7C395900-6CE5-5223-8948-40010A455486"
+        },
+        {
+          "token": "source-list-row-glyph",
+          "kind": "swatch",
+          "name": "source-list-row/glyph",
+          "id": "16138A47-CFAC-5649-9851-755EB3F42C99"
+        },
+        {
+          "token": "source-list-rows-item-surface",
+          "kind": "swatch",
+          "name": "source-list/rows-item/surface",
+          "id": "7174A38D-2D9D-525B-83A2-9EC2E91793F7"
+        },
+        {
+          "token": "source-list-rows-text",
+          "kind": "swatch",
+          "name": "source-list/rows/text",
+          "id": "AFA6FF66-C807-5960-AD28-AAFD6BECB83F"
+        },
+        {
+          "token": "status-error",
+          "kind": "swatch",
+          "name": "status-error",
+          "id": "4ABD52C7-4D05-56FC-A33A-4F6D5ECAA911"
+        },
+        {
+          "token": "status-error-text",
+          "kind": "swatch",
+          "name": "status-error-text",
+          "id": "577DA103-D140-5396-9324-C4B4BD9264A4"
+        },
+        {
+          "token": "status-ok",
+          "kind": "swatch",
+          "name": "status-ok",
+          "id": "2C62CEE6-D7F7-501B-93A2-D1A9BFC7BEE3"
+        },
+        {
+          "token": "status-ok-text",
+          "kind": "swatch",
+          "name": "status-ok-text",
+          "id": "76654DDF-126B-5A09-AEC5-340044BB7A3E"
+        },
+        {
+          "token": "status-warn",
+          "kind": "swatch",
+          "name": "status-warn",
+          "id": "A97AC7B7-95E0-53CC-A349-EC5AD613B50D"
+        },
+        {
+          "token": "status-warn-text",
+          "kind": "swatch",
+          "name": "status-warn-text",
+          "id": "308BB115-EB62-5919-9A07-95BC3F4E43B7"
+        },
+        {
+          "token": "suite-action-primary-bg",
+          "kind": "swatch",
+          "name": "suite-action-primary-bg",
+          "id": "97887723-EB20-5E9A-9D52-838A7FE5808B"
+        },
+        {
+          "token": "suite-action-primary-ink",
+          "kind": "swatch",
+          "name": "suite-action-primary-ink",
+          "id": "07E91102-B7A0-5914-B163-C25F5662B372"
+        },
+        {
+          "token": "suite-border-hairline",
+          "kind": "swatch",
+          "name": "suite-border-hairline",
+          "id": "6B2D4006-2AA8-5FD6-B0F5-FE201A1FAED3"
+        },
+        {
+          "token": "suite-border-strong",
+          "kind": "swatch",
+          "name": "suite-border-strong",
+          "id": "9966E5C4-7B87-5CC3-A161-D28A28966644"
+        },
+        {
+          "token": "suite-glyph-airframe",
+          "kind": "swatch",
+          "name": "suite-glyph-airframe",
+          "id": "6B01BF23-5424-581C-83A0-065F1ED4DA91"
+        },
+        {
+          "token": "suite-glyph-gantry",
+          "kind": "swatch",
+          "name": "suite-glyph-gantry",
+          "id": "CE163C08-593B-57A0-86BD-B64A7A157EE4"
+        },
+        {
+          "token": "suite-glyph-starboard",
+          "kind": "swatch",
+          "name": "suite-glyph-starboard",
+          "id": "0F76C70B-FA82-5B48-9047-1A05E722E26D"
+        },
+        {
+          "token": "suite-status-fail",
+          "kind": "swatch",
+          "name": "suite-status-fail",
+          "id": "0DA0D9D7-44A2-5E61-AFB4-6A181626CC79"
+        },
+        {
+          "token": "suite-status-fail-text",
+          "kind": "swatch",
+          "name": "suite-status-fail-text",
+          "id": "64BCBB42-94E0-5E6C-9A69-8DB879B8B414"
+        },
+        {
+          "token": "suite-status-pass",
+          "kind": "swatch",
+          "name": "suite-status-pass",
+          "id": "4D94BBF6-5AC0-5C08-9DFA-43179DB40F94"
+        },
+        {
+          "token": "suite-status-pass-text",
+          "kind": "swatch",
+          "name": "suite-status-pass-text",
+          "id": "1C73AF87-98D6-5E75-B506-4D65241AB9DC"
+        },
+        {
+          "token": "suite-status-warn",
+          "kind": "swatch",
+          "name": "suite-status-warn",
+          "id": "DA4A01E1-7FAD-5D2A-8843-DB0F9265B25D"
+        },
+        {
+          "token": "suite-status-warn-text",
+          "kind": "swatch",
+          "name": "suite-status-warn-text",
+          "id": "96A02CB5-ADBE-5620-811A-BB2B181C14A9"
+        },
+        {
+          "token": "suite-surface-active",
+          "kind": "swatch",
+          "name": "suite-surface-active",
+          "id": "9A3C3682-A848-51DC-9BE3-D71BDD4E0A69"
+        },
+        {
+          "token": "suite-surface-canvas",
+          "kind": "swatch",
+          "name": "suite-surface-canvas",
+          "id": "7FA55236-F739-5B51-B59D-A14E25A93423"
+        },
+        {
+          "token": "suite-surface-elevated",
+          "kind": "swatch",
+          "name": "suite-surface-elevated",
+          "id": "77FA1A40-94CB-592C-86DF-10D2F2BACCEE"
+        },
+        {
+          "token": "suite-surface-panel",
+          "kind": "swatch",
+          "name": "suite-surface-panel",
+          "id": "26F62884-6798-5955-8A87-8A70A932F4EB"
+        },
+        {
+          "token": "suite-text-muted",
+          "kind": "swatch",
+          "name": "suite-text-muted",
+          "id": "73F6E6DA-CDB2-52A5-8A6B-45AC3F56179C"
+        },
+        {
+          "token": "suite-text-primary",
+          "kind": "swatch",
+          "name": "suite-text-primary",
+          "id": "451B05C7-65F1-59EC-B9D2-E09684C292EA"
+        },
+        {
+          "token": "suite-text-secondary",
+          "kind": "swatch",
+          "name": "suite-text-secondary",
+          "id": "8EDC1C5E-C2E6-53A4-9493-CA6B5F6E6AC0"
+        },
+        {
+          "token": "toolbar-bg",
+          "kind": "swatch",
+          "name": "toolbar/bg",
+          "id": "8B93FEC6-0533-54F4-8463-D89FE018EFBE"
+        },
+        {
+          "token": "toolbar-button-bg-hover",
+          "kind": "swatch",
+          "name": "toolbar/button-bg-hover",
+          "id": "B5F7185B-59FC-5595-81B8-1EB08E5C64D2"
+        },
+        {
+          "token": "toolbar-button-bg-pressed",
+          "kind": "swatch",
+          "name": "toolbar/button-bg-pressed",
+          "id": "2AE196D7-9C82-5F83-9B50-07F35DBB0ECA"
+        },
+        {
+          "token": "toolbar-button-label",
+          "kind": "swatch",
+          "name": "toolbar/button-label",
+          "id": "6BCDD2D0-CCDD-533B-BE3B-99E1883209EA"
+        },
+        {
+          "token": "window-toolbar-bar-border",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/border",
+          "id": "36632E38-E587-5D8F-8699-5123EDD343E4"
+        },
+        {
+          "token": "window-toolbar-bar-surface",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/surface",
+          "id": "393D7D8E-35AA-5A98-9B24-6A525A3DFB9D"
+        },
+        {
+          "token": "window-toolbar-bar-text",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/text",
+          "id": "49CBD829-DBF0-51E1-A837-2F8C00FBF31F"
+        },
+        {
+          "token": "window-toolbar-views-surface",
+          "kind": "swatch",
+          "name": "window-toolbar/views/surface",
+          "id": "0CED4F81-8518-50EF-A4AB-BB0F385C44F8"
+        }
+      ],
+      "mappedColors": [
+        "status-warn",
+        "suite-status-fail-text",
+        "suite-status-warn-text"
+      ]
+    },
+    {
+      "key": "appearance:dark",
+      "file": "library-appearance=dark.sketch",
+      "resources": [
+        {
+          "token": "accent",
+          "kind": "swatch",
+          "name": "accent",
+          "id": "40B7B0E2-78E3-5446-A19D-81DCCAA73D59"
+        },
+        {
+          "token": "accent-hover",
+          "kind": "swatch",
+          "name": "accent-hover",
+          "id": "C2816BED-1174-5F1D-8207-E03DA790675D"
+        },
+        {
+          "token": "backdrop-light",
+          "kind": "swatch",
+          "name": "backdrop-light",
+          "id": "033DBE6B-2CC8-5A85-B771-BB696B97496E"
+        },
+        {
+          "token": "backdrop-mid",
+          "kind": "swatch",
+          "name": "backdrop-mid",
+          "id": "7A4A4AE2-23BD-5D3D-8662-DAD870B6FF10"
+        },
+        {
+          "token": "bg-canvas",
+          "kind": "swatch",
+          "name": "bg-canvas",
+          "id": "E56EAFA8-5481-59BC-89DD-C38685936C7C"
+        },
+        {
+          "token": "bg-control",
+          "kind": "swatch",
+          "name": "bg-control",
+          "id": "AF1C4289-A96D-5FEA-A387-A394C740BA6C"
+        },
+        {
+          "token": "bg-control-hover",
+          "kind": "swatch",
+          "name": "bg-control-hover",
+          "id": "D63C5D32-C3F5-5554-8F0E-BF6038C31DF8"
+        },
+        {
+          "token": "bg-sidebar",
+          "kind": "swatch",
+          "name": "bg-sidebar",
+          "id": "29A8001A-E683-5A39-8A81-45FACCB9B169"
+        },
+        {
+          "token": "bg-toolbar",
+          "kind": "swatch",
+          "name": "bg-toolbar",
+          "id": "3FD64BD7-FD7F-5D73-8665-78BE8DABE5B5"
+        },
+        {
+          "token": "bg-window",
+          "kind": "swatch",
+          "name": "bg-window",
+          "id": "50895351-FCF9-5FC2-9DD8-F4C1503A9078"
+        },
+        {
+          "token": "border-control",
+          "kind": "swatch",
+          "name": "border-control",
+          "id": "CA015BED-47B2-5B9A-92B6-D0A2DB2E74C6"
+        },
+        {
+          "token": "button-bg",
+          "kind": "swatch",
+          "name": "button/bg",
+          "id": "77E32C19-CB8E-5B89-B36E-0D1555EB01BF"
+        },
+        {
+          "token": "button-bg-hover",
+          "kind": "swatch",
+          "name": "button/bg-hover",
+          "id": "50664F36-3287-5947-9FCC-87DFE866C8DC"
+        },
+        {
+          "token": "button-border",
+          "kind": "swatch",
+          "name": "button/border",
+          "id": "03D082DC-5096-55D0-8988-5C992CC2E3A4"
+        },
+        {
+          "token": "button-face-border",
+          "kind": "swatch",
+          "name": "button/face/border",
+          "id": "F4E2401C-FDFA-5A3F-A814-5D24CEEDE666"
+        },
+        {
+          "token": "button-face-surface",
+          "kind": "swatch",
+          "name": "button/face/surface",
+          "id": "570D68B5-75AF-5CD4-BD3E-0947BF9C146F"
+        },
+        {
+          "token": "button-face-text",
+          "kind": "swatch",
+          "name": "button/face/text",
+          "id": "5B8D52EA-5F18-5E82-A91D-23858303BEEF"
+        },
+        {
+          "token": "button-label",
+          "kind": "swatch",
+          "name": "button/label",
+          "id": "D30B36CC-445C-5F6C-BF83-07966E15275A"
+        },
+        {
+          "token": "button-plain-bg-hover",
+          "kind": "swatch",
+          "name": "button/plain-bg-hover",
+          "id": "BD15D455-C40D-5D35-80F3-C86CAD54926C"
+        },
+        {
+          "token": "button-plain-label",
+          "kind": "swatch",
+          "name": "button/plain-label",
+          "id": "C99379A4-86E3-5D2E-A26B-B40BFF5C5B18"
+        },
+        {
+          "token": "button-primary-bg",
+          "kind": "swatch",
+          "name": "button/primary-bg",
+          "id": "8656642F-7CBA-556D-B241-554E1161C2A7"
+        },
+        {
+          "token": "button-primary-bg-hover",
+          "kind": "swatch",
+          "name": "button/primary-bg-hover",
+          "id": "F97A4D16-C38B-5186-9227-7FA8CF4CE705"
+        },
+        {
+          "token": "button-primary-label",
+          "kind": "swatch",
+          "name": "button/primary-label",
+          "id": "E9E02CC4-E90D-521E-9627-BB02B516B02D"
+        },
+        {
+          "token": "elevation-float",
+          "kind": "layer-style",
+          "name": "elevation/float",
+          "id": "522112A5-7DDC-5F69-86AA-D8033DDDCD18"
+        },
+        {
+          "token": "elevation-float-dark",
+          "kind": "layer-style",
+          "name": "elevation/float-dark",
+          "id": "69F6219F-AC01-563E-98C1-3834A447FE0B"
+        },
+        {
+          "token": "elevation-hairline",
+          "kind": "layer-style",
+          "name": "elevation/hairline",
+          "id": "15CFC78D-5C24-5F8D-BF24-77D4F7347939"
+        },
+        {
+          "token": "elevation-hairline-dark",
+          "kind": "layer-style",
+          "name": "elevation/hairline-dark",
+          "id": "60D21D04-18BC-518A-9FD2-E6D62892A28D"
+        },
+        {
+          "token": "elevation-raised",
+          "kind": "layer-style",
+          "name": "elevation/raised",
+          "id": "8C62E8FD-FCE7-5104-8AA3-A59F6B4BCA5D"
+        },
+        {
+          "token": "fill-hover",
+          "kind": "swatch",
+          "name": "fill-hover",
+          "id": "C92ED35C-7254-5A30-B3BE-3D64529FCB2F"
+        },
+        {
+          "token": "fill-quiet",
+          "kind": "swatch",
+          "name": "fill-quiet",
+          "id": "97941BFD-651E-577F-B8BB-0E9A4103ED3A"
+        },
+        {
+          "token": "fill-selected",
+          "kind": "swatch",
+          "name": "fill-selected",
+          "id": "39F98BB3-9E55-5D45-8059-4B118B395715"
+        },
+        {
+          "token": "focus-canvas",
+          "kind": "swatch",
+          "name": "focus-canvas",
+          "id": "94C43C82-2DD5-587A-AE57-E5E3857CB172"
+        },
+        {
+          "token": "focus-ring",
+          "kind": "swatch",
+          "name": "focus-ring",
+          "id": "FFDDF4C4-1665-5253-875E-75289731F764"
+        },
+        {
+          "token": "group-box-bg",
+          "kind": "swatch",
+          "name": "group-box/bg",
+          "id": "FEF5C4C7-897F-5BF4-BE02-B624876BA60D"
+        },
+        {
+          "token": "group-box-border",
+          "kind": "swatch",
+          "name": "group-box/border",
+          "id": "E4E3EF9A-6463-50BA-AD53-AFF91F2DA7E3"
+        },
+        {
+          "token": "group-box-frame-border",
+          "kind": "swatch",
+          "name": "group-box/frame/border",
+          "id": "0D78C67F-DBA3-5559-8F4C-44117F22659D"
+        },
+        {
+          "token": "group-box-frame-surface",
+          "kind": "swatch",
+          "name": "group-box/frame/surface",
+          "id": "DAEF951A-2218-5530-A1D4-3E78430DFD32"
+        },
+        {
+          "token": "inspector-form-form-border",
+          "kind": "swatch",
+          "name": "inspector-form/form/border",
+          "id": "882C2585-A1BD-5DD4-A00B-442127E8197C"
+        },
+        {
+          "token": "inspector-form-form-surface",
+          "kind": "swatch",
+          "name": "inspector-form/form/surface",
+          "id": "C55BE443-3B00-50E9-9026-943397F83792"
+        },
+        {
+          "token": "inspector-form-form-text",
+          "kind": "swatch",
+          "name": "inspector-form/form/text",
+          "id": "9477E105-6794-575D-BFEA-B1C656894A8B"
+        },
+        {
+          "token": "inspector-form-row-label",
+          "kind": "swatch",
+          "name": "inspector-form-row/label",
+          "id": "DD5E7CFE-69D2-5D00-9326-1903FD1314A1"
+        },
+        {
+          "token": "label-primary",
+          "kind": "swatch",
+          "name": "label-primary",
+          "id": "F8B0E3E1-3AC5-5B02-95B3-8B060D08FA3D"
+        },
+        {
+          "token": "label-secondary",
+          "kind": "swatch",
+          "name": "label-secondary",
+          "id": "531EC16C-247F-5B99-BBA7-72944958A193"
+        },
+        {
+          "token": "label-tertiary",
+          "kind": "swatch",
+          "name": "label-tertiary",
+          "id": "4D04BDBD-FBE0-5932-8C13-9BF367717796"
+        },
+        {
+          "token": "on-accent",
+          "kind": "swatch",
+          "name": "on-accent",
+          "id": "78FE305A-30AE-5E47-B980-1FD205CF7985"
+        },
+        {
+          "token": "right-pane-column-border",
+          "kind": "swatch",
+          "name": "right-pane/column/border",
+          "id": "CD8B4030-8D42-50F2-B06B-B1498B00FD11"
+        },
+        {
+          "token": "right-pane-column-surface",
+          "kind": "swatch",
+          "name": "right-pane/column/surface",
+          "id": "EE0079EE-3394-50CB-B8F6-D5B56A718AAA"
+        },
+        {
+          "token": "search-field-bg",
+          "kind": "swatch",
+          "name": "search-field/bg",
+          "id": "5FAE60D2-E025-50F0-9631-8EDA0653F068"
+        },
+        {
+          "token": "search-field-glyph",
+          "kind": "swatch",
+          "name": "search-field/glyph",
+          "id": "43635CD2-5819-5B8B-A923-32F0F959EF7C"
+        },
+        {
+          "token": "search-field-placeholder",
+          "kind": "swatch",
+          "name": "search-field/placeholder",
+          "id": "E8C8872F-D35C-514A-A17F-C7625C1D7662"
+        },
+        {
+          "token": "segmented-control-selected-bg",
+          "kind": "swatch",
+          "name": "segmented-control/selected-bg",
+          "id": "3D17E3CD-281F-51F9-AF88-3B4A98C60398"
+        },
+        {
+          "token": "segmented-control-selected-shadow",
+          "kind": "layer-style",
+          "name": "segmented-control/selected-shadow",
+          "id": "A9786B3C-CC63-589A-8EB0-8D2A025057D6"
+        },
+        {
+          "token": "segmented-control-track-bg",
+          "kind": "swatch",
+          "name": "segmented-control/track-bg",
+          "id": "7C8F67FA-0093-528E-A4FC-6983B5EAD47E"
+        },
+        {
+          "token": "segmented-track-surface",
+          "kind": "swatch",
+          "name": "segmented/track/surface",
+          "id": "88200D91-4399-5736-8B2D-DFDC18E970B4"
+        },
+        {
+          "token": "segmented-track-text",
+          "kind": "swatch",
+          "name": "segmented/track/text",
+          "id": "9BDE2D82-BA62-552B-ACB0-8B616469E7E8"
+        },
+        {
+          "token": "select-bg",
+          "kind": "swatch",
+          "name": "select/bg",
+          "id": "8E25F35A-3F1B-5786-9A65-F46E91EA3520"
+        },
+        {
+          "token": "select-border",
+          "kind": "swatch",
+          "name": "select/border",
+          "id": "FD02EE70-2519-5FCA-B241-85924FF10EDB"
+        },
+        {
+          "token": "select-chevron",
+          "kind": "swatch",
+          "name": "select/chevron",
+          "id": "A21EE343-79FC-56A7-98C8-674D3CE28E6C"
+        },
+        {
+          "token": "separator",
+          "kind": "swatch",
+          "name": "separator",
+          "id": "EE64E096-49AC-5C44-819C-803F338D0269"
+        },
+        {
+          "token": "shadow-control",
+          "kind": "layer-style",
+          "name": "shadow-control",
+          "id": "4889D2A2-28A5-5FDF-A9E4-B0386A039237"
+        },
+        {
+          "token": "shadow-popover",
+          "kind": "layer-style",
+          "name": "shadow-popover",
+          "id": "C44B7C1A-17AB-5549-97C5-DF89032E4448"
+        },
+        {
+          "token": "shadow-raised",
+          "kind": "layer-style",
+          "name": "shadow-raised",
+          "id": "B8429124-98E1-50CD-A456-B39FF6616B9F"
+        },
+        {
+          "token": "sidebar-bg",
+          "kind": "swatch",
+          "name": "sidebar/bg",
+          "id": "B88B4EE1-1B3D-5B2B-8988-39A88096BD80"
+        },
+        {
+          "token": "sidebar-column-border",
+          "kind": "swatch",
+          "name": "sidebar/column/border",
+          "id": "DA5BAF81-4140-5173-9118-F9B11A188056"
+        },
+        {
+          "token": "sidebar-column-surface",
+          "kind": "swatch",
+          "name": "sidebar/column/surface",
+          "id": "673C2E40-BB01-5F3A-AD9C-6B3C8E4FBF32"
+        },
+        {
+          "token": "sidebar-column-text",
+          "kind": "swatch",
+          "name": "sidebar/column/text",
+          "id": "5F902698-94DA-50F0-B3CB-14CC5F338D3E"
+        },
+        {
+          "token": "sidebar-heading",
+          "kind": "swatch",
+          "name": "sidebar/heading",
+          "id": "278B7F39-49BA-5421-9530-F0E0A6ABBCBF"
+        },
+        {
+          "token": "source-list-row-badge",
+          "kind": "swatch",
+          "name": "source-list-row/badge",
+          "id": "6EE16FF9-2861-5853-B429-C28B42A4D885"
+        },
+        {
+          "token": "source-list-row-bg-hover",
+          "kind": "swatch",
+          "name": "source-list-row/bg-hover",
+          "id": "99AC5FA2-5A90-5DA5-9F60-3C94BA1D53F0"
+        },
+        {
+          "token": "source-list-row-bg-selected",
+          "kind": "swatch",
+          "name": "source-list-row/bg-selected",
+          "id": "7C395900-6CE5-5223-8948-40010A455486"
+        },
+        {
+          "token": "source-list-row-glyph",
+          "kind": "swatch",
+          "name": "source-list-row/glyph",
+          "id": "16138A47-CFAC-5649-9851-755EB3F42C99"
+        },
+        {
+          "token": "source-list-rows-item-surface",
+          "kind": "swatch",
+          "name": "source-list/rows-item/surface",
+          "id": "7174A38D-2D9D-525B-83A2-9EC2E91793F7"
+        },
+        {
+          "token": "source-list-rows-text",
+          "kind": "swatch",
+          "name": "source-list/rows/text",
+          "id": "AFA6FF66-C807-5960-AD28-AAFD6BECB83F"
+        },
+        {
+          "token": "status-error",
+          "kind": "swatch",
+          "name": "status-error",
+          "id": "4ABD52C7-4D05-56FC-A33A-4F6D5ECAA911"
+        },
+        {
+          "token": "status-error-text",
+          "kind": "swatch",
+          "name": "status-error-text",
+          "id": "577DA103-D140-5396-9324-C4B4BD9264A4"
+        },
+        {
+          "token": "status-ok",
+          "kind": "swatch",
+          "name": "status-ok",
+          "id": "2C62CEE6-D7F7-501B-93A2-D1A9BFC7BEE3"
+        },
+        {
+          "token": "status-ok-text",
+          "kind": "swatch",
+          "name": "status-ok-text",
+          "id": "76654DDF-126B-5A09-AEC5-340044BB7A3E"
+        },
+        {
+          "token": "status-warn",
+          "kind": "swatch",
+          "name": "status-warn",
+          "id": "A97AC7B7-95E0-53CC-A349-EC5AD613B50D"
+        },
+        {
+          "token": "status-warn-text",
+          "kind": "swatch",
+          "name": "status-warn-text",
+          "id": "308BB115-EB62-5919-9A07-95BC3F4E43B7"
+        },
+        {
+          "token": "suite-action-primary-bg",
+          "kind": "swatch",
+          "name": "suite-action-primary-bg",
+          "id": "97887723-EB20-5E9A-9D52-838A7FE5808B"
+        },
+        {
+          "token": "suite-action-primary-ink",
+          "kind": "swatch",
+          "name": "suite-action-primary-ink",
+          "id": "07E91102-B7A0-5914-B163-C25F5662B372"
+        },
+        {
+          "token": "suite-border-hairline",
+          "kind": "swatch",
+          "name": "suite-border-hairline",
+          "id": "6B2D4006-2AA8-5FD6-B0F5-FE201A1FAED3"
+        },
+        {
+          "token": "suite-border-strong",
+          "kind": "swatch",
+          "name": "suite-border-strong",
+          "id": "9966E5C4-7B87-5CC3-A161-D28A28966644"
+        },
+        {
+          "token": "suite-glyph-airframe",
+          "kind": "swatch",
+          "name": "suite-glyph-airframe",
+          "id": "6B01BF23-5424-581C-83A0-065F1ED4DA91"
+        },
+        {
+          "token": "suite-glyph-gantry",
+          "kind": "swatch",
+          "name": "suite-glyph-gantry",
+          "id": "CE163C08-593B-57A0-86BD-B64A7A157EE4"
+        },
+        {
+          "token": "suite-glyph-starboard",
+          "kind": "swatch",
+          "name": "suite-glyph-starboard",
+          "id": "0F76C70B-FA82-5B48-9047-1A05E722E26D"
+        },
+        {
+          "token": "suite-status-fail",
+          "kind": "swatch",
+          "name": "suite-status-fail",
+          "id": "0DA0D9D7-44A2-5E61-AFB4-6A181626CC79"
+        },
+        {
+          "token": "suite-status-fail-text",
+          "kind": "swatch",
+          "name": "suite-status-fail-text",
+          "id": "64BCBB42-94E0-5E6C-9A69-8DB879B8B414"
+        },
+        {
+          "token": "suite-status-pass",
+          "kind": "swatch",
+          "name": "suite-status-pass",
+          "id": "4D94BBF6-5AC0-5C08-9DFA-43179DB40F94"
+        },
+        {
+          "token": "suite-status-pass-text",
+          "kind": "swatch",
+          "name": "suite-status-pass-text",
+          "id": "1C73AF87-98D6-5E75-B506-4D65241AB9DC"
+        },
+        {
+          "token": "suite-status-warn",
+          "kind": "swatch",
+          "name": "suite-status-warn",
+          "id": "DA4A01E1-7FAD-5D2A-8843-DB0F9265B25D"
+        },
+        {
+          "token": "suite-status-warn-text",
+          "kind": "swatch",
+          "name": "suite-status-warn-text",
+          "id": "96A02CB5-ADBE-5620-811A-BB2B181C14A9"
+        },
+        {
+          "token": "suite-surface-active",
+          "kind": "swatch",
+          "name": "suite-surface-active",
+          "id": "9A3C3682-A848-51DC-9BE3-D71BDD4E0A69"
+        },
+        {
+          "token": "suite-surface-canvas",
+          "kind": "swatch",
+          "name": "suite-surface-canvas",
+          "id": "7FA55236-F739-5B51-B59D-A14E25A93423"
+        },
+        {
+          "token": "suite-surface-elevated",
+          "kind": "swatch",
+          "name": "suite-surface-elevated",
+          "id": "77FA1A40-94CB-592C-86DF-10D2F2BACCEE"
+        },
+        {
+          "token": "suite-surface-panel",
+          "kind": "swatch",
+          "name": "suite-surface-panel",
+          "id": "26F62884-6798-5955-8A87-8A70A932F4EB"
+        },
+        {
+          "token": "suite-text-muted",
+          "kind": "swatch",
+          "name": "suite-text-muted",
+          "id": "73F6E6DA-CDB2-52A5-8A6B-45AC3F56179C"
+        },
+        {
+          "token": "suite-text-primary",
+          "kind": "swatch",
+          "name": "suite-text-primary",
+          "id": "451B05C7-65F1-59EC-B9D2-E09684C292EA"
+        },
+        {
+          "token": "suite-text-secondary",
+          "kind": "swatch",
+          "name": "suite-text-secondary",
+          "id": "8EDC1C5E-C2E6-53A4-9493-CA6B5F6E6AC0"
+        },
+        {
+          "token": "toolbar-bg",
+          "kind": "swatch",
+          "name": "toolbar/bg",
+          "id": "8B93FEC6-0533-54F4-8463-D89FE018EFBE"
+        },
+        {
+          "token": "toolbar-button-bg-hover",
+          "kind": "swatch",
+          "name": "toolbar/button-bg-hover",
+          "id": "B5F7185B-59FC-5595-81B8-1EB08E5C64D2"
+        },
+        {
+          "token": "toolbar-button-bg-pressed",
+          "kind": "swatch",
+          "name": "toolbar/button-bg-pressed",
+          "id": "2AE196D7-9C82-5F83-9B50-07F35DBB0ECA"
+        },
+        {
+          "token": "toolbar-button-label",
+          "kind": "swatch",
+          "name": "toolbar/button-label",
+          "id": "6BCDD2D0-CCDD-533B-BE3B-99E1883209EA"
+        },
+        {
+          "token": "window-toolbar-bar-border",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/border",
+          "id": "36632E38-E587-5D8F-8699-5123EDD343E4"
+        },
+        {
+          "token": "window-toolbar-bar-surface",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/surface",
+          "id": "393D7D8E-35AA-5A98-9B24-6A525A3DFB9D"
+        },
+        {
+          "token": "window-toolbar-bar-text",
+          "kind": "swatch",
+          "name": "window-toolbar/bar/text",
+          "id": "49CBD829-DBF0-51E1-A837-2F8C00FBF31F"
+        },
+        {
+          "token": "window-toolbar-views-surface",
+          "kind": "swatch",
+          "name": "window-toolbar/views/surface",
+          "id": "0CED4F81-8518-50EF-A4AB-BB0F385C44F8"
+        }
+      ],
+      "mappedColors": [
+        "suite-status-fail-text",
+        "suite-status-warn-text"
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "token": "airframe-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "amber-400",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a050",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a055",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a090",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a110",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a170",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a380",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a550",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a560",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "black-a880",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "button-face-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-h-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-padding-x",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-padding-x-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "button-radius-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "canvas-focus",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "control-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "control-h-sm",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-0",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-10",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-11",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-12",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-13",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-15",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-16",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-20",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-22",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-236",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-24",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-28",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-3",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-300",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-36",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-38",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-4",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-42",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-52",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-6",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-72",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "dim-8",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "failure-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "failure-text",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "focus-ring-width",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "font-mono",
+      "type": "fontFamily",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "font-system-mono",
+      "type": "fontFamily",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "font-system-ui",
+      "type": "fontFamily",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "font-ui",
+      "type": "fontFamily",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "gantry-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-118",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-144",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-160",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-17",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-18",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-21",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-232",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-235",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-242",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-244",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-245",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-255",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-26",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-27",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-30",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-34",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-35",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-38",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-40",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-44",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-46",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-58",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-66",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "gray-68",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "group-box-frame-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "group-box-padding-x",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "group-box-padding-y",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "group-box-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "inspector-form-row-gap",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "inspector-form-row-label-w",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "leading-body",
+      "type": "number",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "orange-600",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "orange-700",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "pane-w",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "pass-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "pass-text",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "radius-lg",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "radius-md",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "radius-sm",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "ratio-138",
+      "type": "number",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "red-300",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "red-400",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "red-600",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "red-700",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "row-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "search-field-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-control-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-control-h-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-control-segment-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-control-track-padding",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-control-track-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "segmented-track-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "select-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "select-h-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "sidebar-bottom-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "sidebar-w",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "source-list-row-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "source-list-row-h-two-line",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "source-list-row-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "source-list-rows-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-1",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-2",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-3",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-4",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-5",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "space-6",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "starboard-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "suite-glyph-size",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "suite-titlebar-height",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "suite-workspace-height",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "text-body",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "text-caption",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "text-large",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "text-small",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "text-title",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "toolbar-h",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "traffic-inset",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "warning-glyph",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "warning-text",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "weight-400",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "weight-500",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "weight-600",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "weight-medium",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "weight-regular",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "weight-semibold",
+      "type": "fontWeight",
+      "reason": "no Sketch swatch or shared style representation"
+    },
+    {
+      "token": "white-a070",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a100",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a130",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a500",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a520",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a580",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "white-a880",
+      "type": "color",
+      "reason": "primitive excluded; set options.sketch.primitives"
+    },
+    {
+      "token": "window-toolbar-views-radius",
+      "type": "dimension",
+      "reason": "no Sketch swatch or shared style representation"
+    }
+  ]
+}

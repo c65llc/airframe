@@ -30,7 +30,7 @@ type Emitter func(p *project.Project, pl config.Platform) (map[string][]byte, er
 
 // Emitters maps each emit format to its emitter.
 // Every format config.Formats accepts has one.
-var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "resolver": Resolver, "storybook": Storybook, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
+var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "resolver": Resolver, "sketch": Sketch, "storybook": Storybook, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
 
 // defaultOut is where a format is written when its platform sets no out.
 // Storybook is relative to the project root; other formats use the content directory.
@@ -52,6 +52,7 @@ var defaultOut = map[string]string{
 	"resolver": "generated/resolver/tokens.resolver.json",
 	// Storybook discovers its preview configuration at the repository root.
 	"storybook": ".storybook/airframe-modes.ts",
+	"sketch":    "generated/sketch",
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
