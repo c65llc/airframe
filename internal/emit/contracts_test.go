@@ -29,7 +29,7 @@ func TestRuntimeContractsEmitTypedDefaultsPresetsAndOverrides(t *testing.T) {
 	}
 	p := &project.Project{Components: map[string]*componentmodel.Component{"outline-row": {Contract: c}}}
 	require.Equal(t, `"\\f"`, contractLiteral(`\f`, true))
-	swift, kotlin := runtimeContracts(p, false), runtimeContracts(p, true)
+	swift, kotlin := runtimeContracts(p, false, nativeContractMotion{}), runtimeContracts(p, true, nativeContractMotion{})
 	require.Contains(t, swift, "public enum ModeValue: String")
 	require.Contains(t, swift, "if let result { _result.result = result }")
 	require.Contains(t, kotlin, "result = result ?: _preset.result")
@@ -132,7 +132,7 @@ func TestSwiftContractRejectsSynthesizedCaseIterableMember(t *testing.T) {
 			require.ErrorContains(t, err, "rename")
 			_, err = Kotlin(p, config.Platform{})
 			require.NoError(t, err, "Kotlin's AllCases case has no synthesized-member conflict")
-			require.Contains(t, runtimeContracts(p, true), "AllCases")
+			require.Contains(t, runtimeContracts(p, true, nativeContractMotion{}), "AllCases")
 		})
 	}
 }
@@ -177,13 +177,13 @@ func TestNativeComponentTypesRejectInvalidConvertedIdentifiers(t *testing.T) {
 func TestRuntimeAssignmentModelsAreAdditive(t *testing.T) {
 	p := &project.Project{Components: map[string]*componentmodel.Component{"row": {Contract: &componentmodel.Contract{Properties: map[string]componentmodel.Property{"text": {Type: "string", Default: ""}}}}}}
 	for _, kotlin := range []bool{false, true} {
-		output := runtimeContracts(p, kotlin)
+		output := runtimeContracts(p, kotlin, nativeContractMotion{})
 		for _, name := range []string{"State", "Value", "Assignment", "Failure", "unknown-property", "duplicate-property", "wrong-type", "integer-range", "below-minimum", "invalid-enum"} {
 			require.Contains(t, output, name)
 		}
 	}
-	require.Empty(t, runtimeContracts(&project.Project{}, false))
-	require.Empty(t, runtimeContracts(&project.Project{}, true))
+	require.Empty(t, runtimeContracts(&project.Project{}, false, nativeContractMotion{}))
+	require.Empty(t, runtimeContracts(&project.Project{}, true, nativeContractMotion{}))
 }
 
 func TestGeneratedAssignmentModelsExecute(t *testing.T) {
@@ -227,7 +227,7 @@ fun main() {
 			}
 			dir := t.TempDir()
 			file := filepath.Join(dir, "Main"+consumer.extension)
-			require.NoError(t, os.WriteFile(file, []byte(runtimeContracts(p, consumer.kotlin)+consumer.source), 0600))
+			require.NoError(t, os.WriteFile(file, []byte(runtimeContracts(p, consumer.kotlin, nativeContractMotion{})+consumer.source), 0600))
 			binary := filepath.Join(dir, "consumer")
 			args := []string{file, "-o", binary}
 			if consumer.kotlin {

@@ -59,6 +59,15 @@ func buildKotlin(p *project.Project, pl config.Platform) (map[string][]byte, *ko
 		return nil, nil, err
 	}
 
+	motion := nativeContractMotion{typeName: k.typ, members: map[string]string{}}
+	for _, member := range k.members {
+		if member.t.Type == "transition" {
+			motion.members[member.t.Name] = member.name
+		}
+	}
+	if err := motion.validate(p); err != nil {
+		return nil, nil, err
+	}
 	tmpl := outPath(p, pl, "kotlin")
 	fan := ""
 	if k.np.FanOut != nil {
@@ -91,7 +100,7 @@ func buildKotlin(p *project.Project, pl config.Platform) (map[string][]byte, *ko
 		if hasShared {
 			b = k.file(values)
 		} else {
-			b = append(k.file(append(slices.Clone(shared), values...)), []byte(runtimeContracts(p, true))...)
+			b = append(k.file(append(slices.Clone(shared), values...)), []byte(runtimeContracts(p, true, motion))...)
 		}
 		if prev, ok := out[f]; ok && !bytes.Equal(prev, b) {
 			return nil, nil, fmt.Errorf("%s differs between %s %s and %s; put {%s} in the kotlin out path",
@@ -103,7 +112,7 @@ func buildKotlin(p *project.Project, pl config.Platform) (map[string][]byte, *ko
 		if _, dup := out[sharedOut]; dup {
 			return nil, nil, fmt.Errorf("options.sharedOut %s is also a kotlin out file", sharedOut)
 		}
-		out[sharedOut] = append(k.file(shared), []byte(runtimeContracts(p, true))...)
+		out[sharedOut] = append(k.file(shared), []byte(runtimeContracts(p, true, motion))...)
 	}
 	return out, k, nil
 }
