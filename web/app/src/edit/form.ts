@@ -138,7 +138,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   for (const [format, label, customizable] of [
     ["swift", "Swift", true], ["kotlin", "Kotlin", true], ["xaml", "XAML", true],
     ["css", "CSS", false], ["json", "JSON", false], ["colorsets", "Color sets", false],
-    ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
+    ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false], ["resolver", "Resolver", false],
   ] as const) {
     fields.push(f(`names.${format}`, `${label} name`, "text", t.set[`names.${format}`], {
       hint: customizable
