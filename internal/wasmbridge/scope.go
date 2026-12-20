@@ -32,7 +32,7 @@ type Scope struct {
 	// Walk are the directories to list every file of: the content root,
 	// the vendored copy of the base airframe.yaml extends, each consumer
 	// glob's fixed prefix ("." when a glob has none), each colorset
-	// catalog, the rulings directory and the Gantry base's.
+	// catalog, each Figma output folder, the rulings directory and the Gantry base's.
 	Walk []string `json:"walk"`
 	// Named are single files to look for: gantry.yaml and the vendored
 	// gantry.yaml of the base it extends, airframe.lock.json
@@ -46,7 +46,8 @@ type Scope struct {
 	// Present are listed files the core only checks exist: component
 	// implementations not otherwise read. A host gives them as "".
 	Present []string `json:"present"`
-	// Outputs are the files of Read that build writes, which a host may
+	// Outputs are the files of Read that build writes or may regenerate after
+	// a mode changes, which a host may
 	// leave out when large (the PWA skips one over 1 MiB).
 	Outputs []string `json:"outputs"`
 }
@@ -83,7 +84,15 @@ func scope(f Files) (Scope, error) {
 		}
 	}
 	var globs []string
+	var figmaOutputs []string
 	for _, pl := range cfg.Platforms {
+		if slices.Contains(pl.Emit, "figma") {
+			dir := pl.FigmaOutputPath(content)
+			if fsValid(dir) {
+				walk.add(dir)
+				figmaOutputs = append(figmaOutputs, dir)
+			}
+		}
 		for _, g := range pl.Consumers {
 			base, _ := doublestar.SplitPattern(g)
 			// Never a directory outside the root, whatever the config
@@ -137,6 +146,13 @@ func scope(f Files) (Scope, error) {
 		}
 	}
 	for name := range f {
+		// A token's mode dependencies can move it to another Figma
+		// collection. The old export can still be present and must be
+		// read and stamped before a later edit regenerates that path.
+		if slices.ContainsFunc(figmaOutputs, func(dir string) bool { return figmaOutputFile(dir, name) }) {
+			read.add(name)
+			outputs.add(name)
+		}
 		switch {
 		case content == "." || strings.HasPrefix(name, content+"/"):
 			read.add(name)
@@ -205,6 +221,14 @@ func scope(f Files) (Scope, error) {
 		}
 	}
 	return out(), nil
+}
+
+// figmaOutputFile recognizes the emitter's single collection-directory layer
+// and mode document naming, without reading arbitrary files in the output folder.
+func figmaOutputFile(dir, name string) bool {
+	relative, inside := strings.CutPrefix(name, dir+"/")
+	return inside && (relative == "IMPORT.md" ||
+		strings.Count(relative, "/") == 1 && strings.HasSuffix(relative, ".tokens.json"))
 }
 
 // underCatalog reports whether name lies in a generated colorset catalog,
