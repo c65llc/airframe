@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // PushBindings maps desired identities to observations from the selected
@@ -24,8 +25,9 @@ type PushBindings struct {
 type CollectionChange struct {
 	Action        string `json:"action"`
 	ID            string `json:"id"`
-	Name          string `json:"name"`
+	Name          string `json:"name,omitempty"`
 	InitialModeID string `json:"initialModeId,omitempty"`
+	Hidden        *bool  `json:"hiddenFromPublishing,omitempty"`
 }
 
 // ModeChange is a Variables API mode creation or update.
@@ -208,9 +210,18 @@ func (p *pushPlanner) collection(desired Collection) error {
 	initial := ""
 	if id == "" {
 		id, initial = p.temporary("collection"), p.temporary("mode")
-		p.plan.Collections = append(p.plan.Collections, CollectionChange{Action: "CREATE", ID: id, Name: desired.Name, InitialModeID: initial})
-	} else if actual.Name != desired.Name {
-		p.plan.Collections = append(p.plan.Collections, CollectionChange{Action: "UPDATE", ID: id, Name: desired.Name})
+		p.plan.Collections = append(p.plan.Collections, CollectionChange{Action: "CREATE", ID: id, Name: desired.Name, InitialModeID: initial, Hidden: &desired.Hidden})
+	} else {
+		change := CollectionChange{Action: "UPDATE", ID: id}
+		if actual.Name != desired.Name {
+			change.Name = desired.Name
+		}
+		if actual.Hidden != desired.Hidden {
+			change.Hidden = &desired.Hidden
+		}
+		if change.Name != "" || change.Hidden != nil {
+			p.plan.Collections = append(p.plan.Collections, change)
+		}
 	}
 	p.plan.CollectionIDs[desired.ID] = id
 	p.plan.ModeIDs[desired.ID] = map[string]string{}
@@ -227,6 +238,9 @@ func (p *pushPlanner) collection(desired Collection) error {
 		usedModes[modeID] = true
 		p.plan.ModeIDs[desired.ID][mode.ID] = modeID
 		if change != nil {
+			if !utf8.ValidString(change.Name) || utf8.RuneCountInString(change.Name) > 40 {
+				return fmt.Errorf("mode %q in %q must have at most 40 characters for a Figma Variables write. Shorten the mode name and retry", mode.Name, desired.Name)
+			}
 			p.plan.Modes = append(p.plan.Modes, *change)
 			if change.Action == "CREATE" {
 				newModes++

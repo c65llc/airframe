@@ -28,3 +28,10 @@ race suite passes at 97.5% statement coverage, and Go vet passes.
 The project projection and identity-lock integration, CLI entry points,
 Markdown dry-run summaries and confirmed temporary-ID persistence remain
 subsequent implementation layers. No Enterprise file was modified.
+
+Two automated findings were reproduced with failing-first tests. Collection
+publishing visibility now accompanies creation and independently updates in
+both directions, including explicit `false`. The mode write path enforces the
+documented 40-character limit for initial, created and renamed modes, including
+a 40-character localized name. The full REST race suite and vet pass, with
+97.5% statement coverage. No provider write was made during these corrections.

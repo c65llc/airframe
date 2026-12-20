@@ -304,3 +304,73 @@ func TestPushPlanMaintainsOwnershipAndTreatsScopesAsASet(t *testing.T) {
 	_, err = PlanPush(desired, current, PushBindings{CollectionIDs: map[string]string{"project-primitives": "project-primitives"}}, []string{"Primitives"})
 	require.ErrorContains(t, err, "outside the configured ownership")
 }
+
+func TestPushPlanPreservesCollectionPublishingVisibility(t *testing.T) {
+	desired, current := pushFixture(), pushFixture()
+	collection := desired.Collections["project-theme"]
+	collection.Hidden = true
+	desired.Collections[collection.ID] = collection
+	empty := &Inventory{Collections: map[string]Collection{}, Variables: map[string]Variable{}}
+	created, err := PlanPush(desired, empty, PushBindings{}, nil)
+	require.NoError(t, err)
+	createdPayload, err := created.Payload()
+	require.NoError(t, err)
+	var body struct {
+		Collections []CollectionChange `json:"variableCollections"`
+	}
+	require.NoError(t, json.Unmarshal(createdPayload, &body))
+	require.Len(t, body.Collections, 2)
+	assert.Equal(t, "Theme", body.Collections[1].Name)
+	require.NotNil(t, body.Collections[1].Hidden)
+	assert.True(t, *body.Collections[1].Hidden)
+	require.NotNil(t, body.Collections[0].Hidden)
+	assert.False(t, *body.Collections[0].Hidden)
+	updated, err := PlanPush(desired, current, PushBindings{}, nil)
+	require.NoError(t, err)
+	payload, err := updated.Payload()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"variableCollections":[{"action":"UPDATE","id":"project-theme","hiddenFromPublishing":true}]}`, string(payload))
+	current.Collections[collection.ID] = collection
+	collection.Hidden = false
+	desired.Collections[collection.ID] = collection
+	updated, err = PlanPush(desired, current, PushBindings{}, nil)
+	require.NoError(t, err)
+	payload, err = updated.Payload()
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"variableCollections":[{"action":"UPDATE","id":"project-theme","hiddenFromPublishing":false}]}`, string(payload))
+}
+
+func TestPushPlanEnforcesWriteSpecificModeNameLimit(t *testing.T) {
+	for _, kind := range []string{"initial mode", "created mode", "renamed mode"} {
+		t.Run(kind, func(t *testing.T) {
+			desired, current := pushFixture(), pushFixture()
+			collection := desired.Collections["project-theme"]
+			mode := 1
+			bindings := PushBindings{}
+			switch kind {
+			case "initial mode":
+				mode = 0
+				current = &Inventory{Collections: map[string]Collection{}, Variables: map[string]Variable{}}
+			case "created mode":
+				old := current.Collections[collection.ID]
+				old.Modes = old.Modes[:1]
+				current.Collections[old.ID] = old
+				variable := current.Variables["semantic"]
+				delete(variable.Values, "dark")
+				current.Variables[variable.ID] = variable
+			case "renamed mode":
+				bindings.ModeIDs = map[string]map[string]string{collection.ID: {"dark": "dark"}}
+			}
+			collection.Modes[mode].Name = strings.Repeat("a", 41)
+			desired.Collections[collection.ID] = collection
+			plan, err := PlanPush(desired, current, bindings, nil)
+			require.ErrorContains(t, err, "40 characters")
+			assert.Nil(t, plan)
+			collection.Modes[mode].Name = strings.Repeat("é", 40)
+			desired.Collections[collection.ID] = collection
+			plan, err = PlanPush(desired, current, bindings, nil)
+			require.NoError(t, err)
+			assert.False(t, plan.Empty())
+		})
+	}
+}
