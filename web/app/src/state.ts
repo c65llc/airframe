@@ -113,6 +113,8 @@ export function createState(core: StateCore) {
   // Bumped by every open, reload and close, so a late answer for an older
   // project or an older read never overwrites a newer one.
   let generation = 0;
+  // A record preview survives a same-project reload only after checking its exact source.
+  let projectGeneration = 0;
   // The generation of an open still reading its host, if any: a queued
   // focus check or reload then has nothing to do (the open reads afresh),
   // and must not compare the old host's files or reload it over the open.
@@ -164,6 +166,7 @@ export function createState(core: StateCore) {
 
   /** open makes h the project, replacing any open one. */
   async function open(h: Host): Promise<void> {
+    projectGeneration++;
     const gen = ++generation;
     opening = gen;
     notice.value = null;
@@ -330,9 +333,12 @@ export function createState(core: StateCore) {
   ): Promise<EditOutcome> {
     const h = host.value;
     if (!h) return Promise.reject(new Error("No project is open; open one, then edit it."));
-    const gen = generation;
+    const queued = generation;
+    const owner = projectGeneration;
+    if (opening !== null) return Promise.resolve("discarded");
     return serial(async () => {
-      if (gen !== generation) return "discarded";
+      if (owner !== projectGeneration || host.value !== h || opening !== null || (base === null && queued !== generation)) return "discarded";
+      const gen = generation;
       if (base) {
         const paths = Object.keys(base);
         let disk: Record<string, string | null>;
@@ -439,6 +445,7 @@ export function createState(core: StateCore) {
   }
 
   function close(): void {
+    projectGeneration++;
     generation++;
     opening = null;
     stamps = new Map();
