@@ -6,6 +6,8 @@ package emit
 import (
 	"encoding/json"
 	"io/fs"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -253,4 +255,111 @@ func TestLockListsBaseComponents(t *testing.T) {
 	var raw any
 	require.NoError(t, json.Unmarshal(got, &raw))
 	assert.Empty(t, schema.Validate("lock", raw))
+}
+
+func TestUnfilteredStudioBuildWritesVersionOneReceiptWithoutBase(t *testing.T) {
+	p := loadFS(t, withPlatform(t, memFS(t, appDesignDir), "studio: {emit: [tokens-studio], out: ts/tokens.json, options: {singleFile: true}}"))
+	out, findings := Build(p, nil)
+	require.Empty(t, findings)
+	require.Contains(t, out, LockFile)
+	var doc struct {
+		Version int
+		Extends *lockExtends
+		Tokens  []lockToken
+		Studio  map[string]StudioSnapshot `json:"tokensStudio"`
+	}
+	require.NoError(t, json.Unmarshal(out[LockFile], &doc))
+	require.Equal(t, 1, doc.Version)
+	require.Nil(t, doc.Extends)
+	require.Empty(t, doc.Tokens)
+	snapshot, err := SnapshotTokensStudio(map[string][]byte{"ts/tokens.json": out["ts/tokens.json"]}, "ts/tokens.json", true)
+	require.NoError(t, err)
+	require.Equal(t, snapshot, doc.Studio["studio"])
+	var raw any
+	require.NoError(t, json.Unmarshal(out[LockFile], &raw))
+	require.Empty(t, schema.Validate("lock", raw))
+	filtered, findings := Build(p, []string{"studio"})
+	require.Empty(t, findings)
+	require.NotContains(t, filtered, LockFile)
+	require.Equal(t, out["ts/tokens.json"], filtered["ts/tokens.json"])
+	p.FS = project.MemFS{LockFile: string(out[LockFile])}
+	stale, _, err := StaleLock(p)
+	require.NoError(t, err)
+	require.False(t, stale)
+}
+
+func TestStudioLockPreservesBaseIdentityAndExistingVendorSnapshot(t *testing.T) {
+	p := lockApp(t, lockPin, "", "  studio: {emit: [tokens-studio], out: ts/}\n")
+	outputs, findings := Build(p, nil)
+	require.Empty(t, findings)
+	require.Contains(t, outputs, LockFile)
+	var doc struct {
+		Extends *lockExtends
+		Tokens  []lockToken
+		Studio  map[string]StudioSnapshot `json:"tokensStudio"`
+	}
+	require.NoError(t, json.Unmarshal(outputs[LockFile], &doc))
+	require.NotNil(t, doc.Extends)
+	require.Equal(t, lockPin, doc.Extends.Commit)
+	require.Len(t, doc.Tokens, 4)
+	require.NotEmpty(t, doc.Studio["studio"].Files)
+	p.FS = project.MemFS{LockFile: string(outputs[LockFile])}
+	snapshots, err := ReadStudioSnapshots(p.FS)
+	require.NoError(t, err)
+	require.Equal(t, doc.Studio, snapshots)
+	vendored, err := VendorLock(p)
+	require.NoError(t, err)
+	require.Equal(t, outputs[LockFile], vendored)
+	var raw any
+	require.NoError(t, json.Unmarshal(vendored, &raw))
+	require.Empty(t, schema.Validate("lock", raw))
+}
+
+func TestStudioLockAndBuildRefuseSourceAndReceiptCollisions(t *testing.T) {
+	for _, destination := range []string{"design-system/tokens/primitive.tokens.json", LockFile} {
+		p := loadFS(t, withPlatform(t, memFS(t, minimalDir), "studio: {emit: [tokens-studio], out: "+destination+", options: {singleFile: true}}"))
+		outputs, findings := Build(p, nil)
+		require.NotEmpty(t, findings)
+		require.True(t, slices.ContainsFunc(findings, func(finding diag.Diagnostic) bool {
+			return finding.Severity == diag.Error && strings.Contains(finding.Message, destination)
+		}))
+		require.NotContains(t, outputs, destination)
+		require.NotContains(t, outputs, LockFile)
+	}
+}
+
+func TestReadStudioSnapshotsRequiresValidKnownBaseline(t *testing.T) {
+	snapshots, err := ReadStudioSnapshots(project.MemFS{})
+	require.NoError(t, err)
+	require.Empty(t, snapshots)
+	base := string(Lock(lockApp(t, lockPin, "", "")))
+	snapshots, err = ReadStudioSnapshots(project.MemFS{LockFile: base})
+	require.NoError(t, err)
+	require.Empty(t, snapshots)
+	p := loadFS(t, withPlatform(t, memFS(t, appDesignDir), "studio: {emit: [tokens-studio], out: ts/}"))
+	outputs, findings := Build(p, nil)
+	require.Empty(t, findings)
+	good := string(outputs[LockFile])
+	for _, bad := range []string{
+		`{broken`,
+		strings.Replace(good, `"version": 1`, `"version": 2`, 1),
+		strings.Replace(good, lockGenerated, "foreign", 1),
+		strings.Replace(good, `"tokensStudio": {`, `"tokensStudio": {"bad": {},`, 1),
+		strings.Replace(good, `"singleFile": false`, `"singleFile": "false"`, 1),
+		strings.Replace(good, `"out": "ts"`, `"out": "../outside"`, 1),
+		strings.Replace(good, `"ts/$metadata.json"`, `"../outside.json"`, 1),
+	} {
+		_, err = ReadStudioSnapshots(project.MemFS{LockFile: bad})
+		require.Error(t, err)
+	}
+	p.FS = project.MemFS{LockFile: good}
+	stale, _, err := StaleLock(p)
+	require.NoError(t, err)
+	require.False(t, stale)
+	p = loadFS(t, memFS(t, minimalDir))
+	p.FS = project.MemFS{LockFile: good}
+	stale, ours, err := StaleLock(p)
+	require.NoError(t, err)
+	require.True(t, stale)
+	require.True(t, ours)
 }

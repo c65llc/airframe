@@ -914,7 +914,14 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 	if slices.ContainsFunc(bds, func(d diag.Diagnostic) bool { return d.Severity == diag.Error }) {
 		code = ExitFindings
 	}
-	for _, name := range slices.Sorted(maps.Keys(gen)) {
+	names := slices.Sorted(maps.Keys(gen))
+	if !check && emit.HasStudioOutputs(p) && slices.Contains(names, emit.LockFile) {
+		// The last accepted Studio baseline must describe outputs that have
+		// actually been written, even when a preceding file write fails.
+		names = slices.DeleteFunc(names, func(name string) bool { return name == emit.LockFile })
+		names = append(names, emit.LockFile)
+	}
+	for _, name := range names {
 		// A missing output is stale; any other read error stops the build.
 		disk, err := fs.ReadFile(p.FS, name)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

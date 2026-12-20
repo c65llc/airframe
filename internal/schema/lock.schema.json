@@ -1,10 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "airframe.lock.json",
-  "description": "The lock airframe build writes at the root of a project that extends a base: the base's pin and the digest of its files, the name, type and tier of every base token, sorted by name, with no values, and the ID of every base component. Tools that read Airframe's files directly read it to know the base's tokens and components.",
+  "description": "The lock airframe build writes at the root of a project that extends a base or emits Tokens Studio: the base pin, digest, token and component names, and optional Tokens Studio file, token and metadata hashes. Tools that read Airframe's files directly read it to know the base's tokens and components.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["generated", "version", "extends", "tokens"],
+  "required": ["generated", "version", "tokens"],
+  "anyOf": [{ "required": ["extends"] }, { "required": ["tokensStudio"] }],
   "properties": {
     "generated": { "type": "string", "description": "the do-not-edit notice" },
     "version": { "const": 1 },
@@ -35,10 +36,28 @@
         }
       }
     },
+    "tokensStudio": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Last generated Tokens Studio output receipts, by platform",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["out", "singleFile", "files", "tokens", "metadata"],
+        "properties": {
+          "out": { "type": "string", "minLength": 1 },
+          "singleFile": { "type": "boolean" },
+          "files": { "type": "object", "minProperties": 1, "additionalProperties": { "$ref": "#/$defs/sha256" } },
+          "tokens": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sha256" } } },
+          "metadata": { "type": "object", "additionalProperties": { "$ref": "#/$defs/sha256" } }
+        }
+      }
+    },
     "components": {
       "type": "array",
       "description": "the ID of every component the base declares, sorted; present only when the base has any, so tools that read rulings can resolve a base component an app names",
       "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
     }
-  }
+  },
+  "$defs": { "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
 }

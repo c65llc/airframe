@@ -355,7 +355,18 @@ export function createState(core: StateCore) {
       if (gen === generation) for (const p of paths) unverified.set(p, all[p] ?? null);
     };
     try {
-      await h.write(all);
+      const studioReceipt = all["airframe.lock.json"];
+      if (typeof studioReceipt === "string" && studioReceipt.includes('"tokensStudio"') && paths.length > 1) {
+        // Native hosts can order writes themselves. Install the receipt in a
+        // second batch only after every source and output write succeeds.
+        const outputs = { ...all };
+        delete outputs["airframe.lock.json"];
+        await h.write(outputs);
+        if (gen !== generation) return "discarded";
+        await h.write({ "airframe.lock.json": studioReceipt });
+      } else {
+        await h.write(all);
+      }
     } catch (err) {
       markUnverified();
       return fail(err);

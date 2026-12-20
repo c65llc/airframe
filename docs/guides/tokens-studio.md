@@ -11,7 +11,10 @@ Airframe writes files, and the plugin reads them through git.
 This guide is for teams that keep Airframe's token files as the source of
 truth and want designers to work against them in Figma (through Tokens
 Studio) or in Penpot. Output is byte-stable, so `airframe build --check`
-and the `emitted-stale` rule guard it in CI like any other output.
+and the `emitted-stale` rule guard it in CI like any other output. An
+unfiltered build also records hashes of the generated files and individual
+DTCG tokens in `airframe.lock.json`. Commit this receipt with the output;
+it identifies the last generated designer token state.
 
 ## 1. Configure the platform
 

@@ -787,3 +787,36 @@ describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => 
     expect(state.notice.value).toBe(noticeNow);
   });
 });
+
+describe("Studio output receipts", () => {
+  it("does not advance a receipt when an output write fails, and writes it last on retry", async () => {
+    const lock = "airframe.lock.json";
+    const output = "ts/tokens.json";
+    const oldReceipt = JSON.stringify({ version: 1, tokensStudio: { studio: { files: { [output]: "old" } } } });
+    const newReceipt = JSON.stringify({ version: 1, tokensStudio: { studio: { files: { [output]: "new" } } } });
+    const mem = createMemoryHost({ ...project, [lock]: oldReceipt, [output]: "old output" }, { name: "studio" });
+    const batches: string[][] = [];
+    let failing = true;
+    const host = spy(mem, []);
+    host.write = async (changes) => {
+      batches.push(Object.keys(changes));
+      // The native host orders path writes, so a receipt in the output batch
+      // can be installed before a later failed output write.
+      if (failing && Object.hasOwn(changes, output)) {
+        if (Object.hasOwn(changes, lock)) await mem.write({ [lock]: changes[lock] ?? null });
+        throw new Error("output storage unavailable");
+      }
+      await mem.write(changes);
+    };
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await edit(state, [setOp(lock, newReceipt), setOp(output, "new output")])).toBe("failed");
+    expect(await mem.read(lock)).toBe(oldReceipt);
+    expect(batches).toEqual([[output]]);
+    failing = false;
+    expect(await state.retrySave()).toBe("saved");
+    expect(batches).toEqual([[output], [output], [lock]]);
+    expect(await mem.read(output)).toBe("new output");
+    expect(await mem.read(lock)).toBe(newReceipt);
+  });
+});
