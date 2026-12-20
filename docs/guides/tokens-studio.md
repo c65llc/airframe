@@ -121,7 +121,9 @@ import the folder (or a zip of it). Penpot reads the sets, `$themes.json`
 and `$metadata.json` alongside them.
 
 Shadow color and dimension-property references are retained in the exported
-boxShadow properties. A dependency excluded by the platform filter is resolved
+boxShadow properties. The Penpot 2.20.0 editor exports shadow properties in
+DTCG form and may wrap a whole-family font reference in a singleton array;
+Airframe normalizes both forms during import. A dependency excluded by the platform filter is resolved
 using the same mode-aware policy as other composite references.
 
 ## 5. Import an existing export

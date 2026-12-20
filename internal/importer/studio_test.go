@@ -302,3 +302,38 @@ func TestStudioReadsInheritedTypesAndRejectsBrokenFolderFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, got.Tokens)
 }
+
+// Penpot 2.20.0 exported both literal family lists and whole-family aliases
+// as arrays during the app-design token round trip. The singleton reference
+// must have the same semantics as the original scalar Tokens Studio alias.
+func TestStudioImportsPenpotWholeFontFamilyReferences(t *testing.T) {
+	data := `{"primitive":{"font":{"system-ui":{"$type":"fontFamilies","$value":["-apple-system","BlinkMacSystemFont","Segoe UI Variable Text","Segoe UI","system-ui","Ubuntu","Cantarell","Helvetica Neue","Arial","sans-serif"]}}},"semantic":{"font-ui":{"$type":"fontFamilies","$value":["{font.system-ui}"]},"text":{"$type":"typography","$value":{"fontFamily":["{font.system-ui}"],"fontSize":"14px","fontWeight":400,"letterSpacing":"0px","lineHeight":1.5}}}}`
+	result, err := ImportTokensStudio(project.MemFS{"tokens.json": data}, "tokens.json", nil, StudioOptions{})
+	require.NoError(t, err)
+	fsys := project.MemFS{}
+	for name, data := range result.Files {
+		fsys[name] = string(data)
+	}
+	p, diagnostics, err := project.Load(fsys)
+	require.NoError(t, err)
+	require.Empty(t, diagnostics)
+	primitive, err := p.Tokens.Resolve("font-system-ui", nil)
+	require.NoError(t, err)
+	alias, err := p.Tokens.Resolve("font-ui", nil)
+	require.NoError(t, err)
+	assert.Equal(t, primitive.Lit, alias.Lit)
+	assert.Equal(t, "font-system-ui", p.Tokens.Tokens["font-ui"].Default.Alias)
+	typography, err := p.Tokens.Resolve("text", nil)
+	require.NoError(t, err)
+	assert.Equal(t, primitive.Lit, typography.Lit.(tokens.Composite).Part("fontFamily").Lit)
+}
+
+func TestStudioRejectsUnresolvedOrMixedFontFamilyReferences(t *testing.T) {
+	for _, value := range []string{`["{missing}"]`, `["{base}","serif"]`, `["Inter","{base}"]`} {
+		data := `{"global":{"base":{"$type":"fontFamily","$value":["Inter","serif"]},"family":{"$type":"fontFamily","$value":` + value + `}}}`
+		result, err := ImportTokensStudio(project.MemFS{"tokens.json": data}, "tokens.json", nil, StudioOptions{})
+		require.Error(t, err, value)
+		assert.Contains(t, err.Error(), "family")
+		assert.Empty(t, result.Files)
+	}
+}
