@@ -126,6 +126,7 @@ const FORMATS = [
   ["json", "JSON", false], ["colorsets", "Color sets", false], ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
   ["resolver", "Resolver", false],
   ["storybook", "Storybook", false],
+  ["sketch", "Sketch", false],
 ] as const;
 
 /** formatLabel is an output format as people call it. */
