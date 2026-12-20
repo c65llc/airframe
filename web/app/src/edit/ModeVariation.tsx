@@ -22,8 +22,10 @@ export function ModeVariation({ axes, token, add }: { axes: ValuesAxis[]; token:
   const key = modeKey(axes, choices);
   const context = Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== ""));
   const files = app.files.value;
-  const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [context] }), [files, token, key]);
-  const effective = value?.tokens.find((candidate) => candidate.name === token)?.values[0];
+  const { value, error } = useCoreCall(() => getCore().values(files, { contexts: [context], origins: true }), [files, token, key]);
+  const record = value?.tokens.find((candidate) => candidate.name === token);
+  const effective = record?.values[0];
+  const origin = record?.origins?.[0];
   if (axes.length === 0) return null;
   return (
     <fieldset class="edit__group">
@@ -38,6 +40,12 @@ export function ModeVariation({ axes, token, add }: { axes: ValuesAxis[]; token:
         </label>
       ))}
       <p class="view__note">Saved effective value: {error ?? effective?.error ?? effective?.value ?? "Reading…"}. Preview an edit to inspect its new outputs.</p>
+      {origin?.file && (
+        <p class="view__note">
+          {origin.mode && origin.mode === key ? "Own override" : "Inherited value"} from {origin.mode || "the shared value"}
+          {" in "}{origin.file}:{origin.line}.
+        </p>
+      )}
       <button type="button" class="button button--small" disabled={key === null} onClick={() => {
         if (key === null) return;
         const focused = document.activeElement;

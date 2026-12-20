@@ -213,6 +213,7 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   set: true,
   varies: true,
   values: true,
+  origins: false,
   names: true,
   readable: false,
 };

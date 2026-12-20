@@ -42,7 +42,7 @@ func tokenNamed(t *testing.T, v ValuesReport, name string) ValuesToken {
 func TestValuesResolvesEachContext(t *testing.T) {
 	p := loadTestdata(t, "consumers")
 	ctxs := []config.Context{{"appearance": "light"}, {"appearance": "dark"}, {"density": "compact"}, {"density": "standard"}}
-	v, err := Values(p, ctxs, nil)
+	v, err := Values(p, ctxs, nil, false)
 	require.NoError(t, err)
 
 	// Every token, in the set's order.
@@ -102,7 +102,7 @@ func TestValuesResolvesEachContext(t *testing.T) {
 func TestValuesReadableIsCanRead(t *testing.T) {
 	p := loadTestdata(t, "consumers")
 	file := "web/src/page.tsx"
-	v, err := Values(p, []config.Context{{}}, &file)
+	v, err := Values(p, []config.Context{{}}, &file, false)
 	require.NoError(t, err)
 	allowed := 0
 	for _, tok := range v.Tokens {
@@ -119,7 +119,7 @@ func TestValuesReadableIsCanRead(t *testing.T) {
 
 func TestValuesFanOut(t *testing.T) {
 	p := loadTestdata(t, "apple")
-	v, err := Values(p, []config.Context{{"app": "notes"}, {"app": "tasks"}}, nil)
+	v, err := Values(p, []config.Context{{"app": "notes"}, {"app": "tasks"}}, nil, false)
 	require.NoError(t, err)
 	var app ValuesAxis
 	for _, a := range v.Axes {
@@ -134,9 +134,9 @@ func TestValuesFanOut(t *testing.T) {
 
 func TestValuesRefusesAnUnknownContext(t *testing.T) {
 	p := loadTestdata(t, "consumers")
-	_, err := Values(p, []config.Context{{"nope": "x"}}, nil)
+	_, err := Values(p, []config.Context{{"nope": "x"}}, nil, false)
 	require.ErrorContains(t, err, `unknown axis "nope"`)
-	_, err = Values(p, []config.Context{{"appearance": "sepia"}}, nil)
+	_, err = Values(p, []config.Context{{"appearance": "sepia"}}, nil, false)
 	require.ErrorContains(t, err, `unknown value "sepia" for axis appearance`)
 }
 
@@ -168,7 +168,7 @@ func TestValuesAxisReportsInheritedAndOverrideOrigins(t *testing.T) {
 			p, ds, err := project.LoadWith(app, axisOriginBase{base}, "")
 			require.NoError(t, err)
 			require.Empty(t, ds)
-			report, err := Values(p, nil, nil)
+			report, err := Values(p, nil, nil, false)
 			require.NoError(t, err)
 			require.Len(t, report.Axes, 1)
 			encoded, err := json.Marshal(report.Axes[0])
@@ -180,4 +180,43 @@ func TestValuesAxisReportsInheritedAndOverrideOrigins(t *testing.T) {
 			assert.Equal(t, scenario.required, fields["requiresLocalDefinition"] == true)
 		})
 	}
+}
+
+func TestValuesPreservesExplicitFigmaScopeLists(t *testing.T) {
+	files := project.MemFS{
+		"airframe.yaml": "version: 1\ncontent: ds\nplatforms: {web: {emit: [css]}}\n",
+		"ds/tokens/scopes.tokens.json": `{
+		  "inferred":{"$type":"number","$value":1,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},
+		  "empty":{"$type":"number","$value":2,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","figma":{"scopes":[]}}}},
+		  "explicit":{"$type":"number","$value":3,"$extensions":{"com.c65llc.airframe":{"tier":"primitive","figma":{"scopes":["OPACITY"]}}}}
+		}`,
+	}
+	p, findings, err := project.Load(files)
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	values, err := Values(p, []config.Context{{}}, nil, false)
+	require.NoError(t, err)
+	assert.NotContains(t, tokenNamed(t, values, "inferred").Set, "figma.scopes")
+	assert.Equal(t, []string{}, tokenNamed(t, values, "empty").Set["figma.scopes"])
+	assert.Equal(t, []string{"OPACITY"}, tokenNamed(t, values, "explicit").Set["figma.scopes"])
+}
+
+func TestValuesCanReportActualAuthoredContextOrigin(t *testing.T) {
+	p := loadTestdata(t, "consumers")
+	contexts := []config.Context{{}, {"appearance": "dark"}, {"appearance": "dark", "density": "compact"}}
+	result, err := Values(p, contexts, nil, true)
+	require.NoError(t, err)
+	surface := tokenNamed(t, result, "surface")
+	require.Len(t, surface.Origins, len(contexts))
+	for i, ctx := range contexts {
+		value, key := p.Tokens.ValueFor(surface.Name, ctx)
+		require.NotNil(t, value)
+		assert.Equal(t, ValueOrigin{Mode: key, File: p.Tokens.FileOf(value), Line: value.Line}, surface.Origins[i])
+	}
+	assert.Empty(t, surface.Origins[0].Mode)
+	assert.EqualValues(t, "appearance:dark", surface.Origins[1].Mode)
+	assert.Equal(t, surface.Origins[1], surface.Origins[2], "a broader matching context supplies the effective value")
+	without, err := Values(p, contexts, nil, false)
+	require.NoError(t, err)
+	assert.Nil(t, tokenNamed(t, without, "surface").Origins)
 }

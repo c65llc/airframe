@@ -6,6 +6,7 @@
 // field left alone is never rewritten. The diff and the lint delta are the
 // core's; this only turns form text into tokenSet's and componentSet's set.
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
@@ -57,9 +58,15 @@ describe("tokenFields", () => {
       ["widget", "text", ""],
       ["emit", "list", ""],
       ["retired", "bool", "false"],
+      ["figma.scopes", "json", ""],
       ["names.swift", "text", ""],
       ["names.kotlin", "text", ""],
       ["names.xaml", "text", ""],
+      ["names.css", "text", ""],
+      ["names.json", "text", ""],
+      ["names.colorsets", "text", ""],
+      ["names.tokens-studio", "text", ""],
+      ["names.figma", "text", ""],
       ["modes.density:compact", "json", '"{gray.100}"'],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
     ]);
@@ -142,6 +149,11 @@ describe("changedSet", () => {
   it("removes an emptied field (null), but never $value", () => {
     expect(changedSet(fields, { "modes.appearance:dark": "" }).set).toEqual({ "modes.appearance:dark": null });
     expect(changedSet(fields, { $value: "" })).toEqual({ set: {}, problems: ["$value: give a value; a token always has one"] });
+  });
+
+  it("removes a retired marker when the author clears the token flag", () => {
+    const retired = tokenFields({ ...surface, retired: true, set: { ...surface.set, retired: true } }, axes);
+    expect(changedSet(retired, { retired: "false" }).set).toEqual({ retired: null });
   });
 
   it("says which JSON field does not parse, and sends nothing then", () => {
@@ -269,6 +281,54 @@ describe("showsKey", () => {
     expect(showsKey({ key: "$value", label: "Value" })).toBe(true);
     expect(showsKey({ key: "modes.density:compact", label: "compact" })).toBe(true);
     expect(showsKey({ key: "implementations.web", label: "web" })).toBe(true);
+  });
+});
+
+describe("canonical token writer field coverage (#106)", () => {
+  it("offers every exact core writable key and each name format accepted by the token schema", () => {
+    const coreWriter = readFileSync(new URL("../../../../internal/mcp/tools_write.go", import.meta.url), "utf8");
+    const declaredKeys = /var tokenKeys = \[\]string\{([^}]+)\}/.exec(coreWriter)?.[1];
+    expect(declaredKeys).toBeDefined();
+    const coreKeys = JSON.parse(`[${declaredKeys?.trim().replace(/,\s*$/, "")}]`) as string[];
+    const schema = JSON.parse(readFileSync(new URL("../../../../internal/schema/tokens.schema.json", import.meta.url), "utf8")) as {
+      $defs: { airframe: { properties: { names: { propertyNames: { enum: string[] } } } } };
+    };
+    const formats = schema.$defs.airframe.properties.names.propertyNames.enum;
+    const fields = tokenFields({ ...surface, type: "dimension", set: { $value: { value: 8, unit: "px" } } }, axes);
+    const keys = fields.filter((field) => !field.key.startsWith("modes.")).map((field) => field.key).sort();
+    expect(keys).toEqual([...coreKeys, ...formats.map((format) => `names.${format}`)].sort());
+    expect(fields.find((field) => field.key === "modes.density:compact")).toBeDefined();
+  });
+
+  it("edits or resets exact Figma scopes while preserving explicit empty and inference", () => {
+    const inferred = tokenFields(surface, axes);
+    expect(inferred.find((field) => field.key === "figma.scopes")).toMatchObject({ initial: "", kind: "json", removable: true });
+    expect(changedSet(inferred, { "figma.scopes": "[]" })).toEqual({ set: { "figma.scopes": [] }, problems: [] });
+    const explicit = tokenFields({ ...surface, set: { ...surface.set, "figma.scopes": ["ALL_FILLS"] } }, axes);
+    expect(explicit.find((field) => field.key === "figma.scopes")?.initial).toBe('["ALL_FILLS"]');
+    expect(changedSet(explicit, { "figma.scopes": "" }).set).toEqual({ "figma.scopes": null });
+    expect(changedSet(explicit, { "figma.scopes": '"ALL_FILLS"' }).problems.join(" ")).toContain("JSON array");
+    expect(changedSet(explicit, { "figma.scopes": "[1]" }).problems.join(" ")).toContain("JSON array");
+  });
+
+  it("round-trips every writable name field with the fixed-format contract made explicit", () => {
+    const coreConfig = readFileSync(new URL("../../../../internal/config/config.go", import.meta.url), "utf8");
+    const fixedList = /var FixedNaming = \[\]string\{([^}]+)\}/.exec(coreConfig)?.[1];
+    expect(fixedList).toBeDefined();
+    const fixed = JSON.parse(`[${fixedList?.trim().replace(/,\s*$/, "")}]`) as string[];
+    const names: Record<string, string> = {
+      css: "--surface", json: "surface", swift: "surfaceApple", colorsets: "Surface",
+      kotlin: "surfaceAndroid", xaml: "SurfaceWindows", "tokens-studio": "surface", figma: "surface",
+    };
+    for (const [format, name] of Object.entries(names)) {
+      const key = `names.${format}`;
+      const fields = tokenFields(surface, axes);
+      expect(fields.find((field) => field.key === key)?.hint?.includes("Only the generated spelling")).toBe(fixed.includes(format));
+      expect(changedSet(fields, { [key]: name }).set).toEqual({ [key]: name });
+      const authored = tokenFields({ ...surface, set: { ...surface.set, [key]: name } }, axes);
+      expect(authored.find((field) => field.key === key)?.initial).toBe(name);
+      expect(changedSet(authored, { [key]: "" }).set).toEqual({ [key]: null });
+    }
   });
 });
 

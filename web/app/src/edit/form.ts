@@ -99,9 +99,18 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   if (t.type === "dimension") {
     fields.push(f("xaml", "XAML", "text", t.set["xaml"], { hint: "thickness or cornerRadius, for Padding or CornerRadius; empty for x:Double" }));
   }
-  for (const format of ["swift", "kotlin", "xaml"]) {
-    fields.push(f(`names.${format}`, `${format === "xaml" ? "XAML" : format[0]?.toUpperCase() + format.slice(1)} name`, "text", t.set[`names.${format}`], {
-      hint: "Native emitted name; leave empty to use the generated name",
+  fields.push(f("figma.scopes", "Figma scopes", "json", t.set["figma.scopes"], {
+    hint: 'JSON array of canonical Figma scope names (for example ["GAP"] on a dimension). [] explicitly selects no scopes; clear the field to infer scopes.',
+  }));
+  for (const [format, label, customizable] of [
+    ["swift", "Swift", true], ["kotlin", "Kotlin", true], ["xaml", "XAML", true],
+    ["css", "CSS", false], ["json", "JSON", false], ["colorsets", "Color sets", false],
+    ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
+  ] as const) {
+    fields.push(f(`names.${format}`, `${label} name`, "text", t.set[`names.${format}`], {
+      hint: customizable
+        ? "Emitted name; leave empty to use the generated name"
+        : "Only the generated spelling is supported for this format; leave empty to use it",
     }));
   }
   const density = axes.find((a) => a.name === DENSITY);
@@ -184,8 +193,14 @@ function parse(field: Field, text: string): { value: unknown } | { problem: stri
           const rounded = roundedContractNumber(text);
           if (rounded !== undefined) return { problem: `${field.key}: ${rounded} loses numeric precision before native export; choose a number that round-trips unchanged and preview again` };
         }
-        return { value: JSON.parse(text) as unknown };
+        const value: unknown = JSON.parse(text);
+        if (field.key === "figma.scopes" && value !== null &&
+          (!Array.isArray(value) || value.some((scope: unknown) => typeof scope !== "string"))) {
+          return { problem: "figma.scopes: give a JSON array of canonical scope name strings, [] for no scopes, or clear the field to infer scopes" };
+        }
+        return { value };
       } catch {
+        if (field.key === "figma.scopes") return { problem: 'figma.scopes: give a JSON array of scope name strings, such as ["GAP"], then preview again' };
         return { problem: `${field.key}: not JSON; an alias is written in quotes, such as "{gray.50}"` };
       }
     case "list":
@@ -193,7 +208,9 @@ function parse(field: Field, text: string): { value: unknown } | { problem: stri
     case "lines":
       return { value: text.split("\n").map((s) => s.trim()).filter((s) => s !== "") };
     case "bool":
-      return { value: text === "true" };
+      // Retirement is an optional token marker, unlike a component's
+      // explicit shared flag which may override an inherited true value.
+      return { value: field.key === "retired" && text === "false" ? null : text === "true" };
     case "text":
       return { value: text };
   }

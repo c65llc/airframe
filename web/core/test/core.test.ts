@@ -585,6 +585,16 @@ describe("airframe.wasm", () => {
     expect(surface.readable).toEqual(await core.canRead(files, "web/src/page.tsx", "surface"));
   });
 
+  it("reports opted-in authored origins for the actual resolved contexts", async () => {
+    const res = await core.values(files, { contexts: [{ appearance: "light" }, { appearance: "dark" }], origins: true });
+    const surface = res.tokens.find((token) => token.name === "surface");
+    expect(surface?.origins?.[0]).toMatchObject({ mode: "", file: surface?.file });
+    expect(surface?.origins?.[1]).toMatchObject({ mode: "appearance:dark" });
+    expect(surface?.origins?.[1]?.line).toBeGreaterThan(0);
+    const normal = await core.values(files, { contexts: [{ appearance: "dark" }] });
+    expect(normal.tokens.find((token) => token.name === "surface")?.origins).toBeUndefined();
+  });
+
   it("refs are the scanner's references in one file, as usages reports them", async () => {
     const refs = await core.refs(files, "web/src/app.css");
     for (const r of refs) expect(keysMatch(r, REF)).toEqual(none);
