@@ -93,66 +93,76 @@ const maxAliasEvaluations = 8_000_000;
 
 // Iterative DFS prevents an imported alias chain from exhausting the call stack.
 // Gray vertices are on the current path; revisiting one identifies a cycle.
-function cycleIn(edges: readonly (readonly number[])[]): number | null {
-  const marks = new Uint8Array(edges.length);
-  for (let start = 0; start < edges.length; start++) {
-    if (marks[start] !== 0) continue;
-    marks[start] = 1;
-    const stack = [{ node: start, next: 0 }];
-    while (stack.length > 0) {
-      const frame = stack.at(-1)!;
-      const targets = edges[frame.node]!;
-      if (frame.next === targets.length) {
-        marks[frame.node] = 2;
-        stack.pop();
+function cycleIn(edges: ReadonlyMap<string, readonly string[]>): string | null {
+  const marks = new Map<string, "visiting" | "visited">();
+  for (const [start, targets] of edges) {
+    if (marks.has(start)) continue;
+    marks.set(start, "visiting");
+    const stack = [{ node: start, remaining: targets.values() }];
+    for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
+      const next = frame.remaining.next();
+      if (next.done) {
+        marks.set(frame.node, "visited");
         continue;
       }
-      const target = targets[frame.next++]!;
-      if (marks[target] === 1) return target;
-      if (marks[target] === 0) {
-        marks[target] = 1;
-        stack.push({ node: target, next: 0 });
+      stack.push(frame);
+      const target = next.value;
+      if (marks.get(target) === "visiting") return target;
+      const children = edges.get(target);
+      if (children && !marks.has(target)) {
+        marks.set(target, "visiting");
+        stack.push({ node: target, remaining: children.values() });
       }
     }
   }
   return null;
 }
 
+type AliasEdge = readonly [source: string, target: string];
+
 function proveAliasGraph(variables: readonly VariableCells[]): void {
-  const indices = new Map(variables.map((variable, index) => [variableKey(variable.collection, variable.name), index]));
-  const targets = variables.map(variable => new Map(variable.values.map(cell => [
-    cell.mode,
-    cell.value.kind === "alias" ? indices.get(variableKey(cell.value.collection, cell.value.name))! : null,
-  ])));
-  const union = targets.map(modes => [...new Set([...modes.values()].filter((index): index is number => index !== null))]);
+  const union = new Map<string, string[]>();
+  const groups = new Map<string, Map<string, AliasEdge[]>>();
+  for (const variable of variables) {
+    let group = groups.get(variable.collection);
+    if (!group) {
+      group = new Map();
+      groups.set(variable.collection, group);
+    }
+    const source = variableKey(variable.collection, variable.name);
+    for (const cell of variable.values) {
+      let modeEdges = group.get(cell.mode);
+      if (!modeEdges) {
+        modeEdges = [];
+        group.set(cell.mode, modeEdges);
+      }
+      if (cell.value.kind === "alias") {
+        const target = variableKey(cell.value.collection, cell.value.name);
+        modeEdges.push([source, target]);
+        const targets = union.get(source) ?? [];
+        targets.push(target);
+        union.set(source, targets);
+      }
+    }
+  }
   if (cycleIn(union) === null) return;
 
   // A union cycle may mix modes that cannot be selected together. Check
   // only concrete contexts, with one independent choice per collection.
-  const groups = new Map<string, readonly string[]>();
-  for (const variable of variables) {
-    if (!groups.has(variable.collection)) groups.set(variable.collection, variable.values.map(cell => cell.mode));
-  }
   let count = 1;
   for (const modes of groups.values()) {
-    count *= modes.length;
+    count *= modes.size;
     if (count > maxAliasContexts) invalid("Native input", "alias cycle analysis exceeds 4,096 independent mode combinations");
   }
   if (count * variables.length > maxAliasEvaluations) invalid("Native input", "alias cycle analysis exceeds 8 million variable-context evaluations");
-  let contexts: Map<string, string>[] = [new Map()];
-  for (const [collection, modes] of groups) {
-    contexts = contexts.flatMap(context => modes.map(mode => new Map(context).set(collection, mode)));
+  let contexts: (readonly AliasEdge[])[][] = [[]];
+  for (const modes of groups.values()) {
+    contexts = contexts.flatMap(context => [...modes.values()].map(edges => [...context, edges]));
   }
   for (const context of contexts) {
-    const edges = targets.map((modes, index) => {
-      const target = modes.get(context.get(variables[index]!.collection)!)!;
-      return target === null ? [] : [target];
-    });
+    const edges = new Map(context.flatMap(modeEdges => modeEdges.map(([source, target]) => [source, [target]] as const)));
     const cycle = cycleIn(edges);
-    if (cycle !== null) {
-      const variable = variables[cycle]!;
-      invalid(`${variable.collection}/${variable.name}`, "alias cycle in a selectable mode combination");
-    }
+    if (cycle !== null) invalid("Native input", `alias cycle in a selectable mode combination involving ${cycle}`);
   }
 }
 
