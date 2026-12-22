@@ -65,14 +65,29 @@ export function colourDraftKey(token: string): string {
   return `colour:${token}`;
 }
 
-/** moveTokenDrafts takes what is typed and not saved on the token from to its new name. */
-export function moveTokenDrafts(from: string, to: string): void {
+/** A token before and after a rename: its name, and its dotted path, which an alias to it is written as. */
+export interface RenamedToken {
+  old: string;
+  new: string;
+  oldPath?: string;
+  newPath?: string;
+}
+
+/** moveTokenDrafts takes what is typed and not saved on a renamed token to its new name, and points every draft that leads to the token at it. */
+export function moveTokenDrafts({ old: from, new: to, oldPath, newPath }: RenamedToken): void {
   for (const key of [(name: string) => editDraftKey(`token ${name}`), colourDraftKey]) {
     const typed = draftOf(key(from));
     if (typed === undefined) continue;
     keepDraft(key(from), undefined);
     keepDraft(key(to), typed);
   }
+  // A colour changes the token its target names, which may be another than the one it is kept for.
+  const follow = (value: unknown, field = ""): unknown =>
+    typeof value === "string" ? (field === "target" && value === from ? to : oldPath && newPath ? value.replaceAll(`{${oldPath}}`, `{${newPath}}`) : value)
+    : Array.isArray(value) ? value.map((each) => follow(each))
+    : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([name, each]) => [name, follow(each, name)]))
+    : value;
+  held.value = { owner: app.host.value, entries: new Map([...entries()].map(([key, value]) => [key, follow(value)])) };
 }
 
 /** isUnsaved reports whether the record what names has something typed and not saved. */

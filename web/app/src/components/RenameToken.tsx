@@ -93,7 +93,7 @@ export function RenameToken() {
     close();
     // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
     if (done && (outcome === "saved" || outcome === "pending")) {
-      moveTokenDrafts(old, wanted);
+      moveTokenDrafts(done);
       navigate({ name: "tokens", token: wanted });
     }
   }
