@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
 
 const source = "design-system/tokens/size.tokens.json";
 const hint = 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.';
@@ -17,6 +17,7 @@ test("dimension guidance supports shared and platform/environment edits without 
   await page.goto("./"); await openFiles(page, files);
   await page.evaluate(() => { location.hash = "#/tokens/size/edit"; });
   const form = page.getByRole("form", { name: "Edit token size", exact: true });
+  await openFolds(form);
   await expect(form.getByText(hint, { exact: true }).first()).toBeVisible();
   const value = form.locator('[id="field-$value"]');
   await value.fill('"20px"');
@@ -47,6 +48,7 @@ test("dimension guidance supports shared and platform/environment edits without 
   expect(saved["generated/Tokens.kt"]).toContain("32.dp");
   await openFiles(page, saved, "reopened dimensions");
   await page.evaluate(() => { location.hash = "#/tokens/size/edit"; });
+  await openFolds(form);
   expect(JSON.parse(await variation.inputValue())).toEqual({ value: 32, unit: "px" });
   await expect(form.getByText(hint, { exact: true }).first()).toBeVisible();
   await expectNoAxeViolations(page);

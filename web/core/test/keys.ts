@@ -113,7 +113,7 @@ export const COMPONENT: Fields<Component> = {
 
 export const COMPONENTS: Fields<ComponentsResult> = { platforms: true, components: true };
 
-export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false };
+export const RULING: Fields<Ruling> = { ref: true, status: true, supersededBy: false, noun: false, nearest: false };
 
 export const COMPONENT_TOKEN: Fields<ComponentToken> = { name: true, tier: true };
 
@@ -160,6 +160,7 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   min: true,
   pass: true,
   problem: false,
+  reads: false,
   repair: false,
 };
 

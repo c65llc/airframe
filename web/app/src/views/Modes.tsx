@@ -3,8 +3,9 @@
 import { useState } from "preact/hooks";
 import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor } from "../router.ts";
-import { EditPage } from "../edit/EditPage.tsx";
+import { AsWritten, EditPage } from "../edit/EditPage.tsx";
 import { ModeValues, SelectorMappings } from "../edit/ModeAxisFields.tsx";
 import type { Field } from "../edit/form.ts";
 import type { ValuesAxis } from "@c65llc/airframe-core";
@@ -52,9 +53,9 @@ export function Modes() {
     group: "fields", removable,
   });
   const fields: Field[] = [
-    field("values", "Values (JSON array or from file)", "json", definition["values"], false),
+    field("values", "Values", "json", definition["values"], false),
     field("base", "Base value", "text", definition["base"]),
-    field("binding", "Binding (runtime or build)", "text", definition["binding"]),
+    field("binding", "Binding", "text", definition["binding"]),
     field("group", "Group", "text", definition["group"]),
     field("web", "Web selectors and media fallback", "json", definition["web"]),
     ...(!axis?.inheritedFrom || (axis.isOverride && !axis.requiresLocalDefinition)
@@ -67,7 +68,7 @@ export function Modes() {
     {error ? <p role="alert">{error}</p> : null}
     {value ? <AxesOverview axes={value.axes} selected={axis ? selected : ""} onEdit={select} /> : null}
     {value ? <SectionNav label="Mode axes" back={{ text: "Tokens", href: hrefFor({ name: "tokens" }) }} empty="No axes yet."
-      items={value.axes.map((item) => ({ key: item.name, label: item.name, sub: item.values.join(", "), current: item.name === selected, onSelect: () => select(item.name) }))} /> : null}
+      items={value.axes.map((item) => ({ key: item.name, label: item.name, sub: item.values.join(", "), current: item.name === selected, unsaved: isUnsaved(`axis ${item.name}`), onSelect: () => select(item.name) }))} /> : null}
     <label class="field"><span>Existing axis</span><select value={axis ? selected : ""} onChange={(event) => select(event.currentTarget.value)}>
       <option value="">Choose an axis</option>
       {value?.axes.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
@@ -80,19 +81,17 @@ export function Modes() {
       ? `Overrides ${axis.inheritedFrom}. Reset restores the shared definition.`
       : `Inherited from ${axis.inheritedFrom}. Changes create a local override.`}</p> : null}
     {selected ? <EditPage key={selected} what={`axis ${selected}`} source="airframe.yaml" fields={fields} studio={studio}
-      {...(studio ? {
-        sourceLabel: "Raw airframe.yaml",
-        renderField: (field: Field, text: string, set: (value: string) => void) =>
-          field.key === "values" ? <ModeValues key={field.key} text={text} set={set} />
-          : field.key === "web" ? <SelectorMappings key={field.key} text={text} set={set} />
+      {...(studio ? { sourceLabel: "Raw airframe.yaml" } : {})}
+      renderField={ (field, text, set) =>
+          field.key === "values" ? <div key={field.key} class="edit__typed"><ModeValues text={text} set={set} /><AsWritten field={field} value={text} set={set} /></div>
+          : field.key === "web" ? <div key={field.key} class="edit__typed"><SelectorMappings text={text} set={set} /><AsWritten field={field} value={text} set={set} /></div>
           : field.key === "binding" ? <label key={field.key} class="field">
               <span>Binding</span>
-              <select value={text || "runtime"} onChange={(event) => set(event.currentTarget.value)}>
+              <select id="field-binding" value={text || "runtime"} onChange={(event) => set(event.currentTarget.value)}>
                 <option value="runtime">Runtime</option><option value="build">Build</option>
               </select>
             </label>
-          : undefined,
-      } : {})}
+          : undefined}
       run={(current, changes) => {
         let updated: Record<string, unknown> = { ...definition };
         for (const [key, value] of Object.entries(changes)) {

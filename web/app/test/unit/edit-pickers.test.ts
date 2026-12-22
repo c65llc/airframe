@@ -13,12 +13,13 @@ import type { Field } from "../../src/edit/form.ts";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
 import { EditPage } from "../../src/edit/EditPage.tsx";
+import { forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 
 const originalFiles = app.files.value;
 let container: HTMLDivElement;
 
-afterEach(async () => {
+afterEach(async () => { forgetDrafts();
   await act(async () => render(null, container));
   container.remove();
   app.files.value = originalFiles;
@@ -38,7 +39,7 @@ it("should suggest a text field's choices without refusing other text", async ()
 });
 
 it("should write an alias picked by name into the value field, and show the current one", async () => {
-  await draw([{ key: "$value", label: "Value", kind: "json", initial: '"{gray.50}"', group: "fields", removable: false, aliases: ["gray.50", "gray.900"] }]);
+  await draw([{ key: "$value", label: "Value", kind: "json", initial: '"{gray.50}"', group: "fields", removable: false, valueType: "color", aliases: { paths: () => ["gray.50", "gray.900"], css: () => undefined } }]);
   const picker = container.querySelector<HTMLSelectElement>("#field-\\$value-alias");
   expect(picker?.value).toBe("gray.50");
   await act(async () => {
@@ -50,8 +51,8 @@ it("should write an alias picked by name into the value field, and show the curr
 });
 
 it("should name an alias to a token outside the list instead of hiding it", async () => {
-  await draw([{ key: "$value", label: "Value", kind: "json", initial: '"{brand.ink}"', group: "fields", removable: false, aliases: ["gray.50"] }]);
+  await draw([{ key: "$value", label: "Value", kind: "json", initial: '"{brand.ink}"', group: "fields", removable: false, valueType: "color", aliases: { paths: () => ["gray.50"], css: () => undefined } }]);
   const picker = container.querySelector<HTMLSelectElement>("#field-\\$value-alias");
-  expect(picker?.value).toBe("");
-  expect(picker?.options[0]?.textContent).toBe("{brand.ink}");
+  expect(picker?.value).toBe("brand.ink");
+  expect(picker?.selectedOptions[0]?.textContent).toBe("{brand.ink}");
 });

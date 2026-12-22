@@ -10,7 +10,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { expectNoAxeViolations, hostFiles, openConsumers, toDarkTheme } from "./helpers.ts";
+import { openFolds, expectNoAxeViolations, hostFiles, openConsumers, toDarkTheme } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 async function go(page: Page, hash: string): Promise<void> {
@@ -31,6 +31,7 @@ test.describe("The colour picker", () => {
     await openConsumers(page);
     await go(page, "#/tokens/accent/edit");
     const form = page.getByRole("form", { name: "Edit token accent" });
+    await openFolds(form);
     await form.getByRole("button", { name: "Pick a colour for Value" }).click();
     const picker = form.getByRole("group", { name: "Colour picker" });
     // It starts from the token's resolved value: accent is an alias of blue.500.
@@ -60,7 +61,7 @@ test.describe("The colour picker", () => {
     await picker.getByRole("button", { name: "Use this colour" }).click();
     await expect(form.getByRole("textbox", { name: /^Value/ })).toHaveValue('{"colorSpace":"oklch","components":[0.7,0.35,30]}');
     await form.getByRole("button", { name: "Preview" }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
     await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\.$/);
     const files = await hostFiles(page);
     expect(files["windows/Generated/DesignTokens.xaml"]).toContain(`x:Key="DesignAccent" Color="${written}"`);
@@ -71,6 +72,7 @@ test.describe("The colour picker", () => {
     await openConsumers(page);
     await go(page, "#/tokens/accent/edit");
     const form = page.getByRole("form", { name: "Edit token accent" });
+    await openFolds(form);
     await form.getByRole("button", { name: "Pick a colour for Value" }).click();
     const picker = form.getByRole("group", { name: "Colour picker" });
     await expect(picker.locator(".picker__oklch")).toHaveText("oklch(55% 0.2 260)");

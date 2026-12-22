@@ -46,6 +46,7 @@ func TestResolveDefaultLocation(t *testing.T) {
 	lookup(t, ix, "tab-strip", "ruled", "")
 	lookup(t, ix, "old-tabs", "superseded", "tab-strip")
 	lookup(t, ix, "sheet", "proposed", "")
+	assert.Equal(t, "Tab strip", ix.Noun("tab-strip"))
 	_, _, ok := ix.Lookup("nope")
 	assert.False(t, ok)
 	assert.False(t, ix.Unreadable("nope"))

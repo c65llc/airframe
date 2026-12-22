@@ -8,9 +8,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { RenameResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
+import { moveTokenDrafts } from "../drafts.ts";
 import { navigate } from "../router.ts";
 import { app } from "../store.ts";
-import { planSummary, renameChanges, renamedNotice, renameTarget } from "../token-rename.ts";
+import { RulingLink } from "./RulingRefs.tsx";
+import { changedPlaces, planSummary, renameChanges, renamedNotice, renameTarget, rulingCitations } from "../token-rename.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
@@ -25,6 +27,7 @@ export function RenameToken() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saving, setSaving] = useState(false);
   const files = app.files.value;
+  const citations = old === null ? [] : rulingCitations(files, old);
 
   useEffect(() => {
     const d = dialog.current;
@@ -80,6 +83,13 @@ export function RenameToken() {
         error = err;
         return {};
       }
+    }, {
+      apply: () => {
+        if (result) moveTokenDrafts(result);
+      },
+      revert: () => {
+        if (result) moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
+      },
     });
     setSaving(false);
     if (outcome === "discarded") return;
@@ -88,7 +98,7 @@ export function RenameToken() {
       return;
     }
     const done: RenameResult | null = result;
-    if (done) app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
+    if (done) app.notice.value = renamedNotice(outcome, done, citations) ?? app.notice.value;
     close();
     // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
     if (done && (outcome === "saved" || outcome === "pending")) navigate({ name: "tokens", token: wanted });
@@ -105,8 +115,8 @@ export function RenameToken() {
           Rename <code>{old}</code>
         </h2>
         <p class="rename-token__note">
-          Updates every reference: aliases, <code>airframe.yaml</code>, components, invariants and each platform&rsquo;s consumer files, then
-          rebuilds the outputs.
+          Updates every reference in this design system: aliases, <code>airframe.yaml</code>, components, contrast rules and each platform&rsquo;s
+          code, then rebuilds the outputs. What Gantry and Starboard record keeps the old name.
         </p>
         <label class="rename-token__field">
           <span>New name</span>
@@ -114,9 +124,9 @@ export function RenameToken() {
         </label>
         <label class="rename-token__field">
           <span>
-            Path <span class="rename-token__hint">(optional; dotted, as in the token file)</span>
+            Place in the token file <span class="rename-token__hint">(groups and name, joined by dots)</span>
           </span>
-          <input type="text" value={path} spellcheck={false} autocomplete="off" placeholder="from the name" onInput={(e) => setPath(e.currentTarget.value)} />
+          <input type="text" value={path} spellcheck={false} autocomplete="off" placeholder="Worked out from the name" onInput={(e) => setPath(e.currentTarget.value)} />
         </label>
         {wanted === "" || wanted === old ? null : shown === null ? (
           <p role="status">Planning the rename…</p>
@@ -127,6 +137,30 @@ export function RenameToken() {
             <p>
               {plan?.result.oldPath} → {plan?.result.newPath}: {plan ? planSummary(plan.result, plan.changes) : null}
             </p>
+            {plan && changedPlaces(plan.result).length > 0 ? (
+              <details class="rename-token__places">
+                <summary>Where it changes</summary>
+                <ul>
+                  {changedPlaces(plan.result).map(({ file, lines }) => (
+                    <li key={file}>
+                      <code>{file}</code> {lines.length === 1 ? "line" : "lines"} {lines.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+            {citations.length > 0 ? (
+              <div class="rename-token__left">
+                <p>Not updated: {citations.length === 1 ? "a Gantry ruling cites" : "Gantry rulings cite"} <code>{old}</code>. Amend {citations.length === 1 ? "it" : "them"} in Gantry after the rename.</p>
+                <ul>
+                  {citations.map((c) => (
+                    <li key={`${c.file}:${c.line}`}>
+                      <RulingLink id={c.ruling}><code>{c.ruling}</code></RulingLink>, line {c.line}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {manual.length > 0 ? (
               <>
                 <ul class="rename-token__manual">

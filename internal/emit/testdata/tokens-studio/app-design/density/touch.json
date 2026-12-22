@@ -42,7 +42,7 @@
     "h-small": {
       "$type": "dimension",
       "$value": "24px",
-      "$description": "A small segment's height (the control is 24px)."
+      "$description": "A small segment's height (the control is 28px)."
     }
   },
   "select": {

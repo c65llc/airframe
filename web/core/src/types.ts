@@ -245,6 +245,10 @@ export interface Ruling {
   ref: string;
   status: string;
   supersededBy?: string;
+  /** What the ruling rules on, when its record says. */
+  noun?: string;
+  /** For a missing ruling, the reference with the closest name, if any is close. */
+  nearest?: string;
 }
 
 /** report.Variant: one of a component's named forms and the owned tokens it reads. */
@@ -426,7 +430,9 @@ export interface ContrastCell {
   pass: boolean;
   /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
   problem?: string;
-  /** The nearest passing lightness at the editor's 0.001 increment. */
+  /** Every token the pair's colours come from in this context, through their aliases. Given with repairs only. */
+  reads?: string[];
+  /** The nearest passing lightness at the editor's 0.001 increment, or, where none passes, the colour of alias. */
   repair?: {
     modeKey: string;
     aliasChain: string[];
@@ -437,6 +443,8 @@ export interface ContrastCell {
     alpha: number;
     ratio: number;
     ratioText: string;
+    /** The nearest passing token to alias instead (path is dotted), for a foreground whose tier reads others: a literal there is a lint error. */
+    alias?: { token: string; path: string; ratio: number; ratioText: string };
   };
 }
 

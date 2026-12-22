@@ -20,6 +20,8 @@ import { built, formatted } from "./project-commands.ts";
 import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
 import { retireTreatmentOpen } from "./treatment-retire.ts";
+import { countDrafts, hasDrafts } from "./drafts.ts";
+import { redo, undo } from "./undo.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, canCreateProject, cliSetup, createProject, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, newProjectBlocker, newProjectOpen, openDesktopFolder, openDesktopRecent } from "./store.ts";
@@ -32,11 +34,12 @@ import { extractOpen } from "./pattern-extract.ts";
 
 /**
  * subtitleFor is what the toolbar says under the project's name: whether
- * the edits are on disk (Saved, Saving…, or View only), then the
+ * the edits are on disk (Saved, Saving…, or View only) and whether
+ * something typed is still waiting for its Save, then the
  * selection as the current view says it (shell.ts subtitle).
  */
 export function subtitleFor(r: Route, readonly: boolean): string {
-  const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : "Saved";
+  const state = readonly ? "View only" : app.dirty.value.size > 0 ? "Saving…" : hasDrafts() ? "Unsaved changes" : "Saved";
   const what = r.name === "tokens" && r.token ? r.token : subtitle.value;
   return what ? `${state} · ${what}` : state;
 }
@@ -68,7 +71,10 @@ export function airframeCommands(): MenuCommand[] {
     ...creation,
     // Import CSS… is `airframe import css` (css-import.ts).
     { id: "import-css", label: "Import CSS…", menu: "file", run: () => (importCSSOpen.value = true) },
-    { id: "format", label: "Format Files", menu: "project", run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
+    // In the project menu, where the browser has it too; the native Edit menu's Undo is the text field's.
+    { id: "undo-edit", label: "Undo Last Edit", menu: "project", enabled: app.canUndo.value, run: () => void undo() },
+    { id: "redo-edit", label: "Redo Last Edit", menu: "project", enabled: app.canRedo.value, run: () => void redo() },
+    { id: "format", label: "Format Files", menu: "project", separator: true, run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
     { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
     { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
@@ -266,7 +272,7 @@ export const shellHost: ShellHost = {
 
   pendingChanges: () => {
     const host = app.host.value;
-    if (!(host instanceof ReadonlyHost)) return 0;
-    return host.downloadSummary().length;
+    if (!(host instanceof ReadonlyHost)) return countDrafts();
+    return countDrafts() + host.downloadSummary().length;
   },
 };
