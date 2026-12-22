@@ -5,6 +5,7 @@
 // reference as a way to it in Gantry, and its status. One the ledger does
 // not hold is marked where it stands, with the closest name there is.
 
+import type { ComponentChildren } from "preact";
 import type { Ruling } from "@c65llc/airframe-core";
 
 import { demoIn } from "../demo.ts";
@@ -25,23 +26,29 @@ function hrefInGantry(id: string): string {
   return `https://gantry.uijig.com/app/${demo ? `?demo=${encodeURIComponent(demo)}` : ""}#/ruling/${encodeURIComponent(id)}`;
 }
 
-function Reference({ ruling }: { ruling: Ruling }) {
-  const id = ruling.ref.startsWith(PREFIX) ? ruling.ref.slice(PREFIX.length) : "";
-  const text = <code>{ruling.ref}</code>;
-  if (id !== "" && hasSuiteRecord("gantry", "ruling", id)) {
+/** RulingLink is children as the way to ruling id in Gantry, or children alone where there is none. */
+export function RulingLink({ id, children }: { id: string; children: ComponentChildren }) {
+  if (hasSuiteRecord("gantry", "ruling", id)) {
     return (
       <button type="button" class="button" aria-label={`Open ruling ${id} in Gantry`} onClick={() => {
         jumpToSuiteRecord("gantry", "ruling", id);
-      }}>{text}</button>
+      }}>{children}</button>
     );
   }
   // The desktop window and an editor's panel have no Gantry on the web beside them that holds this project.
-  if (id === "" || WITHOUT_RECORD.includes(ruling.status) || inDesktop() || app.host.value?.kind === "vscode") return text;
+  if (inDesktop() || app.host.value?.kind === "vscode") return <>{children}</>;
   return (
     <ExternalLink href={hrefInGantry(id)} newTab>
-      {text}<span class="visually-hidden"> (open in Gantry, in a new tab)</span>
+      {children}<span class="visually-hidden"> (open in Gantry, in a new tab)</span>
     </ExternalLink>
   );
+}
+
+function Reference({ ruling }: { ruling: Ruling }) {
+  const id = ruling.ref.startsWith(PREFIX) ? ruling.ref.slice(PREFIX.length) : "";
+  const text = <code>{ruling.ref}</code>;
+  const isOpenable = id !== "" && (!WITHOUT_RECORD.includes(ruling.status) || hasSuiteRecord("gantry", "ruling", id));
+  return isOpenable ? <RulingLink id={id}>{text}</RulingLink> : text;
 }
 
 export function RulingRefs({ rulings, status }: { rulings: Ruling[]; status: string }) {

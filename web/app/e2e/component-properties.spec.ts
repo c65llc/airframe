@@ -31,7 +31,7 @@ test("component properties edit shared values, constrain explicit base environme
   await openFolds(form);
   await form.locator('[id="field-$value"]').fill('"{twelve}"');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);
   await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("light");
   await page.getByRole("combobox", { name: "Variation density", exact: true }).selectOption("compact");
@@ -40,7 +40,7 @@ test("component properties edit shared values, constrain explicit base environme
   const mode = form.locator('[id="field-modes.appearance:light+density:compact+platform:macos"]');
   await mode.fill('"{sixteen}"');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);
   // A blank selector previews that axis at its configured base, just like a host.
   await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("");

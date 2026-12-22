@@ -49,6 +49,40 @@ export async function renameChanges(core: Pick<AirframeCore, "rename">, files: F
   return { result, changes };
 }
 
+/** A place a rename leaves on the old name: a record of a sister app that cites the token. */
+export interface Citation {
+  file: string;
+  /** 1-based. */
+  line: number;
+  /** The Gantry ruling whose file it is. */
+  ruling: string;
+}
+
+/**
+ * rulingCitations is where the project's Gantry rulings cite the token
+ * old, which a rename does not touch: a ruling is changed in Gantry, by
+ * amendment. A longer name that starts with old is another token.
+ */
+export function rulingCitations(files: Files, old: string): Citation[] {
+  const cited = new RegExp(`@token:${old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-]|\\.\\w)`);
+  return Object.keys(files).sort().flatMap((file) => {
+    const ruling = /(?:^|\/)rulings\/([^/]+)\.md$/.exec(file)?.[1];
+    if (ruling === undefined) return [];
+    return (files[file] ?? "").split("\n").flatMap((text, i) => (cited.test(text) ? [{ file, line: i + 1, ruling }] : []));
+  });
+}
+
+/** changedPlaces is the sources a plan changes, each with its lines, in order; outputs are only counted. */
+export function changedPlaces(result: Pick<RenameResult, "edits" | "moves">): { file: string; lines: number[] }[] {
+  const places = new Map<string, Set<number>>();
+  for (const { file, line } of [...result.edits, ...result.moves]) {
+    let lines = places.get(file);
+    if (!lines) places.set(file, (lines = new Set()));
+    lines.add(line);
+  }
+  return [...places].map(([file, lines]) => ({ file, lines: [...lines].sort((a, b) => a - b) })).sort((a, b) => a.file.localeCompare(b.file));
+}
+
 /** planSummary is a plan in one sentence: what changes where, and what is left to the user. */
 export function planSummary(result: RenameResult, changes: number): string {
   const parts = [`${plural(result.edits.length, "edit", "edits")} and ${plural(result.moves.length, "move", "moves")} in ${plural(changes, "file", "files")}, outputs included`];
@@ -59,8 +93,10 @@ export function planSummary(result: RenameResult, changes: number): string {
 }
 
 /** renamedNotice is what Rename says once its write came out as outcome. */
-export function renamedNotice(outcome: EditOutcome, result: RenameResult): string | null {
+export function renamedNotice(outcome: EditOutcome, result: RenameResult, citations: readonly Citation[] = []): string | null {
   const left: string[] = [];
+  const rulings = [...new Set(citations.map((c) => c.ruling))];
+  if (rulings.length > 0) left.push(`amend ${plural(rulings.length, "Gantry ruling that still cites", "Gantry rulings that still cite")} ${result.old} (${rulings.join(", ")})`);
   if (result.manual.length > 0) left.push(`finish ${plural(result.manual.length, "reference", "references")} by hand (${result.manual.map((m) => `${m.file}:${m.line}`).join(", ")})`);
   if (result.stale.length > 0) left.push(`delete ${result.stale.join(", ")}, which the build no longer writes`);
   if (result.kept.length > 0) {
@@ -70,7 +106,7 @@ export function renamedNotice(outcome: EditOutcome, result: RenameResult): strin
   const then = left.length > 0 ? ` Next: ${left.join("; ")}.` : "";
   switch (outcome) {
     case "saved":
-      return `Renamed ${result.old} to ${result.new}.${then}`;
+      return `Renamed ${result.old} to ${result.new}. Undo, in the project menu, puts it back.${then}`;
     case "pending":
       return `Renaming ${result.old} to ${result.new} is ready to download with your other changes.${then}`;
     default:

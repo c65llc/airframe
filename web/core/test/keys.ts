@@ -160,6 +160,7 @@ export const CONTRAST_CELL: Fields<ContrastCell> = {
   min: true,
   pass: true,
   problem: false,
+  reads: false,
   repair: false,
 };
 

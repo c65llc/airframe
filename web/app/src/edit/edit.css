@@ -54,7 +54,7 @@
 }
 
 .edit__status {
-  margin: 0;
+  margin: 0 0 var(--space-2);
   font-weight: var(--weight-medium);
 }
 
@@ -341,7 +341,33 @@
   border-radius: var(--radius-pill);
 }
 
-.edit__actions--sticky {
+/* The form and, once asked for, its preview: beside it where both fit, under it where they do not. */
+.edit__work {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+}
+
+.edit__record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 48rem;
+}
+
+.edit__work > .edit__preview {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+}
+
+.edit__work > .edit__preview h2 {
+  margin-top: 0;
+}
+
+.edit__foot {
   z-index: 1;
   position: sticky;
   bottom: 0;
@@ -350,7 +376,7 @@
   border-top: 1px solid var(--color-border);
 }
 
-.edit__actions--sticky span {
+.edit__foot .edit__actions > span {
   margin-inline-end: auto;
 }
 

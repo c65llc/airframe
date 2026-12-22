@@ -36,7 +36,7 @@ export function TokenProperties({ token, axes, tokens = [], studio = false }: { 
     <EditPage key={token.name} what={what} studio={studio} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
       onProposed={setProposed}
       below={token.type === "color" ? {
-        value: <TokenContrast token={token.name} proposed={proposed} use={(modeKey, text) =>
+        value: <TokenContrast token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
           keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} />,
       } : undefined}
       run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />
