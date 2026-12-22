@@ -140,29 +140,34 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     const host = app.host.value;
     const kept = draftOf<Kept>(keptKey);
     const base = Object.fromEntries(paths.map((path) => [path, draft.files[path] ?? null]));
+    const landed = (said: string) => {
+      // What was saved is a draft no longer, even once the reader has gone to another token.
+      if (app.host.value === host && draftOf<Kept>(keptKey) === kept) keepDraft(keptKey, undefined);
+      if (!alive.current) return;
+      resetDraft();
+      setAppliedCheck(null);
+      setPickerStart(null);
+      setNotice(said);
+    };
+    const saved = "Saved. Build outputs were updated with the source.";
     try {
-      const outcome = await app.applyRecordEdit(base, async (saved) => {
-        const result = await runDraft(draft, saved);
+      const outcome = await app.applyRecordEdit(base, async (current) => {
+        const result = await runDraft(draft, current);
         if (result.refused) throw new Error(result.refused);
         if (draft.check) {
           const { invariant, context } = draft.check;
-          const cells = await getCore().matrix({ ...saved, ...result.files, ...result.generated });
+          const cells = await getCore().matrix({ ...current, ...result.files, ...result.generated });
           if (!cells.some((cell) => cell.invariant === invariant && cell.context === context && cell.pass)) {
             throw new Error("The project changed and this colour no longer passes the contrast check");
           }
         }
         return { ...result.files, ...result.generated };
+      }, () => {
+        // Save again landed it. A colour picked since is a draft of its own.
+        if (draftOf<Kept>(keptKey) === kept) landed(saved);
       });
-      const isWritten = outcome === "saved" || outcome === "pending";
-      // What was saved is a draft no longer, even once the reader has gone to another token.
-      if (isWritten && app.host.value === host && draftOf<Kept>(keptKey) === kept) keepDraft(keptKey, undefined);
-      if (!alive.current) return;
-      if (isWritten) {
-        resetDraft();
-        setAppliedCheck(null);
-        setPickerStart(null);
-        setNotice(outcome === "saved" ? "Saved. Build outputs were updated with the source." : "Kept for download, with the build outputs it changes.");
-      } else {
+      if (outcome === "saved" || outcome === "pending") landed(outcome === "saved" ? saved : "Kept for download, with the build outputs it changes.");
+      else if (alive.current) {
         onDraftFiles(null);
         setPrepared(false);
         setNotice("The colour change could not be saved. Check the project notice and prepare the edit again.");

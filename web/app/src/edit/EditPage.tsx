@@ -518,6 +518,13 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         // A first inherited edit gains its local source before the host write returns.
         for (const path of Object.keys(r.files)) if (!Object.hasOwn(f, path)) createdSources.add(path);
         return { ...r.files, ...r.generated };
+      }, () => {
+        const isCurrent = owner.current();
+        owner.forget();
+        if (!isCurrent) return;
+        setStatus("Saved.");
+        setPreview(null);
+        onApplied?.(plan.set);
       });
       // What was saved is a draft no longer, even once the reader has gone to another record.
       const isCurrent = owner.current();

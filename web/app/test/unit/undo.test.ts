@@ -183,7 +183,17 @@ it("owes what goes beside a failed undo or redo, until another project opens", a
   write.mockRejectedValueOnce(new Error("Disk full"));
   expect(await app.redo()).toBe("failed");
   seen.length = 0;
-  await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Other" }));
+  const other = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Other" });
+  await app.open(other);
   await app.applyChanges({ "a.json": "3" });
   expect(seen).toEqual([]);
+
+  // A record's edit is told when Save again lands it, and only then.
+  const retried = vi.fn();
+  await app.applyRecordEdit({ "a.json": "3" }, async () => ({ "a.json": "4" }), retried);
+  vi.spyOn(other, "write").mockRejectedValueOnce(new Error("Disk full"));
+  expect(await app.applyRecordEdit({ "a.json": "4" }, async () => ({ "a.json": "5" }), retried)).toBe("failed");
+  expect(retried).not.toHaveBeenCalled();
+  await app.retrySave();
+  expect(retried).toHaveBeenCalledOnce();
 });

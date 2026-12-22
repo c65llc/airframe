@@ -173,6 +173,28 @@ it("discards a failed save status after newer text was entered", async () => {
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
 });
 
+it("drops the draft once Save again lands its failed save, unless more was typed", async () => {
+  const kept = () => draftOf(editDraftKey("component outline-row"));
+  const landLater = async (typed?: string) => {
+    let retried: (() => void) | undefined;
+    vi.spyOn(app, "applyRecordEdit").mockImplementation(async (_base, _make, onRetried) => { retried = onRetried; return "failed"; });
+    const controls = await editor(async () => result);
+    await controls.change("First");
+    await controls.preview();
+    await act(async () => { controls.save.click(); });
+    expect(kept()).toEqual({ description: "First" });
+    if (typed !== undefined) await controls.change(typed);
+    await act(async () => { retried?.(); });
+  };
+  await landLater();
+  expect(kept()).toBeUndefined();
+  expect(container.textContent).toContain("Saved.");
+  await act(async () => render(null, container));
+  container.remove();
+  await landLater("Second");
+  expect(kept()).toEqual({ description: "Second" });
+});
+
 it("ignores a pending preview after its form is disposed", async () => {
   const pending = deferred<EditResult>();
   const controls = await editor(() => pending.promise);

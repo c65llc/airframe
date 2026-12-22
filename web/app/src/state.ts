@@ -408,13 +408,18 @@ export function createState(core: StateCore) {
    * the app's own files: if either differs from base, someone changed the
    * record since the edit read it, so it writes nothing, says so
    * (CHANGED_NOTICE) and leaves the reload to the user, whose form was
-   * filled from the old record.
+   * filled from the old record. onRetried runs if its write fails and Save
+   * again lands it, which the outcome here cannot say.
    */
   function applyRecordEdit(
     base: Record<string, string | null>,
     make: (f: Files) => Promise<Record<string, string | null>>,
+    onRetried?: () => void,
   ): Promise<EditOutcome> {
-    return edit(make, base);
+    return edit(make, base, (h, before, changes, outcome) => {
+      remember(h, before, changes, outcome);
+      if (outcome === "failed" && onRetried) owed.push(onRetried);
+    });
   }
 
   /** sourceNow is each of paths as the host has it now, null when absent. */
