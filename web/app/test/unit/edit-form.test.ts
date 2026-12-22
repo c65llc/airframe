@@ -67,6 +67,7 @@ describe("tokenFields", () => {
       ["names.colorsets", "text", ""],
       ["names.tokens-studio", "text", ""],
       ["names.figma", "text", ""],
+      ["names.resolver", "text", ""],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
       ["modes.density:compact", "json", '"{gray.100}"'],
     ]);
@@ -298,6 +299,7 @@ describe("canonical token writer field coverage (#106)", () => {
     const keys = fields.filter((field) => !field.key.startsWith("modes.")).map((field) => field.key).sort();
     expect(keys).toEqual([...coreKeys, ...formats.map((format) => `names.${format}`)].sort());
     expect(fields.find((field) => field.key === "modes.density:compact")).toBeDefined();
+    expect(fields.find((field) => field.key === "names.resolver")).toMatchObject({ label: "Resolver name", hint: "Only the generated spelling is supported for this format; leave empty to use it" });
   });
 
   it("edits or resets exact Figma scopes while preserving explicit empty and inference", () => {

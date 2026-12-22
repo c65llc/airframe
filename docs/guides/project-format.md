@@ -147,8 +147,9 @@ A token gives mode values either inline or in a file of their own (see
 Each key under `platforms` is a platform you name; what it gets is
 `emit`, the formats it writes: `css`, `json`, `swift`, `colorsets`,
 `kotlin`, `xaml`, `tokens-studio` (a folder Tokens Studio syncs and
-Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)) and
-`figma` (a folder Figma's variables import reads; see [Figma](figma.md)).
+Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)),
+`figma` (a folder Figma's variables import reads; see [Figma](figma.md)), and
+`resolver` ([DTCG Resolver Module](dtcg-resolver.md)).
 
 **From `airframe.yaml`**
 

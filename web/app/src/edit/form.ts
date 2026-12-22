@@ -98,6 +98,7 @@ const APPEARANCE = "appearance";
 const FORMATS = [
   ["css", "CSS", false], ["swift", "Swift", true], ["kotlin", "Kotlin", true], ["xaml", "XAML", true],
   ["json", "JSON", false], ["colorsets", "Color sets", false], ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
+  ["resolver", "Resolver", false],
 ] as const;
 
 /** formatLabel is an output format as people call it. */

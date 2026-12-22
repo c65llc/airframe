@@ -30,7 +30,7 @@ type Emitter func(p *project.Project, pl config.Platform) (map[string][]byte, er
 
 // Emitters maps each emit format to its emitter.
 // Every format config.Formats accepts has one.
-var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
+var Emitters = map[string]Emitter{"colorsets": Colorsets, "css": CSS, "figma": Figma, "json": JSON, "kotlin": Kotlin, "resolver": Resolver, "swift": Swift, "tokens-studio": TokensStudio, "xaml": XAML}
 
 // defaultOut is where a format is written, under the content directory,
 // when its platform sets no out.
@@ -48,6 +48,8 @@ var defaultOut = map[string]string{
 	"tokens-studio": "generated/tokens-studio",
 	// figma is a folder of collections, one file per mode.
 	"figma": config.DefaultFigmaOutput,
+	// resolver writes a named document and its referenced files.
+	"resolver": "generated/resolver/tokens.resolver.json",
 }
 
 // configError is airframe.yaml spelling something an emitter cannot use.
@@ -105,11 +107,15 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				continue
 			}
 			for _, f := range slices.Sorted(maps.Keys(files)) {
-				if _, isSource := p.Sources[f]; format == "figma" && isSource {
+				if _, isSource := p.Sources[f]; (format == "figma" || format == "resolver") && isSource {
+					displayFormat := "Figma"
+					if format == "resolver" {
+						displayFormat = "Resolver"
+					}
 					ds = append(ds, diag.Diagnostic{
 						Rule: "schema-invalid", Severity: diag.Error, File: config.File,
 						Path:    "platforms." + pl.Name + ".out",
-						Message: fmt.Sprintf("Figma output would overwrite source %s; choose another output folder", f),
+						Message: fmt.Sprintf("%s output would overwrite source %s; choose another output folder", displayFormat, f),
 						Docs:    diag.DocsURL("schema-invalid"),
 					})
 					continue
@@ -173,6 +179,9 @@ func failure(pl config.Platform, format string, err error) diag.Diagnostic {
 func outPath(p *project.Project, pl config.Platform, format string) string {
 	if o := pl.Out[format]; o != "" {
 		return o
+	}
+	if format == "resolver" {
+		return path.Join(p.Config.Content, path.Dir(defaultOut[format]), resolverSegment(pl.Name)+".resolver.json")
 	}
 	return path.Join(p.Config.Content, defaultOut[format])
 }
