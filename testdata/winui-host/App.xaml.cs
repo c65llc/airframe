@@ -17,10 +17,22 @@ namespace Notes;
 
 public partial class App : Application
 {
-    public App() { InitializeComponent(); }
+    public App()
+    {
+        Progress("constructor");
+        InitializeComponent();
+        Progress("initialized");
+    }
+
+    private static void Progress(string stage)
+    {
+        var report = Environment.GetEnvironmentVariable("AIRFRAME_WINUI_REPORT");
+        if (report != null) File.AppendAllText(report + ".progress", stage + Environment.NewLine);
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        Progress("launched");
         var checks = new List<string>();
         var failures = new List<string>();
         try
@@ -38,6 +50,7 @@ public partial class App : Application
             var verified = new Dictionary<string, int>();
             foreach (var file in dictionaries)
             {
+                Progress("dictionary " + Path.GetFileName(file));
                 try { CheckDictionary(file, checks, verified); }
                 catch (Exception ex) { failures.Add(Path.GetFileName(file) + ": " + ex); }
             }
@@ -47,6 +60,7 @@ public partial class App : Application
                 if (!verified.ContainsKey(type)) failures.Add("No " + type + " resource was verified in any golden dictionary.");
             foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Snippets"), "*.xml").Order())
             {
+                Progress("guide snippet " + Path.GetFileName(file));
                 try
                 {
                     _ = XamlReader.Load(File.ReadAllText(file));
@@ -58,7 +72,9 @@ public partial class App : Application
         catch (Exception ex) { failures.Add(ex.ToString()); }
         var report = Environment.GetEnvironmentVariable("AIRFRAME_WINUI_REPORT")
             ?? Path.Combine(AppContext.BaseDirectory, "result.json");
+        Progress("report-started");
         File.WriteAllText(report, JsonSerializer.Serialize(new { windows = Environment.OSVersion.VersionString, dotnet = Environment.Version.ToString(), checks, failures }, new JsonSerializerOptions { WriteIndented = true }));
+        Progress("report-written");
         // This disposable host creates no window. End the process explicitly
         // after the synchronous report write, independently of XAML shutdown.
         Environment.Exit(failures.Count == 0 ? 0 : 1);
