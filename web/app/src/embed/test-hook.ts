@@ -9,6 +9,7 @@
 // through the form's own controls, so a test drives what a user would.
 // embed.tsx starts it only when the config says test; otherwise nothing
 // here runs and the extension's test-preview and test-apply are ignored.
+// Each fill starts from the saved record: a draft an earlier one left is dropped.
 
 import { effect } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
@@ -17,6 +18,7 @@ import type { Channel } from "./channel.ts";
 import { contractControls } from "./contract-test-controls.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
 import type { ContrastTestFields, TestStatus, VariantControlAction, PropertyControlAction, ContractControlAction } from "../host/vscode-messages.ts";
+import { forgetDrafts } from "../drafts.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -68,6 +70,7 @@ async function preview(token: string, fields: Record<string, string>, isCurrent:
     // necessarily arrives. Read those buffers before creating the next draft.
     await app.reload();
     if (!owns()) return;
+    forgetDrafts();
     navigate({ name: "tokenEdit", token });
     const form = await until("the edit form", () => {
       if (!owns()) return false;
@@ -173,6 +176,7 @@ async function componentPreview(component: string, defaults: Record<string, stri
   const owns = () => isCurrent() && app.host.value === host;
   await app.reload();
   if (!owns()) return;
+  forgetDrafts();
   navigate({ name: "components" });
   await new Promise(resolve => setTimeout(resolve, 0));
   if (!owns()) return;
@@ -224,6 +228,7 @@ async function contrastPreview(rule: string | undefined, fields: ContrastTestFie
   const owns = () => isCurrent() && app.host.value === host;
   await app.reload();
   if (!owns()) return;
+  forgetDrafts();
   navigate({name: "contrast"});
   await new Promise(resolve => setTimeout(resolve, 0));
   if (!owns()) return;

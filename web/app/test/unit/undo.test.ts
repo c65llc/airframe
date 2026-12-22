@@ -7,7 +7,8 @@
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("../../src/core.ts", () => ({ getCore: () => ({ lint: async () => ({ version: 1, errors: [], warnings: [] }) }) }));
+const core = vi.hoisted(() => ({ lint: vi.fn(async () => ({ version: 1, errors: [], warnings: [] })) }));
+vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
 import { draftOf, editDraftKey, forgetDrafts, hasDrafts, isUnsaved, keepDraft } from "../../src/drafts.ts";
 import { MemoryHost } from "../../src/host/memory.ts";
 import { subtitleFor } from "../../src/shell-adapter.ts";
@@ -60,6 +61,29 @@ it("starts a newly opened project with nothing to undo", async () => {
   await app.applyChanges({ "a.json": "2" });
   await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Other" }));
   expect(app.canUndo.value).toBe(false);
+});
+
+it("adds nothing to a project opened while the last one's edit was being checked", async () => {
+  let checked!: () => void;
+  core.lint.mockImplementationOnce(() => new Promise((resolve) => { checked = () => resolve({ version: 1, errors: [], warnings: [] }); }));
+  const saving = app.applyChanges({ "a.json": "2" });
+  await vi.waitFor(() => expect(checked).toBeDefined());
+  await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "2" }, { name: "Other" }));
+  checked();
+  await saving;
+  expect(app.canUndo.value).toBe(false);
+});
+
+it("adds no redo to a project opened while an undo was being checked", async () => {
+  await app.applyChanges({ "a.json": "2" });
+  let checked!: () => void;
+  core.lint.mockImplementationOnce(() => new Promise((resolve) => { checked = () => resolve({ version: 1, errors: [], warnings: [] }); }));
+  const undoing = undo();
+  await vi.waitFor(() => expect(checked).toBeDefined());
+  await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Other" }));
+  checked();
+  await undoing;
+  expect(app.canRedo.value).toBe(false);
 });
 
 it("listens for the undo keys outside text fields, whose own undo they are", async () => {

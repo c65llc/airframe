@@ -399,12 +399,14 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     const host = app.host.value;
     const record = context.current;
     const active = () => mounted.current && request.current === id;
+    const holds = () => (draftOf<Texts>(draftKey) ?? NOTHING) === draft && app.host.value === host;
+    const isSameSource = () => context.current.source === record.source
+      || (record.source === null && context.current.source !== null && createdSources.has(context.current.source));
     return {
       active,
-      current: () => active() && (draftOf<Texts>(draftKey) ?? NOTHING) === draft && app.host.value === host
-        && context.current.what === record.what
-        && (context.current.source === record.source
-          || (record.source === null && context.current.source !== null && createdSources.has(context.current.source))),
+      /** Drops the draft this work began with, unless more was typed since, another project is open or the record moved to another file. */
+      forget: () => { if (holds() && (context.current.what !== record.what || isSameSource())) keepDraft(draftKey, undefined); },
+      current: () => active() && holds() && context.current.what === record.what && isSameSource(),
     };
   }
 
@@ -517,7 +519,10 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         for (const path of Object.keys(r.files)) if (!Object.hasOwn(f, path)) createdSources.add(path);
         return { ...r.files, ...r.generated };
       });
-      if (!owner.current()) return;
+      // What was saved is a draft no longer, even once the reader has gone to another record.
+      const isCurrent = owner.current();
+      if (outcome === "saved" || outcome === "pending") owner.forget();
+      if (!isCurrent) return;
       const n = Object.keys(plan.result.files).length + Object.keys(plan.result.generated).length;
       const files = `${n} ${n === 1 ? "file" : "files"}`;
       switch (outcome) {
@@ -528,14 +533,12 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
               ? `Applied: changed ${files}. They are unsaved: save them with File: Save All, or undo.`
               : `Saved: wrote ${files}.`,
           );
-          keepDraft(draftKey, undefined);
           setPreview(null);
           setCanUndoThis(app.canUndo.value);
           onApplied?.(plan.set);
           break;
         case "pending":
           setStatus(`Kept for download: ${files}. Download them from “Not saved to disk” in the header.`);
-          keepDraft(draftKey, undefined);
           setPreview(null);
           setCanUndoThis(app.canUndo.value);
           onApplied?.(plan.set);

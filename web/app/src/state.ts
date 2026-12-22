@@ -146,7 +146,8 @@ export function createState(core: StateCore) {
     if (!last) return null;
     const { now, then } = side(last);
     const outcome = await edit(() => Promise.resolve(then), now, false);
-    if (outcome === "saved" || outcome === "pending") {
+    // The step is gone from a history another project's open cleared during the write.
+    if ((outcome === "saved" || outcome === "pending") && from.value.includes(last)) {
       batch(() => {
         from.value = from.value.filter((u) => u !== last);
         to.value = [...to.value, last];
@@ -432,7 +433,8 @@ export function createState(core: StateCore) {
         dirty.value = new Set([...dirty.value, ...Object.keys(changes)]);
       });
       const outcome = await save(h, gen, changes);
-      if (remembers) remember(h, before, changes, outcome);
+      // Another project opened during the write has its own history, which this step is no part of.
+      if (remembers && owner === projectGeneration && host.value === h) remember(h, before, changes, outcome);
       return outcome;
     });
   }

@@ -10,7 +10,7 @@ import type { Field } from "../../src/edit/form.ts";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
 import { EditPage } from "../../src/edit/EditPage.tsx";
-import { forgetDrafts } from "../../src/drafts.ts";
+import { draftOf, editDraftKey, forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 import { MemoryHost } from "../../src/host/memory.ts";
 
@@ -406,4 +406,29 @@ it("does not navigate an earlier save after the author starts a newer draft", as
   await act(async () => { pending.resolve("saved"); });
   expect(applied).not.toHaveBeenCalled();
   expect(controls.input.value).toBe("Second");
+});
+
+it.each(["saved", "pending"] as const)("drops a draft that was %s after the reader left the page", async (outcome) => {
+  const write = deferred<"saved" | "pending">();
+  vi.spyOn(app, "applyRecordEdit").mockReturnValue(write.promise);
+  const controls = await editor(async () => result);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => controls.save.click());
+  await act(async () => render(null, container));
+  await act(async () => write.resolve(outcome));
+  expect(draftOf(editDraftKey("component outline-row"))).toBeUndefined();
+});
+
+it("keeps what was typed after Save when the reader left the page", async () => {
+  const write = deferred<"saved">();
+  vi.spyOn(app, "applyRecordEdit").mockReturnValue(write.promise);
+  const controls = await editor(async () => result);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => controls.save.click());
+  await controls.change("Second");
+  await act(async () => render(null, container));
+  await act(async () => write.resolve("saved"));
+  expect(draftOf(editDraftKey("component outline-row"))).toEqual({ description: "Second" });
 });
