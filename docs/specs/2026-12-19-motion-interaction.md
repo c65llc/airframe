@@ -41,7 +41,7 @@ states and missing or inappropriate tokens produce transition-unknown as a
 correctness error. An extending app inherits the entire contract until it
 declares a replacement, including its transition map. Native contract helpers
 use the same matching order and resolve the referenced MotionTransition in
-the caller's current token context.
+the caller's current token context. A filtered-out transition returns no value even if a less-specific transition is available. The helper is generated when the native output includes transition tokens and the component has named states and transition rules.
 
 ## Screen and evidence boundaries
 

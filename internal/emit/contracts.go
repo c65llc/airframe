@@ -171,7 +171,7 @@ func validateContracts(p *project.Project, format string) error {
 
 // runtimeContracts appends independently reusable typed properties and events to
 // native token output. Empty inventories leave every existing output unchanged.
-func runtimeContracts(p *project.Project, kotlin bool) string {
+func runtimeContracts(p *project.Project, kotlin bool, motion nativeContractMotion) string {
 	ids := []string{}
 	for id, c := range p.Components {
 		if c.Contract != nil {
@@ -324,6 +324,7 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 				}
 				b.WriteString("                )\n            }\n")
 				b.WriteString(kotlinAssignmentResolver(id, c))
+				b.WriteString(motion.method(c, true))
 				b.WriteString("        }\n")
 			} else {
 				fmt.Fprintf(&b, "        public static func resolved(state: State? = nil, %s) -> Self {\n            var _result = state.map { Self().applying($0) } ?? Self()\n", strings.Join(args, ", "))
@@ -340,6 +341,7 @@ func runtimeContracts(p *project.Project, kotlin bool) string {
 		}
 		if !kotlin {
 			b.WriteString(swiftAssignmentResolver(id, c))
+			b.WriteString(motion.method(c, false))
 		}
 		b.WriteString("    }\n")
 	}
