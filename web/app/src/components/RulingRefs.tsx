@@ -7,7 +7,7 @@
 
 import type { Ruling } from "@c65llc/airframe-core";
 
-import { demoName } from "../demo.ts";
+import { demoIn } from "../demo.ts";
 import { inDesktop } from "../host/desktop-messages.ts";
 import { hasSuiteRecord, jumpToSuiteRecord } from "../shell-adapter.ts";
 import { app } from "../store.ts";
@@ -21,7 +21,7 @@ const WITHOUT_RECORD = ["missing", "malformed", "unreadable"];
 
 /** hrefInGantry is ruling id's page in Gantry on the web, in the demo open here if one is. */
 function hrefInGantry(id: string): string {
-  const demo = demoName(location.search);
+  const demo = demoIn(app.host.value);
   return `https://gantry.uijig.com/app/${demo ? `?demo=${encodeURIComponent(demo)}` : ""}#/ruling/${encodeURIComponent(id)}`;
 }
 
