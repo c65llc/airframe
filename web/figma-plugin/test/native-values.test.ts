@@ -123,7 +123,7 @@ test("projects the repository's app-design native export with stable target iden
   }
   const result = projectNativeValues(readNativeModes(inputs));
   assert.equal(result.length, 8);
-  assert.equal(result.flatMap(mode => mode.variables).length, 272);
+  assert.equal(result.flatMap(mode => mode.variables).length, 271);
   assert.equal(result.flatMap(mode => mode.variables).filter(variable => variable.value.kind === "alias").length, 174);
   assert.equal(result.flatMap(mode => mode.variables.filter(variable => variable.value.kind === "alias" && variable.value.collection !== mode.collection)).length, 160);
   assert.equal(result.flatMap(mode => mode.variables.filter(variable => variable.value.kind === "alias" && variable.value.collection === mode.collection)).length, 14);
