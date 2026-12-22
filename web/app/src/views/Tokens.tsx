@@ -149,7 +149,7 @@ function contrastBadge(cell: ContrastCell) {
   const level = cell.pass ? (cell.ratio >= 7 ? "AAA" : cell.ratio >= 4.5 ? "AA" : "Pass") : "Fail";
   return <span class={`tokens__guard tokens__guard--${cell.pass ? "pass" : "fail"}`} title={cell.problem ?? `${cell.invariant}, ${cell.context || "base"}`}>
     {cell.ratioText && `${cell.ratioText} `}<span aria-hidden="true">{cell.pass ? "✓" : "✗"}</span> {level}
-    {cell.context ? <span class="tokens__guard-where">{contextLabel(cell.context)}</span> : null}
+    {cell.context ? <span class="tokens__guard-where"> · {contextLabel(cell.context)}</span> : null}
   </span>;
 }
 

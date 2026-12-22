@@ -72,6 +72,16 @@
   font-size: var(--text-xs);
 }
 
+/* In the desktop app the address is written out, on a line of its own under the finding. */
+.finding:has(> .external-url) {
+  flex-wrap: wrap;
+}
+
+.finding__docs.external-url {
+  flex-basis: 100%;
+  padding: 0 var(--space-3) var(--space-2);
+}
+
 .finding__severity {
   width: 64px;
   font-weight: var(--weight-semibold);

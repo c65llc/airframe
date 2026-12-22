@@ -31,5 +31,5 @@ beside them. Checked by eye in Chromium at 1440, 1100 and 390 px, light and dark
 ## Not verified
 
 - WebKit and Firefox locally: CI runs them.
-- The real desktop apps: only the desktop workspace in a browser was used.
+- The desktop app on macOS and Windows. The real Linux build was run (menus, light, dark and small windows, the git compare form); real agent runs and the installer were not.
 - A screen reader: roles, names and focus are asserted, but nothing was heard.

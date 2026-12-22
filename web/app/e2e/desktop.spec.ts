@@ -136,7 +136,7 @@ test.describe("Desktop token matrix", () => {
     expect(await calls(page)).not.toContain("write");
     await page.getByRole("button", { name: "Close Preview" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(row).toContainText("AAA");
+    await expect(row).toContainText(/AAA\b/);
     await expect.poll(async () => await calls(page)).toContain("write");
     expect(await text(page, SEMANTIC)).toContain("{blue.500}");
   });
