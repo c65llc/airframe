@@ -156,6 +156,8 @@ export function createState(core: StateCore) {
       },
       (_host, _before, _changes, landed) => {
         const moved = last;
+        // As for any edit: a failed write is kept for Save again, and is no longer one clean step.
+        if (landed === "failed") return forgetHistory();
         if (moved === undefined || (landed !== "saved" && landed !== "pending")) return;
         batch(() => {
           from.value = from.value.filter((u) => u !== moved);

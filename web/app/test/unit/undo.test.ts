@@ -48,6 +48,18 @@ it("takes back two edits when asked twice before the first is written", async ()
   expect(app.files.value["a.json"]).toBe("3");
 });
 
+it("offers neither undo nor redo of an undo whose write failed, before or after it is saved again", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Example" });
+  await app.open(host);
+  await app.applyChanges({ "a.json": "2" });
+  vi.spyOn(host, "write").mockRejectedValueOnce(new Error("Disk full"));
+  expect(await app.undo()).toBe("failed");
+  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, false]);
+  expect(await app.retrySave()).toBe("saved");
+  expect(app.files.value["a.json"]).toBe("1");
+  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, false]);
+});
+
 it("forgets what was undone once a new edit is saved", async () => {
   await app.applyChanges({ "a.json": "2" });
   await undo();
