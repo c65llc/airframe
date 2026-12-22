@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations, cspViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations, cspViolations } from "./helpers.ts";
 
 const component = "design-system/components/outline-row.yaml";
 const fixture = {
@@ -38,6 +38,7 @@ test("native default controls round-trip all kinds and emit both platform defaul
   await page.goto("./"); await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   const properties = form.locator('[id="field-contract.properties"]');
   const before = JSON.parse(await properties.inputValue());
   const states = await form.locator('[id="field-contract.states"]').inputValue();
@@ -70,6 +71,7 @@ test("native default controls round-trip all kinds and emit both platform defaul
   expect(saved["generated/Tokens.kt"]).toContain("enabled: Boolean = false");
   await openFiles(page, saved, "reopened typed defaults");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(form.getByLabel("Default for text", { exact: true })).toHaveValue(text);
   await expect(form.getByLabel("Default for enabled", { exact: true })).not.toBeChecked();
   await expect(form.getByLabel("Default for depth", { exact: true })).toHaveValue("7");
@@ -85,6 +87,7 @@ test("unfinished, unsafe and below-minimum integers refuse Preview without write
   await page.goto("./"); await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   const initial = await hostFiles(page);
   for (const value of ["-", "9007199254740993", "-1"]) {
     await form.getByLabel("Default for depth", { exact: true }).fill(value);
@@ -98,7 +101,7 @@ test("unfinished, unsafe and below-minimum integers refuse Preview without write
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   await form.getByLabel("Default for depth", { exact: true }).fill("3");
-  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toHaveCount(0);
   expect(await hostFiles(page)).toEqual(initial);
 });
 
@@ -110,6 +113,7 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   await expect(page).toHaveTitle(/Airframe/);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   await expect(form).toBeVisible();
   await expect(page.locator("vite-error-overlay")).toHaveCount(0);
   const minimum = form.getByLabel("Minimum for depth", { exact: true });
@@ -136,6 +140,7 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   expect(saved["generated/Tokens.kt"]).toContain("_value.toDouble() < (1.5).toDouble()");
   await openFiles(page, saved, "reopened minimum constraint");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(minimum).toHaveValue("1.5");
   await expect(form.getByLabel("Default for depth", { exact: true })).toHaveValue("2");
   await expectNoAxeViolations(page);
@@ -159,6 +164,7 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   expect(removed["generated/Tokens.kt"]).not.toContain("_value.toDouble() < (1.5).toDouble()");
   await openFiles(page, removed, "reopened without minimum");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(minimum).toHaveValue("");
   expect(errors).toEqual([]); expect(csp).toEqual([]);
   // WebKit screenshot synchronization injects a stylesheet; capture only after
@@ -179,6 +185,7 @@ test("property definition controls create enum contracts, preserve references an
   const edit = async () => page.evaluate(() => {location.hash = "#/components/outline-row/edit";});
   await edit();
   const form = page.getByRole("form", {name:"Edit component outline-row",exact:true});
+  await openFolds(form);
   const preview = () => form.getByRole("button", {name:"Preview",exact:true}).click();
   const save = form.getByRole("button", {name:"Save",exact:true});
   const initial = await hostFiles(page);
@@ -239,6 +246,7 @@ test("duplicate contract names refuse Preview before serializing any member", as
   await page.goto("./"); await openFiles(page,fixture);
   await page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
   const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  await openFolds(form);
   const before=await hostFiles(page);
   for (const [key,text] of [
     ["properties",'{"text":{"type":"string","default":"first","default":"second"}}'],
@@ -261,6 +269,7 @@ test("state controls validate assignments, save and reopen without losing inheri
   const edit=async()=>page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
   await edit();
   const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  await openFolds(form);
   const before=await hostFiles(page);
   const preview=()=>form.getByRole("button",{name:"Preview",exact:true}).click();
   const save=form.getByRole("button",{name:"Save",exact:true});
@@ -329,6 +338,7 @@ test("event controls preserve payload order, refuse unknown references and reope
   const edit=async()=>page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
   await edit();
   const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  await openFolds(form);
   const before=await hostFiles(page);
   const preview=()=>form.getByRole("button",{name:"Preview",exact:true}).click();
   const save=form.getByRole("button",{name:"Save",exact:true});
@@ -389,6 +399,7 @@ test("removing the final unknown event reference retains keyboard focus", async(
   await page.goto("./");await openFiles(page,fixture);
   await page.evaluate(()=>{location.hash="#/components/outline-row/edit";});
   const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
+  await openFolds(form);
   const before=await hostFiles(page);
   const properties=form.locator('[id="field-contract.properties"]');
   for (const draft of ["{}", '{"text":']) {

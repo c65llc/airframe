@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { RenameResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
+import { moveTokenDrafts } from "../drafts.ts";
 import { navigate } from "../router.ts";
 import { app } from "../store.ts";
 import { planSummary, renameChanges, renamedNotice, renameTarget } from "../token-rename.ts";
@@ -80,6 +81,13 @@ export function RenameToken() {
         error = err;
         return {};
       }
+    }, {
+      apply: () => {
+        if (result) moveTokenDrafts(result);
+      },
+      revert: () => {
+        if (result) moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
+      },
     });
     setSaving(false);
     if (outcome === "discarded") return;

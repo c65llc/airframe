@@ -66,7 +66,7 @@ test("contrast controls create, rename, reorder, reopen and remove across all co
   await expect(form.getByLabel("Minimum ratio", { exact: true })).toHaveValue("7");
   await expect(form.getByLabel("Background layer 2", { exact: true })).toHaveValue("veil");
   await page.getByRole("link", { name: "Back to Contrast", exact: true }).click();
-  await page.getByRole("combobox", { name: "Invariant", exact: true }).selectOption("renamed-policy");
+  await page.getByRole("combobox", { name: "Rule", exact: true }).selectOption("renamed-policy");
   await expect(page.locator(".contrast__table tbody td")).toHaveCount(36);
   await expect(page.locator(".contrast__table tbody td.contrast__cell--fail")).toHaveCount(0);
   await page.getByRole("link", { name: "Edit contrast rule renamed-policy", exact: true }).click();

@@ -45,6 +45,7 @@
 
 .edit__actions {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
@@ -356,4 +357,212 @@
 .mode-axis__chips button,
 .mode-axis__mapping button {
   min-height: 24px;
+}
+
+details.edit__group {
+  display: block;
+}
+
+.edit__group .button {
+  align-self: flex-start;
+}
+
+.edit section > .field {
+  max-width: 48rem;
+}
+
+.edit > .field {
+  max-width: 48rem;
+}
+
+.edit > .button {
+  align-self: flex-start;
+}
+
+/* A folded group reads as the other groups do, its summary in the legend's place. */
+details.edit__group > summary,
+.edit__raw > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.edit__raw > summary {
+  font-weight: var(--weight-regular);
+  color: var(--color-secondary);
+}
+
+.edit__group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* Light beside dark, wrapping to one column where the page is narrow. */
+.edit__group--value {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.edit__group--value > .token-contrast,
+.edit__group--value > .view__note {
+  grid-column: 1 / -1;
+}
+
+.edit__typed,
+.value-editor,
+.value-editor__parts,
+.value-editor__curve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.edit__typed > .edit__raw {
+  margin-top: var(--space-1);
+}
+
+.edit__context {
+  margin: 0;
+  font-size: var(--text-md);
+  text-transform: capitalize;
+}
+
+.edit__context .field__hint {
+  text-transform: none;
+}
+
+.edit__swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.edit__wrong,
+.edit__refused {
+  margin: 0;
+  color: var(--status-error);
+}
+
+.edit__checks {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.edit__checks legend {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.edit__checks-row,
+.edit__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-1) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit__chips li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.value-editor__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.value-editor__measure {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.value-editor__measure input {
+  width: 7rem;
+}
+
+.value-editor__points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-2);
+}
+
+.value-editor__parts {
+  gap: var(--space-4);
+}
+
+.curve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.curve__plot {
+  flex: none;
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.curve__box {
+  stroke: var(--color-border);
+}
+
+.curve__handle {
+  stroke: var(--color-border-strong);
+}
+
+.curve__line {
+  stroke: var(--color-ink);
+  stroke-width: 2.5;
+}
+
+.curve__play {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.curve__track {
+  flex: 1;
+  min-width: 8rem;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--fill-selected);
+}
+
+.curve__dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-ink);
+}
+
+.token-contrast h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.token-contrast__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 2px;
+  vertical-align: -2px;
 }

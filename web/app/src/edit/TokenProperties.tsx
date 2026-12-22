@@ -2,18 +2,44 @@
 // Copyright 2026 C65 LLC
 
 import { useState } from "preact/hooks";
-import type { ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
+import type { Files, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 import { getCore } from "../core.ts";
+import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
+import { app } from "../store.ts";
+import { useCoreCall } from "../use-core.ts";
 import { EditPage } from "./EditPage.tsx";
-import { tokenChoices, tokenFields } from "./form.ts";
+import { fieldContext, tokenChoices, tokenFields } from "./form.ts";
 import { ModeVariation } from "./ModeVariation.tsx";
+import { TokenContrast } from "./TokenContrast.tsx";
+import "../views/inventory.css";
 
 /** One typed property editor, shared by token and component authoring. */
 export function TokenProperties({ token, axes, tokens = [], studio = false }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean }) {
   const [added, setAdded] = useState<string[]>([]);
+  const [proposed, setProposed] = useState<Files | null>(null);
+  const files = app.files.value;
+  const what = `token ${token.name}`;
+  const texts = draftOf<Record<string, string>>(editDraftKey(what)) ?? {};
+  // A variation typed into before the page was left is still there on return.
+  const modes = [...new Set([...added, ...Object.keys(texts).filter((key) => key.startsWith("modes.")).map((key) => key.slice("modes.".length))])];
+
+  // What each token resolves to where each value field applies, so an alias shows the colour it gives there.
+  const choices = tokenChoices(token, tokens);
+  const keys = tokenFields(token, axes, modes, choices).filter((field) => field.valueType !== undefined).map((field) => field.key);
+  const { value } = useCoreCall(() => getCore().values(files, { contexts: keys.map(fieldContext) }), [files, keys.join("\n")]);
+  const css = (path: string, key: string): string | undefined => {
+    const found = value?.tokens.find((candidate) => candidate.path.join(".") === path)?.values[keys.indexOf(key)]
+      ?? tokens.find((candidate) => candidate.path.join(".") === path)?.values[0];
+    return found?.value;
+  };
   return <>
+    <EditPage key={token.name} what={what} studio={studio} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
+      onProposed={setProposed}
+      below={token.type === "color" ? {
+        value: <TokenContrast token={token.name} proposed={proposed} use={(modeKey, text) =>
+          keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} />,
+      } : undefined}
+      run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />
     <ModeVariation axes={axes} token={token.name} add={(key) => setAdded((previous) => [...new Set([...previous, key])])} />
-    <EditPage key={token.name} what={`token ${token.name}`} studio={studio} fields={tokenFields(token, axes, added, tokenChoices(token, tokens))} source={token.file}
-      run={(files, set) => getCore().tokenSet(files, { name: token.name, set })} />
   </>;
 }

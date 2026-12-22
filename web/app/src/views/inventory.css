@@ -77,7 +77,8 @@
   color: var(--color-secondary);
 }
 
-.inventory__table th .inventory__sub {
+.inventory__table th .inventory__sub,
+.token-contrast .inventory__sub {
   display: block;
 }
 
