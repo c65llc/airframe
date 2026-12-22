@@ -424,10 +424,18 @@ mod tests {
 
     #[cfg(unix)]
     fn script(dir: &TestDir, body: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        dir.write("fake-airframe", &format!("#!/bin/sh\n{body}\n"));
+        dir.write("fake-airframe.txt", &format!("#!/bin/sh\n{body}\n"));
         let path = dir.path().join("fake-airframe");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // Another process writes the program: a test forking on another thread
+        // would inherit this one's write descriptor, and Linux will not run a
+        // file someone has open for writing ("Text file busy").
+        let made = std::process::Command::new("/bin/sh")
+            .args(["-c", r#"cat "$1" > "$2" && chmod 755 "$2""#, "sh"])
+            .arg(dir.path().join("fake-airframe.txt"))
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(made.success(), "could not write {}", path.display());
         path
     }
 
