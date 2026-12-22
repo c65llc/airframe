@@ -136,7 +136,7 @@ test.describe("Desktop token matrix", () => {
     expect(await calls(page)).not.toContain("write");
     await page.getByRole("button", { name: "Close Preview" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(row).toContainText(/AAA\b/);
+    await expect(row).toContainText("AAA");
     await expect.poll(async () => await calls(page)).toContain("write");
     expect(await text(page, SEMANTIC)).toContain("{blue.500}");
   });
@@ -151,6 +151,8 @@ test("keeps an unauthored contrast repair in its selected appearance after a sli
     (input) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(input, "repair"),
     files,
   );
+  // The badge sets the context it measured apart from the level reached.
+  await expect(page.locator('tr:has(button[data-token="blue-500"]) .tokens__guard')).toHaveText(/ Fail · Dark$/i);
   await page.getByRole("button", { name: "blue-500", exact: true }).click();
   await page.getByRole("button", { name: "Apply Suggested Fix" }).click();
   await expect(page.getByRole("combobox", { name: "Colour context" })).toHaveValue("appearance:dark");
