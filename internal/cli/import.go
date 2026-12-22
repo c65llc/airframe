@@ -31,15 +31,15 @@ func runImport(inv *invocation) int {
 	if inv.value("mapping") != "" || inv.value("file-key") != "" || inv.value("plan-version") != "" || inv.value("platform") != "" || *inv.bools["json"] {
 		return inv.usageError("--mapping, --file-key, --plan-version, --platform and --json apply only to import figma")
 	}
-	if len(inv.args) > 0 && inv.args[0] == "tokens-studio" {
-		return runStudioImport(inv)
+	if len(inv.args) > 0 && (inv.args[0] == "tokens-studio" || inv.args[0] == "resolver") {
+		return runTokenSetImport(inv)
 	}
 	if inv.value("base") != "" || inv.value("tier-map") != "" {
 		return inv.usageError("--base applies to import tokens-studio; --tier-map applies to import tokens-studio or figma")
 	}
 
 	if len(inv.args) == 0 || inv.args[0] != "css" {
-		return inv.usageError("import takes css, tokens-studio or figma and its export input")
+		return inv.usageError("import takes css, tokens-studio, resolver or figma and its export input")
 	}
 	names := inv.args[1:]
 	if len(names) == 0 {

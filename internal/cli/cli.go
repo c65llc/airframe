@@ -163,9 +163,9 @@ var Commands = []Command{
 	},
 	{
 		Name:    "import",
-		Args:    "css <file>... | tokens-studio <folder|file> | figma <folder>",
-		Short:   "css|tokens-studio|figma [--dry-run] [--force] …",
-		Summary: "Import CSS, Tokens Studio or native Figma variables into token files, proving equivalent resolution.",
+		Args:    "css <file>... | tokens-studio <folder|file> | resolver <file> | figma <folder>",
+		Short:   "css|tokens-studio|resolver|figma [--dry-run] [--force] …",
+		Summary: "Import CSS, Tokens Studio, DTCG resolver or native Figma variables into token files, proving equivalent resolution.",
 		Flags: []Flag{
 			{Name: "dry-run", Summary: "check the import, print what it would write, and write nothing"},
 			{Name: "force", Summary: "overwrite existing token files, removing one the import no longer produces"},

@@ -22,9 +22,13 @@ import (
 	"github.com/c65llc/airframe/internal/rename"
 )
 
-func runStudioImport(inv *invocation) int {
+func runTokenSetImport(inv *invocation) int {
 	if len(inv.args) != 2 {
-		return inv.usageError("import tokens-studio takes one export folder or file")
+		return inv.usageError("import %s takes one export input", inv.args[0])
+	}
+	isResolver := inv.args[0] == "resolver"
+	if isResolver && (inv.value("base") != "" || inv.value("tier-map") != "") {
+		return inv.usageError("resolver import uses defaults and tier metadata from the resolver; --base and --tier-map apply to Tokens Studio")
 	}
 	dir, err := inv.rootDir()
 	if err != nil {
@@ -69,7 +73,12 @@ func runStudioImport(inv *invocation) int {
 			return inv.fail(fmt.Errorf("read tier map %s: %w; use a JSON object of token-path globs to tiers", filename, err))
 		}
 	}
-	result, err := importer.ImportTokensStudio(root.FS(), input, cfgData, options)
+	var result importer.StudioResult
+	if isResolver {
+		result, err = importer.ImportResolver(root.FS(), input, cfgData)
+	} else {
+		result, err = importer.ImportTokensStudio(root.FS(), input, cfgData, options)
+	}
 	if err != nil {
 		var problem *importer.StudioError
 		if errors.As(err, &problem) {
