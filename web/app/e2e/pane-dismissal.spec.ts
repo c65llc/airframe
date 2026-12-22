@@ -38,6 +38,20 @@ test("narrow inspector can be dismissed without losing access to edit and save",
 });
 
 
+test("the inspector sits beside the view until the window is too narrow for both", async ({ page }) => {
+  for (const width of [1000, 900]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("./"); await openFiles(page, fixture);
+    await page.evaluate(() => { location.hash = "#/tokens/gap"; });
+    const pane = page.locator(".pane");
+    // A chosen token opens it.
+    await expect(pane).toBeVisible();
+    const [main, side] = [await page.locator(".window-main").boundingBox(), await pane.boundingBox()];
+    if (!main || !side) throw new Error("the view and the inspector are both shown");
+    expect(main.x + main.width, `nothing of the view is under the inspector at ${width}px`).toBeLessThanOrEqual(side.x + 1);
+  }
+});
+
 test("narrow toolbar scrolling keeps project commands pointer reachable", async ({ page }) => {
   for (const width of [900, 390]) {
     await page.setViewportSize({ width, height: 844 });

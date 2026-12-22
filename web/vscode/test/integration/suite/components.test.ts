@@ -405,6 +405,9 @@ describe("native inherited component authorization", () => {
       await waitFor("native contract refusal",()=>panel.testStatus?.canApply===false && (panel.testStatus.preview || panel.testStatus.text.includes("duplicate contract names") || panel.testStatus.notice.startsWith("test hook:")));
       assert.deepEqual(await airframe.projects.files(project),before);assert.deepEqual(snapshot(workspace),disk);
     }
+    // The last refusal's notice must not reach the edits below, which fail on one.
+    panel.testComponentContract("inherited-row",[]);
+    await waitFor("native contract draft after the refusals",()=>panel.testStatus?.status.startsWith("Nothing has changed")===true && !panel.testStatus.notice.startsWith("test hook:"));
     const save=async()=>{for(const path of [source,"generated/Tokens.swift","generated/Tokens.kt"])assert.ok(await(await vscode.workspace.openTextDocument(fileIn(workspace,path))).save());};
     const apply=async()=>{
       await waitFor("native contract edit Preview",()=>{

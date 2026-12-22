@@ -262,3 +262,45 @@ func TestScopeReadsConfiguredFigmaSnapshot(t *testing.T) {
 		assert.Contains(t, string(got), "Figma's resolved value differs")
 	}
 }
+
+func TestScopeRetainsPreviousFigmaCollectionFilesWhenACombinedModeIsReset(t *testing.T) {
+	const tokenFile = "ds/outline.tokens.json"
+	const oldModeFile = "native/figma/Tokens/Value.tokens.json"
+	all := map[string]string{
+		"airframe.yaml": "version: 1\ncontent: ds\nmodes:\n  appearance: {values: [light, dark], base: light, web: {attr: data-theme}}\n  density: {values: [standard, compact], base: standard, web: {attr: data-density}}\nplatforms:\n  design: {emit: [figma], out: native/figma}\n",
+		tokenFile:       `{"step":{"$type":"dimension","$value":{"value":8,"unit":"px"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"outline-gap":{"$type":"dimension","$value":"{step}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`,
+	}
+	var built struct {
+		Files map[string]string `json:"files"`
+	}
+	mustCall(t, "build", map[string]any{"files": all}, &built)
+	require.Contains(t, built.Files, oldModeFile)
+	maps.Copy(all, built.Files)
+	var edit struct {
+		Files     map[string]string `json:"files"`
+		Generated map[string]string `json:"generated"`
+		Refused   string            `json:"refused"`
+	}
+	const modeKey = "modes.appearance:dark+density:compact"
+	mustCall(t, "tokenSet", map[string]any{"files": all, "name": "outline-gap", "set": map[string]any{modeKey: map[string]any{"value": 16, "unit": "px"}}}, &edit)
+	require.Empty(t, edit.Refused)
+	require.Contains(t, edit.Generated, "native/figma/Appearance × Density/dark + compact.tokens.json")
+	maps.Copy(all, edit.Files)
+	maps.Copy(all, edit.Generated)
+	all["native/figma/unrelated.md"] = "not generated"
+	all["native/figma/archive/nested/file.tokens.json"] = "not a generated collection file"
+	all["unrelated/Tokens/Value.tokens.json"] = "not in the configured folder"
+	files, full := hostSelect(t, all)
+	assert.Contains(t, full, oldModeFile, "the desktop must stamp this previously emitted file before a reset regenerates it")
+	assert.Equal(t, all[oldModeFile], files[oldModeFile])
+	assert.NotContains(t, full, "native/figma/unrelated.md")
+	assert.NotContains(t, full, "native/figma/archive/nested/file.tokens.json")
+	assert.NotContains(t, full, "unrelated/Tokens/Value.tokens.json")
+	var scopeResult Scope
+	mustCall(t, "scope", map[string]any{"files": files}, &scopeResult)
+	assert.Contains(t, scopeResult.Outputs, oldModeFile, "restored output uses the generated-file size budget")
+	edit.Files, edit.Generated = nil, nil
+	mustCall(t, "tokenSet", map[string]any{"files": files, "name": "outline-gap", "set": map[string]any{modeKey: nil}}, &edit)
+	require.Empty(t, edit.Refused)
+	assert.NotContains(t, edit.Generated, oldModeFile, "the restored output is already byte-identical on disk")
+}

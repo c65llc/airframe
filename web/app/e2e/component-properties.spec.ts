@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
 
 const path = "design-system/tokens/row.tokens.json";
 const dimension = (value: number, tier: string) => ({ $type: "dimension", $value: { value, unit: "px" }, $extensions: { "com.c65llc.airframe": { tier } } });
@@ -28,9 +28,10 @@ test("component properties edit shared values, constrain explicit base environme
   await page.evaluate(() => { location.hash = "#/components/row/edit"; });
   await page.getByRole("combobox", { name: "Property token", exact: true }).selectOption("gap");
   const form = page.getByRole("form", { name: "Edit token gap", exact: true });
+  await openFolds(form);
   await form.locator('[id="field-$value"]').fill('"{twelve}"');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);
   await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("light");
   await page.getByRole("combobox", { name: "Variation density", exact: true }).selectOption("compact");
@@ -39,7 +40,7 @@ test("component properties edit shared values, constrain explicit base environme
   const mode = form.locator('[id="field-modes.appearance:light+density:compact+platform:macos"]');
   await mode.fill('"{sixteen}"');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);
   // A blank selector previews that axis at its configured base, just like a host.
   await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("");
@@ -51,9 +52,10 @@ test("component properties edit shared values, constrain explicit base environme
   await openFiles(page, saved, "reopened component");
   await page.evaluate(() => { location.hash = "#/components/row/edit"; });
   await page.getByRole("combobox", { name: "Property token", exact: true }).selectOption("gap");
+  await openFolds(form);
   await expect(mode).toHaveValue('"{sixteen}"');
   await expect(form.locator('[id="field-$value"]')).toHaveValue('"{twelve}"');
-  await form.getByRole("button", { name: "Use inherited value for appearance:light+density:compact+platform:macos", exact: true }).click();
+  await form.getByRole("button", { name: "Use inherited value for Light, compact, macos value", exact: true }).click();
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole('region', { name: 'Component token properties', exact: true }).locator('.edit__status')).toHaveText(/^Saved:/);

@@ -251,9 +251,9 @@
         "$description": "The recessed track."
       },
       "h-small": {
-        "$value": "20px",
+        "$value": "24px",
         "$type": "dimension",
-        "$description": "A small segment's height (the control is 24px)."
+        "$description": "A small segment's height (the control is 28px)."
       },
       "selected-shadow": {
         "$value": "{shadow-raised}",
@@ -708,7 +708,7 @@
       "$description": "1px hairlines between regions and rows. No card shadows."
     },
     "control-h-sm": {
-      "$value": "{dim.22}",
+      "$value": "{dim.24}",
       "$type": "dimension",
       "$description": "A small control's height; 28px under a coarse pointer."
     },
@@ -1536,7 +1536,7 @@
       "h-small": {
         "$value": "24px",
         "$type": "dimension",
-        "$description": "A small segment's height (the control is 24px)."
+        "$description": "A small segment's height (the control is 28px)."
       }
     },
     "control-h": {

@@ -143,3 +143,10 @@ test.describe("Open a project", () => {
     await expect(page).toHaveURL(/#\/tokens$/);
   });
 });
+
+test("a link followed here says on the start screen what it opens, and that its project is needed", async ({ page }) => {
+  await page.goto("./#/tokens/accent");
+  await expect(page.getByRole("note")).toHaveText("This link opens the token accent. Open the project it is in, and it shows here.");
+  await page.goto("./#/tokens");
+  await expect(page.getByRole("note")).toHaveCount(0);
+});

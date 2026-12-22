@@ -8,7 +8,8 @@
 import { h, render } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { hrefFor } from "../../src/router.ts";
+import { keepDraft } from "../../src/drafts.ts";
+import { hrefFor, route } from "../../src/router.ts";
 import { shellHost, subtitleFor } from "../../src/shell-adapter.ts";
 import { subtitle } from "../../src/shell.ts";
 import { createMemoryHost } from "../../src/host/memory.ts";
@@ -27,6 +28,24 @@ describe("Airframe's shell host", () => {
     expect(shellHost.docs).toBe("https://airframe.uijig.com/guides/app/");
     expect(shellHost.source).toBe("https://github.com/c65llc/airframe");
     expect(shellHost.openFolderKbd).toBe("⌘O");
+  });
+
+  it("says what a link followed here opens, for the start screen", () => {
+    const at = route.value;
+    for (const [to, words] of [
+      [{ name: "tokens", token: "accent" }, "the token accent"],
+      [{ name: "tokenEdit", token: "accent" }, "the token accent"],
+      [{ name: "usages", token: "accent" }, "the token accent"],
+      [{ name: "components", component: "button" }, "the component button"],
+      [{ name: "componentEdit", component: "button" }, "the component button"],
+      [{ name: "contrastEdit", rule: "button-text" }, "the contrast rule button-text"],
+      [{ name: "tokens" }, null],
+      [{ name: "lint" }, null],
+    ] as const) {
+      route.value = to;
+      expect(shellHost.linkedTo()).toBe(words);
+    }
+    route.value = at;
   });
 
   it("switches between its six views, and Problems is the Lint view", () => {
@@ -57,6 +76,8 @@ describe("Airframe's shell host", () => {
     app.host.value = host;
     expect(shellHost.commands().map((c) => [c.id, c.label, c.menu])).toEqual([
       ["import-css", "Import CSS…", "file"],
+      ["undo-edit", "Undo Last Edit", "project"],
+      ["redo-edit", "Redo Last Edit", "project"],
       ["format", "Format Files", "project"],
       ["build", "Build Outputs", "project"],
       ["export-figma", "Export for Figma", "project"],
@@ -108,5 +129,9 @@ describe("Airframe's shell host", () => {
     expect(shellHost.cliSetup()).toBeNull();
     expect(shellHost.notice()).toBeNull();
     expect(shellHost.pendingChanges()).toBe(0);
+    // What is typed and not saved is lost with the project too, so closing it asks.
+    keepDraft("a form", "typed");
+    expect(shellHost.pendingChanges()).toBe(1);
+    keepDraft("a form", undefined);
   });
 });

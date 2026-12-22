@@ -25,6 +25,7 @@ type gamutRow struct {
 type gamutDoc struct {
 	OKLCH     string          `json:"oklch"`
 	Value     json.RawMessage `json:"value"`
+	Hex       string          `json:"hex"`
 	InSRGB    bool            `json:"inSRGB"`
 	InP3      bool            `json:"inP3"`
 	Platforms []gamutRow      `json:"platforms"`
@@ -92,6 +93,7 @@ func TestGamutWrittenIsWhatBuildWrites(t *testing.T) {
 	mustCall(t, "gamut", map[string]any{"files": files, "color": json.RawMessage(outOfGamut)}, &doc)
 	assert.Equal(t, "oklch(70% 0.35 30)", doc.OKLCH)
 	assert.JSONEq(t, outOfGamut, string(doc.Value))
+	assert.Regexp(t, `^#[0-9a-f]{6}$`, doc.Hex, "the nearest sRGB, as a system colour picker takes it")
 	assert.False(t, doc.InSRGB)
 	assert.False(t, doc.InP3)
 	formats := []string{}
@@ -195,6 +197,7 @@ func TestGamutReadsCSSColours(t *testing.T) {
 
 	mustCall(t, "gamut", map[string]any{"files": consumers(t), "color": "oklch(70% 0.35 30)"}, &doc)
 	assert.JSONEq(t, outOfGamut, string(doc.Value))
+	assert.Regexp(t, `^#[0-9a-f]{6}$`, doc.Hex, "the nearest sRGB, as a system colour picker takes it")
 }
 
 // A DTCG sRGB colour, by components or by hex, is read as the token

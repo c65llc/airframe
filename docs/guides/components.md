@@ -229,6 +229,7 @@ reads the files only; Gantry is not run and not a dependency.
 - **What is read.** The front matter, between `---` lines at the top of
   the file: `id` (equal to the file name), `status` (`proposed`, `ruled`,
   `superseded` or `retired`) and, for a superseded ruling, `supersededBy`.
+  Its `noun`, if it has one, is shown beside the reference.
   Anchors, aliases, merge keys and duplicate keys are refused. A record
   that does not read (no closing `---`, invalid YAML, an id that does not
   match its file name) is a `component-unruled` finding at the record,
@@ -416,7 +417,9 @@ A component with several rulings lists each with its status on the
 `ruling:` line, comma separated. `--json` prints the same fields with
 stable keys: `file` identifies the effective component declaration, `rulings` holds every ruling, and `ruling` repeats the first
 for readers of the one-ruling form. A superseded ruling carries its
-replacement in `supersededBy`, which is omitted otherwise:
+replacement in `supersededBy`, which is omitted otherwise. `noun` is what
+the ruling's record says it rules on, and `nearest`, on a missing ruling, is
+the reference with the closest name; each is omitted when there is none:
 
 ```text
 $ airframe show menu --json

@@ -8,6 +8,7 @@ import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import type { Field } from "../edit/form.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor, navigate } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
@@ -155,7 +156,7 @@ export function ContrastEdit({ route }: { route: Route }) {
     {rules.value ? <SectionNav label="Contrast rules" back={{ text: "Contrast", href: hrefFor({ name: "contrast" }) }}
       items={[...rules.value].sort((a, b) => a.id.localeCompare(b.id)).map((r) => ({
         key: r.id, label: r.id, sub: `${String(r.set["fg"] ?? "")} on ${names(r.set["bg"]).join(" + ")}`.trim(),
-        current: r.id === name, href: hrefFor({ name: "contrastEdit", rule: r.id }),
+        current: r.id === name, unsaved: isUnsaved(`contrast rule ${r.id}`), href: hrefFor({ name: "contrastEdit", rule: r.id }),
       }))} /> : null}
     {error ? <p class="alert" role="alert">{error} Reload the project and retry.</p>
       : !rules.value || !values.value ? <p class="view__note">Reading…</p>
