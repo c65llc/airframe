@@ -171,7 +171,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   const value = (key: string): Partial<Field> => ({
     valueType: t.type,
     ...(t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {}),
-    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key) },
+    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), inherited: () => css(t.path.join("."), key) },
   });
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'

@@ -20,6 +20,8 @@ export interface AliasSource {
   paths(type: string): readonly string[];
   /** The CSS value the token at path resolves to, in the base context. */
   css(path: string): string | undefined;
+  /** The CSS value this one has while it is empty, so inherited. */
+  inherited?(): string | undefined;
 }
 
 interface Props {
@@ -228,6 +230,9 @@ export function ValueEditor({ id: givenId, type, label, value, set, disabled, al
         {paths.map((path) => <option key={path} value={path}>{path}</option>)}
       </select>
     </label> : <span class="value-editor__label">{label}</span>}
+    {/* An inherited value has nothing to edit until it is given one of its own, which starts as what it inherits. */}
+    {value.trim() === "" && !isPart && TYPED.has(type) ? <button type="button" class="button button--small" disabled={disabled}
+      onClick={() => set(ownValue(type, aliases.inherited?.()) ?? familiesText("sans-serif"))}>Give {label} its own value</button> : null}
     {alias === undefined ? <Literal type={type} label={label} value={value} set={set} disabled={disabled} aliases={aliases} /> : null}
     {timing && !isPart ? <CurvePreview {...timing} /> : null}
   </div>;

@@ -27,12 +27,12 @@ afterEach(async () => {
   container.remove();
 });
 
-async function draw(type: string, initial: string) {
+async function draw(type: string, initial: string, inherited?: string) {
   text = initial;
   container = document.body.appendChild(document.createElement("div"));
   const Held = () => {
     const [value, set] = useState(initial);
-    return h(ValueEditor, { type, label: "Value", value, disabled: false, aliases, set: (next: string) => { text = next; set(next); } });
+    return h(ValueEditor, { type, label: "Value", value, disabled: false, aliases: { ...aliases, inherited: () => inherited }, set: (next: string) => { text = next; set(next); } });
   };
   await act(async () => render(h(Held, {}), container));
 }
@@ -58,6 +58,27 @@ it("edits a length as a number and a unit, and starts from the token it stops us
   expect(JSON.parse(text)).toEqual({ value: 12, unit: "rem" });
   await type("Alias for Value", "space.2");
   expect(text).toBe('"{space.2}"');
+});
+
+it("starts an inherited value's own from what it inherits, for every type with fields", async () => {
+  const start = async (kind: string, inherited?: string) => {
+    await draw(kind, "", inherited);
+    const button = [...container.querySelectorAll("button")].find((el) => el.textContent === "Give Value its own value");
+    await act(async () => button?.click());
+    expect(container.querySelector("button")).toBeNull();
+    const started: unknown = JSON.parse(text);
+    await act(async () => render(null, container));
+    container.remove();
+    return started;
+  };
+  expect(await start("dimension", "12px")).toEqual({ value: 12, unit: "px" });
+  expect(await start("duration", "120ms")).toEqual({ value: 120, unit: "ms" });
+  expect(await start("number", "1.5")).toBe(1.5);
+  expect(await start("cubicBezier", "cubic-bezier(0.2, 0, 0, 1)")).toEqual([0.2, 0, 0, 1]);
+  expect(await start("fontFamily")).toEqual("sans-serif");
+  // A colour's own value comes from its picker.
+  await draw("color", "");
+  expect(container.querySelector("button")).toBeNull();
 });
 
 it("takes any fraction, and steps by a useful amount with the arrow keys", async () => {
