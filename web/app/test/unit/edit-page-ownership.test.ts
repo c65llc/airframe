@@ -70,6 +70,26 @@ it("saves a desktop draft before the browser has painted it", async () => {
   }
 });
 
+it("saves the form being typed in when two on a page have changes", async () => {
+  app.files.value = { "component.yaml": "description: Original" };
+  container = document.body.appendChild(document.createElement("div"));
+  const pending = () => new Promise<EditResult>(() => undefined);
+  const [first, second] = [vi.fn(pending), vi.fn(pending)];
+  await act(async () => render(h("div", {},
+    h(EditPage, { what: "token ink", fields, source: null, run: first }),
+    h(EditPage, { what: "component outline-row", fields, source: null, run: second })), container));
+  const inputs = [...container.querySelectorAll("input")];
+  const press = () => act(async () => { document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true })); });
+  const change = (at: number) => act(async () => { const input = inputs[at]; if (input) { input.value = "Typed"; input.dispatchEvent(new Event("input", { bubbles: true })); } });
+  await change(0);
+  await change(1);
+  first.mockClear();
+  second.mockClear();
+  inputs[1]?.focus();
+  await press();
+  expect([first.mock.calls.length, second.mock.calls.length]).toEqual([0, 1]);
+});
+
 it("does not keep an old preview after a newer field edit", async () => {
   const pending = deferred<EditResult>();
   const controls = await editor(() => pending.promise);

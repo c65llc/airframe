@@ -581,6 +581,9 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
       if (!editor.current || editor.current.closest("[hidden]") ||
         event.defaultPrevented || event.repeat || diffDialog.current?.open ||
         !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
+      // A page may hold two of these, a component and the token picked in it: the one being typed in saves.
+      const typedIn = document.activeElement?.closest(".edit__form");
+      if (typedIn && typedIn !== editor.current && typedIn.hasAttribute("data-unsaved")) return;
       event.preventDefault();
       void save();
     };
@@ -604,7 +607,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   const saveLabel = app.host.value?.kind === "vscode" ? "Apply" : "Save";
   return (
     <>
-      <form ref={editor} class="edit__form" aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
+      <form ref={editor} class="edit__form" data-unsaved={draftCount > 0 ? "" : undefined} aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
         {groups.map((g) => {
           const list = fields.filter((f) => f.group === g.id && (!visibleFields || visibleFields.includes(f.key)));
           if (list.length === 0) return null;
