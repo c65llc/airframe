@@ -4,7 +4,9 @@
 package importer
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -129,8 +131,7 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 	}
 	files := map[string][]byte{location: data}
 	for _, id := range slices.Sorted(maps.Keys(doc.widgets)) {
-		widget := map[string]any{"$extensions": map[string]any{tokens.Namespace: map[string]string{"widget": id}}}
-		data, err := encodeResolverTokens(widget)
+		data, err := resolverWidgetDeclaration(id)
 		if err != nil {
 			return StudioResult{}, err
 		}
@@ -184,7 +185,52 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 		}
 		files[config.File] = canonical
 	}
-	return StudioResult{Files: files, Tokens: len(names), Contexts: len(doc.contexts), Comparisons: comparisons, Inferences: inferences}, nil
+	retired, err := retireResolverWidgets(fsys, cfg.Content, files)
+	if err != nil {
+		return StudioResult{}, err
+	}
+	return StudioResult{Files: files, RetiredWidgets: retired, Tokens: len(names), Contexts: len(doc.contexts), Comparisons: comparisons, Inferences: inferences}, nil
+}
+
+func resolverWidgetDeclaration(id string) ([]byte, error) {
+	return encodeResolverTokens(map[string]any{"$extensions": map[string]any{tokens.Namespace: map[string]string{"widget": id}}})
+}
+
+// Only an unchanged, import-owned declaration can be retired. A file with
+// authored additions remains part of the project and its validation.
+func retireResolverWidgets(fsys fs.FS, content string, files map[string][]byte) ([]string, error) {
+	dir := path.Join(content, "tokens/resolver-widgets")
+	entries, err := fs.ReadDir(fsys, dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read resolver widget declarations: %w", err)
+	}
+	var retired []string
+	for _, entry := range entries {
+		id, ok := strings.CutSuffix(entry.Name(), ".tokens.json")
+		name := path.Join(dir, entry.Name())
+		if !ok || !entry.Type().IsRegular() || files[name] != nil {
+			continue
+		}
+		expected, err := resolverWidgetDeclaration(id)
+		if err != nil {
+			return nil, err
+		}
+		actual, err := fs.ReadFile(fsys, name)
+		if err != nil {
+			return nil, err
+		}
+		if !bytes.Equal(expected, actual) {
+			continue
+		}
+		// The overlay and staged write both see the declaration disappear,
+		// even if removing the now-empty file subsequently fails.
+		files[name] = []byte("{}\n")
+		retired = append(retired, name)
+	}
+	return retired, nil
 }
 
 func resolverConfig(groups []resolverGroup) []byte {

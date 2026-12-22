@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -120,16 +121,36 @@ func runTokenSetImport(inv *invocation) int {
 	}
 	if *inv.bools["dry-run"] {
 		for _, name := range names {
-			_, _ = fmt.Fprintln(inv.stdout, "would write", name)
+			if slices.Contains(result.RetiredWidgets, name) {
+				_, _ = fmt.Fprintln(inv.stdout, "would remove", name)
+			} else {
+				_, _ = fmt.Fprintln(inv.stdout, "would write", name)
+			}
 		}
 		return ExitOK
 	}
 	written, err := project.WriteStaged(root, result.Files)
 	for _, name := range written {
-		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
+		if !slices.Contains(result.RetiredWidgets, name) {
+			_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
+		}
 	}
 	if err != nil {
 		return inv.fail(err)
+	}
+	for _, name := range result.RetiredWidgets {
+		filename := filepath.FromSlash(name)
+		current, err := root.ReadFile(filename)
+		if err != nil {
+			return inv.fail(err)
+		}
+		if !bytes.Equal(current, result.Files[name]) {
+			return inv.fail(fmt.Errorf("retired widget %s changed during import; review it before retrying", name))
+		}
+		if err := root.Remove(filename); err != nil {
+			return inv.fail(fmt.Errorf("remove retired widget %s: %w; remove the empty declaration or retry", name, err))
+		}
+		_, _ = fmt.Fprintln(inv.stdout, "removed", name)
 	}
 	return ExitOK
 }

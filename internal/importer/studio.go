@@ -31,9 +31,11 @@ type StudioOptions struct {
 
 // StudioResult is a fully validated import plan. Files is empty on error.
 // Comparisons counts resolved token/context pairs proved equal. Inferences
-// lists every inferred tier so the user can review the migration.
+// lists every inferred tier so the user can review the migration. RetiredWidgets
+// names obsolete generated declarations staged with empty contents before removal.
 type StudioResult struct {
 	Files                         map[string][]byte
+	RetiredWidgets                []string
 	Tokens, Contexts, Comparisons int
 	Inferences                    []string
 }

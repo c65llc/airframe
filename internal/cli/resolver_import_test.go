@@ -46,3 +46,38 @@ func TestResolverImportRefusesWritesForInvalidSource(t *testing.T) {
 	_, err := os.Stat(filepath.Join(dir, "airframe.yaml"))
 	require.True(t, os.IsNotExist(err))
 }
+
+func TestResolverReimportRetiresOnlyGeneratedWidgets(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "design.resolver.json")
+	source := func(widgets string) []byte {
+		return []byte(`{"version":"2025.10","resolutionOrder":[{"type":"set","name":"base","$extensions":{"com.c65llc.airframe":{"widgets":` + widgets + `}},"sources":[{"gap":{"$type":"number","$value":4}}]}]}`)
+	}
+	require.NoError(t, os.WriteFile(input, source(`["old","kept","custom"]`), 0o644))
+	code, _, stderr := run("--root", dir, "import", "resolver", input)
+	require.Equal(t, ExitOK, code, stderr)
+	widgetDir := filepath.Join(dir, "design-system/tokens/resolver-widgets")
+	old := filepath.Join(widgetDir, "old.tokens.json")
+	kept := filepath.Join(widgetDir, "kept.tokens.json")
+	custom := filepath.Join(widgetDir, "custom.tokens.json")
+	original, err := os.ReadFile(old)
+	require.NoError(t, err)
+	authored := []byte(`{"$extensions":{"com.c65llc.airframe":{"widget":"custom"}},"extra":{"$type":"number","$value":2,"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`)
+	require.NoError(t, os.WriteFile(custom, authored, 0o644))
+	require.NoError(t, os.WriteFile(input, source(`["kept","new"]`), 0o644))
+	code, out, stderr := run("--root", dir, "import", "resolver", input, "--force", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	require.Contains(t, out, "would remove design-system/tokens/resolver-widgets/old.tokens.json")
+	stillThere, err := os.ReadFile(old)
+	require.NoError(t, err)
+	require.Equal(t, original, stillThere)
+	code, out, stderr = run("--root", dir, "import", "resolver", input, "--force")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, out, "removed design-system/tokens/resolver-widgets/old.tokens.json")
+	assert.NoFileExists(t, old)
+	assert.FileExists(t, kept)
+	assert.FileExists(t, filepath.Join(widgetDir, "new.tokens.json"))
+	got, err := os.ReadFile(custom)
+	require.NoError(t, err)
+	assert.Equal(t, authored, got)
+}
