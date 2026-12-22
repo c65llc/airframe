@@ -4,17 +4,15 @@ type ModeAction = { attributes: Record<string, string>; classes: string[] };
 type AppliedMode = { attributes: Map<string, { before: string | null; applied: string }> };
 const appliedModes = new WeakMap<HTMLElement, AppliedMode>();
 const defaults: Readonly<Record<string, string>> = initialGlobals;
-// Every class and attribute value a toolbar choice can set. The toolbar owns
+// Every class and attribute value that selects a mode. The toolbar owns
 // these on the root, including one the page itself started with: left there,
 // a page that began in dark would stay dark whatever was chosen.
 const modeClasses = new Set<string>();
 const modeAttributes = new Map<string, Set<string>>();
-for (const choices of Object.values(modeActions)) {
-  for (const action of Object.values(choices)) {
-    for (const name of action.classes) modeClasses.add(name);
-    for (const [name, value] of Object.entries(action.attributes)) {
-      modeAttributes.set(name, (modeAttributes.get(name) ?? new Set()).add(value));
-    }
+for (const action of [...Object.values(modeActions).flatMap(choices => Object.values(choices)), ...modeAlternatives]) {
+  for (const name of action.classes) modeClasses.add(name);
+  for (const [name, value] of Object.entries(action.attributes)) {
+    modeAttributes.set(name, (modeAttributes.get(name) ?? new Set()).add(value));
   }
 }
 

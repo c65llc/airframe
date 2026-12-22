@@ -65,12 +65,16 @@ func storybookJSON(t *testing.T, module, name string) map[string]any {
 
 func TestStorybookShouldCompileSafeSelectorsAndReportUncontrolledMedia(t *testing.T) {
 	axis := config.Axis{Name: "theme", Values: []string{"light", "dark", "contrast", "system", "unsafe"}, Base: "light", Web: config.WebMode{Selectors: map[string][]string{
-		"light": {":root"}, "dark": {":root.dark[data-theme='dark']"}, "contrast": {`:root.high-contrast[data-mode="strong"]`},
+		"light": {":root"}, "dark": {":root.dark[data-theme='dark']", ":root[data-mode=dark]", ":root[style='dark']", ":root.night"}, "contrast": {`:root.high-contrast[data-mode="strong"]`},
 		"system": {"@media (prefers-color-scheme: dark) :root"}, "unsafe": {":root[onclick='no']"},
 	}}}
-	plans, limitations, err := storybookAxis(axis)
+	plans, alternatives, limitations, err := storybookAxis(axis)
 	require.NoError(t, err)
 	assert.Equal(t, storybookAction{Attributes: map[string]string{"data-theme": "dark"}, Classes: []string{"dark"}}, plans["dark"])
+	assert.Equal(t, []storybookAction{
+		{Attributes: map[string]string{"data-mode": "dark"}, Classes: []string{}},
+		{Attributes: map[string]string{}, Classes: []string{"night"}},
+	}, alternatives, "each other supported selector is owned, so a page that starts with it can leave dark")
 	assert.Equal(t, storybookAction{Attributes: map[string]string{"data-mode": "strong"}, Classes: []string{"high-contrast"}}, plans["contrast"])
 	assert.Empty(t, plans["system"].Attributes)
 	assert.Contains(t, strings.Join(limitations, "\n"), "theme:system")

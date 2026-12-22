@@ -45,6 +45,7 @@ func Storybook(p *project.Project, pl config.Platform) (map[string][]byte, error
 		return nil, &configError{path: "platforms." + pl.Name + ".out.storybook", msg: "Storybook output would overwrite Airframe source " + destination + "; choose a separate generated module"}
 	}
 	globals, initial, modes := &object{}, &object{}, &object{}
+	alternatives := []storybookAction{}
 	limitations := []string{}
 	for _, axis := range p.Config.Axes {
 		if axis.Deferred() || len(axis.Values) == 0 {
@@ -54,11 +55,12 @@ func Storybook(p *project.Project, pl config.Platform) (map[string][]byte, error
 		base := storybookBase(axis)
 		globals.set(axis.Name, map[string]any{"description": "Airframe " + axis.Name, "toolbar": map[string]any{"title": axis.Name, "items": axis.Values, "dynamicTitle": true}})
 		initial.set(axis.Name, base)
-		plans, warnings, err := storybookAxis(axis)
+		plans, others, warnings, err := storybookAxis(axis)
 		if err != nil {
 			return nil, err
 		}
 		modes.set(axis.Name, plans)
+		alternatives = append(alternatives, others...)
 		limitations = append(limitations, warnings...)
 	}
 	var b strings.Builder
@@ -71,6 +73,7 @@ func Storybook(p *project.Project, pl config.Platform) (map[string][]byte, error
 		{"export const initialGlobals", initial},
 		{"export const limitations", limitations},
 		{"const modeActions: Record<string, Record<string, ModeAction>>", modes},
+		{"const modeAlternatives: ModeAction[]", alternatives},
 	} {
 		data, err := json.MarshalIndent(field.value, "", "  ")
 		if err != nil {
@@ -94,8 +97,12 @@ type storybookMedia struct {
 	compound string
 }
 
-func storybookAxis(axis config.Axis) (map[string]storybookAction, []string, error) {
+// storybookAxis is the action that selects each value, and the actions of the
+// other supported selectors for it. Those are never applied, but a page that
+// starts with one would otherwise keep its mode whatever the toolbar says.
+func storybookAxis(axis config.Axis) (map[string]storybookAction, []storybookAction, []string, error) {
 	plans := make(map[string]storybookAction, len(axis.Values))
+	var alternatives []storybookAction
 	var limitations []string
 	var media []storybookMedia
 	base := storybookBase(axis)
@@ -109,7 +116,7 @@ func storybookAxis(axis config.Axis) (map[string]storybookAction, []string, erro
 		}
 		choices, err := options(axis, value)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		found := false
 		for _, choice := range choices {
@@ -117,7 +124,12 @@ func storybookAxis(axis config.Axis) (map[string]storybookAction, []string, erro
 				media = append(media, storybookMedia{value, choice.compound})
 				continue
 			}
-			if action, ok := storybookCompound(choice.compound); ok && !found {
+			action, ok := storybookCompound(choice.compound)
+			switch {
+			case !ok:
+			case found:
+				alternatives = append(alternatives, action)
+			default:
 				plans[value] = action
 				found = true
 			}
@@ -131,7 +143,7 @@ func storybookAxis(axis config.Axis) (map[string]storybookAction, []string, erro
 			limitations = append(limitations, axis.Name+":"+fallback.value+": media fallback may remain active in other toolbar modes; emulate it in the browser")
 		}
 	}
-	return plans, limitations, nil
+	return plans, alternatives, limitations, nil
 }
 
 // storybookSuppressMedia recognizes the explicit guard used by CSS's web.also

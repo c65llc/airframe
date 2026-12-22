@@ -14,12 +14,13 @@ const runtime = readFileSync(join(import.meta.dirname, "../../../../internal/emi
 type Action = { attributes?: Record<string, string>; classes?: string[] };
 type Apply = (root: HTMLElement, globals: Record<string, unknown>) => void;
 
-async function emitted(initialGlobals: Record<string, string>, plan: Record<string, Record<string, Action>>): Promise<Apply> {
+async function emitted(initialGlobals: Record<string, string>, plan: Record<string, Record<string, Action>>, alternatives: Action[] = []): Promise<Apply> {
+  const modeAlternatives = alternatives.map(action => ({ attributes: {}, classes: [], ...action }));
   const modeActions = Object.fromEntries(Object.entries(plan).map(([axis, choices]) => [axis, Object.fromEntries(
     Object.entries(choices).map(([value, action]) => [value, { attributes: {}, classes: [], ...action }]),
   )]));
   const module = stripTypeScriptTypes(
-    `const initialGlobals = ${JSON.stringify(initialGlobals)};\nconst modeActions = ${JSON.stringify(modeActions)};\n${runtime}`,
+    `const initialGlobals = ${JSON.stringify(initialGlobals)};\nconst modeActions = ${JSON.stringify(modeActions)};\nconst modeAlternatives = ${JSON.stringify(modeAlternatives)};\n${runtime}`,
   );
   const loaded = await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(module)}`) as { applyAirframeModes: Apply };
   return loaded.applyAirframeModes;
@@ -53,6 +54,19 @@ describe("the emitted Storybook mode decorator", () => {
     expect(root.getAttribute("data-theme")).toBe("dark");
     apply(root, { theme: "light" });
     expect(root.getAttribute("data-theme")).toBe("brand");
+  });
+
+  it("clears a mode the page started with through another of its selectors", async () => {
+    const apply = await emitted({ theme: "light" }, { theme: { light: {}, dark: { classes: ["dark"] } } },
+      [{ attributes: { "data-theme": "dark" } }, { classes: ["night"] }]);
+    root.setAttribute("data-theme", "dark");
+    root.className = "night app-shell";
+    apply(root, { theme: "light" });
+    expect(root.hasAttribute("data-theme")).toBe(false);
+    expect(root.className).toBe("app-shell");
+    apply(root, { theme: "dark" });
+    expect(root.className).toBe("app-shell dark");
+    expect(root.hasAttribute("data-theme")).toBe(false);
   });
 
   it("keeps a class another axis still selects, and refuses axes that disagree without touching the root", async () => {
