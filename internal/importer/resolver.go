@@ -90,6 +90,9 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 			if item["$type"] != value["$type"] || !reflect.DeepEqual(item["$description"], value["$description"]) || !reflect.DeepEqual(item["$deprecated"], value["$deprecated"]) || !reflect.DeepEqual(ext, other) {
 				return StudioResult{}, &StudioError{File: input, Token: name, Problem: "token type, description or ownership differs between contexts"}
 			}
+			if err := validateResolverReferences(value["$value"], context.tokens); err != nil {
+				return StudioResult{}, &StudioError{File: input, Token: name, Problem: err.Error() + " in context " + resolverSelectionKey(context.selection)}
+			}
 			if studioHasReference(value["$value"]) {
 				tier = "semantic"
 			}
@@ -243,4 +246,35 @@ func encodeResolverTokens(object map[string]any) ([]byte, error) {
 		return nil, err
 	}
 	return format.Tokens(data)
+}
+
+// Validate the source's dotted identities before the Airframe parser
+// normalizes dots to hyphens, which could otherwise resolve a dangling alias
+// to a different existing token. Composite values use the same references.
+func validateResolverReferences(value any, inventory resolverTokens) error {
+	switch item := value.(type) {
+	case string:
+		if strings.HasPrefix(item, "{") && strings.HasSuffix(item, "}") {
+			target := item[1 : len(item)-1]
+			if _, exists := inventory[target]; !exists {
+				return fmt.Errorf("DTCG alias target %q does not exist", target)
+			}
+		}
+	case map[string]any:
+		if _, exists := item["$ref"]; exists {
+			return fmt.Errorf("property-level JSON Pointer token references are unsupported")
+		}
+		for _, key := range slices.Sorted(maps.Keys(item)) {
+			if err := validateResolverReferences(item[key], inventory); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, child := range item {
+			if err := validateResolverReferences(child, inventory); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

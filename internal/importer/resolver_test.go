@@ -90,3 +90,20 @@ func TestResolverImportRefusesChangingInventoryAndInvalidReferences(t *testing.T
 		require.Empty(t, result.Files)
 	}
 }
+
+func TestResolverImportValidatesExactDTCGReferencePaths(t *testing.T) {
+	for _, value := range []string{
+		`{"a-b":{"$type":"number","$value":1},"alias":{"$type":"number","$value":"{a.b}"}}`,
+		`{"a":{"b":{"$type":"number","$value":1}},"alias":{"$type":"number","$value":"{a-b}"}}`,
+		`{"a-b":{"$type":"color","$value":{"colorSpace":"srgb","components":[0,0,0]}},"shadow":{"$type":"shadow","$value":{"color":"{a.b}","offsetX":{"value":0,"unit":"px"},"offsetY":{"value":0,"unit":"px"},"blur":{"value":2,"unit":"px"},"spread":{"value":0,"unit":"px"}}}}`,
+	} {
+		disk := fstest.MapFS{"design.resolver.json": {Data: []byte(`{"version":"2025.10","resolutionOrder":[{"type":"set","name":"base","sources":[` + value + `]}]}`)}}
+		result, err := ImportResolver(disk, "design.resolver.json", nil)
+		require.ErrorContains(t, err, "DTCG alias target")
+		require.Empty(t, result.Files)
+	}
+	disk := fstest.MapFS{"design.resolver.json": {Data: []byte(`{"version":"2025.10","resolutionOrder":[{"type":"set","name":"base","sources":[{"a":{"b":{"$type":"number","$value":1}},"alias":{"$type":"number","$value":"{a.b}"}}]}]}`)}}
+	result, err := ImportResolver(disk, "design.resolver.json", nil)
+	require.NoError(t, err)
+	require.Equal(t, 2, result.Comparisons)
+}
