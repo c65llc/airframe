@@ -40,7 +40,7 @@ test("outliner native names and combined environment overrides save, reopen and 
   await expect(mode).toHaveValue('{"value":16,"unit":"px"}');
   await expect(form.getByLabel("Kotlin name", { exact: false })).toHaveValue("outlineGapAndroid");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
   const saved = await hostFiles(page);
   expect(saved[tokens]).toContain('"appearance:dark+density:compact"');
@@ -83,8 +83,9 @@ test("all writable name and Figma scope metadata survive the shared editor and c
     await page.getByRole("button", { name: "Edit this variation", exact: true }).click();
   };
   const preview = () => form.getByRole("button", { name: "Preview", exact: true }).click();
-  const save = async () => {
-    await form.getByRole("button", { name: "Save", exact: true }).click();
+  // The label says what lint would add once the check is done, so waiting for it is waiting for the check.
+  const save = async (label = "Save") => {
+    await form.getByRole("button", { name: label, exact: true }).click();
     await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
   };
   const authored = (files: Record<string, string>) => JSON.parse(files[tokens] ?? "{}")["outline-gap"];
@@ -105,7 +106,7 @@ test("all writable name and Figma scope metadata survive the shared editor and c
   await cssName.fill("--outline-gap");
   await variation.fill('{"value":16,"unit":"px"}');
   await preview();
-  await save();
+  await save("Save with 1 new error");
   const revised = await hostFiles(page);
   expect(authored(revised).$extensions["com.c65llc.airframe"].figma.scopes).toEqual(["GAP"]);
   expect(authored(revised).$extensions["com.c65llc.airframe"].names.css).toBe("--outline-gap");
