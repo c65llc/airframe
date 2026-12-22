@@ -415,6 +415,16 @@ describe("airframe.wasm", () => {
     for (const f of Object.values(button.consumers).flat()) expect(keysMatch(f, CONSUMER_FILE)).toEqual(none);
   });
 
+  it("components exposes the authored Storybook mapping through the worker", async () => {
+    const path = "design-system/components/button.yaml";
+    const source = files[path];
+    if (!source) throw new Error("missing fixture component");
+    const stories = "storybook/Button.stories.tsx";
+    const result = await core.components({ ...files, [path]: source + `\nstorybook: {framework: react, component: Button, stories: ${stories}}\n` });
+    const button = at(result.components, 0);
+    expect(button.storybook).toEqual({ framework: "react", component: "Button", stories });
+    expect(keysMatch(button, COMPONENT)).toEqual(none);
+  });
   it("components exposes a validated Figma mapping through the worker", async () => {
     const path = "design-system/components/button.yaml";
     const figma = "https://www.figma.com/design/ExampleKey/Button?node-id=12-34";

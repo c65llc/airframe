@@ -17,7 +17,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync, wri
 
 import * as vscode from "vscode";
 
-import type { EditResult } from "@c65llc/airframe-core";
+import type { ComponentsResult, EditResult } from "@c65llc/airframe-core";
 
 import type { TestStatus } from "../../../../app/src/host/vscode-messages.ts";
 import { APP_CSS, DANGLING_OUTPUTS, NAMES_DESCRIPTION, NAMES_FILES, EVIL_OUTPUTS, LINKED_DIR, LINKED_OUTPUT, PANEL_B_DESCRIPTION, SEMANTIC } from "../../fixtures/fixtures.ts";
@@ -217,6 +217,22 @@ describe("the token panel", () => {
       assert.equal(doc.getText(), text, `${path} does not hold the edit`);
     }
     assert.equal(readFileSync(inA(SEMANTIC).fsPath, "utf8"), disk, "the token file was saved");
+    await revertAll();
+  });
+
+  it("reports a Storybook mapping from the current unsaved component in the embedded panel", async () => {
+    const path = "design-system/components/button.yaml";
+    const disk = readFileSync(inA(path).fsPath, "utf8");
+    const document = await vscode.workspace.openTextDocument(inA(path));
+    const stories = "stories/Button.stories.tsx";
+    const edit = new vscode.WorkspaceEdit();
+    edit.insert(document.uri, document.positionAt(document.getText().length), `\nstorybook: {framework: react, component: Button, stories: ${stories}}\n`);
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    const reply = await ask({ type: "core", fn: "components", args: [] });
+    assert.ok(reply.ok, JSON.stringify(reply));
+    const button = (reply.value as ComponentsResult).components.find(component => component.id === "button");
+    assert.deepEqual(button?.storybook, { framework: "react", component: "Button", stories });
+    assert.equal(readFileSync(inA(path).fsPath, "utf8"), disk);
     await revertAll();
   });
 

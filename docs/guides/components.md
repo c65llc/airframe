@@ -661,3 +661,23 @@ file, `contractInheritedFrom` when a base supplies a runtime contract, and
 `contractIsOverride: true` when a local contract replaces it. These flags are
 omitted otherwise. Source paths for inherited components identify read-only base
 files; editing creates a local file rather than modifying that base.
+
+## Storybook mapping
+
+A component that has a web implementation may declare its Storybook mapping.
+`framework` identifies the integration (`react`, `web-components`, `vue3` or
+`svelte`), `component` identifies its export or custom-element tag, and
+`stories` is the local CSF source path. The component page and `airframe show`
+display the mapping. For example, this mapping fragment belongs in a component
+record.
+
+```text
+storybook:
+  framework: react
+  component: Button
+  stories: src/button/Button.stories.tsx
+```
+
+An extending app declares the mapping to its own implementation and story file.
+It can still use its inherited runtime contract. The shared base's local source
+paths do not become paths in the app.

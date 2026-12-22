@@ -138,6 +138,19 @@ test.describe("Contrast", () => {
 });
 
 test.describe("Components", () => {
+  test("a mapped component shows its Storybook source path", async ({ page }) => {
+    const stories = "stories/Button.stories.tsx";
+    await page.goto("./");
+    await openFiles(page, {
+      "airframe.yaml": "version: 1\ncontent: ds\n",
+      "ds/gap.tokens.json": JSON.stringify({ gap: { $type: "number", $value: 4, $extensions: { "com.c65llc.airframe": { tier: "primitive" } } } }),
+      "ds/components/button.yaml": `id: button\nshared: true\nstorybook: {framework: react, component: Button, stories: ${stories}}\n`,
+    }, "storybook-project");
+    await go(page, "#/components/button");
+    await expect(page.getByText("Storybook", { exact: true })).toBeVisible();
+    await expect(page.getByText(stories, { exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
   test("the inventory shows each platform's coverage, missing in words, and axe finds nothing", async ({ page }) => {
     await openConsumers(page);
     await go(page, "#/components");

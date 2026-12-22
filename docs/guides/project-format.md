@@ -743,6 +743,7 @@ implementations:
 | `noun` | Its name in prose. |
 | `description` | What it is and when to use it, for `show`, `find` and the apps. |
 | `figma` | Optional HTTPS Figma component or component-set URL containing its `node-id`. `show` prints the link. An extending app may inherit it, replace it, or clear it with `null`. |
+| `storybook` | Optional local Storybook mapping (`framework`, `component`, `stories`). The framework is `react`, `web-components`, `vue3` or `svelte`. The component names the exported symbol (or registered custom-element tag) and stories is a repository-relative CSF path. Each extending app supplies its own mapping for its own implementation. |
 | `ruling` | The Gantry ruling it answers to, `"@ruling:<id>"`, or a list when more than one governs it ([`component-unruled`](../rules/component-unruled.md)). |
 | `tokens` | The component tokens it owns. |
 | `contract` | Optional typed runtime `properties`, named state presets and event payload references; see [runtime contracts](components.md#runtime-contracts). |

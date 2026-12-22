@@ -47,6 +47,9 @@ func writeShownComponent(w interface{ Write([]byte) (int, error) }, s report.Com
 	if s.Figma != "" {
 		fmt.Fprintf(&b, "figma: %s\n", s.Figma)
 	}
+	if s.Storybook != nil {
+		fmt.Fprintf(&b, "storybook: %s (%s, %s)\n", s.Storybook.Stories, s.Storybook.Framework, s.Storybook.Component)
+	}
 	fmt.Fprintf(&b, "ruling: %s\nshared: %t\nhostedBy: %s\nhosts: %s\n",
 		strings.Join(rulings, ", "), s.Shared, orNone(s.HostedBy), orList(s.Hosts))
 	b.WriteString("tokens:")
