@@ -159,4 +159,31 @@ it("takes what goes beside an edit back and forth with it, and only once it is s
   vi.spyOn(host, "write").mockRejectedValueOnce(new Error("Disk full"));
   expect(await app.applyEdit(async () => ({ "a.json": "2" }), beside)).toBe("failed");
   expect(seen).toHaveLength(3);
+
+  // Save again lands the edit, and what goes beside it, once.
+  expect(await app.retrySave()).toBe("saved");
+  expect(await app.retrySave()).not.toBe("failed");
+  expect(seen).toEqual(["apply", "revert", "apply", "apply"]);
+});
+
+it("owes what goes beside a failed undo or redo, until another project opens", async () => {
+  const seen: string[] = [];
+  const beside = { apply: () => { seen.push("apply"); }, revert: () => { seen.push("revert"); } };
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Example" });
+  await app.open(host);
+  await app.applyEdit(async () => ({ "a.json": "2" }), beside);
+  const write = vi.spyOn(host, "write").mockRejectedValueOnce(new Error("Disk full"));
+  expect(await undo()).toBe("failed");
+  expect(seen).toEqual(["apply"]);
+  await app.retrySave();
+  expect(seen).toEqual(["apply", "revert"]);
+
+  await app.applyEdit(async () => ({ "a.json": "2" }), beside);
+  await undo();
+  write.mockRejectedValueOnce(new Error("Disk full"));
+  expect(await app.redo()).toBe("failed");
+  seen.length = 0;
+  await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Other" }));
+  await app.applyChanges({ "a.json": "3" });
+  expect(seen).toEqual([]);
 });

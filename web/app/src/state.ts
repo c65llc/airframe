@@ -52,7 +52,7 @@ interface Undoable {
   beside?: Beside | undefined;
 }
 
-/** What goes with an edit but is in no file, such as drafts that follow a renamed token: apply runs once it is saved or redone, revert once it is undone. */
+/** What goes with an edit but is in no file, such as drafts that follow a renamed token: apply runs once it is saved or redone, revert once it is undone. After a failed write, that is once Save again lands it. */
 export interface Beside {
   apply(): void;
   revert(): void;
@@ -165,7 +165,11 @@ export function createState(core: StateCore) {
       (_host, _before, _changes, landed) => {
         const moved = last;
         // As for any edit: a failed write is kept for Save again, and is no longer one clean step.
-        if (landed === "failed") return forgetHistory();
+        if (landed === "failed") {
+          const beside = moved?.beside;
+          if (beside) owed.push(() => (from === done ? beside.revert() : beside.apply()));
+          return forgetHistory();
+        }
         if (moved === undefined || (landed !== "saved" && landed !== "pending")) return;
         batch(() => {
           from.value = from.value.filter((u) => u !== moved);
@@ -207,6 +211,8 @@ export function createState(core: StateCore) {
   let opening: number | null = null;
   // Changes whose write failed, kept until a later write lands.
   let unsaved: Record<string, string | null> = {};
+  // What goes beside those changes, owed once they are written.
+  let owed: (() => void)[] = [];
   // The tail of the queue saves, reloads and focus checks run on.
   let tail: Promise<unknown> = Promise.resolve();
 
@@ -240,6 +246,7 @@ export function createState(core: StateCore) {
     loaded = new Set(Object.keys(f));
     unverified = new Map();
     unsaved = {};
+    owed = [];
     forgetHistory();
     batch(() => {
       host.value = h;
@@ -366,6 +373,9 @@ export function createState(core: StateCore) {
       unverified.delete(p);
     });
     unsaved = {};
+    const settled = owed;
+    owed = [];
+    batch(() => settled.forEach((run) => run()));
     if (needsRetry(notice.value)) notice.value = null;
     if (h.canWrite) {
       const left = new Set(dirty.value);
@@ -387,6 +397,7 @@ export function createState(core: StateCore) {
     return edit(make, null, (h, before, changes, outcome) => {
       remember(h, before, changes, outcome, beside);
       if (outcome === "saved" || outcome === "pending") beside?.apply();
+      else if (outcome === "failed" && beside) owed.push(() => beside.apply());
     });
   }
 
@@ -550,6 +561,7 @@ export function createState(core: StateCore) {
     loaded = new Set();
     unverified = new Map();
     unsaved = {};
+    owed = [];
     forgetHistory();
     batch(() => {
       host.value = null;
