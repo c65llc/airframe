@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { modeKey, changedSet, componentFields, diffLines, inheritedFrom, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
+import { contextLabel, modeKey, changedSet, componentFields, diffLines, inheritedFrom, tokenChoices, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -191,7 +191,7 @@ describe("componentFields", () => {
     expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
       ["noun", "text", "Button"],
       ["description", "text", ""],
-      ["ruling", "lines", "@ruling:button"],
+      ["ruling", "lines", "button"],
       ["tokens", "list", "button-bg, button-ink"],
       ["variants", "json", ""],
       ["owners", "lines", "web/src/button/**\napple/Sources/Button*.swift"],
@@ -254,9 +254,9 @@ describe("componentFields' ruling", () => {
 
   it("starts from every ruling, one per line, and sends one as a string and several as a list", () => {
     const f = componentFields(two, []);
-    expect(f.find((x) => x.key === "ruling")?.initial).toBe("@ruling:toolbar\n@ruling:chrome");
-    expect(changedSet(f, { ruling: "@ruling:toolbar" }).set).toEqual({ ruling: "@ruling:toolbar" });
-    expect(changedSet(f, { ruling: "@ruling:toolbar\n@ruling:chrome\n@ruling:new" }).set).toEqual({
+    expect(f.find((x) => x.key === "ruling")?.initial).toBe("toolbar\nchrome");
+    expect(changedSet(f, { ruling: "toolbar" }).set).toEqual({ ruling: "@ruling:toolbar" });
+    expect(changedSet(f, { ruling: "toolbar\n@ruling:chrome\nnew" }).set).toEqual({
       ruling: ["@ruling:toolbar", "@ruling:chrome", "@ruling:new"],
     });
   });
@@ -275,16 +275,6 @@ describe("diffLines", () => {
   });
 });
 
-describe("showsKey", () => {
-  it("shows a field's key only where it says more than the label (#36)", () => {
-    expect(showsKey({ key: "noun", label: "Noun" })).toBe(false);
-    expect(showsKey({ key: "tier", label: "Tier" })).toBe(false);
-    expect(showsKey({ key: "hostedBy", label: "Hosted by" })).toBe(false);
-    expect(showsKey({ key: "$value", label: "Value" })).toBe(true);
-    expect(showsKey({ key: "modes.density:compact", label: "compact" })).toBe(true);
-    expect(showsKey({ key: "implementations.web", label: "web" })).toBe(true);
-  });
-});
 
 describe("canonical token writer field coverage (#106)", () => {
   it("offers every exact core writable key and each name format accepted by the token schema", () => {
@@ -387,8 +377,30 @@ describe("tokenChoices", () => {
     expect(tokenChoices(surface, [surface, gray50, button, gap, old])).toEqual({
       components: ["button"],
       widgets: ["toolbar"],
-      aliases: { color: ["button.bg", "gray.50"], dimension: ["gap"] },
+      // A component's token reads this tier, not the other way round.
+      aliases: { color: ["gray.50"], dimension: ["gap"] },
     });
+  });
+
+  it("should not offer a token that already takes its value from this one", () => {
+    const direct: ValuesToken = { ...surface, name: "panel", path: ["panel"], set: { $value: "{surface}" } };
+    const inDark: ValuesToken = { ...surface, name: "card", path: ["card"], set: { $value: "{gray.50}", "modes.appearance:dark": "{panel}" } };
+    const free: ValuesToken = { ...surface, name: "page", path: ["page"], set: { $value: "{gray.50}" } };
+    expect(tokenChoices(surface, [surface, gray50, direct, inDark, free]).aliases["color"]).toEqual(["gray.50", "page"]);
+  });
+
+  it("should show a movement's reduced value beside it, and dark only where it has one", () => {
+    const enter: ValuesToken = { ...surface, name: "enter", path: ["enter"], type: "transition", set: {} };
+    const motion: ValuesAxis = { name: "motion", values: ["full", "reduced"], base: "full", binding: "runtime", explicitBase: false };
+    const fields = tokenFields(enter, [...axes, motion]);
+    expect(fields.filter((f) => f.group === "value").map((f) => [f.key, f.context])).toEqual([["$value", "full"], ["modes.motion:reduced", "reduced"]]);
+    expect(fields.some((f) => f.key === "modes.appearance:dark")).toBe(false);
+    expect(tokenFields({ ...enter, set: { "modes.appearance:dark": "{x}" } }, [...axes, motion]).some((f) => f.key === "modes.appearance:dark")).toBe(true);
+  });
+
+  it("should say a mode key in words, with or without its modes prefix", () => {
+    expect(contextLabel("appearance:light+density:standard")).toBe("Light, standard");
+    expect(contextLabel("modes.appearance:dark")).toBe("Dark");
   });
 
   it("should ask whether a curve is a spring where the field's value applies", () => {
@@ -419,8 +431,8 @@ describe("tokenChoices", () => {
     expect(fields.find((f) => f.key === "tier")?.choices).toEqual(["primitive", "semantic", "component"]);
     expect(fields.find((f) => f.key === "component")?.choices).toEqual(["button"]);
     expect(fields.find((f) => f.key === "widget")?.choices).toEqual(["toolbar"]);
-    expect(fields.find((f) => f.key === "$value")?.aliases?.paths("color")).toEqual(["button.bg", "gray.50"]);
-    expect(fields.find((f) => f.key === "modes.appearance:dark")?.aliases?.paths("color")).toEqual(["button.bg", "gray.50"]);
+    expect(fields.find((f) => f.key === "$value")?.aliases?.paths("color")).toEqual(["gray.50"]);
+    expect(fields.find((f) => f.key === "modes.appearance:dark")?.aliases?.paths("color")).toEqual(["gray.50"]);
   });
 
   it("should leave out empty suggestion lists", () => {

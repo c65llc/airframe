@@ -80,11 +80,13 @@ export function FixLink({ cell, studio }: { cell: ContrastCell; studio: boolean 
       </a>
     );
   }
+  // What the editor will offer, in its words: another token to use where one passes, else the nearest passing colour.
+  const offer = cell.repair?.alias ? `Fix with ${cell.repair.alias.token}: ${cell.repair.alias.ratioText}` : cell.repair ? `Fix: ${cell.repair.ratioText}` : undefined;
   if (!routeAvailable("tokenEdit")) return null;
   return (
     <a class="contrast__fix" href={hrefFor({ name: "tokenEdit", token: cell.fg })}
-      aria-label={cell.repair ? `Fix: ${cell.repair.ratioText}, a suggested value for ${cell.fg}` : `Edit ${cell.fg} to raise its contrast`}>
-      {cell.repair ? `Fix: ${cell.repair.ratioText}` : `Edit ${cell.fg}`}
+      aria-label={offer ? `${offer}, a suggested value for ${cell.fg}` : `Edit ${cell.fg} to raise its contrast`}>
+      {offer ?? `Edit ${cell.fg}`}
     </a>
   );
 }
@@ -114,7 +116,7 @@ export function Contrast() {
         <button type="button" class="button" disabled={Boolean(rules.error)} onClick={() => navigate({ name: "contrastEdit" })}>New contrast rule</button>
       </div> : null}
       {rules.error ? <p class="alert" role="alert">{rules.error} Reload the project and retry.</p> : null}
-      {rules.value ? <SectionNav label="Contrast rules" empty="No rules yet." items={[...rules.value].sort((a, b) => a.id.localeCompare(b.id)).map((rule) => {
+      {rules.value ? <SectionNav label="Contrast rules" empty="No rules yet." items={rules.value.map((rule) => {
         const failed = all.filter((cell) => cell.invariant === rule.id && !cell.pass).length;
         const item = { key: rule.id, label: rule.id, sub: cells ? (failed === 0 ? "Passes" : `${failed} failing`) : "", current: rule.id === invariant };
         // The matrix is below: a rule here narrows it, and the same rule again shows every pair.
@@ -155,7 +157,7 @@ export function Contrast() {
           {rows.length === 0 ? (
             <p class="view__note">No checks match: every check shown passes.</p>
           ) : (
-            <div class="inventory__scroll">
+            <div class="inventory__scroll" tabIndex={0} role="group" aria-label="Contrast matrix">
               <table class="inventory__table contrast__table">
                 <caption class="visually-hidden">Contrast ratio of each declared pair in each context</caption>
                 <Head columns={columns} />

@@ -29,7 +29,8 @@ import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, rankedRows, sameSelection, sectionColumns, tierTitle, visibleColumns } from "../tokens/browse.ts";
 import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
 import { isUnsaved } from "../drafts.ts";
-import { hrefFor, replaceRoute } from "../router.ts";
+import { contextLabel } from "../edit/form.ts";
+import { hrefFor, navigate, replaceRoute } from "../router.ts";
 import { openPane } from "../shell.ts";
 import type { Route } from "../router.ts";
 import { app, desktop } from "../store.ts";
@@ -148,6 +149,7 @@ function contrastBadge(cell: ContrastCell) {
   const level = cell.pass ? (cell.ratio >= 7 ? "AAA" : cell.ratio >= 4.5 ? "AA" : "Pass") : "Fail";
   return <span class={`tokens__guard tokens__guard--${cell.pass ? "pass" : "fail"}`} title={cell.problem ?? `${cell.invariant}, ${cell.context || "base"}`}>
     {cell.ratioText && `${cell.ratioText} `}<span aria-hidden="true">{cell.pass ? "✓" : "✗"}</span> {level}
+    {cell.context ? <span class="tokens__guard-where">{contextLabel(cell.context)}</span> : null}
   </span>;
 }
 
@@ -230,16 +232,19 @@ export function Tokens({ route }: { route: Route }) {
   const [draftFiles, setDraftFiles] = useState<Files | null>(null);
   const matrixFiles = draftFiles ?? files;
   const draftContrast = useCoreCall(async () => draftFiles
-    ? { files: draftFiles, cells: await getCore().matrix(draftFiles) }
+    ? { files: draftFiles, cells: await getCore().matrix(draftFiles, true) }
     : null, [draftFiles]);
   const contrastAnswer = useCoreCall(() => studio ? getCore().matrix(files, true) : Promise.resolve([]), [files, studio]);
   const contrast = useMemo(() => {
     const guards = new Map<string, ContrastCell>();
     const cells = draftContrast.value?.files === draftFiles ? draftContrast.value.cells : contrastAnswer.value;
     for (const cell of cells ?? []) {
-      const previous = guards.get(cell.fg);
-      if (!previous || (previous.pass && !cell.pass) || (previous.pass === cell.pass && cell.ratio < previous.ratio)) {
-        guards.set(cell.fg, cell);
+      // A check guards every token its colours come from, through their aliases, not only the pair it names.
+      for (const name of new Set([cell.fg, ...(cell.reads ?? [])])) {
+        const previous = guards.get(name);
+        if (!previous || (previous.pass && !cell.pass) || (previous.pass === cell.pass && cell.ratio < previous.ratio)) {
+          guards.set(name, cell);
+        }
       }
     }
     return guards;
@@ -253,8 +258,15 @@ export function Tokens({ route }: { route: Route }) {
   const [fileInput, setFileInput] = useState("");
   const [file, setFile] = useState<string | null>(null);
   const [onlyReadable, setOnlyReadable] = useState(true);
-  // The sidebar's group: the tables narrowed to one tier's group, or null for all.
-  const [only, setOnly] = useState<{ tier: string; group?: string } | null>(null);
+  // The sidebar's group, which the address holds: the tables narrowed to one tier's group, or null for all.
+  const only = (route.name === "tokens" ? route.within : undefined) ?? null;
+  const narrow = only === null ? {} : { within: only };
+  const setOnly = (within: { tier: string; group?: string } | null) => {
+    // A search's answer is one list across every group: picking a group leaves it.
+    setQuery("");
+    setSearched(null);
+    navigate({ name: "tokens", ...(selected === null ? {} : { token: selected }), ...(within === null ? {} : { within }) });
+  };
   const [grid, setGrid] = useState<{ result: ValuesResult; columns: Column[] } | null>(null);
   const [gridError, setGridError] = useState<string | null>(null);
   // The inspected token is the route's (#/tokens/<name>), so a link from
@@ -339,12 +351,12 @@ export function Tokens({ route }: { route: Route }) {
   function open(name: string) {
     // The inspector is the right pane's: a row shows it there.
     openPane("inspector");
-    replaceRoute(selected === name ? { name: "tokens" } : { name: "tokens", token: name });
+    replaceRoute(selected === name ? { name: "tokens", ...narrow } : { name: "tokens", token: name, ...narrow });
   }
 
   function close() {
     const name = inspected?.name;
-    replaceRoute({ name: "tokens" });
+    replaceRoute({ name: "tokens", ...narrow });
     if (name) {
       setTimeout(() => document.querySelector<HTMLButtonElement>(`button[data-token="${CSS.escape(name)}"]`)?.focus(), 0);
     }
@@ -375,6 +387,13 @@ export function Tokens({ route }: { route: Route }) {
   const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
 
+  // A link here, or the jump box, can name a token far down the table.
+  const shownRow = inspected?.name;
+  useEffect(() => {
+    if (shownRow === undefined) return;
+    document.querySelector(`button[data-token="${CSS.escape(shownRow)}"]`)?.closest("tr")?.scrollIntoView({ block: "nearest" });
+  }, [shownRow]);
+
   function handleShortcuts(event: KeyboardEvent) {
     if (contrastAnswer.value && matchesDesktopShortcut(event, "c")) {
       event.preventDefault();
@@ -393,7 +412,7 @@ export function Tokens({ route }: { route: Route }) {
         <h1 id="tokens-title">Tokens</h1>
         {grid ? (
           <span class="subbar__tag">
-            {studio && visible.length !== total ? `Showing ${visible.length} of ` : ""}{total} {total === 1 ? "token" : "tokens"} · {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
+            {visible.length !== total ? `Showing ${visible.length} of ` : ""}{total} {total === 1 ? "token" : "tokens"} · {tiers.length} {tiers.length === 1 ? "tier" : "tiers"}
           </span>
         ) : null}
         <span class="toolbar__spacer" />
@@ -404,7 +423,7 @@ export function Tokens({ route }: { route: Route }) {
         </label>}
         {canToggleColumns && <label class="radio">
           <input type="checkbox" aria-keyshortcuts={studio ? "D" : undefined} checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
-          Show {hiddenColumns > 0 ? `${hiddenColumns} empty mode ${hiddenColumns === 1 ? "column" : "columns"}` : "repeated mode columns"}
+          Show every mode column
         </label>}
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />
       </div>
@@ -417,7 +436,7 @@ export function Tokens({ route }: { route: Route }) {
               <input type="search" value={query} placeholder="Find a token by purpose" onInput={(e) => setQuery(e.currentTarget.value)} />
             </label>
           </form>
-          <button type="button" class="src-row" aria-current={only === null ? "true" : undefined} onClick={() => setOnly(null)}>
+          <button type="button" class="src-row" aria-current={only === null && hits === null ? "true" : undefined} onClick={() => setOnly(null)}>
             <span class="src-row__text">All tokens</span>
             <span class="src-row__badge">{total}</span>
           </button>
@@ -433,7 +452,7 @@ export function Tokens({ route }: { route: Route }) {
                 {tierTitle(t.tier)}
               </p>
               {t.groups.map((g) => {
-                const current = only?.tier === t.tier && only.group === g.name;
+                const current = hits === null && only?.tier === t.tier && only.group === g.name;
                 return (
                   <button
                     key={g.name}

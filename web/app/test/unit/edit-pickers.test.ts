@@ -78,7 +78,7 @@ it("should show an empty dark value as what the base being typed is in dark", as
     picker.value = "leaf";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  expect(darkSwatch()?.textContent).toBe("Same as the base oklch(0.8 0.1 140)");
+  expect(darkSwatch()?.textContent).toBe("Follows leaf oklch(0.8 0.1 140)");
 });
 
 it("should show the base, not the dark value just cleared", async () => {
@@ -86,5 +86,5 @@ it("should show the base, not the dark value just cleared", async () => {
   expect(darkSwatch()?.textContent).toBe("oklch(0.8 0.1 140)");
   const clear = [...container.querySelectorAll("button")].find((el) => el.textContent?.startsWith("Use inherited value"));
   await act(async () => clear?.click());
-  expect(darkSwatch()?.textContent).toBe("Same as the base oklch(0.9 0 0)");
+  expect(darkSwatch()?.textContent).toBe("Same as the base oklch(90% 0 0)");
 });

@@ -77,7 +77,7 @@ test("invalid variant definitions retain the draft and write nothing", async ({p
   for (const draft of [[{id: "same"}, {id: "same"}], [{id: "plain", tokens: ["unowned"]}], [{id: ""}]]) {
     await form.locator('[id="field-variants"]').fill(JSON.stringify(draft));
     await form.getByRole("button", {name: "Preview", exact: true}).click();
-    await expect(page.getByRole("region", {name: "Preview", exact: true})).toContainText("refused");
+    await expect(page.getByRole("region", {name: "Preview", exact: true})).toContainText("Nothing would be written");
     await expect(form.getByRole("button", {name: "Save", exact: true})).toBeDisabled();
     expect(JSON.parse(await form.locator('[id="field-variants"]').inputValue())).toEqual(draft); expect(await hostFiles(page)).toEqual(initial);
   }

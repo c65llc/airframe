@@ -4,7 +4,8 @@
 // Hash routes, ported from Starboard's, so the app works from any static
 // host and offline:
 //   #/                   Open a project
-//   #/tokens[/<name>]    The tier browser, with a token's inspector open
+//   #/tokens[/<name>]    The tier browser, with a token's inspector open;
+//                        ?in=<tier>/<group> narrows it to one group
 //   #/tokens/<name>/edit Edit one token
 //   #/contrast           The contrast matrix
 //   #/components[/<id>]  The component inventory, or one component
@@ -18,7 +19,7 @@ import { signal } from "@preact/signals";
 
 export type Route =
   | { name: "open" }
-  | { name: "tokens"; token?: string }
+  | { name: "tokens"; token?: string; /** The tier, or the group of one, the tables are narrowed to. */ within?: { tier: string; group?: string } }
   | { name: "tokenEdit"; token: string }
   | { name: "contrast" }
   | { name: "contrastEdit"; rule?: string }
@@ -49,10 +50,26 @@ export function routeAvailable(name: RouteName): boolean {
 /** The routes whose page is one word, with nothing after it. */
 const plain = ["contrast", "diff", "lint", "specimen", "modes"] as const;
 
+/** parseWithin reads the tier browser's query, "in=<tier>" or "in=<tier>/<group>"; null for any other. */
+function parseWithin(query: string): { tier: string; group?: string } | null {
+  if (!query.startsWith("in=")) return null;
+  try {
+    const [tier = "", group, ...rest] = query.slice("in=".length).split("/").map(decodeURIComponent);
+    return rest.length > 0 ? null : group === undefined ? { tier } : { tier, group };
+  } catch {
+    return null;
+  }
+}
+
 /** parseRoute reads a location hash such as "#/components/button". */
 export function parseRoute(hash: string): Route {
-  const path = hash.replace(/^#/, "").replace(/^\/+|\/+$/g, "");
-  if (path.includes("?")) return { name: "notFound" };
+  const [path = "", query, ...more] = hash.replace(/^#/, "").replace(/^\/+|\/+$/g, "").split("?");
+  if (query !== undefined) {
+    // Only the tier browser takes one, and only this one.
+    const to = parseRoute(path);
+    const within = more.length === 0 ? parseWithin(query) : null;
+    return to.name === "tokens" && within !== null ? { ...to, within } : { name: "notFound" };
+  }
   let parts: string[];
   try {
     parts = path === "" ? [] : path.split("/").map(decodeURIComponent);
@@ -89,8 +106,11 @@ export function hrefFor(route: Route): string {
       return `#/usages/${e(route.token)}`;
     case "tokenEdit":
       return `#/tokens/${e(route.token)}/edit`;
-    case "tokens":
-      return route.token === undefined ? "#/tokens" : `#/tokens/${e(route.token)}`;
+    case "tokens": {
+      const { token, within } = route;
+      const query = within === undefined ? "" : `?in=${e(within.tier)}${within.group === undefined ? "" : `/${e(within.group)}`}`;
+      return `#/tokens${token === undefined ? "" : `/${e(token)}`}${query}`;
+    }
     case "contrastEdit":
       return route.rule === undefined ? "#/contrast/new" : `#/contrast/${e(route.rule)}/edit`;
     case "componentEdit":

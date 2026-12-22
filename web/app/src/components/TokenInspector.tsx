@@ -9,9 +9,12 @@
 // token, which is read-only). Every string here is the project's and is
 // rendered as text.
 
+import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ContrastCell, Files, ShownToken, ValuesToken } from "@c65llc/airframe-core";
 
+import { aliasOf, partsOf, TRANSITION_PARTS } from "../edit/dtcg.ts";
+import { contextLabel } from "../edit/form.ts";
 import { RenameToken } from "./RenameToken.tsx";
 import { TokenHistory } from "./TokenHistory.tsx";
 import { TokenColourDraft } from "../edit/TokenColourDraft.tsx";
@@ -31,6 +34,20 @@ interface Props {
 
 function variantLabel(key: string): string {
   return key === "" ? "base" : key;
+}
+
+/** partsLine is what a transition is made of: the token each part takes, or its own value, and whether its curve is a spring. */
+export function transitionParts(token: Pick<ValuesToken, "type" | "set" | "springs">): { label: string; text: string }[] {
+  if (token.type !== "transition") return [];
+  const parts = partsOf(JSON.stringify(token.set["$value"] ?? null));
+  if (!parts) return [];
+  return TRANSITION_PARTS.flatMap(({ key, label }) => {
+    const text = parts[key];
+    const alias = text === undefined ? undefined : aliasOf(text);
+    // A part with a value of its own is in the resolved value below; one from a token is a decision worth naming.
+    if (alias === undefined) return [];
+    return [{ label, text: key === "timingFunction" && token.springs?.[0] ? `${alias}, a spring` : alias }];
+  });
 }
 
 export function TokenInspector({ token, close, studio, contrast, draft }: Props) {
@@ -114,7 +131,6 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       </div>
       {studio && <nav class="token-inspector__tabs" aria-label="Token inspector views">
         <button type="button" class="button button--small" aria-pressed={tab === "properties"} onClick={() => setTab("properties")}>Properties</button>
-        {routeAvailable("usages") && <a class="button button--small" aria-keyshortcuts="U" href={hrefFor({ name: "usages", token: token.name })}>Usages</a>}
         <button type="button" class="button button--small" aria-pressed={tab === "history"} onClick={() => setTab("history")}>History</button>
       </nav>}
       {studio && tab === "history" && <TokenHistory key={token.name} token={token.name} />}
@@ -137,6 +153,12 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
             </dd>
           </>
         ) : null}
+        {transitionParts(token).map(({ label, text }) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd><code>{text}</code></dd>
+          </Fragment>
+        ))}
         {token.retired ? (
           <>
             <dt>Retired</dt>
@@ -167,8 +189,8 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
             Rename…<span class="visually-hidden"> {token.name}</span>
           </button>
         )}
-        {!studio && (routeAvailable("usages") ? (
-          <a class="button button--small" href={hrefFor({ name: "usages", token: token.name })}>
+        {routeAvailable("usages") ? (
+          <a class="button button--small" aria-keyshortcuts={studio ? "U" : undefined} href={hrefFor({ name: "usages", token: token.name })}>
             Usages<span class="visually-hidden"> of {token.name}</span>
           </a>
         ) : showUsages ? (
@@ -176,12 +198,12 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
           <button type="button" class="button button--small" onClick={() => showUsages(token.name)}>
             Usages<span class="visually-hidden"> of {token.name}</span>
           </button>
-        ) : null)}
+        ) : null}
       </div>
 
       {studio && draft && shown && !token.layer && token.type === "color" &&
         <TokenColourDraft key={token.name} token={token} shown={shown} contrast={contrast} onDraftFiles={draft} />}
-      <h3 class="token-inspector__subtitle">Mode keys</h3>
+      <h3 class="token-inspector__subtitle">Value in each mode</h3>
       {error ? (
         <p class="token-inspector__note" role="alert">
           {error}
@@ -190,10 +212,10 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
         <p class="token-inspector__note">Reading…</p>
       ) : (
         <table class="token-inspector__table">
-          <caption class="visually-hidden">The value of {token.name} under each mode key</caption>
+          <caption class="visually-hidden">The value of {token.name} in each mode</caption>
           <thead>
             <tr>
-              <th scope="col">Key</th>
+              <th scope="col">Mode</th>
               <th scope="col">Alias chain</th>
               <th scope="col">Resolved</th>
             </tr>
@@ -202,7 +224,7 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
             {shown.values.map((v) => (
               <tr key={v.key}>
                 <th scope="row">
-                  <code>{v.key}</code>
+                  <span title={v.key}>{v.key.includes(":") ? contextLabel(v.key) : "Base"}</span>
                 </th>
                 <td>
                   <code>{v.chain.join(" → ")}</code>
@@ -261,7 +283,7 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       </div>
     </aside>
     {/* Outside the aside, whose Escape closes the inspector. */}
-    {canRename ? <RenameToken /> : null}
+    {canRename ? <RenameToken path={token.path} name={token.name} /> : null}
     </>
   );
 }

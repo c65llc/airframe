@@ -6,9 +6,9 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const core = vi.hoisted(() => ({ contrastRules: vi.fn(), values: vi.fn(), contrastRuleSet: vi.fn() }));
+const core = vi.hoisted(() => ({ contrastRules: vi.fn(), values: vi.fn(), contrastRuleSet: vi.fn(), matrix: vi.fn() }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
-import { ContrastEdit } from "../../src/views/ContrastEdit.tsx";
+import { ContrastEdit, ruleId } from "../../src/views/ContrastEdit.tsx";
 import { forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 import { route } from "../../src/router.ts";
@@ -22,8 +22,9 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.clearAllMocks();
   core.contrastRules.mockResolvedValue([policy]);
-  core.values.mockResolvedValue({ axes: [{ name: "appearance", values: ["light", "dark"] }, { name: "platform", values: ["shared", "macos", "android"] }], tokens: [{ name: "ink", type: "color" }, { name: "surface", type: "color" }] });
+  core.values.mockResolvedValue({ axes: [{ name: "appearance", values: ["light", "dark"] }, { name: "platform", values: ["shared", "macos", "android"] }], tokens: [{ name: "ink", type: "color", varies: ["appearance"] }, { name: "surface", type: "color", varies: [] }] });
   core.contrastRuleSet.mockResolvedValue(result);
+  core.matrix.mockResolvedValue([]);
   app.files.value = { "airframe.yaml": "version: 1", "ds/invariants.yaml": "original policy" };
   vi.spyOn(app, "applyRecordEdit").mockResolvedValue("saved");
 });
@@ -56,12 +57,37 @@ it("creates a rule from structured controls and explicit defaults without writin
   core.contrastRules.mockResolvedValue([]);
   await editor({ name: "contrastEdit" });
   await change("Rule ID", "error-café"); await change("Foreground", "ink"); await change("Background layer 1", "surface");
-  await change("Check platform", false);
+  // No colour differs by platform, so a new rule does not check it.
+  expect((control("Check platform") as HTMLInputElement).checked).toBe(false);
   await preview();
   expect(core.contrastRuleSet).toHaveBeenLastCalledWith(app.files.value, { id: "error-café", create: true, set: { fg: "ink", bg: "surface", min: 4.5, forEach: ["appearance"] } });
   expect(app.applyRecordEdit).not.toHaveBeenCalled();
   await act(async () => { save().click(); });
   expect(route.value).toEqual({ name: "contrastEdit", rule: "error-café" });
+});
+
+it("names a new rule by its pair, shows what it measures, and says it was saved on the rule's own page", async () => {
+  core.contrastRules.mockResolvedValue([]);
+  core.matrix.mockResolvedValue([
+    { invariant: "ink-on-surface", fg: "ink", bg: "surface", context: "appearance:dark", ratio: 3.1, ratioText: "3.1:1", min: 4.5, pass: false },
+    { invariant: "other", fg: "ink", bg: "surface", context: "", ratio: 9, ratioText: "9:1", min: 4.5, pass: true },
+  ]);
+  await editor({ name: "contrastEdit" });
+  await change("Foreground", "ink"); await change("Background layer 1", "surface");
+  expect(container.textContent).toContain("Saved as ink-on-surface.");
+  await vi.waitFor(() => expect(container.querySelector(".rule-cells")?.textContent).toBe("Dark✗ 3.1:1fails, needs 4.5"));
+  await act(async () => { required([...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Save"))).click(); });
+  expect(core.contrastRuleSet).toHaveBeenLastCalledWith(app.files.value, { id: "ink-on-surface", create: true, set: { fg: "ink", bg: "surface", min: 4.5, forEach: ["appearance"] } });
+  await vi.waitFor(() => expect(route.value).toEqual({ name: "contrastEdit", rule: "ink-on-surface" }));
+  core.contrastRules.mockResolvedValue([{ ...policy, id: "ink-on-surface" }]);
+  await act(async () => { app.files.value = { ...app.files.value }; render(h(ContrastEdit, { route: route.value }), container); });
+  await vi.waitFor(() => expect(container.querySelector(".edit__status")?.textContent).toContain("Saved: wrote 1 file."));
+});
+
+it("writes a typed ID as the file does", () => {
+  expect(ruleId("Accent On Surface!")).toBe("accent-on-surface");
+  expect(ruleId("error-café")).toBe("error-café");
+  expect(ruleId(" -- ")).toBe("");
 });
 
 it("renames only the changed field, retaining the source record's version", async () => {

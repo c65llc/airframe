@@ -7,6 +7,10 @@
 
 import { app } from "./store.ts";
 
+/** What an undone and a redone edit say, which the notice offers the other step for. */
+export const UNDONE = "Undid the last edit.";
+export const REDONE = "Made the edit again.";
+
 type Outcome = Awaited<ReturnType<typeof app.undo>>;
 
 /** say reports a step that landed; one that did not has its own notice from the state. */
@@ -18,12 +22,12 @@ function say(outcome: Outcome, done: string, none: string): Outcome {
 
 /** undo takes back the last saved edit, its generated files included. */
 export async function undo(): Promise<Outcome> {
-  return say(await app.undo(), "Undid the last edit. Redo makes it again.", "Nothing to undo.");
+  return say(await app.undo(), UNDONE, "Nothing to undo.");
 }
 
 /** redo makes the last undone edit again. */
 export async function redo(): Promise<Outcome> {
-  return say(await app.redo(), "Made the edit again.", "Nothing to redo.");
+  return say(await app.redo(), REDONE, "Nothing to redo.");
 }
 
 const isTyping = (target: EventTarget | null): boolean =>

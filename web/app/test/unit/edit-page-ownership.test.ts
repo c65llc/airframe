@@ -32,7 +32,7 @@ afterEach(async () => { forgetDrafts();
   app.host.value = originalHost;
   vi.restoreAllMocks();
 });
-async function editor(run: () => Promise<EditResult>, studio = false, onApplied?: (set: Record<string, unknown>) => void) {
+async function editor(run: () => Promise<EditResult>, studio = false, onApplied?: (set: Record<string, unknown>) => string | undefined) {
   app.files.value = { "component.yaml": "description: Original" };
   container = document.body.appendChild(document.createElement("div"));
   const draw = () => render(h(EditPage, { what: "component outline-row", fields, source: null, run, studio, onApplied }), container);
@@ -234,9 +234,12 @@ it("releases busy state when a newer preview has no changes", async () => {
   await controls.preview();
   await act(async () => { pending.resolve(result); });
   const button = container.querySelector<HTMLButtonElement>('button[type="submit"]');
-  expect(button?.disabled).toBe(false);
+  // Nothing to preview, so its button waits for a change; Return in a field says so.
+  expect(button?.disabled).toBe(true);
   expect(container.querySelector('[role="status"]')?.textContent).toContain("Nothing has changed yet");
   expect(controls.save.disabled).toBe(true);
+  await controls.change("Second");
+  expect(button?.disabled).toBe(false);
 });
 
 it("does not release a newer request when an older preview finishes", async () => {
