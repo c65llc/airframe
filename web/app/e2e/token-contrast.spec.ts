@@ -49,3 +49,21 @@ for (const [where, width] of [["beside the form", 1440], ["under it", 1000]] as 
     await expect(page.locator("main .edit__status")).toBeInViewport();
   });
 }
+
+test("a preview that arrives while the reader is in a field leaves the focus there", async ({ page }) => {
+  await page.goto("./");
+  await openFiles(page, files);
+  await page.evaluate(() => (location.hash = "#/tokens/ink/edit"));
+  const form = page.getByRole("form", { name: "Edit token ink" });
+  const field = form.getByLabel(/^Alias for Value/);
+  await field.selectOption("dim");
+  // In one step, so that the preview cannot come first.
+  await field.evaluate((element) => {
+    const { form: owner } = element as HTMLSelectElement;
+    owner?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+    owner?.requestSubmit();
+    (element as HTMLElement).focus();
+  });
+  await expect(page.getByRole("heading", { name: "Preview", exact: true })).toBeVisible();
+  await expect(field).toBeFocused();
+});

@@ -331,11 +331,18 @@ function FileDiff({ path, diff }: { path: string; diff: string }) {
 }
 
 /** Preview is the core's answer: why it is refused, how lint's findings change, and each source's unified diff, the regenerated outputs' folded away. */
-export function Preview({ result, shows = false }: { result: EditResult; /** Bring it into view when it is drawn: it answers a button that may be a screen away. */ shows?: boolean }) {
+export function Preview({ result, asked }: {
+  result: EditResult;
+  /** What had the focus when the preview was asked for. Given, the preview comes into view when it is drawn: it answers a button that may be a screen away. */
+  asked?: { readonly current: Element | null };
+}) {
   const section = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (!shows || !section.current) return;
+    if (!asked || !section.current) return;
+    // Whoever has gone on to a field meanwhile keeps their place, and what they type goes where they type it.
+    const focused = document.activeElement;
+    if (focused !== asked.current && focused !== null && focused !== document.body) return;
     const { top } = section.current.getBoundingClientRect();
     if (top < 0 || top > window.innerHeight / 2) section.current.scrollIntoView({ block: "start" });
     title.current?.focus({ preventScroll: true });
@@ -401,6 +408,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   const request = useRef(0);
   const diffDialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLFormElement>(null);
+  const asked = useRef<Element | null>(null);
   const mounted = useRef(true);
   const context = useRef({ what, source });
   context.current = { what, source };
@@ -509,12 +517,14 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
 
   async function doPreview(event: Event) {
     event.preventDefault();
+    asked.current = document.activeElement;
     const prepared = await prepare();
     if (studio && prepared) diffDialog.current?.showModal();
   }
 
   async function save() {
     // A refusal, or the reason nothing was prepared, is on the page: the preview or the status says it.
+    asked.current = document.activeElement;
     const plan = preview ?? await prepare();
     if (!plan || plan.result.refused) {
       if (studio && plan) diffDialog.current?.showModal();
@@ -704,7 +714,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
       {studio ? <dialog ref={diffDialog} class="token-colour-draft__dialog" aria-label={`Preview ${what}`}>
         <form method="dialog"><button type="submit" class="button">Close Preview</button></form>
         {preview && <Preview result={preview.result} />}
-      </dialog> : preview ? <Preview result={preview.result} shows /> : null}
+      </dialog> : preview ? <Preview result={preview.result} asked={asked} /> : null}
     </div>
   );
 }
