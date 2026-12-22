@@ -24,3 +24,19 @@ it("takes what is typed on a token to its new name", () => {
   moveTokenDrafts({ old: "gone", new: "other" });
   expect(countDrafts()).toBe(6);
 });
+
+it("follows a rename in the fields that name tokens, and in no other", () => {
+  const rule = editDraftKey("contrast rule new");
+  const component = editDraftKey("component card");
+  keepDraft(rule, { id: "ink", fg: "ink", bg: '["paper","ink","ink-soft"]' });
+  keepDraft(component, { noun: "ink", tokens: "ink, ink-soft", variants: '[{"id":"ink","tokens":["ink","paper"]}]' });
+  keepDraft(editDraftKey("component half"), { variants: '[{"id":' });
+  keepDraft(editDraftKey("component other"), { variants: '[{"id":"ink"}]' });
+  moveTokenDrafts({ old: "ink", new: "text" });
+  expect(draftOf(rule)).toEqual({ id: "ink", fg: "text", bg: '["paper","text","ink-soft"]' });
+  const moved = draftOf<{ variants: string }>(component);
+  expect(moved).toMatchObject({ noun: "ink", tokens: "text, ink-soft" });
+  expect(JSON.parse(moved?.variants ?? "")).toEqual([{ id: "ink", tokens: ["text", "paper"] }]);
+  expect(draftOf(editDraftKey("component half"))).toEqual({ variants: '[{"id":' });
+  expect(draftOf(editDraftKey("component other"))).toEqual({ variants: '[{"id":"ink"}]' });
+});

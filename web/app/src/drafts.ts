@@ -73,6 +73,41 @@ export interface RenamedToken {
   newPath?: string | undefined;
 }
 
+/**
+ * renameIn is a draft's text in field with the token from called to, where
+ * the field names tokens: a colour's target, a contrast rule's colours, a
+ * component's tokens and those of its variants. Text elsewhere is prose or
+ * another kind of name.
+ */
+function renameIn(field: string, text: string, from: string, to: string): string {
+  switch (field) {
+    case "target":
+    case "fg":
+      return text === from ? to : text;
+    case "bg":
+      // JSON: one name, or a list of them.
+      return text.replaceAll(JSON.stringify(from), JSON.stringify(to));
+    case "tokens":
+      return text.replace(/[^,\s]+/g, (name) => name === from ? to : name);
+    case "variants": {
+      let hasChanged = false;
+      const rename = (key: string, value: unknown): unknown => {
+        if (key !== "tokens" || !Array.isArray(value) || !value.includes(from)) return value;
+        hasChanged = true;
+        return value.map((name: unknown) => name === from ? to : name);
+      };
+      try {
+        const renamed = JSON.stringify(JSON.parse(text, rename), null, 2);
+        return hasChanged ? renamed : text;
+      } catch {
+        return text; // half-typed JSON stays as typed
+      }
+    }
+    default:
+      return text;
+  }
+}
+
 /** moveTokenDrafts takes what is typed and not saved on a renamed token to its new name, and points every draft that leads to the token at it. */
 export function moveTokenDrafts({ old: from, new: to, oldPath, newPath }: RenamedToken): void {
   for (const key of [(name: string) => editDraftKey(`token ${name}`), colourDraftKey]) {
@@ -81,9 +116,8 @@ export function moveTokenDrafts({ old: from, new: to, oldPath, newPath }: Rename
     keepDraft(key(from), undefined);
     keepDraft(key(to), typed);
   }
-  // A colour changes the token its target names, which may be another than the one it is kept for.
   const follow = (value: unknown, field = ""): unknown =>
-    typeof value === "string" ? (field === "target" && value === from ? to : oldPath && newPath ? value.replaceAll(`{${oldPath}}`, `{${newPath}}`) : value)
+    typeof value === "string" ? renameIn(field, oldPath && newPath ? value.replaceAll(`{${oldPath}}`, `{${newPath}}`) : value, from, to)
     : Array.isArray(value) ? value.map((each) => follow(each))
     : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([name, each]) => [name, follow(each, name)]))
     : value;
