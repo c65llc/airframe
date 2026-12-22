@@ -624,8 +624,8 @@ export interface ValuesToken {
   names: EmitName[];
   /** Whether values' file may read it, as canRead says; set only when a file was given. */
   readable?: CanReadResult;
-  /** Its base curve stands for a spring: SwiftUI and Compose play it by its own physics, whatever the transition's duration. */
-  spring?: boolean;
+  /** Whether its curve stands for a spring in each requested context: SwiftUI and Compose play it by its own physics there, whatever the transition's duration. Absent when it never does. */
+  springs?: boolean[];
 }
 
 /**

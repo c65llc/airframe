@@ -31,7 +31,7 @@ import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { decode, aliasOf } from "./dtcg.ts";
 import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
-import { changedSet, diffLines, formatLabel, hasOwnControls, showsKey } from "./form.ts";
+import { changedSet, diffLines, formatLabel, hasOwnControls, inheritedFrom, showsKey } from "./form.ts";
 import type { Field, FieldGroup } from "./form.ts";
 import { undo } from "../undo.ts";
 import { isReadable, ValueEditor } from "./ValueEditor.tsx";
@@ -165,7 +165,7 @@ interface InputProps {
   set(v: string): void;
   files: Files;
   disabled: boolean;
-  /** What the field has while it is empty: the base value, as it stands or as just typed. */
+  /** The text the field will inherit while it is empty, where the draft changes that. */
   inherited?: string | undefined;
   /** Why this field's text cannot be used, from the last check. */
   problem?: string | undefined;
@@ -237,7 +237,7 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
   if (!hasOwnControls(field)) return <div class="field edit__field"><RawText {...props} /></div>;
   const readable = problem === undefined && (field.valueType === undefined || isReadable(field.valueType, value));
   const isInherited = field.key !== "$value" && value.trim() === "";
-  const shown = field.color ? (isInherited ? inherited : shownCss(field, value)) : undefined;
+  const shown = field.color ? (isInherited && inherited === undefined ? field.aliases?.inherited?.() : shownCss(field, isInherited ? inherited ?? "" : value)) : undefined;
   return (
     <div class={picking ? "edit__typed edit__typed--picking" : "edit__typed"}>
       {field.key === "contract.events" ? <ComponentEvents value={value} properties={properties} set={set} disabled={disabled} /> : null}
@@ -255,7 +255,7 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
               <span>{isInherited ? <>Same as the base{shown === undefined ? null : <span class="field__hint"> {shown}</span>}</> : shown ?? "Shown after Preview"}</span>
             </p>
           ) : null}
-          {field.aliases ? <ValueEditor id={`${id}-alias`} type={field.valueType} label={field.label} value={value} set={set} disabled={disabled} aliases={field.aliases} /> : null}
+          {field.aliases ? <ValueEditor id={`${id}-alias`} type={field.valueType} label={field.label} value={value} set={set} disabled={disabled} aliases={{ ...field.aliases, inheritedText: inherited }} /> : null}
         </>
       ) : null}
       {field.color ? (
@@ -441,9 +441,13 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   }
 
   const value = (f: Field) => texts[f.key] ?? f.initial;
-  // A base value being changed is what an empty mode value will show, not the one still in the file.
-  const base = fields.find((f) => f.key === "$value");
-  const inheritedCss = (f: Field) => base && texts[base.key] !== undefined ? shownCss(base, value(base)) : f.aliases?.inherited?.();
+  /** The text an empty mode value will inherit once the draft is saved, or undefined where that is still what the files say. */
+  const inheritedText = (f: Field) => {
+    if (f.applies === undefined) return undefined;
+    const from = inheritedFrom(fields, f, value);
+    const isAsSaved = f.initial.trim() === "" && from?.key === inheritedFrom(fields, f, (other) => other.initial)?.key && from !== undefined && value(from) === from.initial;
+    return isAsSaved || from === undefined ? undefined : value(from);
+  };
   const isInactive = (field: Field) => (field.inactiveWhen !== undefined && fields.some(other => other.key === field.inactiveWhen?.key && value(other) === field.inactiveWhen?.value))
     || (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
     || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
@@ -653,7 +657,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
             <>
               {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v), isInactive(f)) ?? (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  headings={headings} inherited={inheritedCss(f)} properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
+                  headings={headings} inherited={inheritedText(f)} properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
               ))}
               {below?.[g.id]}
             </>

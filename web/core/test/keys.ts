@@ -217,7 +217,7 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   origins: false,
   names: true,
   readable: false,
-  spring: false,
+  springs: false,
 };
 
 export const REF: Fields<Ref> = { line: true, col: true, endCol: true, raw: true, token: true, via: true, platform: true };

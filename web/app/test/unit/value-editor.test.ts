@@ -16,7 +16,7 @@ import { relevantCells } from "../../src/edit/TokenContrast.tsx";
 import { isReadable, timingOf, ValueEditor } from "../../src/edit/ValueEditor.tsx";
 import { rankedRows } from "../../src/tokens/browse.ts";
 
-const css: Record<string, string> = { "space.2": "8px", "duration.fast": "120ms", "ease.out": "cubic-bezier(0.2, 0, 0, 1)", "font.body": '"Inter", sans-serif', "weight.bold": "700", "motion.enter": "0.2s cubic-bezier(0.2, 0, 0, 1) 40ms" };
+const css: Record<string, string> = { "space.2": "8px", "duration.fast": "120ms", "ease.out": "cubic-bezier(0.2, 0, 0, 1)", "ease.settle": "cubic-bezier(0.3, 1.4, 0.6, 1)", "font.body": '"Inter", sans-serif', "weight.bold": "700", "motion.enter": "0.2s cubic-bezier(0.2, 0, 0, 1) 40ms" };
 const paths: Record<string, string[]> = { dimension: ["space.2"], duration: ["duration.fast"], cubicBezier: ["ease.out", "ease.settle"], fontFamily: ["font.body"], fontWeight: ["weight.bold"], color: ["gray.50"], transition: ["motion.enter", "motion.gone"] };
 const aliases = { paths: (type: string) => paths[type] ?? [], css: (path: string) => css[path], isSpring: (path: string) => path === "ease.settle" };
 
@@ -181,4 +181,21 @@ it("says where a duration has no effect once the easing is a spring", async () =
   expect(container.textContent).not.toContain("is a spring");
   await type("Easing", "ease.settle");
   expect(container.textContent).toContain("ease.settle is a spring. iOS and Android play it by its mass, stiffness and damping");
+  // At no length it is instant, spring or not.
+  await type("Duration", "");
+  await type("Duration: number", "0");
+  expect(container.textContent).not.toContain("is a spring");
+});
+
+it("starts an inherited value's own from the draft it inherits", async () => {
+  const start = async (kind: string, inheritedText: string) => {
+    let started = "";
+    container = document.body.appendChild(document.createElement("div"));
+    await act(async () => render(h(ValueEditor, { type: kind, label: "Value", value: "", disabled: false, aliases: { ...aliases, inherited: () => "1px", inheritedText }, set: (next: string) => { started = next; } }), container));
+    await act(async () => container.querySelector("button")?.click());
+    return JSON.parse(started) as unknown;
+  };
+  expect(await start("dimension", '"{space.2}"')).toEqual({ value: 8, unit: "px" });
+  container.remove();
+  expect(await start("dimension", '{"value":3,"unit":"rem"}')).toEqual({ value: 3, unit: "rem" });
 });

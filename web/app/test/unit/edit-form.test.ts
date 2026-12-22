@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { modeKey, changedSet, componentFields, diffLines, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
+import { modeKey, changedSet, componentFields, diffLines, inheritedFrom, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -385,17 +385,30 @@ describe("tokenChoices", () => {
       components: ["button"],
       widgets: ["toolbar"],
       aliases: { color: ["button.bg", "gray.50"], dimension: ["gap"] },
-      springs: new Set(),
     });
   });
 
-  it("should know which curves stand for a spring", () => {
-    const settle: ValuesToken = { ...surface, name: "settle", path: ["ease", "settle"], type: "cubicBezier", spring: true, set: {} };
-    const plain: ValuesToken = { ...settle, name: "plain", path: ["ease", "plain"], spring: false };
+  it("should ask whether a curve is a spring where the field's value applies", () => {
     const enter: ValuesToken = { ...surface, name: "enter", path: ["enter"], type: "transition", set: {} };
-    const field = tokenFields(enter, axes, [], tokenChoices(enter, [enter, settle, plain])).find((f) => f.key === "$value");
-    expect(field?.aliases?.isSpring?.("ease.settle")).toBe(true);
-    expect(field?.aliases?.isSpring?.("ease.plain")).toBe(false);
+    const fields = tokenFields(enter, axes, [], undefined, undefined, (path, key) => path === "ease.settle" && key === "$value");
+    const isSpring = (key: string, path: string) => fields.find((f) => f.key === key)?.aliases?.isSpring?.(path);
+    expect(isSpring("$value", "ease.settle")).toBe(true);
+    expect(isSpring("$value", "ease.plain")).toBe(false);
+    expect(isSpring("modes.density:compact", "ease.settle")).toBe(false);
+  });
+
+  it("should inherit from the most specific other value that applies", () => {
+    const token: ValuesToken = { ...surface, set: { $value: "{a}", "modes.appearance:dark": "{b}", "modes.density:compact": "{c}" } };
+    const fields = tokenFields(token, axes, ["appearance:dark+density:compact"]);
+    const from = (key: string, texts: Record<string, string> = {}) => {
+      const field = fields.find((f) => f.key === key);
+      if (!field) throw new Error(`no field ${key}`);
+      return inheritedFrom(fields, field, (f) => texts[f.key] ?? f.initial)?.key;
+    };
+    expect(from("modes.appearance:dark")).toBe("$value");
+    expect(from("modes.appearance:dark+density:compact")).toBe("modes.appearance:dark");
+    expect(from("modes.appearance:dark+density:compact", { "modes.appearance:dark": "" })).toBe("modes.density:compact");
+    expect(from("$value")).toBeUndefined();
   });
 
   it("should give the form tier, component and widget suggestions and the alias list", () => {

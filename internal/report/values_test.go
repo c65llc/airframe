@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -226,9 +227,28 @@ func TestValuesSaysWhichCurvesStandForASpring(t *testing.T) {
 	require.NoError(t, err)
 	springs := []string{}
 	for _, tok := range v.Tokens {
-		if tok.Spring {
+		if tok.Springs != nil {
+			assert.Equal(t, []bool{true}, tok.Springs)
 			springs = append(springs, tok.Name)
 		}
 	}
 	assert.Equal(t, []string{"motion-ease-bouncy", "transition-pop"}, springs, "a spring, and the transition whose easing aliases it")
+}
+
+func TestValuesSaysWhereACurveStandsForASpring(t *testing.T) {
+	p, ds, err := project.Load(fstest.MapFS{
+		"airframe.yaml": {Data: []byte("version: 1\nmodes:\n  density: { values: [standard, compact], base: standard }\nplatforms:\n  web: { emit: [css], out: gen/tokens.css, consumers: [\"web/**\"] }\n")},
+		"design-system/tokens/m.tokens.json": {Data: []byte(`{
+  "bouncy": { "$type": "cubicBezier", "$value": [0.3, 1.4, 0.6, 1],
+    "$extensions": { "com.c65llc.airframe": { "tier": "primitive", "spring": { "stiffness": 300, "damping": 15 },
+      "modes": { "density:compact": [0.2, 0, 0, 1] } } } },
+  "flat": { "$type": "cubicBezier", "$value": [0.2, 0, 0, 1], "$extensions": { "com.c65llc.airframe": { "tier": "primitive" } } }
+}`)},
+	})
+	require.NoError(t, err)
+	require.Empty(t, ds)
+	v, err := Values(p, []config.Context{{}, {"density": "compact"}}, nil, false)
+	require.NoError(t, err)
+	assert.Equal(t, []bool{true, false}, tokenNamed(t, v, "bouncy").Springs, "a mode that replaces the curve has no spring")
+	assert.Nil(t, tokenNamed(t, v, "flat").Springs)
 }

@@ -59,6 +59,8 @@ export interface Field {
   choices?: string[];
   /** The tokens a value field may use, and what each resolves to in the field's context. */
   aliases?: AliasSource;
+  /** The value of every axis where a value field applies: its own, and the base of the others. */
+  applies?: Readonly<Record<string, string>>;
 }
 
 /** The tiers the core knows by name; a project may use others, which the form keeps. */
@@ -70,8 +72,6 @@ export interface TokenChoices {
   widgets: string[];
   /** DTCG paths of the tokens a value of each type may alias: that type, not the token itself. */
   aliases: Readonly<Record<string, readonly string[]>>;
-  /** DTCG paths of the curves that stand for a spring. */
-  springs: ReadonlySet<string>;
 }
 
 /** tokenChoices gathers the components, widgets and alias targets the project's tokens name, sorted. */
@@ -84,7 +84,6 @@ export function tokenChoices(token: ValuesToken, tokens: readonly ValuesToken[])
   for (const paths of Object.values(aliases)) paths.sort();
   return {
     aliases,
-    springs: new Set(tokens.filter((t) => t.spring).map((t) => t.path.join("."))),
     components: sorted(tokens.map((t) => t.component)),
     widgets: sorted(tokens.map((t) => t.set["widget"]).filter((w): w is string => typeof w === "string")),
   };
@@ -123,6 +122,15 @@ export function fieldContext(key: string): Record<string, string> {
   }));
 }
 
+/** inheritedFrom is the value field an emptied one takes its value from, given each field's text: the most specific of the others that apply in its context, as the core picks one. */
+export function inheritedFrom(fields: readonly Field[], field: Field, text: (field: Field) => string): Field | undefined {
+  const pairs = (key: string) => Object.entries(fieldContext(key));
+  return fields
+    .filter((other) => other.key !== field.key && other.applies !== undefined && text(other).trim() !== ""
+      && pairs(other.key).every(([axis, value]) => field.applies?.[axis] === value))
+    .sort((a, b) => pairs(b.key).length - pairs(a.key).length || (a.key < b.key ? -1 : 1))[0];
+}
+
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** contextLabel is a mode key in words: "density:compact+platform:ios" as "Compact, ios". */
@@ -159,7 +167,7 @@ export function showsKey(field: Pick<Field, "key" | "label">): boolean {
 }
 
 /** tokenFields offers writable metadata, native names and configured or added contexts. */
-export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = [], choices?: TokenChoices, css: (path: string, key: string) => string | undefined = () => undefined): Field[] {
+export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = [], choices?: TokenChoices, css: (path: string, key: string) => string | undefined = () => undefined, isSpring: (path: string, key: string) => boolean = () => false): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
     key,
     label,
@@ -174,7 +182,8 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   const value = (key: string): Partial<Field> => ({
     valueType: t.type,
     ...(t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {}),
-    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), isSpring: (path) => choices?.springs.has(path) ?? false, inherited: () => css(t.path.join("."), key) },
+    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), isSpring: (path) => isSpring(path, key), inherited: () => css(t.path.join("."), key) },
+    applies: { ...Object.fromEntries(axes.map((axis) => [axis.name, baseValue(axis)])), ...fieldContext(key) },
   });
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'

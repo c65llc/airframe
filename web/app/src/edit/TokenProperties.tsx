@@ -28,13 +28,11 @@ export function TokenProperties({ token, axes, tokens = [], studio = false, head
   const choices = tokenChoices(token, tokens);
   const keys = tokenFields(token, axes, modes, choices).filter((field) => field.valueType !== undefined).map((field) => field.key);
   const { value } = useCoreCall(() => getCore().values(files, { contexts: keys.map(fieldContext) }), [files, keys.join("\n")]);
-  const css = (path: string, key: string): string | undefined => {
-    const found = value?.tokens.find((candidate) => candidate.path.join(".") === path)?.values[keys.indexOf(key)]
-      ?? tokens.find((candidate) => candidate.path.join(".") === path)?.values[0];
-    return found?.value;
-  };
+  const at = (list: readonly ValuesToken[] | undefined, path: string) => list?.find((candidate) => candidate.path.join(".") === path);
+  const css = (path: string, key: string): string | undefined => (at(value?.tokens, path)?.values[keys.indexOf(key)] ?? at(tokens, path)?.values[0])?.value;
+  const isSpring = (path: string, key: string): boolean => at(value?.tokens, path)?.springs?.[keys.indexOf(key)] === true;
   return <>
-    <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
+    <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css, isSpring)} source={token.file}
       onProposed={setProposed}
       below={token.type === "color" ? {
         value: <TokenContrast headings={headings} token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>

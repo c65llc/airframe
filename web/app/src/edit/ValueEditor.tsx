@@ -24,6 +24,8 @@ export interface AliasSource {
   isSpring?(path: string): boolean;
   /** The CSS value this one has while it is empty, so inherited. */
   inherited?(): string | undefined;
+  /** The text it inherits instead when the draft changes what that is. */
+  inheritedText?: string | undefined;
 }
 
 interface Props {
@@ -103,6 +105,13 @@ function ownValue(type: string, css: string | undefined): string | undefined {
   }
 }
 
+/** startingValue is the text an inherited value starts from as one of its own: what it inherits, by the draft where that says. */
+function startingValue(type: string, { css, inherited, inheritedText }: AliasSource): string | undefined {
+  if (inheritedText === undefined) return ownValue(type, inherited?.());
+  const alias = aliasOf(inheritedText);
+  return alias === undefined ? inheritedText : ownValue(type, css(alias));
+}
+
 function NumberInput({ label, value, step, set, disabled }: { label: string; value: number; step: number; set(value: number): void; disabled: boolean }) {
   // Any number is valid; step is only how far an arrow key moves it, which as the field's own would refuse 0.42.
   const nudge = (by: number) => set(Number((value + by).toFixed(4)));
@@ -170,7 +179,8 @@ function Literal({ type, label, value, set, disabled, aliases }: Props) {
       const parts = partsOf(value);
       if (!parts) return null;
       const easing = aliasOf(parts["timingFunction"] ?? "");
-      const isSpring = easing !== undefined && aliases.isSpring?.(easing) === true;
+      // A transition that takes no time is instant everywhere, spring or not.
+      const isSpring = easing !== undefined && aliases.isSpring?.(easing) === true && timingOf("transition", value, aliases.css)?.duration !== 0;
       return <div class="value-editor__parts">
         {TRANSITION_PARTS.map((part) => <ValueEditor key={part.key} type={part.type} label={part.label} value={parts[part.key] ?? ""}
           set={(next) => set(withPart(value, part.key, next))} disabled={disabled} aliases={aliases} isPart />)}
@@ -237,7 +247,7 @@ export function ValueEditor({ id: givenId, type, label, value, set, disabled, al
     </label> : <span class="value-editor__label">{label}</span>}
     {/* An inherited value has nothing to edit until it is given one of its own, which starts as what it inherits. */}
     {value.trim() === "" && !isPart && TYPED.has(type) ? <button type="button" class="button button--small" disabled={disabled}
-      onClick={() => set(ownValue(type, aliases.inherited?.()) ?? familiesText("sans-serif"))}>Give {label} its own value</button> : null}
+      onClick={() => set(startingValue(type, aliases) ?? familiesText("sans-serif"))}>Give {label} its own value</button> : null}
     {alias === undefined ? <Literal type={type} label={label} value={value} set={set} disabled={disabled} aliases={aliases} /> : null}
     {timing && !isPart ? <CurvePreview {...timing} /> : null}
   </div>;
