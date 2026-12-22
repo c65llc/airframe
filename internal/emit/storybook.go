@@ -27,6 +27,8 @@ var (
 type storybookAction struct {
 	Attributes map[string]string `json:"attributes"`
 	Classes    []string          `json:"classes"`
+	// Presence names the attributes whose selector matches any value.
+	Presence []string `json:"presence,omitempty"`
 }
 
 func emptyStorybookAction() storybookAction {
@@ -212,6 +214,9 @@ func storybookCompound(compound string) (storybookAction, bool) {
 			return storybookAction{}, false
 		}
 		action.Attributes[name] = value
+		if !strings.Contains(attribute[0], "=") && !slices.Contains(action.Presence, name) {
+			action.Presence = append(action.Presence, name)
+		}
 		compound = strings.TrimPrefix(compound, attribute[0])
 	}
 	return action, true

@@ -119,7 +119,7 @@ const modeAlternatives: ModeAction[] = [];
 
 // The generated mode plan above contains only validated class and attribute
 // deltas, never a CSS expression to evaluate.
-type ModeAction = { attributes: Record<string, string>; classes: string[] };
+type ModeAction = { attributes: Record<string, string>; classes: string[]; presence?: string[] };
 type AppliedMode = { attributes: Map<string, { before: string | null; applied: string }> };
 const appliedModes = new WeakMap<HTMLElement, AppliedMode>();
 const defaults: Readonly<Record<string, string>> = initialGlobals;
@@ -128,8 +128,11 @@ const defaults: Readonly<Record<string, string>> = initialGlobals;
 // a page that began in dark would stay dark whatever was chosen.
 const modeClasses = new Set<string>();
 const modeAttributes = new Map<string, Set<string>>();
+// Attributes that select a mode by being there at all, with any value.
+const modePresence = new Set<string>();
 for (const action of [...Object.values(modeActions).flatMap(choices => Object.values(choices)), ...modeAlternatives]) {
   for (const name of action.classes) modeClasses.add(name);
+  for (const name of action.presence ?? []) modePresence.add(name);
   for (const [name, value] of Object.entries(action.attributes)) {
     modeAttributes.set(name, (modeAttributes.get(name) ?? new Set()).add(value));
   }
@@ -162,7 +165,7 @@ export function applyAirframeModes(root: HTMLElement, globals: Readonly<Record<s
   }
   for (const [name, values] of modeAttributes) {
     const value = root.getAttribute(name);
-    if (!attributes.has(name) && value !== null && values.has(value)) root.removeAttribute(name);
+    if (!attributes.has(name) && value !== null && (modePresence.has(name) || values.has(value))) root.removeAttribute(name);
   }
   const current: AppliedMode = { attributes: new Map() };
   for (const [name, value] of attributes) {

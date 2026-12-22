@@ -86,6 +86,13 @@ func TestStorybookCompoundShouldApplyOnlyCompleteSafeMutations(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, []string{"dark"}, action.Classes)
 	assert.Equal(t, map[string]string{"data-mode": "dark", "data-flag": ""}, action.Attributes)
+	assert.Equal(t, []string{"data-flag"}, action.Presence)
+	action, ok = storybookCompound(`[data-flag][data-flag]`)
+	require.True(t, ok)
+	assert.Equal(t, []string{"data-flag"}, action.Presence)
+	action, ok = storybookCompound(`[data-flag='']`)
+	require.True(t, ok)
+	assert.Empty(t, action.Presence, "an empty value is not any value")
 	for _, value := range []string{`[data-mode=dark][data-mode=light]`, `.dark[style='color:red']`, `.dark:not(.light)`, `[data-mode="x"]:hover`} {
 		_, ok := storybookCompound(value)
 		assert.False(t, ok, value)

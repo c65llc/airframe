@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 // it is run here as emitted: after a plan, as a module of its own.
 const runtime = readFileSync(join(import.meta.dirname, "../../../../internal/emit/storybook-runtime.ts"), "utf8");
 
-type Action = { attributes?: Record<string, string>; classes?: string[] };
+type Action = { attributes?: Record<string, string>; classes?: string[]; presence?: string[] };
 type Apply = (root: HTMLElement, globals: Record<string, unknown>) => void;
 
 async function emitted(initialGlobals: Record<string, string>, plan: Record<string, Record<string, Action>>, alternatives: Action[] = []): Promise<Apply> {
@@ -67,6 +67,22 @@ describe("the emitted Storybook mode decorator", () => {
     apply(root, { theme: "dark" });
     expect(root.className).toBe("app-shell dark");
     expect(root.hasAttribute("data-theme")).toBe(false);
+  });
+
+  it("clears an attribute that selects a mode by presence, whatever its value", async () => {
+    const apply = await emitted({ theme: "light" }, { theme: {
+      light: {}, dark: { attributes: { "data-dark": "" }, presence: ["data-dark"] }, plain: { attributes: { "data-plain": "" } },
+    } });
+    root.setAttribute("data-dark", "true");
+    root.setAttribute("data-plain", "other");
+    apply(root, { theme: "light" });
+    expect(root.hasAttribute("data-dark")).toBe(false);
+    expect(root.getAttribute("data-plain")).toBe("other");
+    root.setAttribute("data-dark", "true");
+    apply(root, { theme: "dark" });
+    expect(root.getAttribute("data-dark")).toBe("");
+    apply(root, { theme: "light" });
+    expect(root.hasAttribute("data-dark")).toBe(false);
   });
 
   it("keeps a class another axis still selects, and refuses axes that disagree without touching the root", async () => {
