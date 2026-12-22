@@ -163,7 +163,7 @@ var Commands = []Command{
 	},
 	{
 		Name:    "import",
-		Args:    "css <file>... | tokens-studio <folder|file> | figma <folder>",
+		Args:    "css <file>... | tokens-studio <folder|file> | figma <folder|file>",
 		Short:   "css|tokens-studio|figma [--dry-run] [--force] …",
 		Summary: "Import CSS, Tokens Studio or native Figma variables into token files, proving equivalent resolution.",
 		Flags: []Flag{

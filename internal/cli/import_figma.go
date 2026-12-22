@@ -7,26 +7,29 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/figmarest"
 	"github.com/c65llc/airframe/internal/importer"
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/ojson"
+	"github.com/c65llc/airframe/internal/project"
 )
 
 func runImportFigma(inv *invocation) int {
 	if len(inv.args) != 2 {
-		return inv.usageError("import figma takes one native export directory; put selected collection/mode JSON files beneath it")
+		return inv.usageError("import figma takes one native export directory or plugin snapshot JSON file")
 	}
 	if inv.value("base") != "" {
 		return inv.usageError("--base applies only to import tokens-studio; select Figma mode mappings with --mapping")
 	}
 	if !*inv.bools["dry-run"] && inv.value("plan-version") == "" {
-		return inv.usageError("import figma requires --plan-version V; first review import figma <directory> --dry-run --json")
+		return inv.usageError("import figma requires --plan-version V; first review import figma <export> --dry-run --json")
 	}
 	dir, err := inv.rootDir()
 	if err != nil {
@@ -37,12 +40,18 @@ func runImportFigma(inv *invocation) int {
 		return inv.fail(err)
 	}
 	defer func() { _ = root.Close() }()
-	native, err := os.OpenRoot(inv.args[1])
+	native, fileKey, closeSource, err := openFigmaImportSource(inv.args[1])
 	if err != nil {
-		return inv.fail(fmt.Errorf("cannot open native export directory; check its path and retry: %w", err))
+		return inv.fail(err)
 	}
-	defer func() { _ = native.Close() }()
+	defer closeSource()
 	options := mcp.FigmaImportOptions{Platform: inv.value("platform"), FileKey: inv.value("file-key")}
+	if fileKey != "" {
+		if options.FileKey != "" && options.FileKey != fileKey {
+			return inv.usageError("--file-key differs from the plugin snapshot's file key; select the matching export")
+		}
+		options.FileKey = fileKey
+	}
 	if file := inv.value("mapping"); file != "" {
 		options.Values, err = readFigmaCLIMapping(file)
 		if err != nil {
@@ -67,7 +76,7 @@ func runImportFigma(inv *invocation) int {
 			options.Values.Tiers[ref] = tier
 		}
 	}
-	preview, err := mcp.PreviewFigmaImportRoot(root, native.FS(), options, ".")
+	preview, err := mcp.PreviewFigmaImportRoot(root, native, options, ".")
 	if err != nil {
 		return inv.fail(err)
 	}
@@ -85,7 +94,7 @@ func runImportFigma(inv *invocation) int {
 		_, _ = fmt.Fprintf(inv.stdout, "%d mappings; %d metadata findings (%d additional); review --json for mapping choices and proof\n", len(preview.Mappings), len(preview.Findings), preview.AdditionalFindings)
 		return ExitOK
 	}
-	result, err := mcp.ApplyFigmaImportRoot(root, native.FS(), options, inv.value("plan-version"), *inv.bools["force"], ".")
+	result, err := mcp.ApplyFigmaImportRoot(root, native, options, inv.value("plan-version"), *inv.bools["force"], ".")
 	if err != nil {
 		if result != nil {
 			for _, name := range result.Written {
@@ -118,6 +127,51 @@ func runImportFigma(inv *invocation) int {
 		return ExitFindings
 	}
 	return ExitOK
+}
+
+// The plugin supplies an observed file identity and the same mode files
+// used by the existing reviewed import, without writing an intermediate
+// export directory or contacting Figma.
+func openFigmaImportSource(name string) (fs.FS, string, func(), error) {
+	info, err := os.Stat(name)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("cannot open Figma import source; check its path: %w", err)
+	}
+	if info.IsDir() {
+		native, err := os.OpenRoot(name)
+		if err != nil {
+			return nil, "", nil, fmt.Errorf("cannot open native export directory: %w", err)
+		}
+		return native.FS(), "", func() { _ = native.Close() }, nil
+	}
+	if !info.Mode().IsRegular() {
+		return nil, "", nil, fmt.Errorf("Figma plugin input must be a regular JSON file")
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("cannot open Figma plugin snapshot: %w", err)
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, figmarest.MaxPluginDocumentBytes+1))
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("read Figma plugin snapshot: %w", err)
+	}
+	document, err := figmarest.DecodePluginDocument(data)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if len(document.EffectStyles) > 0 || len(document.TextStyles) > 0 {
+		return nil, "", nil, fmt.Errorf("plugin snapshot contains %d effect and %d text styles; style import is not supported by the variable importer", len(document.EffectStyles), len(document.TextStyles))
+	}
+	snapshot, err := document.Inventory.NativeSnapshot(nil)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	files := project.MemFS{}
+	for name, data := range snapshot {
+		files[name] = string(data)
+	}
+	return files, document.FileKey, func() {}, nil
 }
 
 func (inv *invocation) figmaJSON(value any) int {
