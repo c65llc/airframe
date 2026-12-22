@@ -279,6 +279,8 @@ export class TokenPanel implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[] = [];
   /** What the page last reported, under the integration tests. */
   testStatus: TestStatus | undefined;
+  /** How many previews the tests have asked this page for since it started. */
+  private testDrives = 0;
 
   /**
    * show reveals the panel, or opens one beside the editor, on the active
@@ -399,42 +401,45 @@ export class TokenPanel implements vscode.Disposable {
   /** testPreview has the page fill token's edit form with fields and preview it, under the integration tests alone. */
   testPreview(token: string, fields: Record<string, string>, variation?: Record<string, string>): void {
     this.mustTest();
-    this.post({ type: "test-preview", token, fields, ...(variation ? { variation } : {}) });
+    this.drive({ type: "test-preview", token, fields, ...(variation ? { variation } : {}) });
   }
 
   /** testComponentPreview drives the existing labelled default controls under native integration tests alone. */
   testComponentPreview(component: string, defaults: Record<string, string | boolean>, reset?: boolean): void {
     this.mustTest();
-    this.post({ type: "test-component-preview", component, defaults, ...(reset === undefined ? {} : { reset }) });
+    this.drive({ type: "test-component-preview", component, defaults, ...(reset === undefined ? {} : { reset }) });
   }
 
   /** Drive bounded semantic property controls; the existing Apply path owns all writes. */
   testComponentProperties(component: string, properties: PropertyControlAction[], defaults: Record<string, string | boolean> = {}, reset?: boolean): void {
     this.mustTest();
-    this.testStatus = undefined;
-    this.post({type:"test-component-preview",component,defaults,properties,...(reset === undefined ? {} : {reset})});
+    this.drive({type:"test-component-preview",component,defaults,properties,...(reset === undefined ? {} : {reset})});
   }
 
   /** Drive bounded state/event controls; existing Preview/Apply owns writes. */
   testComponentContract(component:string,contract:ContractControlAction[],reset?:boolean):void {
     this.mustTest();
-    this.testStatus=undefined;
-    this.post({type:"test-component-preview",component,defaults:{},contract,...(reset===undefined ? {} : {reset})});
+    this.drive({type:"test-component-preview",component,defaults:{},contract,...(reset===undefined ? {} : {reset})});
   }
 
   /** testComponentVariants drives fixed labelled controls under native tests only. */
   testComponentVariants(component: string, actions: VariantControlAction[]): void {
     this.mustTest();
-    // A new asynchronous action must not inherit the previous Preview result.
-    this.testStatus = undefined;
-    this.post({type: "test-component-variants", component, actions});
+    this.drive({type: "test-component-variants", component, actions});
   }
 
   /** Drive bounded contrast controls under integration tests; normal Preview/Apply owns writes. */
   testContrastPreview(rule: string | undefined, fields: ContrastTestFields): void {
     this.mustTest();
+    this.drive({type: "test-contrast-preview", ...(rule === undefined ? {} : {rule}), fields});
+  }
+
+  /** drive posts msg, which has the page fill a form, and drops what the page showed before it. */
+  private drive(msg: FromExtension): void {
+    // A new asynchronous action must not inherit the previous Preview result.
     this.testStatus = undefined;
-    this.post({type: "test-contrast-preview", ...(rule === undefined ? {} : {rule}), fields});
+    this.testDrives++;
+    this.post(msg);
   }
 
   /** testApply has the page press Apply, under the integration tests alone. */
@@ -472,6 +477,8 @@ export class TokenPanel implements vscode.Disposable {
     const msg: ToExtension = checked.value;
     switch (msg.type) {
       case "ready":
+        // A page starting again has done none of the previews asked of the last one.
+        this.testDrives = 0;
         // Project messages sent while a webview loads are dropped. Reconcile
         // against its HTML snapshot once its listener is ready, including none.
         if (this.project !== this.renderedProject) {
@@ -479,7 +486,9 @@ export class TokenPanel implements vscode.Disposable {
         }
         return;
       case "test-status":
-        if (this.testing) {
+        // The page may report, or have reported, the view an earlier preview
+        // left before it reaches the one just asked for: that one's Apply is stale.
+        if (this.testing && (msg.drives ?? 0) >= this.testDrives) {
           const { project, route, status, notice, text, preview, defaults, canApply } = msg;
           this.testStatus = { project, route, status, notice, text, preview, ...(defaults ? { defaults } : {}), ...(canApply === undefined ? {} : {canApply}) };
         }

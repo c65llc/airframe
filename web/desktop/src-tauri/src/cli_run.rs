@@ -242,7 +242,18 @@ fn finish_group(pgid: u32, at: Instant, grace: Duration) {
 }
 
 /// run runs cmd (cli_command's) within limits, and gives what it printed.
-pub fn run(mut cmd: Command, command: String, limits: Limits) -> Result<Ran, Refusal> {
+pub fn run(cmd: Command, command: String, limits: Limits) -> Result<Ran, Refusal> {
+    run_with_timeout(cmd, command, limits, |started| {
+        started.elapsed() >= limits.timeout
+    })
+}
+
+fn run_with_timeout(
+    mut cmd: Command,
+    command: String,
+    limits: Limits,
+    mut timeout_expired: impl FnMut(Instant) -> bool,
+) -> Result<Ran, Refusal> {
     let mut child = cmd.spawn().map_err(|e| {
         Refusal::new(
             "CliRunError",
@@ -264,7 +275,7 @@ pub fn run(mut cmd: Command, command: String, limits: Limits) -> Result<Ran, Ref
                 break Some(status);
             }
             Ok(None) => match stopping {
-                None if started.elapsed() >= limits.timeout => {
+                None if timeout_expired(started) => {
                     // SIGTERM to the group (taskkill /T on Windows): the CLI and the git it started.
                     crate::acp::end_tree(child.id());
                     stopping = Some(Instant::now());
@@ -424,10 +435,18 @@ mod tests {
 
     #[cfg(unix)]
     fn script(dir: &TestDir, body: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        dir.write("fake-airframe", &format!("#!/bin/sh\n{body}\n"));
+        dir.write("fake-airframe.txt", &format!("#!/bin/sh\n{body}\n"));
         let path = dir.path().join("fake-airframe");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // Another process writes the program: a test forking on another thread
+        // would inherit this one's write descriptor, and Linux will not run a
+        // file someone has open for writing ("Text file busy").
+        let made = std::process::Command::new("/bin/sh")
+            .args(["-c", r#"cat "$1" > "$2" && chmod 755 "$2""#, "sh"])
+            .arg(dir.path().join("fake-airframe.txt"))
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(made.success(), "could not write {}", path.display());
         path
     }
 
@@ -497,21 +516,14 @@ mod tests {
         // credential helper might, ignores it and holds stderr open.
         let exe = script(
             &dir,
-            "sh -c 'trap \"\" TERM; echo $$ > child.pid; exec sleep 30' & trap 'exit 0' TERM; while :; do sleep 0.05; done",
+            "trap 'exit 0' TERM; sh -c 'trap \"\" TERM; echo $$ > child.pid.tmp; mv child.pid.tmp child.pid; exec sleep 30' & while :; do sleep 0.05; done",
         );
-        let start = Instant::now();
-        let ran = run(
+        let (ran, elapsed) = run_ready(
             cli_command(&exe, &root, Action::Update, None),
-            "airframe extends update".into(),
-            quick(),
-        )
-        .unwrap();
-        assert!(ran.timed_out);
-        assert!(
-            start.elapsed() < Duration::from_secs(3),
-            "{:?}",
-            start.elapsed()
+            &root.join("child.pid"),
         );
+        assert!(ran.timed_out);
+        assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
         let pid = std::fs::read_to_string(root.join("child.pid")).unwrap();
         // Gone, or a zombie (dead, waiting on an init that may not reap it).
         let state = Command::new("ps")
@@ -537,26 +549,46 @@ mod tests {
     }
 
     #[cfg(unix)]
+    fn run_ready(cmd: Command, marker: &Path) -> (Ran, Duration) {
+        let limits = quick();
+        let mut ready_at = None;
+        let ran = run_with_timeout(cmd, "airframe extends update".into(), limits, |started| {
+            if ready_at.is_none() && marker.is_file() {
+                ready_at = Some(Instant::now());
+            }
+            // The fixture must reach the state whose cleanup it exercises.
+            // Still stop a broken fixture that never signals readiness.
+            ready_at.map_or_else(
+                || started.elapsed() >= Duration::from_secs(10),
+                |at| at.elapsed() >= limits.timeout,
+            )
+        })
+        .unwrap();
+        let elapsed = ready_at
+            .expect("process fixture never became ready")
+            .elapsed();
+        (ran, elapsed)
+    }
+
+    #[cfg(unix)]
     #[test]
     fn should_stop_what_a_run_started_when_it_takes_too_long() {
         let dir = TestDir::new();
         let root = std::fs::canonicalize(dir.path()).unwrap();
         // A child of the run's that holds its output open, as git would.
-        let exe = script(&dir, "echo started; sleep 30 & sleep 30");
-        let start = Instant::now();
-        let ran = run(
+        // Delay startup beyond the short cleanup-test deadline to reproduce a
+        // loaded runner that has not scheduled the shell yet.
+        let exe = script(
+            &dir,
+            "sleep 0.4; echo started; sleep 30 & echo ready > ready; wait",
+        );
+        let (ran, elapsed) = run_ready(
             cli_command(&exe, &root, Action::Update, None),
-            "airframe extends update".into(),
-            quick(),
-        )
-        .unwrap();
+            &root.join("ready"),
+        );
         assert!(ran.timed_out);
         assert_eq!(ran.stdout, "started\n");
-        assert!(
-            start.elapsed() < Duration::from_secs(3),
-            "{:?}",
-            start.elapsed()
-        );
+        assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
     }
 
     #[cfg(unix)]
@@ -567,18 +599,22 @@ mod tests {
         // It ignores SIGTERM, and leaves a process in a group of its own (as git might) holding stderr open.
         let exe = script(
             &dir,
-            "trap '' TERM; perl -e 'setpgrp(0,0); sleep 30' & sleep 30",
+            r#"trap '' TERM; perl -e 'setpgrp(0,0); open(my $f, ">", "detached.pid.tmp") or die; print $f $$; close $f; rename("detached.pid.tmp", "detached.pid") or die; sleep 30' & sleep 30"#,
         );
-        let start = Instant::now();
-        let ran = run(
+        let (ran, elapsed) = run_ready(
             cli_command(&exe, &root, Action::Update, None),
-            "airframe extends update".into(),
-            quick(),
-        )
-        .unwrap();
+            &root.join("detached.pid"),
+        );
+        // This fixture intentionally leaves a separate process group alive to
+        // exercise the bounded drain. Reap the test-owned child afterward.
+        let pid = std::fs::read_to_string(root.join("detached.pid")).unwrap();
+        let pid: u32 = pid.parse().unwrap();
+        assert!(pid > 0);
+        let _ = Command::new("kill")
+            .args(["-KILL", &pid.to_string()])
+            .status();
         assert!(ran.timed_out);
-        let took = start.elapsed();
-        assert!(took < Duration::from_secs(3), "{took:?}");
+        assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
     }
 
     #[test]

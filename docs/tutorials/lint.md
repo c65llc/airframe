@@ -1,15 +1,15 @@
 ---
 title: Find and fix lint findings
-description: See an edit's findings in its preview, read every finding in the Lint view, and fix them before they reach a pull request.
+description: See an edit's findings in its preview, read every finding in the Problems view, and fix them before they reach a pull request.
 sidebar:
   order: 5
 art:
   image: /tutorials/lint/findings.webp
   tools: [airframe]
-  alt: "The Lint view with two errors on ink-muted: contrast-below and literal-in-semantic."
+  alt: "The Problems view with two errors on ink-muted: contrast-below and literal-in-semantic."
 ---
 
-Lint runs on every edit. The toolbar's count shows the project's errors and warnings; **Lint** lists each one with its rule and the token it names.
+Lint runs on every edit. The count at the right of the toolbar is the project's errors and warnings; select it to open **Problems**, which lists each one with its rule and the token it names.
 
 ## See findings before saving
 
@@ -22,7 +22,7 @@ An edit's **Preview** lints the change. Giving `ink-muted` a literal light grey 
 
 ## Read the findings
 
-Saved anyway, the findings appear in **Lint**, errors first. Each names its rule, the file and line, and links to the token and the rule's page.
+Saved anyway, the findings appear in **Problems**, errors first. Each names its rule, the file and line, and links to the rule's page; most link to the token too.
 
 <figure class="shot">
   <a href="/tutorials/lint/findings.webp"><img src="/tutorials/lint/findings.webp" width="1400" height="880" alt="Two errors on ink-muted with their files and lines, and links to the token and rule." loading="lazy" decoding="async"></a>
@@ -31,10 +31,10 @@ Saved anyway, the findings appear in **Lint**, errors first. Each names its rule
 
 ## Fix them
 
-Set the value back to an alias of a primitive, `"{sand.500}"`, and save. The list empties and the toolbar count returns to zero.
+Open the token again, choose `sand.500` under **Alias for Value**, and save. The list empties and the toolbar count returns to zero.
 
 <figure class="shot">
-  <a href="/tutorials/lint/fixed.webp"><img src="/tutorials/lint/fixed.webp" width="1400" height="880" alt="The Lint view saying no findings: the project lints clean." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/lint/fixed.webp"><img src="/tutorials/lint/fixed.webp" width="1400" height="880" alt="The Problems view saying no findings: the project lints clean." loading="lazy" decoding="async"></a>
   <figcaption>The same check runs in CI with airframe lint.</figcaption>
 </figure>
 

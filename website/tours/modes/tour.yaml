@@ -6,12 +6,10 @@ shots:
     app: airframe
     route: "#/modes"
     steps:
-      - select: {selector: "main select >> nth=0", value: appearance}
+      - click: "role=button[name='Edit appearance']"
       - wait: 500
   - id: values
     app: airframe
     route: "#/tokens/ink-muted/edit"
     steps:
       - wait: 400
-      - eval: "(() => { const el = [...document.querySelectorAll('main h2, main h3, main legend')].find((h) => h.textContent.trim() === 'Density values'); let p = el?.parentElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; if (el && p) p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 16; })()"
-      - wait: 300

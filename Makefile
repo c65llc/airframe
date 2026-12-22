@@ -73,6 +73,9 @@ WASM_DIST := web/core/dist
 # Keep the large configuration parser's helpers out of duplicated inlined WASM
 # bodies. The CLI keeps its normal compiler settings; browser performance and
 # the existing raw/Brotli budgets are independently enforced by the web gate.
+# Keep the shared emitters out of the Wasm inlining expansion as well as
+# config. All emitter behavior remains linked and the browser's existing
+# size and performance budgets continue to apply.
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
 	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/config=-l" -gcflags="github.com/c65llc/airframe/internal/emit=-l" -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm

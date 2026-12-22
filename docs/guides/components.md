@@ -153,6 +153,45 @@ payload properties; the host supplies those values to its own event handler. The
 records do not replace native text input or implement document commands.
 
 
+A component can also name transition tokens it owns. This fragment belongs in
+the component record.
+
+```text
+contract:
+  transitions:
+    "* -> editing": "@token:row-enter"
+    "editing -> disabled": "@token:row-exit"
+```
+
+Both named endpoints must appear in the same contract's states. Exact state
+pairs have priority, followed by a wildcard origin, a wildcard destination
+and finally the all-wildcard rule. An explicit same-state pair may animate;
+wildcards do not animate an unchanged state.
+
+Pass the selected token instance so the result follows the platform's
+current appearance, density and motion modes:
+
+```swift
+let transition = ComponentContracts.OutlineRow.transition(
+    from: .editing, to: .disabled, tokens: designTokens
+)
+```
+
+```kotlin
+val transition = ComponentContracts.OutlineRow.transition(
+    from = ComponentContracts.OutlineRow.State.Editing,
+    to = ComponentContracts.OutlineRow.State.Disabled,
+    tokens = designTokens,
+)
+```
+
+Use nil or null for the component's default state. A missing rule or a
+transition token excluded by the platform filter returns nil or null.
+The helper is generated when the native platform emits motion transition
+values and the component declares states and transition rules. Use the
+result's SwiftUI animation or Compose spec to animate the host's actual
+state change.
+
 To overlay trusted shell values on an already resolved record, use Swift's instance
 `row.updating(enabled: false, text: "Draft")` or Kotlin's
 `row.copy(text = "Draft", enabled = false)`. Both return a new record and retain
@@ -661,3 +700,23 @@ file, `contractInheritedFrom` when a base supplies a runtime contract, and
 `contractIsOverride: true` when a local contract replaces it. These flags are
 omitted otherwise. Source paths for inherited components identify read-only base
 files; editing creates a local file rather than modifying that base.
+
+## Storybook mapping
+
+A component that has a web implementation may declare its Storybook mapping.
+`framework` identifies the integration (`react`, `web-components`, `vue3` or
+`svelte`), `component` identifies its export or custom-element tag, and
+`stories` is the local CSF source path. The component page and `airframe show`
+display the mapping. For example, this mapping fragment belongs in a component
+record.
+
+```text
+storybook:
+  framework: react
+  component: Button
+  stories: src/button/Button.stories.tsx
+```
+
+An extending app declares the mapping to its own implementation and story file.
+It can still use its inherited runtime contract. The shared base's local source
+paths do not become paths in the app.

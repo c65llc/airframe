@@ -9,7 +9,7 @@ art:
   alt: "The Tokens view with leaf-600 selected and its mode keys and emitted names in the Inspector."
 ---
 
-The **Tokens** view is where the app opens. Every token is a row, in sections by tier (primitive, semantic, component) and grouped by the first segment of its path. Each appearance has its own column, so a token's light and dark values sit side by side.
+The **Tokens** view is where the app opens. Every token is a row, in sections by tier (primitive, semantic, component) and grouped by the first segment of its path. Each appearance has its own column where they differ, so a token's light and dark values sit side by side.
 
 ## Read the table
 
@@ -31,10 +31,10 @@ Choose a group in the sidebar to show only its tokens. **All tokens** brings the
 
 ## Find a token by purpose
 
-Type what you need into **Find a token by purpose** and press Return. The search reads names, descriptions and components, so "secondary text" finds `ink-muted` and `text-sm` even though neither name says it.
+Type what you need into **Find a token by purpose**. The table filters as you type. The search reads names, descriptions and components, so "secondary text" finds `ink-muted` and `text-sm` even though neither name says it.
 
 <figure class="shot">
-  <a href="/tutorials/tokens/find.webp"><img src="/tutorials/tokens/find.webp" width="1400" height="880" alt="Eleven tokens matching "secondary text", ink-muted among them." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/tokens/find.webp"><img src="/tutorials/tokens/find.webp" width="1400" height="880" alt="Eleven tokens matching &quot;secondary text&quot;, ink-muted among them." loading="lazy" decoding="async"></a>
   <figcaption>Find ranks the tokens the way airframe find does.</figcaption>
 </figure>
 

@@ -397,7 +397,16 @@ func (sw *swifter) file(o Output) ([]byte, error) {
 		}
 	}
 	b.WriteString("}\n")
-	b.WriteString(runtimeContracts(sw.p, false))
+	motion := nativeContractMotion{typeName: sw.typ, members: map[string]string{}}
+	for _, member := range sw.members {
+		if member.t.Type == "transition" {
+			motion.members[member.t.Name] = member.name
+		}
+	}
+	if err := motion.validate(sw.p); err != nil {
+		return nil, err
+	}
+	b.WriteString(runtimeContracts(sw.p, false, motion))
 	return []byte(b.String()), nil
 }
 

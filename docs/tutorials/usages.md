@@ -29,7 +29,9 @@ Tick **Show downstream impact** to follow the aliases: for each appearance and d
   <figcaption>Change accent and the button changes too, in both appearances.</figcaption>
 </figure>
 
-## Rename or retire from the command line
+## Rename or retire it
+
+To rename a token, select it in **Tokens** and choose **Rename…** in the Inspector. It counts the edits and files the rename will change before you agree to it. A Gantry ruling that cites the token is not among them: update it in Gantry. From the command line, `airframe rename` does the same, and `airframe retire` takes a token out of use.
 
 Renaming rewrites the token files, `airframe.yaml`, components, invariants and every platform's consumer files, then rebuilds; it refuses a rename it cannot finish.
 

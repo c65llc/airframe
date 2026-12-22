@@ -73,7 +73,7 @@ func runNativeAssignmentConsumer(t *testing.T, p *project.Project, body string, 
 	dir := t.TempDir()
 	file := filepath.Join(dir, "Main"+extension)
 	binary := filepath.Join(dir, "consumer")
-	require.NoError(t, os.WriteFile(file, []byte(runtimeContracts(p, kotlin)+body), 0600))
+	require.NoError(t, os.WriteFile(file, []byte(runtimeContracts(p, kotlin, nativeContractMotion{})+body), 0600))
 	args := []string{file, "-o", binary}
 	if kotlin {
 		args = []string{file, "-d", binary}
@@ -93,7 +93,7 @@ func runNativeAssignmentConsumer(t *testing.T, p *project.Project, body string, 
 
 func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
 	p, cases := assignmentFixture(t)
-	require.Contains(t, runtimeContracts(p, false), "public static func resolveAssignments(")
+	require.Contains(t, runtimeContracts(p, false, nativeContractMotion{}), "public static func resolveAssignments(")
 	var body strings.Builder
 	for _, c := range cases {
 		assignments := []string{}
@@ -134,7 +134,7 @@ func TestSwiftAssignmentResolverExecutesSharedCases(t *testing.T) {
 }
 func TestKotlinAssignmentResolverExecutesSharedCases(t *testing.T) {
 	p, cases := assignmentFixture(t)
-	require.Contains(t, runtimeContracts(p, true), "public fun resolveAssignments(")
+	require.Contains(t, runtimeContracts(p, true, nativeContractMotion{}), "public fun resolveAssignments(")
 	var body strings.Builder
 	body.WriteString("fun main() {\n")
 	for _, c := range cases {

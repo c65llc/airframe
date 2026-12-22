@@ -105,3 +105,28 @@ it("disposes status observers, subscriptions and pending reports before its docu
   expect(channel.post).toHaveBeenCalledTimes(reports);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("does not count a preview as done while the page still shows the one before it", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("MutationObserver", class {observe() {} disconnect() {}});
+  document.body.innerHTML = '<main id="main"><form class="edit__form" aria-label="Edit contrast rule body"><label for="minimum">Minimum ratio</label><input id="minimum"></form><div class="edit__preview"></div></main>';
+  const form = document.querySelector("form");
+  if (!form) throw new Error("Missing contrast form");
+  vi.spyOn(form, "requestSubmit").mockImplementation(() => undefined);
+  let release!: () => void;
+  vi.spyOn(app, "reload").mockImplementation(() => new Promise<void>(done => {release = done;}));
+  app.host.value = new MemoryHost({}, {name: "demo"});
+  const handlers = new Map<string, (message: FromExtension) => void>();
+  const channel: Channel = {request: vi.fn(), post: vi.fn(), on(type, handler) {handlers.set(type, handler); return () => handlers.delete(type);}};
+  cleanups.push(startTestHook(channel, signal("demo"), signal(1)));
+  const drive = handlers.get("test-contrast-preview");
+  if (!drive) throw new Error("Missing contrast controls");
+  drive({type: "test-contrast-preview", rule: "body", fields: {min: "7"}});
+  // The page reports again for a reason of its own, with the earlier preview open.
+  app.notice.value = "Reloaded: the editor's files changed";
+  await vi.advanceTimersByTimeAsync(100);
+  expect(channel.post).toHaveBeenLastCalledWith(expect.objectContaining({preview: true, drives: 0}));
+  release();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(channel.post).toHaveBeenLastCalledWith(expect.objectContaining({preview: true, drives: 1}));
+});

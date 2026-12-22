@@ -62,6 +62,12 @@ export interface TestStatus {
   canApply?: boolean;
   /** Values read from labelled runtime default controls, under native tests only. */
   defaults?: Record<string, string | boolean>;
+  /**
+   * How many of the previews the tests asked for since the page started it
+   * has filled and submitted, or given up on. A status with fewer than were
+   * asked for still shows the view an earlier one left. Absent: none.
+   */
+  drives?: number;
 }
 
 // ---------------------------------------------------------------------
@@ -305,6 +311,7 @@ export function checkToExtension(msg: unknown): Checked<ToExtension> {
       const strings = ["project", "route", "status", "notice", "text"].every((k) => typeof m[k] === "string");
       if (!strings || typeof m["preview"] !== "boolean") return refuse("test-status carries the page's project, route, status, notice, text and preview");
       if (m["canApply"] !== undefined && typeof m["canApply"] !== "boolean") return refuse("test-status canApply must be boolean");
+      if (m["drives"] !== undefined && !(Number.isSafeInteger(m["drives"]) && (m["drives"] as number) >= 0)) return refuse("test-status drives must be a count");
       if ((m["text"] as string).length > MAX_TEST_TEXT) return refuse(`test-status's text is over ${MAX_TEST_TEXT} characters`);
       if (m["defaults"] !== undefined && (!isPlain(m["defaults"]) || Object.keys(m["defaults"]).length > 128 || !Object.values(m["defaults"]).every(value => typeof value === "boolean" || typeof value === "string") || JSON.stringify(m["defaults"]).length > MAX_TEST_TEXT)) return refuse("test-status defaults must be a bounded map of control values");
       return { ok: true, value: m as unknown as ToExtension };

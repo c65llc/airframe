@@ -111,7 +111,7 @@ func TestNativeInstanceOverlaysPreserveResolvedProperties(t *testing.T) {
 					body.WriteString("print(\"assignments-ok\", terminator: \"\")\n")
 				}
 				if !kotlin {
-					require.Contains(t, runtimeContracts(p, false), "public func updating(")
+					require.Contains(t, runtimeContracts(p, false, nativeContractMotion{}), "public func updating(")
 				}
 				runNativeAssignmentConsumer(t, p, body.String(), kotlin)
 			})

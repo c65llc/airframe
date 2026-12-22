@@ -147,8 +147,9 @@ A token gives mode values either inline or in a file of their own (see
 Each key under `platforms` is a platform you name; what it gets is
 `emit`, the formats it writes: `css`, `json`, `swift`, `colorsets`,
 `kotlin`, `xaml`, `tokens-studio` (a folder Tokens Studio syncs and
-Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)) and
-`figma` (a folder Figma's variables import reads; see [Figma](figma.md)).
+Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)),
+`figma` (a folder Figma's variables import reads; see [Figma](figma.md)), and
+`resolver` ([DTCG Resolver Module](dtcg-resolver.md)).
 
 **From `airframe.yaml`**
 
@@ -743,6 +744,7 @@ implementations:
 | `noun` | Its name in prose. |
 | `description` | What it is and when to use it, for `show`, `find` and the apps. |
 | `figma` | Optional HTTPS Figma component or component-set URL containing its `node-id`. `show` prints the link. An extending app may inherit it, replace it, or clear it with `null`. |
+| `storybook` | Optional local Storybook mapping (`framework`, `component`, `stories`). The framework is `react`, `web-components`, `vue3` or `svelte`. The component names the exported symbol (or registered custom-element tag) and stories is a repository-relative CSF path. Each extending app supplies its own mapping for its own implementation. |
 | `ruling` | The Gantry ruling it answers to, `"@ruling:<id>"`, or a list when more than one governs it ([`component-unruled`](../rules/component-unruled.md)). |
 | `tokens` | The component tokens it owns. |
 | `contract` | Optional typed runtime `properties`, named state presets and event payload references; see [runtime contracts](components.md#runtime-contracts). |
