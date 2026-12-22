@@ -202,8 +202,8 @@ test("editing a fully inherited component creates its first local override", asy
   await expect(page.getByText("Runtime contract inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
   await form.locator('[id="field-contract.properties"]').fill('{"text":{"type":"string","default":"First local 🐟"},"enabled":{"type":"boolean","default":true}}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  // The new component has no ruling, which Save says once the draft is checked.
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByText("Runtime contract overrides foundation. Reset restores shared properties, states and events.", { exact: true })).toBeVisible();
   const saved = await hostFiles(page);
   expect(saved[component]).toContain("contract:");
