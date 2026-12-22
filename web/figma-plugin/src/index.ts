@@ -5,3 +5,4 @@ export * from "./collection-modes.ts";
 export * from "./variable-identities.ts";
 export * from "./native-input.ts";
 export * from "./native-values.ts";
+export * from "./native-metadata.ts";
