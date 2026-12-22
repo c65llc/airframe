@@ -83,7 +83,7 @@ if (!existsSync(`${embed}embed.js`) && process.env["CI"]) {
             .map((f) => readFileSync(join(pwa, "assets", f), "utf8"))
             .join("\n")
         : null;
-      expect(all).toContain("Component inventory");
+      expect(all).toContain("About the component");
       for (const { view, marker } of EXCLUDED) {
         // Each marker is in the PWA's build, or its absence here proves nothing.
         if (pwaJs !== null) expect(pwaJs, `the PWA's build holds ${view}'s marker ${marker}`).toContain(marker);

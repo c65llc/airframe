@@ -46,7 +46,7 @@ export function TokenEdit({ route }: { route: Route }) {
           base&rsquo;s repository, then move the pin with <code>airframe extends update</code>.
         </p>
       ) : (
-        <TokenProperties key={token.name} token={token} axes={value.axes} tokens={value.tokens} />
+        <TokenProperties key={token.name} token={token} axes={value.axes} tokens={value.tokens} headings="h2" />
       )}
     </main>
   );

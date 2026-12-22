@@ -121,3 +121,27 @@ test("a rename in a view-only folder opens the renamed token, waiting for downlo
     rmSync(temporary, { recursive: true, force: true });
   }
 });
+
+test("a rename lists where it writes and the Gantry rulings it leaves", async ({ page }) => {
+  const token = (value: number, tier: string) => ({ $type: "dimension", $value: { value, unit: "px" }, $extensions: { "com.c65llc.airframe": { tier } } });
+  const ruling = "docs/design/rulings/card.md";
+  const words = "---\nid: card\n---\n\nCards sit @token:gap apart, never @token:gap-lg.\n";
+  await page.goto("./");
+  await openFiles(page, {
+    "airframe.yaml": 'version: 1\ncontent: ds\nplatforms:\n  web: {emit: [css], out: {css: generated/tokens.css}}\n',
+    "ds/tokens/space.tokens.json": JSON.stringify({ gap: token(8, "primitive"), "gap-lg": token(16, "primitive") }, null, 2),
+    [ruling]: words,
+  });
+  await page.evaluate(() => (location.hash = "#/tokens/gap"));
+  await page.getByRole("button", { name: "Rename… gap", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename gap" });
+  await dialog.getByRole("textbox", { name: "New name" }).fill("spacing");
+  await expect(dialog.getByText("Not updated: a Gantry ruling cites gap.")).toBeVisible();
+  await expect(dialog.getByRole("listitem").filter({ hasText: /^card.*, line 5$/ })).toBeVisible();
+  await dialog.getByText("Where it changes").click();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "ds/tokens/space.tokens.json" })).toBeVisible();
+  await expectNoAxeViolations(page);
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.getByText(/Next: amend 1 Gantry ruling that still cites gap \(card\)/)).toBeVisible();
+  expect((await hostFiles(page))[ruling]).toBe(words);
+});

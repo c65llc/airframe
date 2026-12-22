@@ -142,7 +142,9 @@ with the app's name; the version is only in About.
     build-bound and fan-out axes, and `group: accent` axes. The values
     follow.
   - **Find** searches the tokens by what they are for, as `airframe find`
-    does.
+    does, while you type, and lists the best match first.
+  - A mode column none of the shown tokens varies on is left out; **Show
+    empty mode columns** brings it back.
   - **Readable by file** takes a consumer file, such as
     `web/src/App.tsx`, and keeps the tokens it may read, each with the
     reason; uncheck "Show only the tokens it may read" to see the refusals
@@ -152,20 +154,27 @@ with the app's name; the version is only in About.
     emitter writes for it, and links to its usages and its edit page.
   - **Rename…** in the inspector is `airframe rename`: give a new name (and
     a dotted path when the name alone cannot say where it goes) and it
-    shows the plan, then writes the token files, `airframe.yaml`,
+    shows the plan, with each file and line under **Where it changes**, then
+    writes the token files, `airframe.yaml`,
     components, invariants, every platform's consumer files and the rebuilt
     outputs as one change. It refuses what the command refuses. References
     it cannot rewrite (a pattern wrapper's read) are listed, and it writes
     the rest only once you check that you will finish those by hand, as
     `--allow-manual`. A colorset the rename leaves stale is named for you to
-    delete, since the app deletes nothing. Following a base's rename
+    delete, since the app deletes nothing. Gantry rulings that cite the
+    token keep the old name: the dialog lists each one, with a link to
+    amend it in Gantry. **Undo** in the project menu puts a rename back.
+    Following a base's rename
     (`--base`) stays a command, run after `airframe extends update`. Not in
     the VS Code panel.
 - **Contrast** (`#/contrast`): every contrast pair `invariants.yaml`
   declares, measured in each context it applies to (appearance under each
   accent value). Each cell gives the ratio as lint writes it, the minimum,
-  and pass or fail in words. Filter to the failing cells, or to one
-  invariant.
+  and pass or fail in words. A failing one links to the foreground
+  token's editor, which offers the nearest token that passes, or, for a
+    primitive, the nearest passing colour. Filter to the
+  failing checks, or to one rule, here or in the sidebar. The rules
+  themselves follow the matrix.
 - **Components** (`#/components`): each component's noun, rulings and
   their status, and on each platform its implementation, its `n/a` reason, or
   **missing**. A component's page (`#/components/<id>`) adds its
@@ -184,21 +193,42 @@ with the app's name; the version is only in About.
 
 ## Editing
 
-A token's edit page (`#/tokens/<name>/edit`) has its value, type,
-description, tier, component, emit list, retired flag, for a dimension its
-XAML resource type (`xaml`, see the [Windows guide](windows.md)), a value
-for each density, and its other mode values. A component's
-(`#/components/<id>/edit`) has its noun, description, rulings (one per
-line), tokens, owners, host, shared flag and an implementation for each
-platform; its variants are edited in the file. Values are DTCG JSON:
-an alias in quotes, such as `"{gray.50}"`, or a literal object.
+A token's edit page (`#/tokens/<name>/edit`) opens with its value, a
+colour's light value beside its dark one. Each has a menu of the tokens it
+can alias and fields for a value of its own: a number and unit for a
+dimension or duration, a named or drawn curve for an easing, a duration,
+delay and easing for a transition, with a preview to play. **As written in
+the file** shows the same value as DTCG JSON, an alias in quotes, such as
+`"{gray.50}"`, or a literal object; type there if you would rather, or for
+a value with no fields, such as a calculation. Folded below are the density
+values, other variations, type, tier and outputs (with a dimension's XAML
+resource type, `xaml`, see the [Windows guide](windows.md)) and its name in
+each output. A component's (`#/components/<id>/edit`) has its noun,
+description, rulings (one per line), tokens, variants, owners, host, shared
+flag, an implementation for each platform and its runtime contract.
+
+Under a colour's value, **Contrast** lists every declared pair the colour
+is in, or that your change affects: its ratio as it would be, the least it
+needs, and what it was. **Use a passing colour** puts the nearest one that
+passes in the field.
+
+What you type is kept until you save or discard it, also while you look at
+another page: the toolbar says **Unsaved changes** and the sidebar marks the
+record **Not saved**. A saved edit can be taken back with **Undo** beside
+the message, **Undo Last Edit** in the project menu, or ⌘Z (Ctrl+Z) outside
+a text field, until the project is read again.
+
+An empty dark value shows the colour it takes from the base. A transition
+whose easing is a spring says so: iOS and Android play the spring's own
+physics, so its Duration changes only the web and platforms without springs.
 
 ### The colour picker
 
 A colour token's value fields (its value, and each density and mode
 value) have **Pick a colour**. The picker starts from the field's OKLCH
 literal or, for an alias, the token's resolved value. Set lightness,
-chroma, hue and alpha, or take a colour from your system's picker (sRGB).
+chroma, hue and alpha, or take a colour from your system's picker (sRGB),
+which opens on the nearest sRGB colour.
 It shows the colour's OKLCH, whether it fits sRGB and Display P3, and a
 row for each platform format that writes a colour (CSS, Apple colorsets,
 Kotlin, XAML): the gamut option that maps it, the value exactly as
@@ -214,8 +244,10 @@ fields you change. **Preview** shows what the edit would do, as the CLI's
 `airframe mcp` tools compute it: the unified diff of every file it writes,
 the outputs it regenerates, and the lint findings it would add or resolve.
 An edit that would leave the project not loading or not building is
-refused, and the preview says why. The record's source file is shown
-below the form, read-only.
+refused, and the preview says why. You can also save straight away:
+**Save** says when the edit adds lint errors ("Save with 2 contrast
+errors"). The preview opens beside the form, or under it in a narrow
+window. The record's source file is shown below the form, read-only.
 
 ### Saving, by browser
 
@@ -311,12 +343,13 @@ the pin itself, as the `make` targets do: there, `pnpm build` and
 ## Runtime contracts and mode axes
 
 Open a component's Edit form to change its runtime properties, named state presets
-and event payload references. These three fields accept JSON objects and validate
+and event payload references. Each has fields of its own and its JSON object as written in the file, and validates
 against the component contract before Save. Token properties continue to use the
 typed token editor and its variation/inheritance controls.
 
-Open Modes to select an existing axis or prepare a new named axis. Edit values
-(a JSON array or a `from` source string), base, binding, group and web selectors.
+Open Modes to edit an axis, or name a new one and choose **Add axis**. Edit its values
+(named, or read from a token file), base, when a mode is chosen (while the app runs, or
+when it is built), group and how a web page picks a mode.
 Preview validates the whole project, including every token mode and native emitter.
 A runtime axis needs its base value. Remove this axis is refused when existing
 records still reference it. Save uses the same conflict guard and regenerated-output

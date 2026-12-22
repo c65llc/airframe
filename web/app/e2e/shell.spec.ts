@@ -146,6 +146,24 @@ test("the project menu has the CLI's project commands, Format Files and Build Ou
   await expect(page.getByRole("status")).toContainText(/Built \d+ files?\.|Nothing to change: already built\./);
 });
 
+test("Escape dismisses the open project menu while its trigger has focus", async ({ page }) => {
+  await openExample(page);
+  const trigger = page.getByRole("banner").getByRole("button", { name: /^demo/ });
+  const menu = await projectMenu(page);
+  await expect(menu).toBeVisible();
+  await trigger.focus();
+  await trigger.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  const reopened = await projectMenu(page);
+  const item = reopened.getByRole("menuitem", { name: "Close Project" });
+  await expect(item).toBeVisible();
+  await item.focus();
+  await page.keyboard.press("Escape");
+  await expect(reopened).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("Close Project, in the project menu, goes back to the start screen", async ({ page }) => {
   await openExample(page);
   const menu = await projectMenu(page);

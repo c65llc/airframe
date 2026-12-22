@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
 import { startColor } from "../../src/edit/ColorPicker.tsx";
-import { modeKey, changedSet, componentFields, diffLines, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
+import { modeKey, changedSet, componentFields, diffLines, inheritedFrom, showsKey, tokenChoices, tokenFields } from "../../src/edit/form.ts";
 
 const surface: ValuesToken = {
   name: "surface",
@@ -51,8 +51,8 @@ describe("tokenFields", () => {
     const f = tokenFields(surface, axes);
     expect(f.map((x) => [x.key, x.kind, x.initial])).toEqual([
       ["$value", "json", '"{gray.50}"'],
-      ["$type", "text", "color"],
       ["$description", "text", ""],
+      ["$type", "text", "color"],
       ["tier", "text", "semantic"],
       ["component", "text", ""],
       ["widget", "text", ""],
@@ -68,16 +68,16 @@ describe("tokenFields", () => {
       ["names.tokens-studio", "text", ""],
       ["names.figma", "text", ""],
       ["names.resolver", "text", ""],
-      ["modes.density:compact", "json", '"{gray.100}"'],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
+      ["modes.density:compact", "json", '"{gray.100}"'],
     ]);
     expect(f.find((x) => x.key === "modes.density:compact")?.group).toBe("density");
-    expect(f.find((x) => x.key === "modes.appearance:dark")?.group).toBe("modes");
+    expect(f.find((x) => x.key === "modes.appearance:dark")).toMatchObject({ group: "value", label: "Dark value", context: "dark", valueType: "color" });
   });
 
   it("offers xaml on a dimension token alone, starting from its set", () => {
     const pad = tokenFields({ ...surface, type: "dimension", set: { $value: "{space.2}", xaml: "thickness" } }, axes);
-    expect(pad.find((x) => x.key === "xaml")).toMatchObject({ kind: "text", initial: "thickness", group: "fields", removable: true });
+    expect(pad.find((x) => x.key === "xaml")).toMatchObject({ kind: "text", initial: "thickness", group: "details", removable: true });
     expect(pad.map((x) => x.key).indexOf("xaml")).toBe(pad.map((x) => x.key).indexOf("retired") + 1);
     expect(tokenFields(surface, axes).some((x) => x.key === "xaml")).toBe(false);
     // Emptying it removes the key, so the token is an x:Double again.
@@ -96,7 +96,7 @@ describe("the colour picker's fields", () => {
   it("offers the picker on a colour token's value fields alone, starting from its resolved value", () => {
     const resolved = { ...surface, values: [{ value: "oklch(98% 0.004 250)", hex: "#f8fafc" }] };
     const f = tokenFields(resolved, axes);
-    expect(f.filter((x) => x.color).map((x) => x.key)).toEqual(["$value", "modes.density:compact", "modes.appearance:dark"]);
+    expect(f.filter((x) => x.color).map((x) => x.key)).toEqual(["$value", "modes.appearance:dark", "modes.density:compact"]);
     expect(f.find((x) => x.key === "$value")?.resolved).toBe("oklch(98% 0.004 250)");
     const space = tokenFields({ ...surface, type: "dimension", set: { $value: "{space.2}" } }, axes);
     expect(space.some((x) => x.color)).toBe(false);
@@ -386,8 +386,31 @@ describe("tokenChoices", () => {
     expect(tokenChoices(surface, [surface, gray50, button, gap, old])).toEqual({
       components: ["button"],
       widgets: ["toolbar"],
-      aliases: ["button.bg", "gray.50"],
+      aliases: { color: ["button.bg", "gray.50"], dimension: ["gap"] },
     });
+  });
+
+  it("should ask whether a curve is a spring where the field's value applies", () => {
+    const enter: ValuesToken = { ...surface, name: "enter", path: ["enter"], type: "transition", set: {} };
+    const fields = tokenFields(enter, axes, [], undefined, undefined, (path, key) => path === "ease.settle" && key === "$value");
+    const isSpring = (key: string, path: string) => fields.find((f) => f.key === key)?.aliases?.isSpring?.(path);
+    expect(isSpring("$value", "ease.settle")).toBe(true);
+    expect(isSpring("$value", "ease.plain")).toBe(false);
+    expect(isSpring("modes.density:compact", "ease.settle")).toBe(false);
+  });
+
+  it("should inherit from the most specific other value that applies", () => {
+    const token: ValuesToken = { ...surface, set: { $value: "{a}", "modes.appearance:dark": "{b}", "modes.density:compact": "{c}" } };
+    const fields = tokenFields(token, axes, ["appearance:dark+density:compact"]);
+    const from = (key: string, texts: Record<string, string> = {}) => {
+      const field = fields.find((f) => f.key === key);
+      if (!field) throw new Error(`no field ${key}`);
+      return inheritedFrom(fields, field, (f) => texts[f.key] ?? f.initial)?.key;
+    };
+    expect(from("modes.appearance:dark")).toBe("$value");
+    expect(from("modes.appearance:dark+density:compact")).toBe("modes.appearance:dark");
+    expect(from("modes.appearance:dark+density:compact", { "modes.appearance:dark": "" })).toBe("modes.density:compact");
+    expect(from("$value")).toBeUndefined();
   });
 
   it("should give the form tier, component and widget suggestions and the alias list", () => {
@@ -395,13 +418,13 @@ describe("tokenChoices", () => {
     expect(fields.find((f) => f.key === "tier")?.choices).toEqual(["primitive", "semantic", "component"]);
     expect(fields.find((f) => f.key === "component")?.choices).toEqual(["button"]);
     expect(fields.find((f) => f.key === "widget")?.choices).toEqual(["toolbar"]);
-    expect(fields.find((f) => f.key === "$value")?.aliases).toEqual(["button.bg", "gray.50"]);
-    expect(fields.find((f) => f.key === "modes.appearance:dark")?.aliases).toEqual(["button.bg", "gray.50"]);
+    expect(fields.find((f) => f.key === "$value")?.aliases?.paths("color")).toEqual(["button.bg", "gray.50"]);
+    expect(fields.find((f) => f.key === "modes.appearance:dark")?.aliases?.paths("color")).toEqual(["button.bg", "gray.50"]);
   });
 
   it("should leave out empty suggestion lists", () => {
     const fields = tokenFields(surface, axes, [], tokenChoices(surface, [surface]));
     expect(fields.find((f) => f.key === "component")?.choices).toBeUndefined();
-    expect(fields.find((f) => f.key === "$value")?.aliases).toBeUndefined();
+    expect(fields.find((f) => f.key === "$value")?.aliases?.paths("color")).toEqual([]);
   });
 });

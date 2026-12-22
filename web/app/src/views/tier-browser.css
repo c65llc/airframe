@@ -15,8 +15,8 @@
 
 /* Below the subbar, the view's own padding. */
 .tokens > :not(.subbar) {
-  margin-left: var(--space-5);
-  margin-right: var(--space-5);
+  margin-left: var(--space-4);
+  margin-right: var(--space-4);
 }
 
 .tokens > .subbar + * {

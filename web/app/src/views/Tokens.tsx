@@ -26,14 +26,18 @@ import { ValueCell } from "../components/ValueCell.tsx";
 import { chosenContrastFix, repairFor } from "../contrast/fix.ts";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
-import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, sameSelection, sectionColumns, tierTitle, visibleColumns } from "../tokens/browse.ts";
+import { columnsFor, defaultSelection, filterRows, groupRows, layoutAxes, rankedRows, sameSelection, sectionColumns, tierTitle, visibleColumns } from "../tokens/browse.ts";
 import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor, replaceRoute } from "../router.ts";
 import { openPane } from "../shell.ts";
 import type { Route } from "../router.ts";
 import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./tier-browser.css";
+
+/** The section a search's answer is; no tier is called this. */
+const MATCHES = "search-matches";
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -178,6 +182,7 @@ function Row({
           <code>{token.name}</code>
         </button>
         {token.retired ? <span class="tokens__retired">retired</span> : null}
+        {isUnsaved(`token ${token.name}`) ? <span class="tokens__retired">not saved</span> : null}
         {token.layer ? (
           <span class="tokens__layer" title={`Declared in the base ${token.layer}: read-only here`}>
             {token.layer}
@@ -262,7 +267,7 @@ export function Tokens({ route }: { route: Route }) {
     if (!sameSelection(sel, selection)) setSelection(sel);
   }, [sel, selection]);
 
-  const columns = useMemo(() => (meta ? columnsFor(layout, sel, meta.tokens, studio && showEmpty) : []), [meta, layout, sel, studio, showEmpty]);
+  const columns = useMemo(() => (meta ? columnsFor(layout, sel, meta.tokens, showEmpty) : []), [meta, layout, sel, showEmpty]);
 
   useEffect(() => {
     if (!meta) return;
@@ -285,7 +290,14 @@ export function Tokens({ route }: { route: Route }) {
     };
   }, [matrixFiles, meta, columns, file]);
 
-  // Find runs on submit, and again when the project changes under it.
+  // Find follows the typing once it pauses; Return asks at once.
+  useEffect(() => {
+    const q = query.trim();
+    const wait = setTimeout(() => setSearched(q === "" ? null : q), 200);
+    return () => clearTimeout(wait);
+  }, [query]);
+
+  // The search runs again when the project changes under it.
   useEffect(() => {
     if (searched === null) {
       setHits(null);
@@ -343,16 +355,19 @@ export function Tokens({ route }: { route: Route }) {
   const rows = grid ? filterRows(grid.result.tokens, { hits: hits?.names ?? null, readable: why && onlyReadable }) : [];
   const filteredRows = onlyContrastFailures ? rows.filter((token) => contrast.get(token.name)?.pass === false) : rows;
   const all = groupRows(filteredRows);
-  const sections = only
+  // A search's answer is one list, the best match first, whatever its tier.
+  const sections = hits
+    ? (filteredRows.length === 0 ? [] : [{ tier: MATCHES, groups: [{ name: MATCHES, heading: false, tokens: rankedRows(filteredRows, hits.names) }] }])
+    : only
     ? all.filter((s) => s.tier === only.tier).map((s) => ({ ...s, groups: s.groups.filter((g) => only.group === undefined || g.name === only.group) })).filter((s) => s.groups.length > 0)
     : all;
   const visible = sections.flatMap((section) => section.groups.flatMap((group) => group.tokens));
   const total = grid?.result.tokens.length ?? 0;
-  const indexedColumns = visibleColumns(grid?.columns ?? [], visible, !studio || showEmpty);
+  const indexedColumns = visibleColumns(grid?.columns ?? [], visible, showEmpty);
   const optionalColumns = meta ? columnsFor(layout, sel, meta.tokens, true) : [];
   const hiddenColumns = optionalColumns.length - visibleColumns(optionalColumns, visible, false).length;
   // A tier whose tokens are the same in every main-axis value shows one column for them (sectionColumns).
-  const sharedColumns = studio && grid !== null && sections.some((section) => {
+  const sharedColumns = grid !== null && sections.some((section) => {
     const tokens = section.groups.flatMap((group) => group.tokens);
     return sectionColumns(grid.columns, tokens, false).length < visibleColumns(grid.columns, tokens, false).length;
   });
@@ -387,9 +402,9 @@ export function Tokens({ route }: { route: Route }) {
             onChange={(event) => setOnlyContrastFailures(event.currentTarget.checked)} />
           Failing contrast only
         </label>}
-        {studio && canToggleColumns && <label class="radio">
-          <input type="checkbox" aria-keyshortcuts="D" checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
-          {showEmpty ? "Showing" : "Hiding"} {hiddenColumns > 0 ? `${hiddenColumns} empty mode ${hiddenColumns === 1 ? "column" : "columns"}` : "repeated mode columns"}
+        {canToggleColumns && <label class="radio">
+          <input type="checkbox" aria-keyshortcuts={studio ? "D" : undefined} checked={showEmpty} onChange={(event) => setShowEmpty(event.currentTarget.checked)} />
+          Show {hiddenColumns > 0 ? `${hiddenColumns} empty mode ${hiddenColumns === 1 ? "column" : "columns"}` : "repeated mode columns"}
         </label>}
         <Switcher axes={layout.switches} selection={sel} set={setSelection} />
       </div>
@@ -496,14 +511,14 @@ export function Tokens({ route }: { route: Route }) {
           {!grid && !error ? <p class="view__note">Resolving…</p> : null}
           {grid && visible.length === 0 ? <p class="view__note">No tokens to show.</p> : null}
           {sections.map((s) => {
-            // In the studio, a section drops the columns none of its own tokens varies on.
+            // A section drops the columns none of its own tokens varies on.
             const sectionTokens = s.groups.flatMap((g) => g.tokens);
-            const columnsHere = studio && !showEmpty ? sectionColumns(grid?.columns ?? [], sectionTokens, false) : indexedColumns;
+            const columnsHere = !showEmpty ? sectionColumns(grid?.columns ?? [], sectionTokens, false) : indexedColumns;
             const shownHere = columnsHere.map(({ column }) => column);
             return (
             <section key={s.tier} class="tokens__section" aria-labelledby={`tier-${s.tier || "untiered"}`}>
               <h2 id={`tier-${s.tier || "untiered"}`} class="tokens__tier">
-                {tierTitle(s.tier)}
+                {s.tier === MATCHES ? "Best matches first" : tierTitle(s.tier)}
               </h2>
               <div class="tokens__scroll">
                 <table class="tokens__table" aria-labelledby={`tier-${s.tier || "untiered"}`}>

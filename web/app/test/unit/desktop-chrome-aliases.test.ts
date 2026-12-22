@@ -15,7 +15,7 @@ it("binds Airframe chrome aliases inside the desktop workspace", () => {
     );
     expect(rule?.style.getPropertyValue("--toolbar-bg")).toBe("var(--bg-toolbar)");
     expect(rule?.style.getPropertyValue("--group-box-bg")).toBe("var(--bg-window)");
-    expect(rule?.style.getPropertyValue("--search-field-placeholder")).toBe("var(--label-tertiary)");
+    expect(rule?.style.getPropertyValue("--search-field-placeholder")).toBe("var(--label-secondary)");
   } finally {
     stylesheet.remove();
   }

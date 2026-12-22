@@ -50,6 +50,9 @@ design-check: build app-chrome-check ## Check the website's tokens and rulings (
 # with that encoding/json, so the core the hosts run is the one tested.
 # Their JSON is the same either way; the one wording that differed, a
 # token file's syntax error, is internal/ojson's own (checkSyntax).
+# internal/config and internal/emit are built without inlining, which would
+# cost about 0.3 MB raw: they read settings and write text, and call nothing
+# in a loop where a call's cost would show.
 WASM_ENV := GOOS=js GOARCH=wasm GOEXPERIMENT=nojsonv2
 
 wasm-vet: ## go vet the WebAssembly entry point for GOOS=js GOARCH=wasm, check it links no git, no JSON Schema library and no json/v2, and test what it links with its encoding/json

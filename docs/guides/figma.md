@@ -310,3 +310,52 @@ selection, and `--format json` or `--format md` writes a versioned machine-reada
 report or Markdown job summary. The command exits 0 when the values agree, 1
 when there are differences, and 2 for invalid input. Comparing snapshots works
 offline and leaves the project and native export files untouched.
+
+## 6. Import native variables back into Airframe
+
+Export variables from Figma and place the collection/mode JSON files beneath one
+directory. From an existing, lint-clean Airframe project, review a proposal:
+
+```sh
+airframe import figma ./native-export --dry-run --json
+```
+
+The report includes `PlanVersion`, mappings, metadata findings, lint and value
+proof. Review those choices, then pass that exact version to apply:
+
+```sh
+airframe import figma ./native-export --plan-version 'sha256:REVIEWED_VERSION' --force
+```
+
+`--force` authorizes replacement of existing canonical token files. A changed
+source, export, mapping choice, identity lock or target root invalidates the
+preview; review a fresh dry run before retrying. Canonical changes are staged
+before renaming, followed by generated outputs. An output failure names committed
+files and asks you to rebuild. Multiple filesystem renames can complete
+partway, and the report names the paths already committed.
+
+Use `--file-key KEY` when the export's owning Figma file is known. Airframe reads
+and updates root `figma.lock.json`, preserving other files' identities. The key
+is your explicit assertion of the source file’s identity. Use
+`--platform NAME` to select among configured Figma platforms.
+
+For ambiguous names, modes or types, pass `--mapping choices.json`. Arrays keep
+collection names distinct from slash-group variable names:
+
+```json
+{
+  "names": [{"collection": "Theme", "name": "color/bg", "value": "surface"}],
+  "modes": [{"collection": "Theme", "name": "Night", "value": "appearance:dark"}],
+  "tiers": [{"collection": "Theme", "name": "color/bg", "value": "semantic"}],
+  "types": {"surface": {"Type": "color"}}
+}
+```
+
+When only tier choices are needed, `--tier-map tiers.json` accepts the same JSON
+object with its `tiers` array alone. It can accompany a mapping file with other
+choices. The report flags inferred tiers for review.
+
+Configure the named axes and values in `airframe.yaml` first. Unknown modes are
+refused with their source location; mapping does not silently invent an axis.
+The mapping file is limited to 1 MiB. This command reads native DTCG exports;
+plugin and REST transport payloads have separate integration work.

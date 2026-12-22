@@ -167,10 +167,16 @@ export interface Filter {
   readable: boolean;
 }
 
-/** filterRows keeps the tokens the search found and, when asked, those the file may read, in the table's order. */
+/** filterRows keeps the tokens the search found and, when asked, those the file may read, in the table's order; rankedRows puts found ones in the search's. */
 export function filterRows(tokens: ValuesToken[], f: Filter): ValuesToken[] {
   const hits = f.hits ? new Set(f.hits) : null;
   return tokens.filter((t) => (!hits || hits.has(t.name)) && (!f.readable || t.readable?.allowed === true));
+}
+
+/** rankedRows is tokens in the order the search ranked them, best first. */
+export function rankedRows(tokens: ValuesToken[], hits: readonly string[]): ValuesToken[] {
+  const at = new Map(hits.map((name, i) => [name, i]));
+  return [...tokens].sort((a, b) => (at.get(a.name) ?? hits.length) - (at.get(b.name) ?? hits.length));
 }
 
 export type Shown = { kind: "color"; hex: string; text: string } | { kind: "value"; text: string } | { kind: "error"; text: string };
