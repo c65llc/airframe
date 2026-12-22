@@ -65,6 +65,16 @@ export function colourDraftKey(token: string): string {
   return `colour:${token}`;
 }
 
+/** moveTokenDrafts takes what is typed and not saved on the token from to its new name. */
+export function moveTokenDrafts(from: string, to: string): void {
+  for (const key of [(name: string) => editDraftKey(`token ${name}`), colourDraftKey]) {
+    const typed = draftOf(key(from));
+    if (typed === undefined) continue;
+    keepDraft(key(from), undefined);
+    keepDraft(key(to), typed);
+  }
+}
+
 /** isUnsaved reports whether the record what names has something typed and not saved. */
 export function isUnsaved(what: string): boolean {
   return draftOf(editDraftKey(what)) !== undefined || (what.startsWith("token ") && draftOf(colourDraftKey(what.slice("token ".length))) !== undefined);

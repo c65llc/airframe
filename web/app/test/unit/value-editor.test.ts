@@ -16,8 +16,8 @@ import { relevantCells } from "../../src/edit/TokenContrast.tsx";
 import { isReadable, timingOf, ValueEditor } from "../../src/edit/ValueEditor.tsx";
 import { rankedRows } from "../../src/tokens/browse.ts";
 
-const css: Record<string, string> = { "space.2": "8px", "duration.fast": "120ms", "ease.out": "cubic-bezier(0.2, 0, 0, 1)", "font.body": '"Inter", sans-serif', "weight.bold": "700" };
-const paths: Record<string, string[]> = { dimension: ["space.2"], duration: ["duration.fast"], cubicBezier: ["ease.out"], fontFamily: ["font.body"], fontWeight: ["weight.bold"], color: ["gray.50"] };
+const css: Record<string, string> = { "space.2": "8px", "duration.fast": "120ms", "ease.out": "cubic-bezier(0.2, 0, 0, 1)", "font.body": '"Inter", sans-serif', "weight.bold": "700", "motion.enter": "0.2s cubic-bezier(0.2, 0, 0, 1) 40ms" };
+const paths: Record<string, string[]> = { dimension: ["space.2"], duration: ["duration.fast"], cubicBezier: ["ease.out"], fontFamily: ["font.body"], fontWeight: ["weight.bold"], color: ["gray.50"], transition: ["motion.enter", "motion.gone"] };
 const aliases = { paths: (type: string) => paths[type] ?? [], css: (path: string) => css[path] };
 
 let container: HTMLDivElement;
@@ -89,6 +89,16 @@ it("edits a transition's duration, delay and easing one at a time, keeping what 
   await type("Duration", "");
   expect(JSON.parse(text)).toEqual({ duration: { value: 120, unit: "ms" }, delay: { value: 40, unit: "ms" }, timingFunction: "{ease.out}", note: 1 });
   expect(container.querySelector(".curve__play")?.textContent).toContain("after 40 ms");
+});
+
+it("gives a transition the parts of the one it was an alias of", async () => {
+  await draw("transition", '"{motion.enter}"');
+  await type("Alias for Value", "");
+  expect(JSON.parse(text)).toEqual({ duration: { value: 0.2, unit: "s" }, delay: { value: 40, unit: "ms" }, timingFunction: [0.2, 0, 0, 1] });
+  expect(byName<HTMLInputElement>("Duration: number").value).toBe("0.2");
+  await type("Alias for Value", "motion.gone");
+  await type("Alias for Value", "");
+  expect(JSON.parse(text)).toEqual({ duration: { value: 0, unit: "ms" }, delay: { value: 0, unit: "ms" }, timingFunction: [0, 0, 1, 1] });
 });
 
 it("edits a font family and a weight", async () => {

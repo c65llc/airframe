@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { RenameResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
+import { moveTokenDrafts } from "../drafts.ts";
 import { navigate } from "../router.ts";
 import { app } from "../store.ts";
 import { planSummary, renameChanges, renamedNotice, renameTarget } from "../token-rename.ts";
@@ -91,7 +92,10 @@ export function RenameToken() {
     if (done) app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
     close();
     // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
-    if (done && (outcome === "saved" || outcome === "pending")) navigate({ name: "tokens", token: wanted });
+    if (done && (outcome === "saved" || outcome === "pending")) {
+      moveTokenDrafts(old, wanted);
+      navigate({ name: "tokens", token: wanted });
+    }
   }
 
   const shown = preview && preview.key === key ? preview : null;

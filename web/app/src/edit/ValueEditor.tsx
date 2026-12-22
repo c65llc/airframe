@@ -88,6 +88,12 @@ function ownValue(type: string, css: string | undefined): string | undefined {
       return JSON.stringify(Number.isFinite(Number(css)) && css !== undefined ? Number(css) : type === "number" ? 1 : 400);
     case "fontFamily":
       return css === undefined ? undefined : familiesText(css.replaceAll('"', ""));
+    case "transition": {
+      // CSS writes a transition's duration first and its delay, if any, second.
+      const [duration, delay] = (css ?? "").replace(/cubic-bezier\([^)]*\)/, " ").split(/\s+/).flatMap((part) => cssMeasure(part) ?? []);
+      const none = { value: 0, unit: "ms" };
+      return JSON.stringify({ duration: duration ?? none, delay: delay ?? none, timingFunction: cssCurve(css) ?? PRESETS[0]?.curve });
+    }
     default:
       return undefined;
   }
