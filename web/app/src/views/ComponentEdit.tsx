@@ -6,12 +6,14 @@
 // form starts from the component as components reports it.
 
 import { useState } from "preact/hooks";
+import { SectionNav } from "../components/SectionNav.tsx";
 import { ValueCell } from "../components/ValueCell.tsx";
 import { TokenProperties } from "../edit/TokenProperties.tsx";
 
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import { componentFields } from "../edit/form.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app, desktop } from "../store.ts";
@@ -36,6 +38,10 @@ export function ComponentEdit({ route }: { route: Route }) {
       <p class="view__note">
         <a href={hrefFor({ name: "components", component: id })}>Back to the component</a>
       </p>
+      {value ? <SectionNav label="Components" back={{ text: "All components", href: hrefFor({ name: "components" }) }}
+        items={[...value.components].sort((a, b) => a.id.localeCompare(b.id)).map((x) => ({
+          key: x.id, label: x.id, current: x.id === id, unsaved: isUnsaved(`component ${x.id}`), href: hrefFor({ name: "componentEdit", component: x.id }),
+        }))} /> : null}
       {error ? (
         <p class="alert" role="alert">
           {error}
@@ -54,24 +60,24 @@ export function ComponentEdit({ route }: { route: Route }) {
           <button type="button" class="button" aria-pressed={tab === "runtime"} onClick={() => setTab("runtime")}>Runtime Contract</button>
         </div>}
         <section aria-label="Component token properties" hidden={studio && tab !== "properties"}>
-          <h2>Component properties</h2>
-          <p class="view__note">Edit the typed tokens this component owns, including shared values and platform/environment variations. Runtime properties, state presets and event payloads are declared below; native input and document commands remain in their hosts.</p>
+          <h2>Its tokens</h2>
+          <p class="view__note">The tokens this component owns. Choose one to change its value.</p>
           {properties.error ? <p role="alert">{properties.error}</p> : null}
-          {studio && <ul class="component-edit__owned" aria-label="Owned tokens">
+          <ul class="component-edit__owned" aria-label="Owned tokens">
             {c.tokens.flatMap((owned) => {
               const value = properties.value?.tokens.find((candidate) => candidate.name === owned.name)?.values[0];
               return value ? [<li key={owned.name}><button type="button" class="link-button" onClick={() => setProperty(owned.name)}>{owned.name}</button>
                 <ValueCell value={value} /></li>] : [];
             })}
-          </ul>}
+          </ul>
           <label class="field"><span>Property token</span><select value={property} onChange={(event) => setProperty(event.currentTarget.value)}>
             <option value="">Choose a property</option>
             {c.tokens.map((owned) => <option key={owned.name} value={owned.name}>{owned.name}</option>)}
           </select></label>
-          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} studio={studio} /> : null}
+          {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} tokens={properties.value.tokens} studio={studio} /> : null}
         </section>
         <div hidden={studio && tab === "properties"}>
-        <h2>{studio && tab === "runtime" ? "Runtime contract" : "Component inventory"}</h2>
+        <h2>{studio && tab === "runtime" ? "Runtime contract" : "About the component"}</h2>
         {studio && tab === "inventory" && <div class="component-edit__metadata">
           {c.rulings.map((ruling) => <span key={ruling.ref} class="component-edit__badge">{ruling.ref} · {ruling.status}</span>)}
           {c.owners.map((owner) => <code key={owner} class="component-edit__badge">{owner}</code>)}
@@ -87,7 +93,7 @@ export function ComponentEdit({ route }: { route: Route }) {
         <EditPage
           key={c.id}
           what={`component ${c.id}`}
-          fields={componentFields(c, value.platforms)}
+          fields={componentFields(c, value.platforms, properties.value?.tokens.map((t) => t.name))}
           source={source}
           studio={studio}
           visibleFields={studio ? componentFields(c, value.platforms).filter((field) => {

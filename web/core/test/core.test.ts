@@ -415,6 +415,17 @@ describe("airframe.wasm", () => {
     for (const f of Object.values(button.consumers).flat()) expect(keysMatch(f, CONSUMER_FILE)).toEqual(none);
   });
 
+  it("components exposes a validated Figma mapping through the worker", async () => {
+    const path = "design-system/components/button.yaml";
+    const figma = "https://www.figma.com/design/ExampleKey/Button?node-id=12-34";
+    const source = files[path];
+    if (!source) throw new Error("component fixture is missing");
+    const actual = await core.components({ ...files, [path]: source + `\nfigma: ${figma}\n` });
+    const button = at(actual.components, 0);
+    expect(button.figma).toBe(figma);
+    expect(keysMatch(button, COMPONENT)).toEqual(none);
+  });
+
   it("diff is diff --format json's report between two files maps", async () => {
     const name = "design-system/tokens/semantic.tokens.json";
     const head: Files = {
@@ -572,6 +583,16 @@ describe("airframe.wasm", () => {
     expect(at(surface.values, 1).hex).toMatch(/^#[0-9a-f]{6}$/);
     // readable is canRead's.
     expect(surface.readable).toEqual(await core.canRead(files, "web/src/page.tsx", "surface"));
+  });
+
+  it("reports opted-in authored origins for the actual resolved contexts", async () => {
+    const res = await core.values(files, { contexts: [{ appearance: "light" }, { appearance: "dark" }], origins: true });
+    const surface = res.tokens.find((token) => token.name === "surface");
+    expect(surface?.origins?.[0]).toMatchObject({ mode: "", file: surface?.file });
+    expect(surface?.origins?.[1]).toMatchObject({ mode: "appearance:dark" });
+    expect(surface?.origins?.[1]?.line).toBeGreaterThan(0);
+    const normal = await core.values(files, { contexts: [{ appearance: "dark" }] });
+    expect(normal.tokens.find((token) => token.name === "surface")?.origins).toBeUndefined();
   });
 
   it("refs are the scanner's references in one file, as usages reports them", async () => {

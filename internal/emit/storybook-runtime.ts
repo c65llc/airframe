@@ -1,12 +1,22 @@
 // The generated mode plan above contains only validated class and attribute
 // deltas, never a CSS expression to evaluate.
 type ModeAction = { attributes: Record<string, string>; classes: string[] };
-type AppliedMode = {
-  attributes: Map<string, { before: string | null; applied: string }>;
-  classes: Set<string>;
-};
+type AppliedMode = { attributes: Map<string, { before: string | null; applied: string }> };
 const appliedModes = new WeakMap<HTMLElement, AppliedMode>();
 const defaults: Readonly<Record<string, string>> = initialGlobals;
+// Every class and attribute value a toolbar choice can set. The toolbar owns
+// these on the root, including one the page itself started with: left there,
+// a page that began in dark would stay dark whatever was chosen.
+const modeClasses = new Set<string>();
+const modeAttributes = new Map<string, Set<string>>();
+for (const choices of Object.values(modeActions)) {
+  for (const action of Object.values(choices)) {
+    for (const name of action.classes) modeClasses.add(name);
+    for (const [name, value] of Object.entries(action.attributes)) {
+      modeAttributes.set(name, (modeAttributes.get(name) ?? new Set()).add(value));
+    }
+  }
+}
 
 /** Apply the selected globals to the preview's own document root. */
 export function applyAirframeModes(root: HTMLElement, globals: Readonly<Record<string, unknown>>): void {
@@ -32,18 +42,17 @@ export function applyAirframeModes(root: HTMLElement, globals: Readonly<Record<s
       if (before === null) root.removeAttribute(name);
       else root.setAttribute(name, before);
     }
-    for (const name of previous.classes) root.classList.remove(name);
   }
-  const current: AppliedMode = { attributes: new Map(), classes: new Set() };
+  for (const [name, values] of modeAttributes) {
+    const value = root.getAttribute(name);
+    if (!attributes.has(name) && value !== null && values.has(value)) root.removeAttribute(name);
+  }
+  const current: AppliedMode = { attributes: new Map() };
   for (const [name, value] of attributes) {
     current.attributes.set(name, { before: root.getAttribute(name), applied: value });
     root.setAttribute(name, value);
   }
-  for (const name of classes) {
-    if (root.classList.contains(name)) continue;
-    current.classes.add(name);
-    root.classList.add(name);
-  }
+  for (const name of modeClasses) root.classList.toggle(name, classes.has(name));
   appliedModes.set(root, current);
 }
 

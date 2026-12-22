@@ -10,12 +10,17 @@
 
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
+import type { ContrastCell } from "@c65llc/airframe-core";
 
+import { chosenContrastFix } from "../contrast/fix.ts";
 import { contrastColumns, contrastRows, filterContrast, invariantsOf, minText } from "../contrast/matrix.ts";
 import type { ContrastColumn } from "../contrast/matrix.ts";
+import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor, navigate, routeAvailable } from "../router.ts";
-import { app } from "../store.ts";
+import { openPane } from "../shell.ts";
+import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
 
@@ -54,9 +59,43 @@ function Head({ columns }: { columns: ContrastColumn[] }) {
   );
 }
 
+/**
+ * FixLink is a failing cell's way to a fix: in the studio, the foreground
+ * token's inspector, which offers the nearest passing value the core
+ * found for this cell (its invariant and context ride along in
+ * chosenContrastFix); elsewhere, the token's editor, which lists the
+ * checks the colour is in and offers the passing value.
+ */
+export function FixLink({ cell, studio }: { cell: ContrastCell; studio: boolean }) {
+  if (studio && cell.repair) {
+    return (
+      <a class="contrast__fix" href={hrefFor({ name: "tokens", token: cell.fg })}
+        onClick={() => {
+          chosenContrastFix.value = { invariant: cell.invariant, fg: cell.fg, bg: cell.bg, context: cell.context };
+          // The repair is offered in the inspector: show it even if the pane was closed or on the Agent tab.
+          openPane("inspector");
+        }}
+        aria-label={`Fix: ${cell.repair.ratioText}, a suggested value for ${cell.fg}`}>
+        Fix: {cell.repair.ratioText}
+      </a>
+    );
+  }
+  if (!routeAvailable("tokenEdit")) return null;
+  return (
+    <a class="contrast__fix" href={hrefFor({ name: "tokenEdit", token: cell.fg })}
+      aria-label={cell.repair ? `Fix: ${cell.repair.ratioText}, a suggested value for ${cell.fg}` : `Edit ${cell.fg} to raise its contrast`}>
+      {cell.repair ? `Fix: ${cell.repair.ratioText}` : `Edit ${cell.fg}`}
+    </a>
+  );
+}
+
 export function Contrast() {
   const files = app.files.value;
-  const { value: cells, error } = useCoreCall(() => getCore().matrix(files), [files]);
+  const studio = desktop || app.host.value?.kind === "desktop";
+  // Each failing cell's nearest passing value: the studio's token inspector and the browser's token editor offer it.
+  // Not in the VS Code panel, which refuses matrix with any argument beyond the files (vscode-messages.ts).
+  const repairs = app.host.value?.kind !== "vscode";
+  const { value: cells, error } = useCoreCall(() => repairs ? getCore().matrix(files, true) : getCore().matrix(files), [files, repairs]);
   const rules = useCoreCall(() => getCore().contrastRules(files), [files]);
   const [failingOnly, setFailingOnly] = useState(false);
   const [invariant, setInvariant] = useState("");
@@ -75,13 +114,12 @@ export function Contrast() {
         <button type="button" class="button" disabled={Boolean(rules.error)} onClick={() => navigate({ name: "contrastEdit" })}>New contrast rule</button>
       </div> : null}
       {rules.error ? <p class="alert" role="alert">{rules.error} Reload the project and retry.</p> : null}
-      {!rules.error && rules.value && rules.value.length > 0 ? <section aria-label="Contrast rules">
-        <h2>Rules</h2>
-        <ul>{rules.value.map(rule => <li key={rule.id}>
-          {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit", rule: rule.id })} aria-label={`${rule.inherited ? "Inspect" : "Edit"} contrast rule ${rule.id}`}>{rule.id}</a> : <code>{rule.id}</code>}
-          <span class="inventory__sub"> — {rule.file}{rule.inherited ? " (inherited; read-only)" : ""}</span>
-        </li>)}</ul>
-      </section> : null}
+      {rules.value ? <SectionNav label="Contrast rules" empty="No rules yet." items={[...rules.value].sort((a, b) => a.id.localeCompare(b.id)).map((rule) => {
+        const failed = all.filter((cell) => cell.invariant === rule.id && !cell.pass).length;
+        const item = { key: rule.id, label: rule.id, sub: cells ? (failed === 0 ? "Passes" : `${failed} failing`) : "", current: rule.id === invariant };
+        // The matrix is below: a rule here narrows it, and the same rule again shows every pair.
+        return { ...item, unsaved: isUnsaved(`contrast rule ${rule.id}`), onSelect: () => setInvariant(invariant === rule.id ? "" : rule.id) };
+      })} /> : null}
       {rules.error ? null : error ? (
         <p class="alert" role="alert">
           {error}
@@ -95,17 +133,17 @@ export function Contrast() {
       ) : (
         <>
           <p class="view__note" role="status">
-            {all.length} {all.length === 1 ? "cell" : "cells"} measured, {failing} failing {failing === 1 ? "cell" : "cells"}.
+            {all.length} {all.length === 1 ? "check" : "checks"} measured, {failing} failing.
           </p>
           <form class="inventory__filters" aria-label="Filter the matrix" onSubmit={(e) => e.preventDefault()}>
             <label class="radio">
-              <input type="checkbox" checked={failingOnly} onChange={(e) => setFailingOnly(e.currentTarget.checked)} /> Failing cells
+              <input type="checkbox" checked={failingOnly} onChange={(e) => setFailingOnly(e.currentTarget.checked)} /> Failing checks
               only
             </label>
             <label class="field">
-              <span>Invariant</span>
+              <span>Rule</span>
               <select value={invariant} onChange={(e) => setInvariant(e.currentTarget.value)}>
-                <option value="">All invariants</option>
+                <option value="">All rules</option>
                 {invariants.map((id) => (
                   <option key={id} value={id}>
                     {id}
@@ -115,7 +153,7 @@ export function Contrast() {
             </label>
           </form>
           {rows.length === 0 ? (
-            <p class="view__note">No cells match: every check shown passes.</p>
+            <p class="view__note">No checks match: every check shown passes.</p>
           ) : (
             <div class="inventory__scroll">
               <table class="inventory__table contrast__table">
@@ -167,6 +205,7 @@ export function Contrast() {
                             </span>
                             <span class="contrast__min">min {minText(cell.min)}</span>
                             {cell.composite ? <span class="contrast__min">on {cell.composite}</span> : null}
+                            {cell.pass ? null : <FixLink cell={cell} studio={studio} />}
                           </td>
                         );
                       })}
@@ -178,6 +217,13 @@ export function Contrast() {
           )}
         </>
       )}
+      {!rules.error && rules.value && rules.value.length > 0 ? <section aria-label="Contrast rules">
+        <h2>Rules</h2>
+        <ul>{rules.value.map(rule => <li key={rule.id}>
+          {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit", rule: rule.id })} aria-label={`${rule.inherited ? "Inspect" : "Edit"} contrast rule ${rule.id}`}>{rule.id}</a> : <code>{rule.id}</code>}
+          <span class="inventory__sub"> — {rule.file}{rule.inherited ? " (inherited; read-only)" : ""}</span>
+        </li>)}</ul>
+      </section> : null}
     </main>
   );
 }

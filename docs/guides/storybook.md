@@ -31,8 +31,10 @@ export default preview;
 
 Use the toolbar to change appearance, density or any other configured axis.
 The decorator applies the chosen root data attributes or classes before
-rendering the story. It restores the attributes and classes it previously
-changed and preserves unrelated root state. Airframe's `web.also` fallback is
+rendering the story. The toolbar owns every class and attribute value that a
+configured mode uses, so a preview root that starts with `dark` follows the
+toolbar too. It restores other attribute values it replaced and preserves
+unrelated root state. Airframe's `web.also` fallback is
 suppressed by an explicit selected attribute. A guarded base selector such as
 `:root:not([data-theme='light'])` also receives its explicit base attribute,
 so choosing light works even while the browser prefers dark.

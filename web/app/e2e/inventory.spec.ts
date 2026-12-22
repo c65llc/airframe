@@ -90,7 +90,7 @@ test.describe("Contrast", () => {
     await expect(table).toBeVisible({ timeout: 30_000 });
     // Columns: appearance under each accent value.
     for (const g of ["app: notes", "app: tasks"]) await expect(table.getByRole("columnheader", { name: g, exact: true })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "cells measured" })).toHaveText("6 cells measured, 2 failing cells.");
+    await expect(page.getByRole("status").filter({ hasText: "checks measured" })).toHaveText("6 checks measured, 2 failing.");
 
     const [message] = cliContrast(contrastProject);
     const m = /accent-text: accent-ink on accent is (\d+\.\d\d:1) at app:tasks \(min 4\.5\)/.exec(message ?? "");
@@ -115,13 +115,13 @@ test.describe("Contrast", () => {
     await go(page, "#/contrast");
     const table = page.getByRole("table", { name: /Contrast ratio/ });
     await expect(table).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("checkbox", { name: "Failing cells only" }).check();
+    await page.getByRole("checkbox", { name: "Failing checks only" }).check();
     await expect(table.locator(".contrast__cell--pass")).toHaveCount(0);
     await expect(table.locator(".contrast__cell--fail")).toHaveCount(2);
     await expect(table.getByRole("row").filter({ hasText: "ink-on-surface" })).toHaveCount(0);
     await expect(table.getByRole("columnheader", { name: "app: notes", exact: true })).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Failing cells only" }).uncheck();
-    await page.getByRole("combobox", { name: "Invariant" }).selectOption("ink-on-surface");
+    await page.getByRole("checkbox", { name: "Failing checks only" }).uncheck();
+    await page.getByRole("combobox", { name: "Rule" }).selectOption("ink-on-surface");
     await expect(table.getByRole("row").filter({ hasText: "accent-text" })).toHaveCount(0);
     await expect(table.locator(".contrast__cell--pass")).toHaveCount(2);
   });
@@ -156,7 +156,7 @@ test.describe("Components", () => {
   test("a component's page: owned tokens open the inspector, owners, consumers by platform, and Edit", async ({ page }) => {
     await openConsumers(page);
     await go(page, "#/components");
-    await page.getByRole("link", { name: "button", exact: true }).click();
+    await page.locator("#main").getByRole("link", { name: "button", exact: true }).click();
     await expect(page).toHaveURL(/#\/components\/button$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Component button");
     await expect(page.getByRole("region", { name: "Owners" })).toContainText("web/src/button/**");

@@ -41,6 +41,10 @@ type FigmaImportOptions struct {
 // in Edit.Sources, retaining original lock bytes in Edit.Current when present.
 // Adapters must check source/input versions and file ownership before writes.
 type FigmaImportPlan struct {
+	// PlanVersion binds a reviewed preview; apply adapters must freshly replan.
+	PlanVersion        string
+	sealedVersion      string
+	intentVersion      string
 	FileKey            string
 	Edit               *Plan
 	Mappings           []importer.FigmaValueMapping
@@ -150,7 +154,11 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 			combined.Sources[FigmaIdentityFile] = lock
 		}
 	}
-	return &FigmaImportPlan{FileKey: options.FileKey, Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}, nil
+	result := &FigmaImportPlan{FileKey: options.FileKey, Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}
+	if err := sealFigmaImportVersion(result, values.InputVersion(), options, paths); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func figmaImportPlatform(p *project.Project, name string) (config.Platform, error) {

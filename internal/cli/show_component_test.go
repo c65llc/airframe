@@ -227,3 +227,17 @@ func TestShowMalformedRuling(t *testing.T) {
 		assert.Contains(t, stdout, `"status": "malformed"`, ref)
 	}
 }
+
+func TestShowComponentFigmaLink(t *testing.T) {
+	const link = "https://www.figma.com/design/ExampleKey/Button?node-id=12-34"
+	const source = "design-system/components/button.yaml"
+	dir := showProject(t, map[string]string{source: showFiles[source] + "figma: " + link + "\n"})
+	code, stdout, stderr := run("--root", dir, "show", "button")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "figma: "+link+"\n")
+	code, stdout, stderr = run("--root", dir, "show", "button", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(stdout), &doc))
+	assert.Equal(t, link, doc["figma"])
+}

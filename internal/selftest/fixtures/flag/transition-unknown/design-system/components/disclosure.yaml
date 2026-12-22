@@ -1,0 +1,9 @@
+id: disclosure
+shared: true
+contract:
+  properties:
+    open: {type: boolean, default: false}
+  states:
+    expanded: {open: true}
+  transitions:
+    "* -> absent": "@token:disclosure-open"

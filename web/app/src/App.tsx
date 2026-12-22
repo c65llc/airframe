@@ -6,6 +6,7 @@
 // route shows the start screen (Open).
 
 import type { ComponentType } from "preact";
+import { useEffect } from "preact/hooks";
 
 import { AppShell } from "./components/AppShell.tsx";
 import { CliRun } from "./components/CliRun.tsx";
@@ -19,6 +20,8 @@ import { ViewBoundary } from "./components/ViewBoundary.tsx";
 import { hrefFor, route, routeAvailable } from "./router.ts";
 import type { Route, RouteName } from "./router.ts";
 import { app } from "./store.ts";
+import { hasDrafts } from "./drafts.ts";
+import { listenUndo } from "./undo.ts";
 import { LintPanel } from "./views/LintPanel.tsx";
 import { NotFound } from "./views/NotFound.tsx";
 import { ComponentEdit } from "./views/ComponentEdit.tsx";
@@ -52,6 +55,15 @@ const views: Record<Exclude<RouteName, "open">, ComponentType<{ route: Route }>>
 export function App() {
   const r = route.value;
   const inProject = app.host.value !== null && r.name !== "open";
+  useEffect(() => inProject ? listenUndo(document) : undefined, [inProject]);
+  // Leaving the page would lose what is typed and not saved: the browser asks first.
+  const unsaved = hasDrafts();
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
   // A route this build cannot show is as unknown as a mistyped one.
   const View = inProject ? (routeAvailable(r.name) ? views[r.name as Exclude<RouteName, "open">] : NotFound) : undefined;
   return (

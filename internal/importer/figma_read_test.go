@@ -69,7 +69,7 @@ func TestFigmaReaderAppDesign(t *testing.T) {
 	for _, mode := range doc.Modes {
 		count += len(mode.Variables)
 	}
-	assert.Equal(t, 272, count)
+	assert.Equal(t, 271, count)
 }
 
 func TestFigmaReaderRejectsInvalidSources(t *testing.T) {

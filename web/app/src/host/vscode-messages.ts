@@ -181,7 +181,7 @@ function checkWrite(changes: unknown): string | undefined {
 const RESERVED = ["files", "base", "head"] as const;
 
 /** The options values takes (ValuesOptions in core's types.ts). */
-const VALUES_OPTIONS = ["contexts", "file"];
+const VALUES_OPTIONS = ["contexts", "file", "origins"];
 
 /** The options find takes (FindOptions in core's types.ts). */
 const FIND_OPTIONS = ["file", "type", "limit", "retired"];
@@ -220,7 +220,9 @@ function checkCoreArgs(fn: CoreFn, args: unknown[]): string | undefined {
       const o = args[0];
       if (args.length !== 1 || !isPlain(o)) return "values takes no arguments or one object of options";
       const bad = Object.keys(o).find((k) => !VALUES_OPTIONS.includes(k));
-      return bad === undefined ? undefined : `values has no option ${JSON.stringify(bad)}`;
+      if (bad !== undefined) return `values has no option ${JSON.stringify(bad)}`;
+      if (Object.hasOwn(o, "origins") && typeof o["origins"] !== "boolean") return "values origins must be true or false";
+      return undefined;
     }
     case "contrastRuleSet": {
       const options = args[0];

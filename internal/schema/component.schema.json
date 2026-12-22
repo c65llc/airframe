@@ -17,6 +17,11 @@
       "minItems": 1,
       "uniqueItems": true
     },
+    "figma": {
+      "type": ["string", "null"],
+      "pattern": "^https://(www\\.)?figma\\.com/(design|file)/[A-Za-z0-9]+(/[^?#\\s]*)?\\?([^#\\s]*&)?node-id=[0-9]+(-|:|%3[Aa])[0-9]+(&[^#\\s]*)?$",
+      "description": "HTTPS Figma component or component-set node URL; null clears an inherited mapping"
+    },
     "tokens": {
       "type": "array",
       "description": "the component-tier tokens this component owns",
@@ -163,6 +168,16 @@
               "type": "string",
               "minLength": 1
             }
+          }
+        },
+        "transitions": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^(\\*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*) -> (\\*|[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^@token:[a-z0-9]+(?:-[a-z0-9]+)*$"
           }
         }
       }

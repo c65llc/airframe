@@ -5,6 +5,7 @@ package wasmbridge
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
@@ -901,6 +902,88 @@ func TestContrastRepairFindsTheTargetInTheMeasuredContext(t *testing.T) {
 	require.NotNil(t, cell.Repair)
 	assert.Equal(t, []string{"ink-faint", "faint-source", "gray-600"}, cell.Repair.AliasChain)
 	assert.Equal(t, "gray-600", cell.Repair.Target)
+}
+
+func TestContrastRepairNamesATokenToAliasAndEveryTokenRead(t *testing.T) {
+	files := readFiles(t, "testdata/demo")
+	type answer struct {
+		FG, BG, Context string
+		Pass            bool
+		Min             float64
+		Reads           []string
+		Repair          *struct {
+			ModeKey string
+			Alias   *struct{ Token, Path string }
+		}
+	}
+	var cells []answer
+	mustCall(t, "matrix", map[string]any{"files": files}, &cells)
+	assert.Nil(t, cells[0].Reads, "ordinary contrast calls do not say what they read")
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	fixed := false
+	for _, cell := range cells {
+		require.Contains(t, cell.Reads, cell.FG)
+		require.Contains(t, cell.Reads, cell.BG)
+		assert.Greater(t, len(cell.Reads), 2, "the primitives the pair aliases are read too")
+		if cell.Pass || cell.FG != "ink-faint" {
+			continue
+		}
+		require.NotNil(t, cell.Repair.Alias)
+		set := "$value"
+		if cell.Repair.ModeKey != "" {
+			set = "modes." + cell.Repair.ModeKey
+		}
+		var edit struct {
+			Files     map[string]string
+			LintDelta struct {
+				Added []struct{ Rule string }
+			}
+		}
+		mustCall(t, "tokenSet", map[string]any{"files": files, "name": cell.FG, "set": map[string]any{set: "{" + cell.Repair.Alias.Path + "}"}}, &edit)
+		assert.Empty(t, edit.LintDelta.Added, "an alias to a primitive breaks no rule of its own")
+		draft := maps.Clone(files)
+		maps.Copy(draft, edit.Files)
+		var after []answer
+		mustCall(t, "matrix", map[string]any{"files": draft}, &after)
+		for _, now := range after {
+			if now.FG == cell.FG && now.BG == cell.BG && now.Context == cell.Context {
+				assert.True(t, now.Pass)
+				fixed = true
+			}
+		}
+	}
+	assert.True(t, fixed, "the fixture has a failing check on ink-faint")
+}
+
+func TestContrastRepairNamesAnAliasWhenNoLightnessPasses(t *testing.T) {
+	colour := func(value, alpha float64, tier string) string {
+		return fmt.Sprintf(`{"$type":"color","$value":{"colorSpace":"srgb","components":[%g,%g,%g],"alpha":%g},"$extensions":{"com.c65llc.airframe":{"tier":"%s"}}}`, value, value, value, alpha, tier)
+	}
+	files := map[string]string{
+		"airframe.yaml":      "version: 1\ncontent: ds\nplatforms:\n  web: {emit: [css], out: {css: tokens.css}}\n",
+		"ds/invariants.yaml": "- {id: reads, kind: contrast, fg: ink, bg: white, min: 4.5}\n",
+		"ds/tokens/colors.tokens.json": `{"white":` + colour(1, 1, "primitive") + `,"clear":` + colour(0, 0, "primitive") + `,"black":` + colour(0, 1, "primitive") +
+			`,"ink":{"$type":"color","$value":"{clear}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`,
+	}
+	var cells []struct {
+		Repair *struct {
+			Lightness, Alpha float64
+			Alias            *struct{ Token string }
+		}
+	}
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	require.Len(t, cells, 1)
+	require.NotNil(t, cells[0].Repair)
+	require.NotNil(t, cells[0].Repair.Alias)
+	assert.Equal(t, "black", cells[0].Repair.Alias.Token)
+	assert.InDelta(t, 0, cells[0].Repair.Lightness, 1e-9, "the repair is the alias's own colour")
+	assert.InDelta(t, 1, cells[0].Repair.Alpha, 1e-9)
+
+	files["ds/tokens/colors.tokens.json"] = `{"white":` + colour(1, 1, "primitive") + `,"ink":` + colour(0, 0, "primitive") + `}`
+	cells = nil
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	require.Len(t, cells, 1)
+	assert.Nil(t, cells[0].Repair, "a primitive aliases nothing")
 }
 
 // TestRetireTreatment: retireTreatment plans airframe retire --treatment:

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,4 +65,25 @@ func TestLintNamesTheSubject(t *testing.T) {
 		}
 	}
 	assert.True(t, component && token && neither, "the fixture has each kind of finding")
+}
+
+// TestLintNamesTheTokenOfAModeFile: a value in a theme file, which declares
+// no token of its own, still names the token it is a value of.
+func TestLintNamesTheTokenOfAModeFile(t *testing.T) {
+	const ext = `"$extensions": {"com.c65llc.airframe": {"tier": "semantic"}}`
+	p, ds, err := project.Load(fstest.MapFS{
+		"airframe.yaml":                  {Data: []byte("version: 1\ncontent: ds\nmodes:\n  appearance: {values: [light, dark], base: light, binding: runtime}\nplatforms: {}\n")},
+		"ds/tokens/semantic.tokens.json": {Data: []byte(`{"ink": {"$type": "number", "$value": 1, ` + ext + `}}`)},
+		"ds/themes/dark.tokens.json":     {Data: []byte(`{"$extensions": {"com.c65llc.airframe": {"mode": "appearance:dark"}}, "ink": {"$value": 2}}`)},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, p)
+	named := false
+	for _, d := range Lint(p, ds, lint.Options{}).Diagnostics {
+		if d.Rule == "literal-in-semantic" && d.File == "ds/themes/dark.tokens.json" {
+			assert.Equal(t, "ink", d.Token)
+			named = true
+		}
+	}
+	assert.True(t, named, "the dark value is a literal in a semantic token")
 }

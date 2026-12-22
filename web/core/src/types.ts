@@ -245,6 +245,10 @@ export interface Ruling {
   ref: string;
   status: string;
   supersededBy?: string;
+  /** What the ruling rules on, when its record says. */
+  noun?: string;
+  /** For a missing ruling, the reference with the closest name, if any is close. */
+  nearest?: string;
 }
 
 /** report.Variant: one of a component's named forms and the owned tokens it reads. */
@@ -271,7 +275,7 @@ export interface ConsumerFile {
 
 /** report.Component: a component as `airframe show --component --json` prints it. */
 export interface RuntimeProperty { type: "string" | "boolean" | "integer" | "enum"; default: string | boolean | number; values?: string[]; minimum?: number; }
-export interface RuntimeContract { properties: Record<string, RuntimeProperty>; states?: Record<string, Record<string, string | boolean | number>>; events?: Record<string, string[]>; }
+export interface RuntimeContract { properties: Record<string, RuntimeProperty>; states?: Record<string, Record<string, string | boolean | number>>; events?: Record<string, string[]>; transitions?: Record<string, string>; }
 export interface Component {
   /** Effective component source; inherited paths are read-only. */
   file?: string;
@@ -284,6 +288,8 @@ export interface Component {
   id: string;
   noun: string;
   description: string;
+  /** Effective HTTPS Figma component or component-set node URL, when mapped. */
+  figma?: string;
   /** The first of rulings (an empty ref when there are none), for readers of one ruling. */
   ruling: Ruling;
   /** Every ruling the component answers to, in file order. */
@@ -424,7 +430,9 @@ export interface ContrastCell {
   pass: boolean;
   /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
   problem?: string;
-  /** The nearest passing lightness at the editor's 0.001 increment. */
+  /** Every token the pair's colours come from in this context, through their aliases. Given with repairs only. */
+  reads?: string[];
+  /** The nearest passing lightness at the editor's 0.001 increment, or, where none passes, the colour of alias. */
   repair?: {
     modeKey: string;
     aliasChain: string[];
@@ -435,6 +443,8 @@ export interface ContrastCell {
     alpha: number;
     ratio: number;
     ratioText: string;
+    /** The nearest passing token to alias instead (path is dotted), for a foreground whose tier reads others: a literal there is a lint error. */
+    alias?: { token: string; path: string; ratio: number; ratioText: string };
   };
 }
 
@@ -604,14 +614,18 @@ export interface ValuesToken {
   file: string;
   /** The 1-based line of its base declaration in file. */
   line: number;
-  /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, names.<format>); $type and tier, which may be inherited, are left out. */
+  /** Its own fields as tokenSet's set takes them ($value and modes.<key> as DTCG JSON, $description, component, emit, retired, figma.scopes, names.<format>); $type and tier, which may be inherited, are left out. */
   set: Record<string, unknown>;
   /** The axes a mode key it can reach names, in config order. */
   varies: string[];
   values: DiffValue[];
+  /** The authored value selected for each requested context, when origins were requested. */
+  origins?: { mode: string; file: string; line: number }[];
   names: EmitName[];
   /** Whether values' file may read it, as canRead says; set only when a file was given. */
   readable?: CanReadResult;
+  /** Whether its curve stands for a spring in each requested context: SwiftUI and Compose play it by its own physics there, whatever the transition's duration. Absent when it never does. */
+  springs?: boolean[];
 }
 
 /**
@@ -631,6 +645,8 @@ export interface ValuesResult {
 export interface ValuesOptions {
   /** Count direct consumer reads in one project scan. */
   usageCounts?: boolean;
+  /** Include which authored value supplies each requested context, before following an alias. */
+  origins?: boolean;
   /** The contexts to resolve each token in. */
   contexts?: Context[];
   /** A consumer file, from the project root: say whether it may read each token. */
@@ -754,6 +770,8 @@ export interface GamutRow {
  */
 export interface GamutResult {
   oklch: string;
+  /** Its nearest sRGB colour as #rrggbb, alpha aside: what a system colour picker takes. */
+  hex: string;
   value: { colorSpace: "oklch"; components: [number, number, number]; alpha?: number };
   inSRGB: boolean;
   inP3: boolean;

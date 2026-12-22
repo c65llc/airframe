@@ -16,7 +16,7 @@
 // and queued work checks generation after every await and stops touching
 // state once it has moved on.
 
-import { batch, signal } from "@preact/signals";
+import { batch, computed, signal } from "@preact/signals";
 import type { AirframeCore, Files, LintReport } from "@c65llc/airframe-core";
 
 import type { Host, Stamp } from "./host/host.ts";
@@ -43,6 +43,19 @@ export type EditOutcome = "saved" | "pending" | "reloaded" | "failed" | "discard
 /** changedOnly is the texts of written that differ from what f holds. */
 export function changedOnly(f: Files, written: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(written).filter(([p, text]) => f[p] !== text));
+}
+
+/** One saved edit: every text it changed, as it was and as it became. */
+interface Undoable {
+  before: Record<string, string>;
+  after: Record<string, string>;
+  beside?: Beside | undefined;
+}
+
+/** What goes with an edit but is in no file, such as drafts that follow a renamed token: apply runs once it is saved or redone, revert once it is undone. After a failed write, that is once Save again lands it. */
+export interface Beside {
+  apply(): void;
+  revert(): void;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -98,6 +111,83 @@ export function createState(core: StateCore) {
    */
   const reads = signal(0);
 
+  /** Saved edits Undo can take back, the newest last, and those Undo took back, which Redo makes again. */
+  const undone = signal<readonly Undoable[]>([]);
+  const done = signal<readonly Undoable[]>([]);
+  const canUndo = computed(() => done.value.length > 0);
+  const canRedo = computed(() => undone.value.length > 0);
+  const forgetHistory = () => batch(() => {
+    done.value = [];
+    undone.value = [];
+  });
+
+  /**
+   * remember records an edit that landed. One that made a file cannot be
+   * taken back (a host never deletes), and neither can any before it, since
+   * their old texts would undo parts of it. In VS Code the editor's own
+   * undo covers the app's edits.
+   */
+  function remember(h: Host, before: Files, changes: Record<string, string | null>, outcome: EditOutcome, beside?: Beside): void {
+    if (h.kind === "vscode") return;
+    if (outcome !== "saved" && outcome !== "pending") {
+      // A failed write is kept for Save again: what it changed is no longer one clean step.
+      if (outcome === "failed") forgetHistory();
+      return;
+    }
+    const paths = Object.keys(changes).filter((p) => before[p] !== (changes[p] ?? undefined));
+    if (paths.length === 0) return;
+    if (paths.some((p) => !Object.hasOwn(before, p) || changes[p] === null)) return forgetHistory();
+    const step: Undoable = {
+      before: Object.fromEntries(paths.map((p) => [p, before[p] as string])),
+      after: Object.fromEntries(paths.map((p) => [p, changes[p] as string])),
+      beside,
+    };
+    batch(() => {
+      done.value = [...done.value, step];
+      undone.value = [];
+    });
+  }
+
+  /**
+   * step writes one side of the newest of from back and moves it to to; null
+   * when there is none. Which is newest is asked in the edit's own turn, so
+   * that two presses in a row take back two edits.
+   */
+  async function step(from: typeof done, to: typeof done, side: (u: Undoable) => { now: Record<string, string>; then: Record<string, string> }): Promise<EditOutcome | null> {
+    let last: Undoable | undefined;
+    if (from.value.length === 0) return null;
+    const outcome = await edit(
+      () => Promise.resolve(last ? side(last).then : {}),
+      () => {
+        last = from.value.at(-1);
+        return last ? side(last).now : null;
+      },
+      (_host, _before, _changes, landed) => {
+        const moved = last;
+        // As for any edit: a failed write is kept for Save again, and is no longer one clean step.
+        if (landed === "failed") {
+          const beside = moved?.beside;
+          if (beside) owed.push(() => (from === done ? beside.revert() : beside.apply()));
+          return forgetHistory();
+        }
+        if (moved === undefined || (landed !== "saved" && landed !== "pending")) return;
+        batch(() => {
+          from.value = from.value.filter((u) => u !== moved);
+          to.value = [...to.value, moved];
+          if (from === done) moved.beside?.revert();
+          else moved.beside?.apply();
+        });
+      },
+    );
+    return last ? outcome : null;
+  }
+
+  /** undo takes back the last saved edit, unless one of its files changed since. */
+  const undo = () => step(done, undone, (u) => ({ now: u.after, then: u.before }));
+
+  /** redo makes the last undone edit again. */
+  const redo = () => step(undone, done, (u) => ({ now: u.before, then: u.after }));
+
   // The stamp of each file as last read or written. Files the host lists by
   // name only (Host.listedOnly) are not stamped: they are never written,
   // and stating every file under a root would be slow. An empty file read
@@ -113,12 +203,16 @@ export function createState(core: StateCore) {
   // Bumped by every open, reload and close, so a late answer for an older
   // project or an older read never overwrites a newer one.
   let generation = 0;
+  // A record preview survives a same-project reload only after checking its exact source.
+  let projectGeneration = 0;
   // The generation of an open still reading its host, if any: a queued
   // focus check or reload then has nothing to do (the open reads afresh),
   // and must not compare the old host's files or reload it over the open.
   let opening: number | null = null;
   // Changes whose write failed, kept until a later write lands.
   let unsaved: Record<string, string | null> = {};
+  // What goes beside those changes, owed once they are written.
+  let owed: (() => void)[] = [];
   // The tail of the queue saves, reloads and focus checks run on.
   let tail: Promise<unknown> = Promise.resolve();
 
@@ -152,6 +246,8 @@ export function createState(core: StateCore) {
     loaded = new Set(Object.keys(f));
     unverified = new Map();
     unsaved = {};
+    owed = [];
+    forgetHistory();
     batch(() => {
       host.value = h;
       files.value = f;
@@ -164,6 +260,7 @@ export function createState(core: StateCore) {
 
   /** open makes h the project, replacing any open one. */
   async function open(h: Host): Promise<void> {
+    projectGeneration++;
     const gen = ++generation;
     opening = gen;
     notice.value = null;
@@ -276,6 +373,9 @@ export function createState(core: StateCore) {
       unverified.delete(p);
     });
     unsaved = {};
+    const settled = owed;
+    owed = [];
+    batch(() => settled.forEach((run) => run()));
     if (needsRetry(notice.value)) notice.value = null;
     if (h.canWrite) {
       const left = new Set(dirty.value);
@@ -291,9 +391,14 @@ export function createState(core: StateCore) {
    * they stand once everything before it has run: core's tokenSet or
    * componentSet (the files and the outputs they regenerate), or texts
    * given outright. The host refuses a null (Airframe never deletes).
+   * beside is what goes with it, and is undone and redone with it.
    */
-  function applyEdit(make: (f: Files) => Promise<Record<string, string | null>>): Promise<EditOutcome> {
-    return edit(make, null);
+  function applyEdit(make: (f: Files) => Promise<Record<string, string | null>>, beside?: Beside): Promise<EditOutcome> {
+    return edit(make, null, (h, before, changes, outcome) => {
+      remember(h, before, changes, outcome, beside);
+      if (outcome === "saved" || outcome === "pending") beside?.apply();
+      else if (outcome === "failed" && beside) owed.push(() => beside.apply());
+    });
   }
 
   /**
@@ -303,13 +408,18 @@ export function createState(core: StateCore) {
    * the app's own files: if either differs from base, someone changed the
    * record since the edit read it, so it writes nothing, says so
    * (CHANGED_NOTICE) and leaves the reload to the user, whose form was
-   * filled from the old record.
+   * filled from the old record. onRetried runs if its write fails and Save
+   * again lands it, which the outcome here cannot say.
    */
   function applyRecordEdit(
     base: Record<string, string | null>,
     make: (f: Files) => Promise<Record<string, string | null>>,
+    onRetried?: () => void,
   ): Promise<EditOutcome> {
-    return edit(make, base);
+    return edit(make, base, (h, before, changes, outcome) => {
+      remember(h, before, changes, outcome);
+      if (outcome === "failed" && onRetried) owed.push(onRetried);
+    });
   }
 
   /** sourceNow is each of paths as the host has it now, null when absent. */
@@ -326,13 +436,19 @@ export function createState(core: StateCore) {
 
   function edit(
     make: (f: Files) => Promise<Record<string, string | null>>,
-    base: Record<string, string | null> | null,
+    basedOn: Record<string, string | null> | null | (() => Record<string, string | null> | null),
+    landed: typeof remember = remember,
   ): Promise<EditOutcome> {
     const h = host.value;
     if (!h) return Promise.reject(new Error("No project is open; open one, then edit it."));
-    const gen = generation;
+    const queued = generation;
+    const owner = projectGeneration;
+    if (opening !== null) return Promise.resolve("discarded");
     return serial(async () => {
-      if (gen !== generation) return "discarded";
+      if (owner !== projectGeneration || host.value !== h || opening !== null || (basedOn === null && queued !== generation)) return "discarded";
+      const base = typeof basedOn === "function" ? basedOn() : basedOn;
+      if (base === null && basedOn !== null) return "discarded";
+      const gen = generation;
       if (base) {
         const paths = Object.keys(base);
         let disk: Record<string, string | null>;
@@ -352,6 +468,7 @@ export function createState(core: StateCore) {
       }
       const changes = await make(files.value);
       if (gen !== generation) return "discarded";
+      const before = files.value;
       batch(() => {
         const merged = { ...files.value, ...changes };
         files.value = Object.fromEntries(
@@ -359,7 +476,10 @@ export function createState(core: StateCore) {
         );
         dirty.value = new Set([...dirty.value, ...Object.keys(changes)]);
       });
-      return save(h, gen, changes);
+      const outcome = await save(h, gen, changes);
+      // Another project opened during the write has its own history, which this step is no part of.
+      if (owner === projectGeneration && host.value === h) landed(h, before, changes, outcome);
+      return outcome;
     });
   }
 
@@ -439,12 +559,15 @@ export function createState(core: StateCore) {
   }
 
   function close(): void {
+    projectGeneration++;
     generation++;
     opening = null;
     stamps = new Map();
     loaded = new Set();
     unverified = new Map();
     unsaved = {};
+    owed = [];
+    forgetHistory();
     batch(() => {
       host.value = null;
       files.value = {};
@@ -467,6 +590,10 @@ export function createState(core: StateCore) {
     applyRecordEdit,
     applyChanges,
     applyTidy,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
     retrySave,
     checkDisk,
     markDownloaded,

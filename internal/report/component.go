@@ -28,6 +28,11 @@ type Ruling struct {
 	Status string `json:"status"`
 	// SupersededBy is a superseded ruling's replacement, omitted when empty.
 	SupersededBy string `json:"supersededBy,omitempty"`
+	// Noun is what the ruling rules on, omitted when its record does not say.
+	Noun string `json:"noun,omitempty"`
+	// Nearest is the reference to the ruling with the closest name, for a
+	// missing one; omitted when none is close.
+	Nearest string `json:"nearest,omitempty"`
 }
 
 // Variant is one of a component's variants as show reports it; Tokens is
@@ -61,6 +66,7 @@ type Component struct {
 	ID                    string              `json:"id"`
 	Noun                  string              `json:"noun"`
 	Description           string              `json:"description"`
+	Figma                 string              `json:"figma,omitempty"`
 	// Ruling is the first of Rulings (with an empty ref when there are
 	// none), kept for readers of the one-ruling form.
 	Ruling          Ruling                    `json:"ruling"`
@@ -121,7 +127,7 @@ func describeComponent(p *project.Project, c *component.Component, scan func() (
 	s := Component{
 		File: c.File, Inherited: c.Base,
 		Contract: c.Contract,
-		ID:       c.ID, Noun: c.Noun, Description: c.Description, Shared: c.Shared, HostedBy: c.HostedBy,
+		ID:       c.ID, Noun: c.Noun, Description: c.Description, Figma: c.Figma, Shared: c.Shared, HostedBy: c.HostedBy,
 		Rulings:         []Ruling{},
 		Variants:        []Variant{},
 		Hosts:           []string{},
@@ -221,11 +227,14 @@ func (s *Component) resolveRuling(p *project.Project, refs []string) {
 		status, by, found := ix.Lookup(id)
 		switch {
 		case found:
-			r.Status, r.SupersededBy = status, by
+			r.Status, r.SupersededBy, r.Noun = status, by, ix.Noun(id)
 		case ix.Unreadable(id):
 			r.Status = StatusUnreadable
 		default:
 			r.Status = StatusMissing
+			if near := ix.Nearest(id); near != "" {
+				r.Nearest = "@ruling:" + near
+			}
 		}
 		s.Rulings = append(s.Rulings, r)
 	}

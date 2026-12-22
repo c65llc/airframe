@@ -20,7 +20,7 @@ func TestCalculatedInspectionRetainsRecipeAndResolvedValues(t *testing.T) {
 	require.Len(t, shown.Values, 1)
 	assert.Equal(t, "4px", shown.Values[0].Resolved)
 	assert.Equal(t, "calc(var(--unit) * 2)", shown.Values[0].Value)
-	values, err := Values(p, []config.Context{{"appearance": "light"}, {"appearance": "dark"}}, nil)
+	values, err := Values(p, []config.Context{{"appearance": "light"}, {"appearance": "dark"}}, nil, false)
 	require.NoError(t, err)
 	step := tokenNamed(t, values, "step")
 	assert.Equal(t, map[string]any{"from": "{unit}", "expression": "value * 2"}, step.Set["$value"])

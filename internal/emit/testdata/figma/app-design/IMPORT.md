@@ -6,6 +6,6 @@ Figma's variables import needs a Professional plan or above. Import the collecti
 
 1. **Primitives** (85 variables): `Primitives/Value.tokens.json`
 2. **Appearance** (23 variables): `Appearance/light.tokens.json`, `Appearance/dark.tokens.json`
-3. **Density** (6 variables): `Density/standard.tokens.json`, `Density/touch.tokens.json`
+3. **Density** (5 variables): `Density/standard.tokens.json`, `Density/touch.tokens.json`
 4. **Titlebar** (1 variable): `Titlebar/standard.tokens.json`, `Titlebar/mac-overlay.tokens.json`
-5. **Tokens** (127 variables): `Tokens/Value.tokens.json`
+5. **Tokens** (128 variables): `Tokens/Value.tokens.json`

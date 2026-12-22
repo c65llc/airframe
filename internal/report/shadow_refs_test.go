@@ -17,7 +17,7 @@ func TestShadowSourceValuesKeepPropertyReferences(t *testing.T) {
 	p, ds, err := project.Load(os.DirFS("../../testdata/shadow-references"))
 	require.NoError(t, err)
 	require.Empty(t, ds)
-	values, err := Values(p, []config.Context{{}}, nil)
+	values, err := Values(p, []config.Context{{}}, nil, false)
 	require.NoError(t, err)
 	for _, token := range values.Tokens {
 		if token.Name == "lift" {

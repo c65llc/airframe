@@ -29,9 +29,10 @@ selectors, event/style attributes, descendant selectors and unsupported
 negation are never interpreted as executable code or DOM attribute names.
 
 The decorator applies only the selected values on the preview's document root.
-Track the attributes and classes it actually modifies for that root, restore
-the prior values on mode changes where they have not been externally changed,
-and leave unrelated attributes/classes alone. Invalid or missing globals fall
+Clear every class and attribute value that belongs to a configured choice and
+is not selected, including one the root started with. Track the other attribute
+values it replaces for that root, restore them on mode changes where they have
+not been externally changed, and leave unrelated attributes/classes alone. Invalid or missing globals fall
 back to the axis base. Conflicting assignments from multiple axes are rejected
 before touching the root; changing globals triggers the usual Storybook story
 rerender. The framework-agnostic decorator calls the provided Story function

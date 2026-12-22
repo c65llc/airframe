@@ -44,11 +44,13 @@ type Component struct {
 	Contract          *Contract
 	contractFile      string
 	baseContractFile  string
+	transitionLines   map[string]int
 	ID, File          string
 	Line              int
 	Tokens, Owners    []string
 	Shared            bool
 	Noun, Description string
+	Figma             string
 	Rulings           []string
 	Variants          []Variant
 	HostedBy          string
@@ -164,6 +166,12 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 	if ds := schema.Validate("component", &root); len(ds) > 0 {
 		for i := range ds {
 			ds[i].File = file
+			// Unlike ordinary schema values, a rejected copied link
+			// may contain authentication material. Keep its location
+			// and severity without including the supplied URL.
+			if ds[i].Path == "figma" {
+				ds[i].Message = figmaLinkProblem + ", or null to clear an inherited mapping; " + figmaLinkRecovery
+			}
 		}
 		return nil, ds
 	}
@@ -188,6 +196,14 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 			c.Noun, err = stringAt(k, v)
 		case "description":
 			c.Description, err = stringAt(k, v)
+		case "figma":
+			c.lines[k] = v.Line
+			if v.ShortTag() != "!!null" {
+				c.Figma = v.Value
+				if _, failure := ParseFigmaComponentURL(c.Figma); failure != nil {
+					return nil, []diag.Diagnostic{invalid(file, k, v.Line, "%v", failure)}
+				}
+			}
 		case "ruling":
 			c.lines[k] = v.Line
 			if v.Kind != yaml.SequenceNode {
@@ -218,10 +234,14 @@ func Over(base *Component, file string, data []byte) (*Component, []diag.Diagnos
 				return nil, []diag.Diagnostic{*problem}
 			}
 			c.Contract = &Contract{}
+			c.transitionLines = transitionSourceLines(v)
 			if failure := v.Decode(c.Contract); failure != nil {
 				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
 			}
 			if failure := c.Contract.Validate(); failure != nil {
+				if problem, ok := failure.(*transitionProblem); ok {
+					return nil, []diag.Diagnostic{c.transitionFinding(problem.key, problem.reason)}
+				}
 				return nil, []diag.Diagnostic{invalid(file, k, v.Line, "contract: %v", failure)}
 			}
 		case "shared":
@@ -296,6 +316,7 @@ func (c *Component) over(b *Component) {
 	if c.Contract == nil {
 		c.Contract = b.Contract
 		c.contractFile = baseSource
+		c.transitionLines = b.transitionLines
 	}
 	if c.Noun == "" {
 		c.Noun = b.Noun
@@ -314,6 +335,9 @@ func (c *Component) over(b *Component) {
 		c.Variants = slices.Clone(b.Variants)
 		c.variantDefinitions = b.VariantDefinitions()
 		c.variantsFile = variantSource
+	}
+	if _, ok := c.lines["figma"]; !ok {
+		c.Figma = b.Figma
 	}
 	if _, ok := c.lines["hostedBy"]; !ok {
 		c.HostedBy = b.HostedBy
@@ -422,9 +446,10 @@ func ownerProblem(g string) string {
 }
 
 // Check runs the consistency checks between the loaded components and the
-// token set, each finding schema-invalid at the component file:
+// token set, with findings located at the declaring component or token:
 //   - every listed token exists, has tier component and names the component;
-//   - every component-tier token naming component X is in X's tokens list.
+//   - every component-tier token naming component X is in X's tokens list;
+//   - every contract transition names an owned transition token.
 //
 // A token whose component is not in cs is skipped: either its file did not
 // load (already reported) or it has none, which is not a load error (a
@@ -442,6 +467,7 @@ func Check(cs map[string]*Component, set *tokens.Set) []diag.Diagnostic {
 	slices.Sort(ids)
 	for _, id := range ids {
 		c := cs[id]
+		out = append(out, c.checkTransitions(set)...)
 		for i, name := range c.Tokens[c.inherited:] {
 			i += c.inherited
 			at, line := "tokens."+strconv.Itoa(i-c.inherited), c.tokenLines[i]

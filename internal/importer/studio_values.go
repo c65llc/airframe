@@ -47,9 +47,15 @@ func normalizeStudioToken(t studioToken) (map[string]any, error) {
 	return out, nil
 }
 
+func studioWholeReference(value any) (string, bool) {
+	text, ok := value.(string)
+	text = strings.TrimSpace(text)
+	return text, ok && strings.HasPrefix(text, "{") && strings.HasSuffix(text, "}") && strings.Count(text, "{") == 1
+}
+
 func normalizeStudioValue(typ, sourceType string, value any) (any, error) {
-	if s, ok := value.(string); ok && strings.HasPrefix(strings.TrimSpace(s), "{") && strings.HasSuffix(strings.TrimSpace(s), "}") && strings.Count(s, "{") == 1 {
-		return strings.TrimSpace(s), nil
+	if reference, ok := studioWholeReference(value); ok {
+		return reference, nil
 	}
 	if text, ok := value.(string); ok && slices.Contains([]string{"number", "dimension", "duration"}, typ) && strings.ContainsAny(text, "{}") {
 		references := studioMathReferences.FindAllString(text, -1)
@@ -119,6 +125,19 @@ func normalizeStudioValue(typ, sourceType string, value any) (any, error) {
 		}
 		return n / divisor, nil
 	case "fontFamily":
+		// Penpot serializes a whole-family alias as a one-element array,
+		// while literal families also use arrays. Preserve reference semantics
+		// without guessing how an alias list mixed with fallback names expands.
+		if families, ok := value.([]any); ok {
+			for _, family := range families {
+				if reference, ok := studioWholeReference(family); ok {
+					if len(families) != 1 {
+						return nil, fmt.Errorf("font family references mixed with fallback names need a resolved family list")
+					}
+					return reference, nil
+				}
+			}
+		}
 		if s, ok := value.(string); ok {
 			parsed, v, _, err := cssvalue.Parse("font-family", s)
 			if err != nil || parsed != "fontFamily" {

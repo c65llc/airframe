@@ -143,9 +143,14 @@ export class Projects implements vscode.Disposable {
   /**
    * files is p's files, with the open buffers laid over them, read when
    * first asked for and kept until the project changes (invalidate), so
-   * lint and the providers share one reading.
+   * lint and the providers share one reading. An explicit panel refresh reads
+   * the scope again, even if a delayed watcher has not invalidated the cache.
    */
-  files(p: Project): Promise<Files> {
+  files(p: Project, fresh = false): Promise<Files> {
+    if (fresh) {
+      p.filesCache = undefined;
+      p.modelCache = undefined;
+    }
     if (p.filesCache) return p.filesCache;
     const read = p.host.readAll();
     p.filesCache = read;

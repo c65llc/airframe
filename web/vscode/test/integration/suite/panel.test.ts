@@ -177,6 +177,28 @@ describe("the token panel", () => {
     assert.equal(airframe.tokenPanel(), p);
   });
 
+  it("previews and applies Figma scopes and a non-native name through the actual token form", async () => {
+    await focus(inA(APP_CSS));
+    await vscode.commands.executeCommand("airframe.showTokens", "accent");
+    await status("accent in project a", (s) => s.project === "a" && s.route === "#/tokens/accent");
+    const disk = readFileSync(inA(SEMANTIC).fsPath, "utf8");
+    const want = await expected("a", { "figma.scopes": ["TEXT_FILL"], "names.json": "accent" });
+    assert.equal(want.refused, undefined);
+    assert.ok(want.files[SEMANTIC]);
+
+    panel().testPreview("accent", { "figma.scopes": '["TEXT_FILL"]', "names.json": "accent" });
+    await status("scope and name preview", (s) => s.preview && s.canApply === true);
+    panel().testApply();
+    await status("the scope and name applied", (s) => s.status.startsWith("Applied: changed "));
+    const doc = vscode.workspace.textDocuments.find((document) => document.uri.toString() === inA(SEMANTIC).toString());
+    assert.ok(doc?.isDirty);
+    assert.equal(doc.getText(), want.files[SEMANTIC]);
+    assert.match(doc.getText(), /"TEXT_FILL"/);
+    assert.match(doc.getText(), /"json": "accent"/);
+    assert.equal(readFileSync(inA(SEMANTIC).fsPath, "utf8"), disk);
+    await revertAll();
+  });
+
   it("applies an edit as unsaved changes", async () => {
     const want = await expected("a");
     assert.equal(want.refused, undefined);

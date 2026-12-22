@@ -96,6 +96,26 @@ export function visibleColumns(columns: Column[], rows: ValuesToken[], showEmpty
     .filter(({ column }) => showEmpty || column.axis === main || varied.has(column.axis));
 }
 
+/**
+ * sectionColumns is one tier section's columns: those of visibleColumns for
+ * the section's own tokens and, when none of them varies on the main axis
+ * either (primitives, most often), the main axis's first column alone,
+ * labelled as the value every one of its values shares. Showing the
+ * hidden columns keeps every column.
+ */
+export function sectionColumns(columns: Column[], rows: ValuesToken[], showEmpty: boolean): IndexedColumn[] {
+  const shown = visibleColumns(columns, rows, showEmpty);
+  const main = columns[0]?.axis;
+  if (showEmpty || !main || rows.some((token) => token.varies.includes(main))) return shown;
+  const mainColumns = shown.filter(({ column }) => column.axis === main);
+  const first = mainColumns[0];
+  if (!first || mainColumns.length < 2) return shown;
+  return [
+    { index: first.index, column: { ...first.column, id: `${main}:*`, label: `Every ${main}` } },
+    ...shown.filter(({ column }) => column.axis !== main),
+  ];
+}
+
 /** The tiers in the order the browser shows them; any other tier follows, by name, and untiered ("") comes last. */
 const TIER_ORDER = ["primitive", "semantic", "component"];
 
@@ -147,10 +167,16 @@ export interface Filter {
   readable: boolean;
 }
 
-/** filterRows keeps the tokens the search found and, when asked, those the file may read, in the table's order. */
+/** filterRows keeps the tokens the search found and, when asked, those the file may read, in the table's order; rankedRows puts found ones in the search's. */
 export function filterRows(tokens: ValuesToken[], f: Filter): ValuesToken[] {
   const hits = f.hits ? new Set(f.hits) : null;
   return tokens.filter((t) => (!hits || hits.has(t.name)) && (!f.readable || t.readable?.allowed === true));
+}
+
+/** rankedRows is tokens in the order the search ranked them, best first. */
+export function rankedRows(tokens: ValuesToken[], hits: readonly string[]): ValuesToken[] {
+  const at = new Map(hits.map((name, i) => [name, i]));
+  return [...tokens].sort((a, b) => (at.get(a.name) ?? hits.length) - (at.get(b.name) ?? hits.length));
 }
 
 export type Shown = { kind: "color"; hex: string; text: string } | { kind: "value"; text: string } | { kind: "error"; text: string };
