@@ -17,8 +17,8 @@ The landing page that used to live here (a buildless `index.html`) is now `websi
 | [airframe-icon.svg](assets/airframe-icon.svg) | Scalable application icon on a midnight tile. |
 | [airframe-icon-1024.png](assets/airframe-icon-1024.png) | Full-resolution application icon export. |
 | [airframe-icon-180.png](assets/airframe-icon-180.png) | Apple touch icon. |
-| [favicon.svg](assets/favicon.svg) | Simplified browser icon for very small sizes. |
+| [favicon.svg](assets/favicon.svg) | Browser icon, with the mark drawn larger for very small sizes. |
 
-The three ribs form an A and represent the primitive, semantic, and component tiers from base to top. The corner brackets, midnight `#101E30`, mist `#F5F7F8`, Inter, and JetBrains Mono come from Starboard’s visual vocabulary. Airframe uses C65’s ember `#DD8554` as its signature color and uses Starboard’s mint `#68DBC6` for terminal feedback. The light lockup uses darker ember `#A34C28`.
+The mark is an open arrowhead over a solid wedge. In the app icon it is `#F1A477` on midnight. Midnight `#101E30`, mist `#F5F7F8`, Inter, and JetBrains Mono come from Starboard’s visual vocabulary. The site uses C65’s ember `#DD8554` as its signature color and uses Starboard’s mint `#68DBC6` for terminal feedback. The light lockup uses darker ember `#A34C28`.
 
 Product links go to the Airframe repository and its releases. The repository is public, so visitors can view the source and download releases without signing in.

@@ -55,7 +55,7 @@ done
 # Brand assets: site/assets is their source (site/README.md lists them).
 rm -rf "$PUBLIC_DIR/assets"
 mkdir -p "$PUBLIC_DIR/assets" "$WEBSITE_DIR/src/assets"
-for f in favicon.svg airframe-logo.svg airframe-logo-light.svg airframe-mark.svg airframe-ribs.svg airframe-icon.svg airframe-icon-180.png; do
+for f in favicon.svg airframe-logo.svg airframe-logo-light.svg airframe-mark.svg airframe-icon.svg airframe-icon-180.png; do
 	cp "$REPO_ROOT/site/assets/$f" "$PUBLIC_DIR/assets/$f"
 done
 cp "$REPO_ROOT/site/assets/favicon.svg" "$PUBLIC_DIR/favicon.svg"
