@@ -22,6 +22,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
+import { hrefFor, replaceRoute, route } from "../router.ts";
+import type { Route } from "../router.ts";
 import { app } from "../store.ts";
 import { ComponentVariants } from "./ComponentVariants.tsx";
 import { ComponentEvents } from "./ComponentEvents.tsx";
@@ -77,7 +79,10 @@ export interface FormAccess {
 }
 
 /** What was saved on a page that another replaced, for that one to say: a new rule's page becomes the rule's own. */
-let carried: { what: string; status: string } | null = null;
+let carried: { what: string; status: string; step: "undo" | "redo" } | null = null;
+
+/** Whether the step being taken was asked for beside a form's status, which then says how it went. */
+let isStepping = false;
 
 type Texts = Readonly<Record<string, string>>;
 /** The draft of a page nothing was typed on; one object, so it equals itself. */
@@ -474,14 +479,14 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   const [attempt, setAttempt] = useState<Texts | null>(null);
   const refusal = (check ? refusalText(check) : undefined) ?? (cannot?.texts === texts ? cannot.why : undefined);
   const [arrived] = useState(() => {
-    const note = carried?.what === what ? carried.status : null;
+    const note = carried?.what === what ? carried : null;
     carried = null;
     return note;
   });
   /** The way back from what the status says: Undo after a save, Redo after that. */
-  const [step, setStep] = useState<"undo" | "redo" | null>(arrived === null ? null : "undo");
+  const [step, setStep] = useState<"undo" | "redo" | null>(arrived?.step ?? null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(arrived);
+  const [status, setStatus] = useState<string | null>(arrived?.status ?? null);
   const [problems, setProblems] = useState<string[]>([]);
 
   const request = useRef(0);
@@ -642,7 +647,21 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     const keptText = `Kept for download: ${wrote}. Download them from “Not saved to disk” in the header.`;
     const applied = (text: string) => {
       const next = onApplied?.(plan.set);
-      if (next !== undefined && next !== what) carried = { what: next, status: text };
+      if (next === undefined || next === what) return;
+      carried = { what: next, status: text, step: "undo" };
+      moved = { what: next, to: route.peek() };
+    };
+    /** Where the record is once it is saved, when its page is no longer this one: Undo and Redo go between the two, as either names no record without its edit. */
+    let moved: { what: string; to: Route } | null = null;
+    const from = route.peek();
+    const follow = (leaving: Route, going: Route, note: NonNullable<typeof carried>) => {
+      if (hrefFor(route.peek()) !== hrefFor(leaving)) return;
+      if (isStepping) carried = note;
+      replaceRoute(going);
+    };
+    const beside = {
+      apply: () => { if (moved) follow(from, moved.to, { what: moved.what, status: "Made again.", step: "undo" }); },
+      revert: () => { if (moved) follow(moved.to, from, { what, status: "Undone.", step: "redo" }); },
     };
     const owner = ownership(createdSources);
     onApplying?.(true);
@@ -662,7 +681,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         setStatus("Saved.");
         setPreview(null);
         applied("Saved.");
-      });
+      }, beside);
       // What was saved is a draft no longer, even once the reader has gone to another record.
       const isCurrent = owner.current();
       if (outcome === "saved" || outcome === "pending") owner.forget();
@@ -798,13 +817,14 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
                 <button type="button" class="button button--small" onClick={() => {
                   statusLine.current?.focus();
                   setStep(null);
+                  isStepping = true;
                   // Said here, beside the button, so not in a notice as well.
                   void (step === "undo" ? app.undo() : app.redo()).then((outcome) => {
                     if (!mounted.current) return;
                     const hasLanded = outcome === "saved" || outcome === "pending";
                     setStatus(!hasLanded ? null : step === "undo" ? "Undone." : "Made again.");
                     setStep(!hasLanded ? null : step === "undo" ? "redo" : "undo");
-                  });
+                  }).finally(() => { isStepping = false; });
                 }}>{step === "undo" ? "Undo" : "Redo"}</button>
               </>
             ) : null}

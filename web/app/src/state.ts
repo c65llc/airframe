@@ -409,15 +409,17 @@ export function createState(core: StateCore) {
    * record since the edit read it, so it writes nothing, says so
    * (CHANGED_NOTICE) and leaves the reload to the user, whose form was
    * filled from the old record. onRetried runs if its write fails and Save
-   * again lands it, which the outcome here cannot say.
+   * again lands it, which the outcome here cannot say. beside is undone and
+   * redone with the edit; what goes with its first landing is the caller's.
    */
   function applyRecordEdit(
     base: Record<string, string | null>,
     make: (f: Files) => Promise<Record<string, string | null>>,
     onRetried?: () => void,
+    beside?: Beside,
   ): Promise<EditOutcome> {
     return edit(make, base, (h, before, changes, outcome) => {
-      remember(h, before, changes, outcome);
+      remember(h, before, changes, outcome, beside);
       if (outcome === "failed" && onRetried) owed.push(onRetried);
     });
   }
