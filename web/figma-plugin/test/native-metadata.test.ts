@@ -101,13 +101,29 @@ test("bounds ambiguous alias analyses before expanding independent mode products
 test("the real app-design source has consistent variable metadata and no selectable cycles", () => {
   const root = new URL("../../../internal/emit/testdata/figma/app-design/", import.meta.url);
   const files: NativeModeFile[] = [];
+  // Counted from the files themselves: the app's design changes, and this is
+  // about every variable in it being planned once with a cell for each mode.
+  const variables = new Set<string>();
+  let cells = 0;
+  const count = (collection: string, name: string, node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    if (Object.hasOwn(node, "$value")) {
+      variables.add(`${collection}:${name}`);
+      cells++;
+      return;
+    }
+    for (const [key, child] of Object.entries(node)) if (!key.startsWith("$")) count(collection, `${name}/${key}`, child);
+  };
   for (const entry of readdirSync(root, { withFileTypes: true }).filter(e=>e.isDirectory())) {
     for (const name of readdirSync(new URL(`${entry.name}/`, root)).filter(n=>n.endsWith(".tokens.json"))) {
       const path = `${entry.name}/${name}`;
-      files.push({path,text:readFileSync(new URL(path,root),"utf8")});
+      const text = readFileSync(new URL(path,root),"utf8");
+      files.push({path,text});
+      count(entry.name, "", JSON.parse(text));
     }
   }
   const result = planNativeVariables(readNativeModes(files));
-  assert.equal(result.length, 242);
-  assert.equal(result.flatMap(v=>v.values).length, 272);
+  assert.ok(variables.size > 200, "the app's design holds its whole palette");
+  assert.equal(result.length, variables.size);
+  assert.equal(result.flatMap(v=>v.values).length, cells);
 });
