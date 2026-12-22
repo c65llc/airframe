@@ -10,16 +10,24 @@ shots:
       - fill: {selector: "role=spinbutton[name='Lightness, exactly']", value: "0.72"}
       - press: Tab
       - click: "role=button[name='Use this colour']"
-      - click: "role=button[name='Preview']"
-      - wait: 800
-      - click: "role=button[name='Save']"
+      - wait: 600
+      - click: "role=button[name=/^Save/]"
       - wait: 800
       - goto: "#/contrast"
+      - wait: 800
+  - id: editing
+    app: airframe
+    route: "#/tokens/ink-muted/edit"
+    steps:
+      - click: "role=button[name='Pick a colour for Value']"
+      - fill: {selector: "role=spinbutton[name='Lightness, exactly']", value: "0.72"}
+      - press: Tab
+      - click: "role=button[name='Use this colour']"
       - wait: 800
   - id: only
     app: airframe
     route: "#/tokens/ink-muted/edit"
     steps:
       - *lighter
-      - check: "role=checkbox[name='Failing cells only']"
+      - check: "role=checkbox[name='Failing checks only']"
       - wait: 400

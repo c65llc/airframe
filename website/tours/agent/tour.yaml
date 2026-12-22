@@ -5,4 +5,4 @@ shots:
     app: airframe
     route: "#/tokens"
     steps:
-      - click: "role=tab[name='Agent']"
+      - click: "role=button[name=/Agent/]"

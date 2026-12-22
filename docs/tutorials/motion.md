@@ -38,28 +38,28 @@ Choose **sheet-enter**. The inspector's **Mode keys** table shows what it resolv
 
 ## The motion axis
 
-Open **Modes** and choose **motion**. Its values are `standard` (the base) and `reduced`, bound at runtime. On the web, `prefers-reduced-motion` selects `reduced`, and so does `data-motion="reduced"` on the page's root element, so Lull's own Settings switch can turn motion down too.
+Open **Modes** and choose **Edit** beside **motion**. Its values are `standard` (the base) and `reduced`, chosen while the app runs. On the web, `prefers-reduced-motion` selects `reduced`, and so does `data-motion="reduced"` on the page's root element, so Lull's own Settings switch can turn motion down too.
 
 <figure class="shot">
-  <a href="/tutorials/motion/axis.webp"><img src="/tutorials/motion/axis.webp" width="1400" height="880" alt="The motion axis: values standard and reduced, base standard, binding runtime, and the web selectors data-motion and the prefers-reduced-motion media query." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/motion/axis.webp"><img src="/tutorials/motion/axis.webp" width="1400" height="880" alt="The motion axis: values standard and reduced, base standard, chosen while the app runs." loading="lazy" decoding="async"></a>
   <figcaption>New projects get this axis from airframe init.</figcaption>
 </figure>
 
 ## Edit a transition
 
-**Edit** opens the token's fields. A transition's `$value` holds the three parts as JSON, each one an alias to a primitive. To change how fast the sheet rises, alias another duration, such as `{motion.duration.slow}`, then **Preview** the CSS, Swift and Kotlin it will write before you **Save**. `sheet-enter`'s curve, `settle`, carries a spring, and SwiftUI and Compose play a spring by its mass, stiffness and damping, not its duration. So a new duration retimes the web's sheet, and the plain curve that platforms without springs, such as WinUI, fall back to, but not SwiftUI or Compose. Retuning the feel takes two edits: change the `spring` extension on `motion.ease.settle` for SwiftUI and Compose, and the transition's duration for the web and the fallback, since CSS plays the spring's shape over that duration. Durations on transitions without a spring, such as `fade`, apply everywhere.
+**Edit** opens the token's fields. A transition has three, **Duration**, **Delay** and **Easing**, each a primitive chosen from a list, with the curve drawn under them: **Play** runs it at the duration chosen. To change how fast the sheet rises, choose another duration, such as `motion.duration.slow`, then **Preview** the CSS, Swift and Kotlin it will write before you **Save**. `sheet-enter`'s curve, `settle`, carries a spring, as the note under **Easing** says, and SwiftUI and Compose play a spring by its mass, stiffness and damping, not its duration. So a new duration retimes the web's sheet, and the plain curve that platforms without springs, such as WinUI, fall back to, but not SwiftUI or Compose. Retuning the feel takes two edits: change the `spring` extension on `motion.ease.settle` for SwiftUI and Compose, and the transition's duration for the web and the fallback, since CSS plays the spring's shape over that duration. Durations on transitions without a spring, such as `fade`, apply everywhere.
 
 <figure class="shot">
-  <a href="/tutorials/motion/edit.webp"><img src="/tutorials/motion/edit.webp" width="1400" height="880" alt="Edit token sheet-enter: the variation pickers for appearance and motion, and the value field holding duration, delay and timingFunction aliases." loading="lazy" decoding="async"></a>
-  <figcaption>The saved effective value, 280ms cubic-bezier(0.2, 0, 0, 1) 0ms, is shown above the fields.</figcaption>
+  <a href="/tutorials/motion/edit.webp"><img src="/tutorials/motion/edit.webp" width="1400" height="880" alt="Edit token sheet-enter: menus for its duration, delay and easing, a note that settle is a spring, and the curve with a Play button." loading="lazy" decoding="async"></a>
+  <figcaption>Value as written in the file, folded under the curve, shows the same parts as JSON.</figcaption>
 </figure>
 
 ## Set the reduced value
 
-Under **Platform and environment variation**, set **Variation motion** to **reduced**. That previews the token's saved value for reduced motion but doesn't change which field you edit. Choose **Edit this variation** to jump to the `motion:reduced` field and change the value there, not in `$value`, which is the default. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. **Use inherited value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
+Under **Platform and environment variation**, set **Variation motion** to **reduced**. That previews the token's saved value for reduced motion but doesn't change which field you edit. Choose **Edit this variation** to jump to the `motion:reduced` field and change the value there, not in **Value**, which is the default. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. **Use inherited value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
 
 <figure class="shot">
-  <a href="/tutorials/motion/reduced.webp"><img src="/tutorials/motion/reduced.webp" width="1400" height="880" alt="Edit token sheet-enter with Variation motion set to reduced: the saved effective value is 100ms cubic-bezier(0.2, 0, 0, 1) 0ms." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/motion/reduced.webp"><img src="/tutorials/motion/reduced.webp" width="1400" height="880" alt="Platform and environment variation on sheet-enter, with Variation motion set to reduced: the saved effective value is 100ms cubic-bezier(0.2, 0, 0, 1) 0ms." loading="lazy" decoding="async"></a>
   <figcaption>The preview shows the reduced value. Edit this variation moves to its own field, so the default stays as it was.</figcaption>
 </figure>
 
