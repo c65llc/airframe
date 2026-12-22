@@ -138,7 +138,7 @@
   },
   "control-h-sm": {
     "$type": "dimension",
-    "$value": "{dim.22}",
+    "$value": "{dim.24}",
     "$description": "A small control's height; 28px under a coarse pointer."
   },
   "fill-hover": {
@@ -305,8 +305,8 @@
     },
     "h-small": {
       "$type": "dimension",
-      "$value": "20px",
-      "$description": "A small segment's height (the control is 24px)."
+      "$value": "24px",
+      "$description": "A small segment's height (the control is 28px)."
     },
     "segment-radius": {
       "$type": "dimension",

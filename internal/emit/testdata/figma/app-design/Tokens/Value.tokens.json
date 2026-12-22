@@ -251,7 +251,7 @@
     "h-small": {
       "$type": "dimension",
       "$value": {
-        "value": 22,
+        "value": 24,
         "unit": "px"
       },
       "$description": "A small button's height.\n\ntier: component · owner: button",
@@ -1122,6 +1122,22 @@
     }
   },
   "segmented-control": {
+    "h-small": {
+      "$type": "dimension",
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$description": "A small segment's height (the control is 28px).\n\ntier: component · owner: segmented-control",
+      "$extensions": {
+        "com.figma.scopes": [
+          "WIDTH_HEIGHT"
+        ],
+        "com.figma.codeSyntax": {
+          "WEB": "var(--segmented-control-h-small)"
+        }
+      }
+    },
     "segment-radius": {
       "$type": "dimension",
       "$value": {
@@ -1398,7 +1414,7 @@
     "h-small": {
       "$type": "dimension",
       "$value": {
-        "value": 22,
+        "value": 24,
         "unit": "px"
       },
       "$description": "A small select's height.\n\ntier: component · owner: select",
