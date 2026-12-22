@@ -245,6 +245,10 @@ export interface Ruling {
   ref: string;
   status: string;
   supersededBy?: string;
+  /** What the ruling rules on, when its record says. */
+  noun?: string;
+  /** For a missing ruling, the reference with the closest name, if any is close. */
+  nearest?: string;
 }
 
 /** report.Variant: one of a component's named forms and the owned tokens it reads. */
