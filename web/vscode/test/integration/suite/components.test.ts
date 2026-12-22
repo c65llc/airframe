@@ -132,10 +132,10 @@ describe("native inherited component authorization", () => {
     assert.ok(panel);
     const before = snapshot(workspace);
     panel.testComponentPreview("outline-row", {depth: "-1"});
-    await waitFor("invalid native default refusal", () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
+    await waitFor("invalid native default refusal", () => panel.testStatus?.preview === true && panel.testStatus.text.includes("Nothing would be written"));
     assert.deepEqual(snapshot(workspace), before);
     panel.testComponentPreview("outline-row", {}, true);
-    await waitFor("native reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    await waitFor("native reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("Nothing would be written"));
     panel.testApply();
     await waitFor("native reset Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
     const project = airframe.projects.projectFor(fileIn(workspace, "airframe.yaml"));
@@ -197,7 +197,7 @@ describe("native inherited component authorization", () => {
     ]);
     await waitFor("native variant control Preview", () => {
       if (panel.testStatus?.notice.startsWith("test hook:")) throw new Error(JSON.stringify(panel.testStatus));
-      return panel.testStatus?.route === "#/components/outline-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("refused");
+      return panel.testStatus?.route === "#/components/outline-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("Nothing would be written");
     });
     panel.testApply(); await waitFor("native variant Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
     assert.deepEqual(snapshot(workspace), disk, "Apply saved without explicit permission");
@@ -221,7 +221,7 @@ describe("native inherited component authorization", () => {
       await waitFor("fresh unchanged variant draft before refusal", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
       panel.testComponentVariants("outline-row", [{kind: "id", index: 1, value}]);
       assert.equal(panel.testStatus, undefined, "previous Preview must not satisfy a new action");
-      await waitFor(`native variant refusal for ${JSON.stringify(value)}`, () => panel.testStatus?.preview === true && panel.testStatus.text.includes("refused"));
+      await waitFor(`native variant refusal for ${JSON.stringify(value)}`, () => panel.testStatus?.preview === true && panel.testStatus.text.includes("Nothing would be written"));
       const forged = await ask({type: "write", changes: {"design-system/components/outline-row.yaml": "forged"}});
       assert.equal(forged.ok, false);
       assert.deepEqual(await airframe.projects.files(project), before);
@@ -235,7 +235,7 @@ describe("native inherited component authorization", () => {
     const before = await airframe.projects.files(project); const disk = snapshot(workspace);
     const describe = async () => (await project.core.components(await airframe.projects.files(project))).components.find(component => component.id === "outline-row");
     panel.testComponentVariants("outline-row", [{kind: "empty"}]);
-    await waitFor("native empty variants Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    await waitFor("native empty variants Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("Nothing would be written"));
     panel.testApply(); await waitFor("native empty variants Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
     assert.deepEqual((await describe())?.variantDefinitions, []); assert.equal((await describe())?.variantsIsOverride, true);
     assert.deepEqual(snapshot(workspace), disk);
@@ -244,7 +244,7 @@ describe("native inherited component authorization", () => {
     await waitFor("native empty variants reopen", () => panel.testStatus?.status.startsWith("Nothing has changed") === true);
     const savedEmpty = snapshot(workspace);
     panel.testComponentVariants("outline-row", [{kind: "reset"}]);
-    await waitFor("native shared variants reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("refused"));
+    await waitFor("native shared variants reset Preview", () => panel.testStatus?.preview === true && !panel.testStatus.text.includes("Nothing would be written"));
     panel.testApply(); await waitFor("native shared variants reset Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
     assert.deepEqual(snapshot(workspace), savedEmpty);
     const row = await describe(); assert.ok(row);
@@ -265,7 +265,7 @@ describe("native inherited component authorization", () => {
     const before = await airframe.projects.files(project); const disk = snapshot(workspace);
     assert.equal(existsSync(fileIn(workspace, path).fsPath), false);
     panel.testComponentVariants("variant-row", [{kind: "id", index: 0, value: "local"}, {kind: "description", index: 0, value: "Café 🐟"}]);
-    await waitFor("first inherited variant Preview", () => panel.testStatus?.route === "#/components/variant-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("refused"));
+    await waitFor("first inherited variant Preview", () => panel.testStatus?.route === "#/components/variant-row/edit" && panel.testStatus.preview && !panel.testStatus.text.includes("Nothing would be written"));
     assert.deepEqual(snapshot(workspace), disk);
     panel.testApply(); await waitFor("first inherited variant Apply", () => panel.testStatus?.status.startsWith("Applied:") === true);
     // WorkspaceEdit creates an empty file; its contents stay in an unsaved buffer.
