@@ -195,7 +195,8 @@ export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
               </span>
               {!onDraft && <label class="picker__system">
                 From the system picker (sRGB){" "}
-                <input type="color" onChange={(e) => take(e.currentTarget.value)} />
+                {/* It opens on the colour being edited; the core gives its nearest sRGB. */}
+                <input type="color" value={result.hex} onChange={(e) => take(e.currentTarget.value)} />
               </label>}
             </div>
           </div>

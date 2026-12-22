@@ -31,7 +31,7 @@ import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { decode, aliasOf } from "./dtcg.ts";
 import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
-import { changedSet, diffLines, formatLabel, hasOwnControls, showsKey } from "./form.ts";
+import { changedSet, diffLines, formatLabel, hasOwnControls, inheritedFrom, showsKey } from "./form.ts";
 import type { Field, FieldGroup } from "./form.ts";
 import { undo } from "../undo.ts";
 import { isReadable, ValueEditor } from "./ValueEditor.tsx";
@@ -48,6 +48,8 @@ interface Props {
   renderField?(field: Field, value: string, set: (value: string) => void, disabled: boolean): ComponentChildren;
   sourceLabel?: string;
   studio?: boolean;
+  /** The level of a value's headings, under the page's own; h3 where the form has a section heading over it. */
+  headings?: HeadingLevel;
   /** Keep a record editor owned while its host transaction is in flight. */
   onApplying?: ((isApplying: boolean) => void) | undefined;
   /** Applied current fields, for identity/create navigation; never a stale completion. */
@@ -153,6 +155,9 @@ export function AsWritten({ field, value, set, disabled = false, open = false, p
   );
 }
 
+/** The heading a value field's context takes: one below the heading its page puts the form under. */
+export type HeadingLevel = "h2" | "h3";
+
 interface InputProps {
   properties: string;
   field: Field;
@@ -160,6 +165,8 @@ interface InputProps {
   set(v: string): void;
   files: Files;
   disabled: boolean;
+  /** The text the field will inherit while it is empty, where the draft changes that. */
+  inherited?: string | undefined;
   /** Why this field's text cannot be used, from the last check. */
   problem?: string | undefined;
 }
@@ -213,8 +220,8 @@ function RawText({ field, value, set, disabled, problem }: Omit<InputProps, "fil
   );
 }
 
-function FieldInput(props: InputProps) {
-  const { field, value, set, files, disabled, properties, problem } = props;
+function FieldInput(props: InputProps & { headings: HeadingLevel }) {
+  const { field, value, set, files, disabled, properties, problem, inherited, headings: Heading } = props;
   const id = `field-${field.key}`;
   const [picking, setPicking] = useState(false);
   if (field.kind === "bool") {
@@ -229,9 +236,10 @@ function FieldInput(props: InputProps) {
   if (field.kind === "list" && field.choices) return <NameList field={field} value={value} set={set} disabled={disabled} />;
   if (!hasOwnControls(field)) return <div class="field edit__field"><RawText {...props} /></div>;
   const readable = problem === undefined && (field.valueType === undefined || isReadable(field.valueType, value));
-  const shown = field.color ? shownCss(field, value) : undefined;
+  const isInherited = field.key !== "$value" && value.trim() === "";
+  const shown = field.color ? (isInherited && inherited === undefined ? field.aliases?.inherited?.() : shownCss(field, isInherited ? inherited ?? "" : value)) : undefined;
   return (
-    <div class="edit__typed">
+    <div class={picking ? "edit__typed edit__typed--picking" : "edit__typed"}>
       {field.key === "contract.events" ? <ComponentEvents value={value} properties={properties} set={set} disabled={disabled} /> : null}
       {field.key === "contract.states" ? <ComponentStates value={value} properties={properties} set={set} disabled={disabled} /> : null}
       {field.key === "variants" ? <ComponentVariants value={value} set={set} ownedTokens={field.ownedTokens ?? []} disabled={disabled} /> : null}
@@ -239,15 +247,15 @@ function FieldInput(props: InputProps) {
       {field.key === "contract.properties" ? <ComponentDefaults value={value} set={set} disabled={disabled} /> : null}
       {field.valueType !== undefined ? (
         <>
-          {field.context !== undefined ? <h3 class="edit__context">{field.context}{field.key === "$value" ? <span class="field__hint"> (base)</span> : null}</h3> : null}
+          {field.context !== undefined ? <Heading class="edit__context">{field.context}{field.key === "$value" ? <span class="field__hint"> (base)</span> : null}</Heading> : null}
           {field.color ? (
             <p class="edit__swatch">
               {/* Set through the CSSOM (Preact's style object), which style-src 'self' allows. */}
-              <span class="picker__swatch" aria-hidden="true" style={{ backgroundColor: shown ?? "transparent" }} />
-              <span>{shown ?? (value.trim() === "" ? "Same as the base" : "Shown after Preview")}</span>
+              {shown === undefined ? null : <span class="picker__swatch" aria-hidden="true" style={{ backgroundColor: shown }} />}
+              <span>{isInherited ? <>Same as the base{shown === undefined ? null : <span class="field__hint"> {shown}</span>}</> : shown ?? "Shown after Preview"}</span>
             </p>
           ) : null}
-          {field.aliases ? <ValueEditor id={`${id}-alias`} type={field.valueType} label={field.label} value={value} set={set} disabled={disabled} aliases={field.aliases} /> : null}
+          {field.aliases ? <ValueEditor id={`${id}-alias`} type={field.valueType} label={field.label} value={value} set={set} disabled={disabled} aliases={{ ...field.aliases, inheritedText: inherited }} /> : null}
         </>
       ) : null}
       {field.color ? (
@@ -287,7 +295,7 @@ function Findings({ title, list, resolved = false }: { title: string; list: Diag
   if (list.length === 0) return null;
   return (
     <>
-      <h4 class="edit__delta-title">{title}</h4>
+      <h3 class="edit__delta-title">{title}</h3>
       <ul class={resolved ? "edit__findings edit__findings--resolved" : "edit__findings"}>
         {list.map((d, i) => (
           <li key={`${d.rule}:${d.file}:${d.path}:${i}`}>
@@ -389,7 +397,7 @@ export function Preview({ result, asked }: {
   );
 }
 
-export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, below, onProposed, run, onApplied, onApplying }: Props) {
+export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, headings = "h3", below, onProposed, run, onApplied, onApplying }: Props) {
   const files = app.files.value;
   const draftKey = editDraftKey(what);
   const texts = draftOf<Texts>(draftKey) ?? NOTHING;
@@ -433,6 +441,13 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   }
 
   const value = (f: Field) => texts[f.key] ?? f.initial;
+  /** The text an empty mode value will inherit once the draft is saved, or undefined where that is still what the files say. */
+  const inheritedText = (f: Field) => {
+    if (f.applies === undefined) return undefined;
+    const from = inheritedFrom(fields, f, value);
+    const isAsSaved = f.initial.trim() === "" && from?.key === inheritedFrom(fields, f, (other) => other.initial)?.key && from !== undefined && value(from) === from.initial;
+    return isAsSaved || from === undefined ? undefined : value(from);
+  };
   const isInactive = (field: Field) => (field.inactiveWhen !== undefined && fields.some(other => other.key === field.inactiveWhen?.key && value(other) === field.inactiveWhen?.value))
     || (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
     || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
@@ -642,7 +657,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
             <>
               {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v), isInactive(f)) ?? (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
+                  headings={headings} inherited={inheritedText(f)} properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
               ))}
               {below?.[g.id]}
             </>

@@ -310,7 +310,6 @@
 }
 
 .component-edit__tabs,
-.component-edit__owned,
 .component-edit__metadata {
   display: flex;
   flex-wrap: wrap;
@@ -318,6 +317,9 @@
 }
 
 .component-edit__owned {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-2);
   list-style: none;
   margin: var(--space-2) 0;
   padding: 0;
@@ -325,10 +327,17 @@
 
 .component-edit__owned li {
   display: grid;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
   gap: var(--space-1);
   padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+}
+
+.component-edit__owned code {
+  overflow-wrap: anywhere;
 }
 
 .component-edit__tabs [aria-pressed="true"],
@@ -447,6 +456,11 @@ details.edit__group > summary,
   min-width: 0;
 }
 
+/* The picker needs room for its sliders, so its value takes the whole row while one is open. */
+.edit__typed--picking {
+  grid-column: 1 / -1;
+}
+
 .edit__typed > .edit__raw {
   margin-top: var(--space-1);
 }
@@ -529,6 +543,11 @@ details.edit__group > summary,
   gap: var(--space-4);
 }
 
+.value-editor__note {
+  margin: 0;
+  max-width: 48ch;
+}
+
 .curve {
   display: flex;
   flex-wrap: wrap;
@@ -578,7 +597,7 @@ details.edit__group > summary,
   background: var(--color-ink);
 }
 
-.token-contrast h3 {
+.token-contrast__title {
   margin: 0;
   font-size: var(--text-md);
 }

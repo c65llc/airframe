@@ -268,6 +268,13 @@ export const shellHost: ShellHost = {
 
   // A recent folder's row says only how it lints.
   recentCounts: () => null,
+  linkedTo: () => {
+    const r = route.value;
+    if ((r.name === "tokens" || r.name === "tokenEdit" || r.name === "usages") && r.token) return `the token ${r.token}`;
+    if ((r.name === "components" || r.name === "componentEdit") && r.component) return `the component ${r.component}`;
+    if (r.name === "contrastEdit" && r.rule) return `the contrast rule ${r.rule}`;
+    return null;
+  },
   notice: () => null,
 
   pendingChanges: () => {

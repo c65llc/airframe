@@ -217,6 +217,7 @@ export const VALUES_TOKEN: Fields<ValuesToken> = {
   origins: false,
   names: true,
   readable: false,
+  springs: false,
 };
 
 export const REF: Fields<Ref> = { line: true, col: true, endCol: true, raw: true, token: true, via: true, platform: true };
@@ -252,7 +253,7 @@ export const EDIT: Fields<EditResult> = {
   refused: false,
 };
 
-export const GAMUT: Fields<GamutResult> = { oklch: true, value: true, inSRGB: true, inP3: true, platforms: true };
+export const GAMUT: Fields<GamutResult> = { oklch: true, hex: true, value: true, inSRGB: true, inP3: true, platforms: true };
 
 export const GAMUT_ROW: Fields<GamutRow> = { platform: true, format: true, gamut: true, written: true, clipped: true, deltaE: false };
 

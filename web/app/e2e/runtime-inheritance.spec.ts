@@ -69,7 +69,7 @@ for (const [key, value] of [
 test("an inherited axis opens with its full effective definition and supports a selector-only override", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
   await openFolds(form);
   await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","compact"]');
@@ -86,7 +86,7 @@ test("an inherited axis opens with its full effective definition and supports a 
   for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, saved, "reopened inherited mode override");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   await openFolds(form);
   await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","compact"]');
   await expect(form.locator('[id="field-web"]')).toHaveValue(/data-spacing/);
@@ -96,7 +96,7 @@ test("an inherited axis opens with its full effective definition and supports a 
 test("inherited axis origins update after override and reset, including reopen", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
   await openFolds(form);
   await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
@@ -109,7 +109,7 @@ test("inherited axis origins update after override and reset, including reopen",
   const overridden = await hostFiles(page);
   await openFiles(page, overridden, "reopened axis override origin");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   await openFolds(form);
   await form.getByRole("checkbox", { name: "Reset to shared definition", exact: true }).check();
   await form.getByRole("button", { name: "Preview", exact: true }).click();
@@ -121,7 +121,7 @@ test("inherited axis origins update after override and reset, including reopen",
   for (const name of Object.keys(base)) expect(reset[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, reset, "reopened reset axis origin");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   await openFolds(form);
   await expect(form.locator('[id="field-web"]')).toHaveValue(/data-density/);
   await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
@@ -141,7 +141,7 @@ test("file-backed base axes explain their required local declaration and offer n
   };
   await page.goto("./"); await openFiles(page, files);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
   await openFolds(form);
   await expect(page.getByText("Declared locally from foundation. This file-backed axis requires a local declaration.", { exact: true })).toBeVisible();

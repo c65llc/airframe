@@ -8,13 +8,14 @@ import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import { EditPage } from "./EditPage.tsx";
+import type { HeadingLevel } from "./EditPage.tsx";
 import { fieldContext, tokenChoices, tokenFields } from "./form.ts";
 import { ModeVariation } from "./ModeVariation.tsx";
 import { TokenContrast } from "./TokenContrast.tsx";
 import "../views/inventory.css";
 
 /** One typed property editor, shared by token and component authoring. */
-export function TokenProperties({ token, axes, tokens = [], studio = false }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean }) {
+export function TokenProperties({ token, axes, tokens = [], studio = false, headings = "h3" }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean; /** The level under the page's own heading. */ headings?: HeadingLevel }) {
   const [added, setAdded] = useState<string[]>([]);
   const [proposed, setProposed] = useState<Files | null>(null);
   const files = app.files.value;
@@ -27,16 +28,14 @@ export function TokenProperties({ token, axes, tokens = [], studio = false }: { 
   const choices = tokenChoices(token, tokens);
   const keys = tokenFields(token, axes, modes, choices).filter((field) => field.valueType !== undefined).map((field) => field.key);
   const { value } = useCoreCall(() => getCore().values(files, { contexts: keys.map(fieldContext) }), [files, keys.join("\n")]);
-  const css = (path: string, key: string): string | undefined => {
-    const found = value?.tokens.find((candidate) => candidate.path.join(".") === path)?.values[keys.indexOf(key)]
-      ?? tokens.find((candidate) => candidate.path.join(".") === path)?.values[0];
-    return found?.value;
-  };
+  const at = (list: readonly ValuesToken[] | undefined, path: string) => list?.find((candidate) => candidate.path.join(".") === path);
+  const css = (path: string, key: string): string | undefined => (at(value?.tokens, path)?.values[keys.indexOf(key)] ?? at(tokens, path)?.values[0])?.value;
+  const isSpring = (path: string, key: string): boolean => at(value?.tokens, path)?.springs?.[keys.indexOf(key)] === true;
   return <>
-    <EditPage key={token.name} what={what} studio={studio} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
+    <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css, isSpring)} source={token.file}
       onProposed={setProposed}
       below={token.type === "color" ? {
-        value: <TokenContrast token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
+        value: <TokenContrast headings={headings} token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
           keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} />,
       } : undefined}
       run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />
