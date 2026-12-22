@@ -167,7 +167,7 @@ Penpot imports; see [Tokens Studio and Penpot](tokens-studio.md)),
 | Key | What it is |
 |---|---|
 | `emit` | The formats, one or a list. |
-| `out` | Where each format is written, from the project root: a path, or a map of format to path. Omitted, a path under `<content>/generated/` per format. |
+| `out` | Where each format is written, from the project root: a path, or a map of format to path. Omitted, a path under `<content>/generated/` per format; [`storybook`](storybook.md) defaults to `.storybook/airframe-modes.ts`. |
 | `consumers` | Globs of the app code that reads the tokens. Lint checks every reference in them ([Consumers](consumers.md)). |
 | `options` | Per-format settings. `css` reads `declarations` and `prefix`; `colorsets`, `kotlin`, `xaml`, `tokens-studio` and `figma` read their own ([Apple](apple.md), [Android](android.md), [Windows](windows.md), [Tokens Studio](tokens-studio.md), [Figma](figma.md)). An option no emitted format reads is `schema-invalid`. |
 | `wrappers` | Hand-written layers over the generated code, so a read through one counts like a direct read ([Consumers](consumers.md#3-wrappers)). |

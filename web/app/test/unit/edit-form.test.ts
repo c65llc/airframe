@@ -68,6 +68,7 @@ describe("tokenFields", () => {
       ["names.tokens-studio", "text", ""],
       ["names.figma", "text", ""],
       ["names.resolver", "text", ""],
+      ["names.storybook", "text", ""],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
       ["modes.density:compact", "json", '"{gray.100}"'],
     ]);
