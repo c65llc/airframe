@@ -5,6 +5,7 @@ import type { ColorInput, ContrastCell, EditResult, Files, ShownToken, ShownValu
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { getCore } from "../core.ts";
+import { colourDraftKey, draftOf, keepDraft } from "../drafts.ts";
 import { app } from "../store.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { Preview } from "./EditPage.tsx";
@@ -19,6 +20,13 @@ interface StagedColour {
 interface Draft extends StagedColour {
   target: string;
   files: Files;
+}
+
+/** What is kept of a colour being adjusted while the reader looks at another token or view. */
+interface Kept {
+  colour: StagedColour;
+  /** The token to change, once chosen. */
+  target?: string;
 }
 
 interface Props {
@@ -38,15 +46,18 @@ function runDraft(draft: Draft, files: Files): Promise<EditResult> {
 /** Colour and alias edits use the core's preview to update the grid before any disk write. */
 export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props) {
   const files = app.files.value;
-  const [mode, setMode] = useState("default");
-  const [appliedCheck, setAppliedCheck] = useState<ContrastCell | null>(null);
-  const [staged, setStaged] = useState<StagedColour | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const keptKey = colourDraftKey(token.name);
+  // Read once: what was being adjusted when this inspector was last left.
+  const [kept] = useState(() => draftOf<Kept>(keptKey));
+  const [mode, setMode] = useState(kept?.colour.mode ?? "default");
+  const [appliedCheck, setAppliedCheck] = useState<ContrastCell | null>(kept?.colour.check ?? null);
+  const [staged, setStaged] = useState<StagedColour | null>(kept && kept.target === undefined ? kept.colour : null);
+  const [draft, setDraft] = useState<Draft | null>(kept?.target === undefined ? null : { ...kept.colour, target: kept.target, files });
   const [preview, setPreview] = useState<EditResult | null>(null);
   const [notice, setNotice] = useState("");
   const [prepared, setPrepared] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [pickerStart, setPickerStart] = useState<ColorInput | null>(null);
+  const [pickerStart, setPickerStart] = useState<ColorInput | null>(kept?.colour.value ?? null);
   const [resetPicker, setResetPicker] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const alive = useRef(true);
@@ -96,6 +107,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
 
   function resetDraft() {
     revision.current++;
+    keepDraft(keptKey, undefined);
     setDraft(null);
     setPreview(null);
     setPrepared(false);
@@ -106,12 +118,16 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
   function queue(colour: StagedColour, target: string) {
     revision.current++;
     setStaged(null);
+    keepDraft(keptKey, { colour, target } satisfies Kept);
     setDraft({ ...colour, target, files });
   }
 
   function propose(colour: StagedColour) {
     resetDraft();
-    if ((colour.check?.repair?.aliasChain.length ?? colour.current?.chain.length ?? 0) > 1) setStaged(colour);
+    if ((colour.check?.repair?.aliasChain.length ?? colour.current?.chain.length ?? 0) > 1) {
+      keepDraft(keptKey, { colour } satisfies Kept);
+      setStaged(colour);
+    }
     else queue(colour, token.name);
   }
 
@@ -121,27 +137,37 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     if (paths.length === 0) return;
     savingNow.current = true;
     setSaving(true);
+    const host = app.host.value;
+    const kept = draftOf<Kept>(keptKey);
     const base = Object.fromEntries(paths.map((path) => [path, draft.files[path] ?? null]));
+    const landed = (said: string) => {
+      // What was saved is a draft no longer, even once the reader has gone to another token.
+      if (app.host.value === host && draftOf<Kept>(keptKey) === kept) keepDraft(keptKey, undefined);
+      if (!alive.current) return;
+      resetDraft();
+      setAppliedCheck(null);
+      setPickerStart(null);
+      setNotice(said);
+    };
+    const saved = "Saved. Build outputs were updated with the source.";
     try {
-      const outcome = await app.applyRecordEdit(base, async (saved) => {
-        const result = await runDraft(draft, saved);
+      const outcome = await app.applyRecordEdit(base, async (current) => {
+        const result = await runDraft(draft, current);
         if (result.refused) throw new Error(result.refused);
         if (draft.check) {
           const { invariant, context } = draft.check;
-          const cells = await getCore().matrix({ ...saved, ...result.files, ...result.generated });
+          const cells = await getCore().matrix({ ...current, ...result.files, ...result.generated });
           if (!cells.some((cell) => cell.invariant === invariant && cell.context === context && cell.pass)) {
             throw new Error("The project changed and this colour no longer passes the contrast check");
           }
         }
         return { ...result.files, ...result.generated };
+      }, () => {
+        // Save again landed it. A colour picked since is a draft of its own.
+        if (draftOf<Kept>(keptKey) === kept) landed(saved);
       });
-      if (!alive.current) return;
-      if (outcome === "saved") {
-        resetDraft();
-        setAppliedCheck(null);
-        setPickerStart(null);
-        setNotice("Saved. Build outputs were updated with the source.");
-      } else {
+      if (outcome === "saved" || outcome === "pending") landed(outcome === "saved" ? saved : "Kept for download, with the build outputs it changes.");
+      else if (alive.current) {
         onDraftFiles(null);
         setPrepared(false);
         setNotice("The colour change could not be saved. Check the project notice and prepare the edit again.");
@@ -217,7 +243,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       {aliasTarget && aliasTarget !== token.name && <button type="button" class="button"
         onClick={() => queue(staged, aliasTarget)}>Update target {aliasTarget}</button>}
       <button type="button" class="button" onClick={() => queue(staged, token.name)}>Detach alias to literal</button>
-      <button type="button" class="button" onClick={() => { setStaged(null); setAppliedCheck(null); setPickerStart(null); setResetPicker((version) => version + 1); }}>Cancel</button>
+      <button type="button" class="button" onClick={() => { keepDraft(keptKey, undefined); setStaged(null); setAppliedCheck(null); setPickerStart(null); setResetPicker((version) => version + 1); }}>Cancel</button>
     </div>}
     {notice && <p role="status">{notice}</p>}
     {(draft || staged) && <div class="token-colour-draft__commit">

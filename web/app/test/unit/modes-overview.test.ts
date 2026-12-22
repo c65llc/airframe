@@ -25,8 +25,8 @@ describe("AxesOverview", () => {
     }), document.body);
     const rows = [...document.querySelectorAll("tbody tr")].map((row) => [...row.children].slice(0, 4).map((cell) => cell.textContent));
     expect(rows).toEqual([
-      ["appearance", "light (base), dark", "Runtime", "app-design"],
-      ["density", "compact, standard (base)", "Build", "This project"],
+      ["appearance", "light (base), dark", "While the app runs", "app-design"],
+      ["density", "compact, standard (base)", "When the app is built", "This project"],
     ]);
     expect(document.querySelector('tr[aria-current="true"] th')?.textContent).toBe("density");
     document.querySelector<HTMLButtonElement>('button[aria-label="Edit appearance"]')?.click();

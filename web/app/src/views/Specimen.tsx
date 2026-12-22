@@ -9,6 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Sheet } from "@c65llc/airframe-core";
 
+import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { exportSpecimen } from "../specimen/export.ts";
@@ -128,6 +129,7 @@ export function Specimen() {
   return (
     <main id="main" class={studio ? "view specimen specimen--studio" : "view specimen"} aria-labelledby="specimen-title">
       <h1 id="specimen-title">Specimen</h1>
+      <SectionNav label="Sheets" items={SHEETS.map((s) => ({ key: s.id, label: s.label, current: s.id === sheet, onSelect: () => setSheet(s.id) }))} />
       <form class="specimen__pickers" aria-label="Sheet" aria-keyshortcuts={studio ? "B" : undefined} onSubmit={(e) => e.preventDefault()}
         onKeyDown={studio ? (event) => {
           if (!matchesDesktopShortcut(event, "b")) return;

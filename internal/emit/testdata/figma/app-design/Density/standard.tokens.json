@@ -22,13 +22,13 @@
   "control-h-sm": {
     "$type": "dimension",
     "$value": {
-      "value": 22,
+      "value": 24,
       "unit": "px"
     },
     "$description": "A small control's height; 28px under a coarse pointer.\n\ntier: semantic",
     "$extensions": {
       "com.figma.aliasData": {
-        "targetVariableName": "dim/22",
+        "targetVariableName": "dim/24",
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [
@@ -73,22 +73,6 @@
         ],
         "com.figma.codeSyntax": {
           "WEB": "var(--segmented-control-h)"
-        }
-      }
-    },
-    "h-small": {
-      "$type": "dimension",
-      "$value": {
-        "value": 20,
-        "unit": "px"
-      },
-      "$description": "A small segment's height (the control is 24px).\n\ntier: component · owner: segmented-control",
-      "$extensions": {
-        "com.figma.scopes": [
-          "WIDTH_HEIGHT"
-        ],
-        "com.figma.codeSyntax": {
-          "WEB": "var(--segmented-control-h-small)"
         }
       }
     }

@@ -60,7 +60,10 @@ type ValuesAxis struct {
 // context, in order, as diff reports a value. Varies lists the axes a
 // mode key it can reach names, in config order. Layer is the name of the
 // base the token is declared in, read-only to the app (as show's layer),
-// or "" for the app's own. Readable is set when a file was given.
+// or "" for the app's own. Readable is set when a file was given. Springs
+// says, for each requested context, whether its curve stands for a spring
+// there, which SwiftUI and Compose play by its own physics, whatever the
+// transition's duration; it is left out when it never does.
 type ValuesToken struct {
 	Name        string            `json:"name"`
 	Path        []string          `json:"path"`
@@ -78,6 +81,7 @@ type ValuesToken struct {
 	Origins     []ValueOrigin     `json:"origins,omitempty"`
 	Names       []EmitName        `json:"names"`
 	Readable    *CanRead          `json:"readable,omitempty"`
+	Springs     []bool            `json:"springs,omitempty"`
 }
 
 // ValueOrigin identifies the authored value selected for a context, before
@@ -194,6 +198,12 @@ func Values(p *project.Project, contexts []config.Context, file *string, origins
 		}
 		for i, ctx := range contexts {
 			vt.Values[i] = tokendiff.Resolve(p.Tokens, t.Name, ctx)
+			if p.Tokens.SpringFor(t.Name, ctx) != nil {
+				if vt.Springs == nil {
+					vt.Springs = make([]bool, len(contexts))
+				}
+				vt.Springs[i] = true
+			}
 			if origins {
 				if authored, mode := p.Tokens.ValueFor(t.Name, ctx); authored != nil {
 					vt.Origins[i] = ValueOrigin{Mode: mode, File: p.Tokens.FileOf(authored), Line: authored.Line}

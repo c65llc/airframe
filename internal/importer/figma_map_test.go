@@ -134,7 +134,7 @@ func TestFigmaMappingAppDesign(t *testing.T) {
 	require.Empty(t, diagnostics)
 	mapping, err := mapFigma(loaded.Config, loaded.Tokens, source, figmaMappingOptions{})
 	require.NoError(t, err)
-	require.Len(t, mapping.Records, 272)
+	require.Len(t, mapping.Records, 271)
 	for _, record := range mapping.Records {
 		require.Contains(t, loaded.Tokens.Tokens, record.Token)
 		assert.False(t, record.TierInferred)

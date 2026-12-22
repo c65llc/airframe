@@ -10,6 +10,19 @@
    grey, links are underlined text, and only the error and warning glyphs
    have a hue. No inline styles: the CSP's style-src is 'self'. */
 
+/* The browser's own controls and scrollbars follow the appearance the tokens do. */
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -45,6 +58,12 @@ a:hover {
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 1px;
+}
+
+/* A placeholder is an example to read, so it has the contrast of text. */
+::placeholder {
+  color: var(--label-secondary);
+  opacity: 1;
 }
 
 code,
@@ -132,7 +151,7 @@ code {
   --inspector-form-row-label: var(--label-secondary);
   --search-field-bg: var(--fill-quiet);
   --search-field-glyph: var(--label-secondary);
-  --search-field-placeholder: var(--label-tertiary);
+  --search-field-placeholder: var(--label-secondary);
   --sidebar-heading: var(--label-secondary);
   --source-list-row-badge: var(--label-secondary);
   --source-list-row-bg-hover: var(--fill-hover);
@@ -301,8 +320,8 @@ code {
   display: none;
 }
 
-/* The right pane overlays the content on narrow windows; narrower still,
-   the sidebar goes until it is asked for. */
+/* On narrow windows the toolbar scrolls; narrower still, the sidebar goes
+   until it is asked for. */
 @media (max-width: 1000px) {
   /* Keep the project dropdown outside this scrollport. */
   .toolbar__controls {
@@ -323,21 +342,6 @@ code {
   .window--studio .pending__panel {
     top: calc(var(--studio-inset) + var(--space-1));
   }
-  .pane__head { position: relative; }
-  .pane__head--dismiss-only { display: flex; }
-  .pane .pane__close {
-    display: inline-flex;
-    position: absolute;
-    inset-inline-end: var(--space-2);
-  }
-  .pane {
-    position: absolute;
-    top: var(--toolbar-h);
-    right: 0;
-    bottom: 0;
-    z-index: 30;
-    box-shadow: var(--shadow-popover);
-  }
 }
 
 @media (max-width: 860px) {
@@ -353,6 +357,26 @@ code {
     box-shadow: var(--shadow-popover);
   }
 
+}
+
+/* The right pane takes its own column while one is left for the content;
+   below that it overlays it, and has its own Close. */
+@media (max-width: 800px) {
+  .pane__head { position: relative; }
+  .pane__head--dismiss-only { display: flex; }
+  .pane .pane__close {
+    display: inline-flex;
+    position: absolute;
+    inset-inline-end: var(--space-2);
+  }
+  .pane {
+    position: absolute;
+    top: var(--toolbar-h);
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    box-shadow: var(--shadow-popover);
+  }
 }
 
 /* --- toolbar controls --------------------------------------------------- */
@@ -809,6 +833,12 @@ code {
   color: var(--label-secondary);
 }
 
+.start__linked {
+  margin: 0 0 18px;
+  max-width: 46ch;
+  overflow-wrap: anywhere;
+}
+
 .start__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1089,8 +1119,9 @@ code {
   flex: 1;
   width: 100%;
   max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-6);
+  /* Not centred, and inset as the subbar is, so every view's title starts at the same edge. */
+  margin: 0;
+  padding: var(--space-5) var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -1101,6 +1132,13 @@ code {
   margin: 0;
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
+}
+
+/* Navigation puts focus on the title for a screen reader to start from. It
+   is no control, so it draws no ring; the next Tab moves on to one that does. */
+#main h1[tabindex="-1"]:focus-visible,
+#main:focus-visible {
+  outline: none;
 }
 
 .view__note {
@@ -1116,7 +1154,7 @@ code {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-4);
   border-bottom: 1px solid var(--separator);
   background: var(--bg-window);
 }
@@ -1132,6 +1170,14 @@ code {
   flex-direction: column;
   gap: var(--space-2);
   max-width: min(420px, calc(100vw - 2 * var(--space-4)));
+}
+
+/* Beside the inspector, so that a notice never covers its buttons. */
+@media (min-width: 801px) {
+  :root:has(.pane:not([hidden])) .toasts {
+    right: calc(var(--pane-w) + var(--space-4));
+    max-width: min(420px, calc(100vw - var(--pane-w) - 2 * var(--space-4)));
+  }
 }
 
 .toast {
@@ -1319,7 +1365,7 @@ code {
 }
 
 .field input::placeholder {
-  color: var(--label-tertiary);
+  color: var(--label-secondary);
 }
 
 .field__hint {
@@ -1344,6 +1390,10 @@ code {
 
 .retire-treatment {
   width: min(540px, calc(100vw - 2 * var(--space-4)));
+  /* The async preview must not move controls while a designer interacts with them. */
+  margin-block: max(var(--space-4), 10vh) auto;
+  max-block-size: calc(100dvh - max(var(--space-4), 10vh) - var(--space-4));
+  overflow: auto;
   padding: var(--space-5);
   border: 0;
   border-radius: 12px;
@@ -1531,6 +1581,22 @@ code {
   gap: var(--space-1);
   margin-bottom: var(--space-3);
   font-size: var(--text-small);
+}
+
+.rename-token__places summary {
+  min-height: 24px;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.rename-token__places ul,
+.rename-token__left ul {
+  max-height: 160px;
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+  overflow: auto;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
 }
 
 .rename-token__manual {

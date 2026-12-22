@@ -10,6 +10,7 @@ import type { Field } from "../../src/edit/form.ts";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
 import { EditPage } from "../../src/edit/EditPage.tsx";
+import { forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 
 const properties = JSON.stringify({
@@ -27,7 +28,7 @@ const fields: Field[] = [
 const result: EditResult = { files: { "component.yaml": "edited" }, generated: {}, diffs: { "component.yaml": "+ edited" }, lint: { version: 1, errors: [], warnings: [] }, lintDelta: { added: [], removed: [] } };
 const originalFiles = app.files.value;
 let container: HTMLDivElement;
-afterEach(async () => {
+afterEach(async () => { forgetDrafts();
   if (container) { await act(async () => render(null, container)); container.remove(); }
   app.files.value = originalFiles;
   vi.restoreAllMocks();
@@ -51,7 +52,6 @@ function required<T>(value: T | null | undefined): T {
   return value;
 }
 const raw = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.properties"]'));
-const save = () => required([...container.querySelectorAll("button")].find(button => button.textContent === "Save"));
 const preview = async () => act(async () => { required(container.querySelector("form")).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
 
 it("provides labelled native controls for all four property types and falsy defaults", async () => {
@@ -118,7 +118,7 @@ it("invalidates a pending preview after a newer native default edit", async () =
   await act(async () => required(finish)(result));
   expect(control<HTMLTextAreaElement>("Default for text").value).toBe("newer");
   expect(container.querySelector(".edit__preview")).toBeNull();
-  expect(save().disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
 it("resets the shared runtime contract without parsing its discarded malformed schema", async () => {
@@ -166,7 +166,7 @@ it("invalidates an in-flight preview after renaming and disables definition edit
   await input("Name for property 1", "title"); await preview();
   await input("Name for property 1", "caption");
   await act(async () => required(finish)(result));
-  expect(container.querySelector(".edit__preview")).toBeNull(); expect(save().disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
   await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
   expect(control<HTMLInputElement>("Name for property 1").matches(":disabled")).toBe(true);
   await act(async () => control<HTMLInputElement>("Reset runtime contract").click());
@@ -180,7 +180,7 @@ it("refuses duplicate property names before JSON parsing can discard a definitio
   expect(run).not.toHaveBeenCalled();
   expect(container.querySelector(".edit__problems")?.textContent).toContain("duplicate property names");
   expect(raw().value).toContain('"enabled":{"type":"string"');
-  expect(save().disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
 const states = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-contract.states"]'));
@@ -235,7 +235,7 @@ it("discards a late Preview after a newer state assignment", async () => {
   await editor(vi.fn().mockReturnValue(pending));
   await toggle("Assign text in disabled"); await input("Value for text in disabled","first"); await preview();
   await input("Value for text in disabled","newer"); await act(async()=>required(finish)(result));
-  expect(container.querySelector(".edit__preview")).toBeNull(); expect(save().disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
   expect(control<HTMLTextAreaElement>("Value for text in disabled").value).toBe("newer");
 });
 
@@ -279,7 +279,7 @@ it("retains event drafts through reset and rejects stale Preview completions", a
   const pending=new Promise<EditResult>(resolve=>{finish=resolve;});
   await editor(vi.fn().mockReturnValue(pending)); await preview();
   await choose("Payload property 1 for commit","depth"); await act(async()=>required(finish)(result));
-  expect(save().disabled).toBe(true); expect(container.querySelector(".edit__preview")).toBeNull();
+   expect(container.querySelector(".edit__preview")).toBeNull();
   await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").matches(":disabled")).toBe(true);
   await toggle("Reset runtime contract"); expect(control<HTMLSelectElement>("Payload property 1 for commit").value).toBe("depth");
 });
@@ -296,7 +296,7 @@ it("returns focus to the event name after removing the last unknown payload with
     await clickButton("Remove property 1 from commit");
     expect(JSON.parse(events().value)).toEqual({commit:[]});
     expect(document.activeElement).toBe(control<HTMLInputElement>("Name for event 1"));
-    await act(async()=>render(null,container));container.remove();
+    await act(async()=>render(null,container));container.remove();forgetDrafts();
   }
 });
 

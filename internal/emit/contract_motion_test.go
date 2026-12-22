@@ -226,7 +226,11 @@ func runMotionConsumer(t *testing.T, source string, kotlin bool) {
 	if kotlin {
 		command = exec.Command("kotlin", "-classpath", binary, "MainKt")
 	}
-	output, err = command.CombinedOutput()
-	require.NoError(t, err, "%s", output)
+	// The program's own output is stdout. Newer Kotlin launchers also print a
+	// deprecation warning, on stderr, which says nothing of the transitions.
+	var stderr strings.Builder
+	command.Stderr = &stderr
+	output, err = command.Output()
+	require.NoError(t, err, "%s%s", output, stderr.String())
 	require.Equal(t, "motion-ok", strings.TrimSpace(string(output)))
 }

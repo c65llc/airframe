@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { expectNoAxeViolations, hostFiles, openConsumers, putFile, toDarkTheme } from "./helpers.ts";
+import { openFolds, expectNoAxeViolations, hostFiles, openConsumers, putFile, toDarkTheme } from "./helpers.ts";
 import { expect, test } from "./test.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -60,6 +60,7 @@ async function go(page: Page, hash: string): Promise<void> {
 async function editDescription(page: Page, token: string, text: string): Promise<void> {
   await go(page, `#/tokens/${token}/edit`);
   const form = page.getByRole("form", { name: `Edit token ${token}` });
+  await openFolds(form);
   await form.getByRole("textbox", { name: /^Description/ }).fill(text);
   await form.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByRole("heading", { name: "Preview" })).toBeVisible({ timeout: 30_000 });
@@ -82,6 +83,7 @@ test.describe("Edit", () => {
     await go(page, "#/tokens/accent/edit");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit token accent");
     const form = page.getByRole("form", { name: "Edit token accent" });
+    await openFolds(form);
     // The form starts from the token as the core reports it.
     await expect(form.getByRole("textbox", { name: /^Value/ })).toHaveValue('"{blue.500}"');
     await form.getByRole("textbox", { name: /^Value/ }).fill('"{gray.900}"');
@@ -110,6 +112,7 @@ test.describe("Edit", () => {
     await openConsumers(page);
     await go(page, "#/tokens/hairline/edit");
     const form = page.getByRole("form", { name: "Edit token hairline" });
+    await openFolds(form);
     await form.getByRole("textbox", { name: /^Value/ }).fill('"{space.2}"');
     await form.getByRole("button", { name: "Preview" }).click();
     const resolved = page.locator(".edit__findings--resolved");
@@ -125,6 +128,7 @@ test.describe("Edit", () => {
     await openConsumers(page);
     await go(page, "#/components/button/edit");
     const form = page.getByRole("form", { name: "Edit component button" });
+    await openFolds(form);
     await form.getByRole("textbox", { name: /^Noun/ }).fill("Button");
     await form.getByRole("textbox", { name: /^web implementations\.web/ }).fill("n/a: the web uses the platform's button");
     await form.getByRole("button", { name: "Preview" }).click();

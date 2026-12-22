@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export type Files = Record<string, string>;
 
@@ -40,6 +40,12 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
+/** openFolds opens every folded part of a form, once it is there: its variations, names, and each value as its file has it. */
+export async function openFolds(form: Locator): Promise<void> {
+  await form.waitFor();
+  await form.locator("details").evaluateAll((folds) => { for (const fold of folds) (fold as HTMLDetailsElement).open = true; });
+}
+
 /**
  * toDarkTheme switches the page to the dark theme, as axe should see it:
  * with reduced motion, so no button is caught mid-transition between the
@@ -50,7 +56,7 @@ export async function toDarkTheme(page: Page): Promise<void> {
 }
 
 /** The header's lint summary link, for any project. */
-export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?$/;
+export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?(, \d+ in all)?$/;
 
 /** The example (testdata/demo)'s lint summary: the one contrast pair it fails on purpose, in light and dark. */
 export const DEMO_LINT = "Lint: 2 errors, 0 warnings";

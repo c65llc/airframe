@@ -10,6 +10,7 @@ import type { Field } from "../../src/edit/form.ts";
 
 vi.mock("../../src/core.ts", () => ({ getCore: () => ({}) }));
 import { EditPage } from "../../src/edit/EditPage.tsx";
+import { draftOf, editDraftKey, forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 import { MemoryHost } from "../../src/host/memory.ts";
 
@@ -25,7 +26,7 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
-afterEach(async () => {
+afterEach(async () => { forgetDrafts();
   if (container) { await act(async () => render(null, container)); container.remove(); }
   app.files.value = originalFiles;
   app.host.value = originalHost;
@@ -69,7 +70,27 @@ it("saves a desktop draft before the browser has painted it", async () => {
   }
 });
 
-it("does not enable saving an old preview after a newer field edit", async () => {
+it("saves the form being typed in when two on a page have changes", async () => {
+  app.files.value = { "component.yaml": "description: Original" };
+  container = document.body.appendChild(document.createElement("div"));
+  const pending = () => new Promise<EditResult>(() => undefined);
+  const [first, second] = [vi.fn(pending), vi.fn(pending)];
+  await act(async () => render(h("div", {},
+    h(EditPage, { what: "token ink", fields, source: null, run: first }),
+    h(EditPage, { what: "component outline-row", fields, source: null, run: second })), container));
+  const inputs = [...container.querySelectorAll("input")];
+  const press = () => act(async () => { document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true })); });
+  const change = (at: number) => act(async () => { const input = inputs[at]; if (input) { input.value = "Typed"; input.dispatchEvent(new Event("input", { bubbles: true })); } });
+  await change(0);
+  await change(1);
+  first.mockClear();
+  second.mockClear();
+  inputs[1]?.focus();
+  await press();
+  expect([first.mock.calls.length, second.mock.calls.length]).toEqual([0, 1]);
+});
+
+it("does not keep an old preview after a newer field edit", async () => {
   const pending = deferred<EditResult>();
   const controls = await editor(() => pending.promise);
   await controls.change("First");
@@ -77,7 +98,8 @@ it("does not enable saving an old preview after a newer field edit", async () =>
   await controls.change("Second");
   await act(async () => { pending.resolve(result); });
   expect(controls.input.value).toBe("Second");
-  expect(controls.save.disabled).toBe(true);
+  // Save prepares the draft itself, so it stays on; what must not stay is the old preview.
+  expect(controls.save.disabled).toBe(false);
   expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
@@ -89,7 +111,7 @@ it("discards an old preview error after a newer field edit", async () => {
   await controls.change("Second");
   await act(async () => { pending.reject(new Error("First draft cannot be previewed. Fix its description.")); });
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
-  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
 it("discards a preview from a project replaced while it was pending", async () => {
@@ -99,7 +121,6 @@ it("discards a preview from a project replaced while it was pending", async () =
   await controls.preview();
   await act(async () => { app.files.value = { "component.yaml": "description: Other project" }; controls.draw(); });
   await act(async () => { pending.resolve(result); });
-  expect(controls.save.disabled).toBe(true);
   expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
@@ -114,7 +135,6 @@ it("preserves newer field text when an earlier save completes", async () => {
   await controls.change("Second");
   await act(async () => { pending.resolve("saved"); });
   expect(controls.input.value).toBe("Second");
-  expect(controls.save.disabled).toBe(true);
   expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
@@ -173,6 +193,28 @@ it("discards a failed save status after newer text was entered", async () => {
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
 });
 
+it("drops the draft once Save again lands its failed save, unless more was typed", async () => {
+  const kept = () => draftOf(editDraftKey("component outline-row"));
+  const landLater = async (typed?: string) => {
+    let retried: (() => void) | undefined;
+    vi.spyOn(app, "applyRecordEdit").mockImplementation(async (_base, _make, onRetried) => { retried = onRetried; return "failed"; });
+    const controls = await editor(async () => result);
+    await controls.change("First");
+    await controls.preview();
+    await act(async () => { controls.save.click(); });
+    expect(kept()).toEqual({ description: "First" });
+    if (typed !== undefined) await controls.change(typed);
+    await act(async () => { retried?.(); });
+  };
+  await landLater();
+  expect(kept()).toBeUndefined();
+  expect(container.textContent).toContain("Saved.");
+  await act(async () => render(null, container));
+  container.remove();
+  await landLater("Second");
+  expect(kept()).toEqual({ description: "Second" });
+});
+
 it("ignores a pending preview after its form is disposed", async () => {
   const pending = deferred<EditResult>();
   const controls = await editor(() => pending.promise);
@@ -229,7 +271,8 @@ it("ignores a completed save after the project host was replaced", async () => {
   await act(async () => { controls.save.click(); });
   await act(async () => { app.host.value = new MemoryHost({}, { name: "Other project" }); controls.draw(); });
   await act(async () => { pending.resolve("saved"); });
-  expect(controls.input.value).toBe("First");
+  // The draft was the other project's: this one starts with none.
+  expect(controls.input.value).toBe("Original");
   expect(container.querySelector('[role="status"]')?.textContent).toBe("");
 });
 
@@ -281,7 +324,6 @@ it("keeps Preview's source fence when an inherited component gains a local sourc
   await controls.preview();
   await act(async () => render(h(EditPage, { what: "component outline-row", fields, source: "component.yaml", run: async () => result }), container));
   await act(async () => { pending.resolve(result); });
-  expect(controls.save.disabled).toBe(true);
   expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
@@ -346,7 +388,7 @@ it.each<Files>([
   await controls.preview();
   await act(async () => { app.files.value = files; controls.draw(); });
   await act(async () => { pending.resolve(result); });
-  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
   expect(container.querySelector('[role="status"]')?.textContent).toBe("Project files changed during Preview. Review your draft, then preview again.");
 });
 
@@ -360,7 +402,7 @@ it("discards a pending preview after a different host opens identical files", as
     controls.draw();
   });
   await act(async () => { pending.resolve(result); });
-  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
 
@@ -372,7 +414,7 @@ it("discards a pending preview when only an unrelated file changes", async () =>
   await controls.preview();
   await act(async () => { app.files.value = { ...app.files.value, "unrelated.yaml": "Changed" }; controls.draw(); });
   await act(async () => { pending.resolve(result); });
-  expect(controls.save.disabled).toBe(true);
+  expect(container.querySelector(".edit__preview")).toBeNull();
 });
 
 it("discards a preview error after the project files changed", async () => {
@@ -406,4 +448,29 @@ it("does not navigate an earlier save after the author starts a newer draft", as
   await act(async () => { pending.resolve("saved"); });
   expect(applied).not.toHaveBeenCalled();
   expect(controls.input.value).toBe("Second");
+});
+
+it.each(["saved", "pending"] as const)("drops a draft that was %s after the reader left the page", async (outcome) => {
+  const write = deferred<"saved" | "pending">();
+  vi.spyOn(app, "applyRecordEdit").mockReturnValue(write.promise);
+  const controls = await editor(async () => result);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => controls.save.click());
+  await act(async () => render(null, container));
+  await act(async () => write.resolve(outcome));
+  expect(draftOf(editDraftKey("component outline-row"))).toBeUndefined();
+});
+
+it("keeps what was typed after Save when the reader left the page", async () => {
+  const write = deferred<"saved">();
+  vi.spyOn(app, "applyRecordEdit").mockReturnValue(write.promise);
+  const controls = await editor(async () => result);
+  await controls.change("First");
+  await controls.preview();
+  await act(async () => controls.save.click());
+  await controls.change("Second");
+  await act(async () => render(null, container));
+  await act(async () => write.resolve("saved"));
+  expect(draftOf(editDraftKey("component outline-row"))).toEqual({ description: "Second" });
 });

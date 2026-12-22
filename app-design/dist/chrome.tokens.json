@@ -570,7 +570,7 @@
       "tier": "component",
       "component": "button",
       "value": {
-        "value": 22,
+        "value": 24,
         "unit": "px"
       },
       "modes": {
@@ -790,7 +790,7 @@
       "type": "dimension",
       "tier": "semantic",
       "value": {
-        "value": 22,
+        "value": 24,
         "unit": "px"
       },
       "modes": {
@@ -2374,7 +2374,7 @@
       "tier": "component",
       "component": "segmented-control",
       "value": {
-        "value": 20,
+        "value": 24,
         "unit": "px"
       },
       "modes": {
@@ -2672,7 +2672,7 @@
       "tier": "component",
       "component": "select",
       "value": {
-        "value": 22,
+        "value": 24,
         "unit": "px"
       },
       "modes": {

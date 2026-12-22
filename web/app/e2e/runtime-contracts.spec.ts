@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
 
 const component = "design-system/components/outline-row.yaml";
 const fixture = {
@@ -34,6 +34,7 @@ test("runtime properties and state presets validate, generate both targets, save
   await page.goto("./"); await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   const properties = form.locator('[id="field-contract.properties"]');
   await expect(properties).toHaveValue(/\n {2}"text": \{/);
   expect(await properties.evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
@@ -47,6 +48,7 @@ test("runtime properties and state presets validate, generate both targets, save
   expect(saved["generated/Tokens.kt"]).toContain("public data class OutlineRow");
   await openFiles(page, saved, "reopened contract");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(properties).toHaveValue(/Café 🐟/);
   await expect(properties).toHaveValue(/\n {2}"text": \{/);
   expect(await properties.evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
@@ -73,6 +75,7 @@ test("runtime properties and state presets validate, generate both targets, save
   expect(removed["generated/Tokens.swift"]).not.toContain("public struct OutlineRow");
   await openFiles(page, removed, "reopened without contract");
   await page.evaluate(() => {location.hash = "#/components/outline-row/edit";});
+  await openFolds(form);
   await expect(properties).toHaveValue("");
 
   await expectNoAxeViolations(page);
@@ -81,8 +84,9 @@ test("runtime properties and state presets validate, generate both targets, save
 test("mode axes add edit and remove without losing config; referenced removals refuse saving", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await openFolds(form);
   await form.locator('[id="field-values"]').fill('["compact","standard","relaxed"]');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -96,10 +100,11 @@ test("mode axes add edit and remove without losing config; referenced removals r
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   expect((await hostFiles(page))['airframe.yaml']).toBe(saved['airframe.yaml']);
   await page.getByLabel("New axis name", { exact: true }).fill('contrast');
-  await page.getByRole("button", { name: "Prepare new axis", exact: true }).click();
+  await page.getByRole("button", { name: "Add axis", exact: true }).click();
   const fresh = page.getByRole("form", { name: "Edit axis contrast", exact: true });
+  await openFolds(fresh);
   await fresh.locator('[id="field-values"]').fill('["standard","increased"]');
-  await fresh.locator('[id="field-binding"]').fill('runtime');
+  await fresh.locator('[id="field-binding"]').selectOption('runtime');
   await fresh.locator('[id="field-base"]').fill('standard');
   await fresh.getByRole("button", { name: "Preview", exact: true }).click();
   await fresh.getByRole("button", { name: "Save", exact: true }).click();
@@ -107,7 +112,8 @@ test("mode axes add edit and remove without losing config; referenced removals r
   const created = await hostFiles(page);
   await openFiles(page, created, 'reopened modes');
   await page.evaluate(() => { location.hash = '#/modes'; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption('contrast');
+  await page.getByRole("button", { name: "Edit contrast", exact: true }).click();
+  await openFolds(fresh);
   await expect(fresh.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
   await fresh.getByLabel("Remove this axis", { exact: false }).check();
   await fresh.getByRole("button", { name: "Preview", exact: true }).click();
@@ -122,10 +128,11 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
   await page.getByRole("link", { name: "Modes", exact: true }).click();
   for (const name of ["colorScheme", "font_scale"]) {
     await page.getByLabel("New axis name", { exact: true }).fill(name);
-    const prepare = page.getByRole("button", { name: "Prepare new axis", exact: true });
+    const prepare = page.getByRole("button", { name: "Add axis", exact: true });
     await expect(prepare).toBeEnabled();
     await prepare.click();
     const form = page.getByRole("form", { name: `Edit axis ${name}`, exact: true });
+    await openFolds(form);
     await form.locator('[id="field-values"]').fill('["standard","increased"]');
     await form.locator('[id="field-base"]').fill("standard");
     await form.getByRole("button", { name: "Preview", exact: true }).click();
@@ -134,7 +141,8 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
     const saved = await hostFiles(page);
     await openFiles(page, saved, `reopened ${name}`);
     await page.evaluate(() => { location.hash = "#/modes"; });
-    await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption(name);
+    await page.getByRole("button", { name: `Edit ${name}`, exact: true }).click();
+    await openFolds(form);
     await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
     await form.locator('[id="field-values"]').fill('["standard","increased","maximum"]');
     await form.getByRole("button", { name: "Preview", exact: true }).click();
@@ -153,6 +161,7 @@ test("raw contract numbers refuse rounding without writes and valid fractions sa
   await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   const properties = form.locator('[id="field-contract.properties"]');
   const preview = form.getByRole("button", { name: "Preview", exact: true });
   const save = form.getByRole("button", { name: "Save", exact: true });
@@ -185,6 +194,7 @@ test("raw contract numbers refuse rounding without writes and valid fractions sa
   expect(saved["design-system/tokens/a.tokens.json"]).toBe(before["design-system/tokens/a.tokens.json"]);
   await openFiles(page, saved, "reopened exact contract");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   expect(JSON.parse(await properties.inputValue()).depth.minimum).toBe(0.1);
   await expect(properties).toHaveValue(/Café 🐟/);
   expect(JSON.parse(await form.locator('[id="field-contract.states"]').inputValue())).toEqual({ disabled: { enabled: false } });
