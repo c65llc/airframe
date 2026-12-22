@@ -94,7 +94,13 @@ function ownValue(type: string, css: string | undefined): string | undefined {
 }
 
 function NumberInput({ label, value, step, set, disabled }: { label: string; value: number; step: number; set(value: number): void; disabled: boolean }) {
-  return <input type="number" aria-label={label} step={step} value={value} disabled={disabled} onInput={(event) => {
+  // Any number is valid; step is only how far an arrow key moves it, which as the field's own would refuse 0.42.
+  const nudge = (by: number) => set(Number((value + by).toFixed(4)));
+  return <input type="number" aria-label={label} step="any" value={value} disabled={disabled} onKeyDown={(event) => {
+    if ((event.key !== "ArrowUp" && event.key !== "ArrowDown") || event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    nudge(event.key === "ArrowUp" ? step : -step);
+  }} onInput={(event) => {
     const raw = event.currentTarget.value;
     const next = Number(raw);
     // An emptied field is on its way to a number: keep the last one until there is one.

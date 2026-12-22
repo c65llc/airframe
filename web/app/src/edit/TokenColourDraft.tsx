@@ -137,6 +137,8 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     if (paths.length === 0) return;
     savingNow.current = true;
     setSaving(true);
+    const host = app.host.value;
+    const kept = draftOf<Kept>(keptKey);
     const base = Object.fromEntries(paths.map((path) => [path, draft.files[path] ?? null]));
     try {
       const outcome = await app.applyRecordEdit(base, async (saved) => {
@@ -151,12 +153,15 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
         }
         return { ...result.files, ...result.generated };
       });
+      const isWritten = outcome === "saved" || outcome === "pending";
+      // What was saved is a draft no longer, even once the reader has gone to another token.
+      if (isWritten && app.host.value === host && draftOf<Kept>(keptKey) === kept) keepDraft(keptKey, undefined);
       if (!alive.current) return;
-      if (outcome === "saved") {
+      if (isWritten) {
         resetDraft();
         setAppliedCheck(null);
         setPickerStart(null);
-        setNotice("Saved. Build outputs were updated with the source.");
+        setNotice(outcome === "saved" ? "Saved. Build outputs were updated with the source." : "Kept for download, with the build outputs it changes.");
       } else {
         onDraftFiles(null);
         setPrepared(false);

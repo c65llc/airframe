@@ -303,6 +303,11 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     soon();
   });
   let editSequence = 0;
+  /** begin counts a new drive of the page, whose status is not the last one's failure. */
+  const begin = () => {
+    if (app.notice.value?.startsWith("test hook:")) app.notice.value = null;
+    return ++editSequence;
+  };
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
     if (stopped) return;
@@ -311,28 +316,28 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   subscriptions.push(channel.on("test-preview", (msg) => {
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-contrast-preview", msg => {
     if (msg.type !== "test-contrast-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
   }));

@@ -39,6 +39,15 @@ it("takes a saved edit back, and makes it again", async () => {
   expect(await redo()).toBeNull();
 });
 
+it("takes back two edits when asked twice before the first is written", async () => {
+  await app.applyChanges({ "a.json": "2" });
+  await app.applyChanges({ "a.json": "3" });
+  expect(await Promise.all([app.undo(), app.undo(), app.undo()])).toEqual(["saved", "saved", null]);
+  expect(app.files.value["a.json"]).toBe("1");
+  expect(await Promise.all([app.redo(), app.redo()])).toEqual(["saved", "saved"]);
+  expect(app.files.value["a.json"]).toBe("3");
+});
+
 it("forgets what was undone once a new edit is saved", async () => {
   await app.applyChanges({ "a.json": "2" });
   await undo();

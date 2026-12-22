@@ -60,6 +60,16 @@ it("edits a length as a number and a unit, and starts from the token it stops us
   expect(text).toBe('"{space.2}"');
 });
 
+it("takes any fraction, and steps by a useful amount with the arrow keys", async () => {
+  await draw("number", "0.42");
+  const input = byName<HTMLInputElement>("Value: number");
+  expect(input.checkValidity()).toBe(true);
+  for (const key of ["ArrowUp", "ArrowUp", "ArrowDown"]) await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  expect(JSON.parse(text)).toBe(0.47);
+  await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", ctrlKey: true, bubbles: true })));
+  expect(JSON.parse(text)).toBe(0.47);
+});
+
 it("edits a curve by name or by its points, and draws it", async () => {
   await draw("cubicBezier", "[0.2,0,0,1]");
   expect(container.querySelector("svg")?.getAttribute("aria-label")).toBe("Easing curve 0.2, 0, 0, 1");

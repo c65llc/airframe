@@ -140,20 +140,30 @@ export function createState(core: StateCore) {
     });
   }
 
-  /** step writes one side of the newest of from back and moves it to to; null when there is none. */
+  /**
+   * step writes one side of the newest of from back and moves it to to; null
+   * when there is none. Which is newest is asked in the edit's own turn, so
+   * that two presses in a row take back two edits.
+   */
   async function step(from: typeof done, to: typeof done, side: (u: Undoable) => { now: Record<string, string>; then: Record<string, string> }): Promise<EditOutcome | null> {
-    const last = from.value.at(-1);
-    if (!last) return null;
-    const { now, then } = side(last);
-    const outcome = await edit(() => Promise.resolve(then), now, false);
-    // The step is gone from a history another project's open cleared during the write.
-    if ((outcome === "saved" || outcome === "pending") && from.value.includes(last)) {
-      batch(() => {
-        from.value = from.value.filter((u) => u !== last);
-        to.value = [...to.value, last];
-      });
-    }
-    return outcome;
+    let last: Undoable | undefined;
+    if (from.value.length === 0) return null;
+    const outcome = await edit(
+      () => Promise.resolve(last ? side(last).then : {}),
+      () => {
+        last = from.value.at(-1);
+        return last ? side(last).now : null;
+      },
+      (_host, _before, _changes, landed) => {
+        const moved = last;
+        if (moved === undefined || (landed !== "saved" && landed !== "pending")) return;
+        batch(() => {
+          from.value = from.value.filter((u) => u !== moved);
+          to.value = [...to.value, moved];
+        });
+      },
+    );
+    return last ? outcome : null;
   }
 
   /** undo takes back the last saved edit, unless one of its files changed since. */
@@ -394,8 +404,8 @@ export function createState(core: StateCore) {
 
   function edit(
     make: (f: Files) => Promise<Record<string, string | null>>,
-    base: Record<string, string | null> | null,
-    remembers = true,
+    basedOn: Record<string, string | null> | null | (() => Record<string, string | null> | null),
+    landed: typeof remember = remember,
   ): Promise<EditOutcome> {
     const h = host.value;
     if (!h) return Promise.reject(new Error("No project is open; open one, then edit it."));
@@ -403,7 +413,9 @@ export function createState(core: StateCore) {
     const owner = projectGeneration;
     if (opening !== null) return Promise.resolve("discarded");
     return serial(async () => {
-      if (owner !== projectGeneration || host.value !== h || opening !== null || (base === null && queued !== generation)) return "discarded";
+      if (owner !== projectGeneration || host.value !== h || opening !== null || (basedOn === null && queued !== generation)) return "discarded";
+      const base = typeof basedOn === "function" ? basedOn() : basedOn;
+      if (base === null && basedOn !== null) return "discarded";
       const gen = generation;
       if (base) {
         const paths = Object.keys(base);
@@ -434,7 +446,7 @@ export function createState(core: StateCore) {
       });
       const outcome = await save(h, gen, changes);
       // Another project opened during the write has its own history, which this step is no part of.
-      if (remembers && owner === projectGeneration && host.value === h) remember(h, before, changes, outcome);
+      if (owner === projectGeneration && host.value === h) landed(h, before, changes, outcome);
       return outcome;
     });
   }
