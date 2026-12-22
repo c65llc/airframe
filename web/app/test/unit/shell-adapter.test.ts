@@ -8,6 +8,7 @@
 import { h, render } from "preact";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { keepDraft } from "../../src/drafts.ts";
 import { hrefFor } from "../../src/router.ts";
 import { shellHost, subtitleFor } from "../../src/shell-adapter.ts";
 import { subtitle } from "../../src/shell.ts";
@@ -110,5 +111,9 @@ describe("Airframe's shell host", () => {
     expect(shellHost.cliSetup()).toBeNull();
     expect(shellHost.notice()).toBeNull();
     expect(shellHost.pendingChanges()).toBe(0);
+    // What is typed and not saved is lost with the project too, so closing it asks.
+    keepDraft("a form", "typed");
+    expect(shellHost.pendingChanges()).toBe(1);
+    keepDraft("a form", undefined);
   });
 });

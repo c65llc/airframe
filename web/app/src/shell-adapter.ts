@@ -20,7 +20,7 @@ import { built, formatted } from "./project-commands.ts";
 import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
 import { retireTreatmentOpen } from "./treatment-retire.ts";
-import { hasDrafts } from "./drafts.ts";
+import { countDrafts, hasDrafts } from "./drafts.ts";
 import { redo, undo } from "./undo.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
@@ -272,7 +272,7 @@ export const shellHost: ShellHost = {
 
   pendingChanges: () => {
     const host = app.host.value;
-    if (!(host instanceof ReadonlyHost)) return 0;
-    return host.downloadSummary().length;
+    if (!(host instanceof ReadonlyHost)) return countDrafts();
+    return countDrafts() + host.downloadSummary().length;
   },
 };
