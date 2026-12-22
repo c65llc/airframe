@@ -789,6 +789,35 @@ describe("applyTidy (the Project menu's Format Files and Build Outputs)", () => 
 });
 
 describe("Studio output receipts", () => {
+
+  it("preserves the complete held edit when the VS Code host requires a single write", async () => {
+    const lock = "airframe.lock.json";
+    const output = "ts/tokens.json";
+    const oldReceipt = JSON.stringify({ version: 1, tokensStudio: { studio: { files: { [output]: "old" } } } });
+    const newReceipt = JSON.stringify({ version: 1, tokensStudio: { studio: { files: { [output]: "new" } } } });
+    const mem = createMemoryHost({ ...project, [lock]: oldReceipt, [output]: "old output" }, { name: "studio" });
+    const complete = { [lock]: newReceipt, [output]: "new output" };
+    const host = spy(mem, []);
+    host.kind = "vscode";
+    const writes: Record<string, string | null>[] = [];
+    host.write = async (changes) => {
+      writes.push(changes);
+      // The extension's HeldEdit.take requires every source and generated
+      // output, including the receipt, in the same write request.
+      if (Object.keys(changes).length !== Object.keys(complete).length ||
+          Object.entries(complete).some(([path, value]) => changes[path] !== value)) {
+        throw new Error("The write is not the edit the panel holds.");
+      }
+      await mem.write(changes);
+    };
+    const state = createState(fakeCore());
+    await state.open(host);
+    expect(await edit(state, [setOp(lock, newReceipt), setOp(output, "new output")])).toBe("saved");
+    expect(writes).toEqual([complete]);
+    expect(await mem.read(lock)).toBe(newReceipt);
+    expect(await mem.read(output)).toBe("new output");
+  });
+
   it("does not advance a receipt when an output write fails, and writes it last on retry", async () => {
     const lock = "airframe.lock.json";
     const output = "ts/tokens.json";
