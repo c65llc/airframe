@@ -18,7 +18,7 @@ shots:
     route: "#/tokens/ink-muted/edit"
     steps: &saved
       - *preview
-      - click: "role=button[name='Save']"
+      - click: "role=button[name=/^Save/]"
       - wait: 800
       - goto: "#/lint"
       - wait: 800
@@ -29,8 +29,7 @@ shots:
       - *saved
       - goto: "#/tokens/ink-muted/edit"
       - wait: 600
-      - fill: {selector: "main textarea >> nth=0", value: '"{sand.500}"'}
-      - click: "role=button[name='Preview']"
+      - select: {selector: "role=combobox[name='Alias for Value']", value: sand.500}
       - wait: 800
       - click: "role=button[name='Save']"
       - wait: 800

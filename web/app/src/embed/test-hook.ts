@@ -280,11 +280,13 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   let stopped = false;
   const subscriptions: Array<() => void> = [];
   let last = "";
+  /** The latest drive that filled its form, or gave up; see TestStatus.drives. */
+  let drivesDone = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const report = () => {
     timer = undefined;
     if (stopped) return;
-    const s = status(project.value);
+    const s = { ...status(project.value), drives: drivesDone };
     const key = JSON.stringify(s);
     if (key === last) return;
     last = key;
@@ -308,6 +310,12 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     if (app.notice.value?.startsWith("test hook:")) app.notice.value = null;
     return ++editSequence;
   };
+  /** finish counts drive sequence as done, unless a newer one has the page. */
+  const finish = (sequence: number) => {
+    if (editSequence !== sequence) return;
+    drivesDone = sequence;
+    soon();
+  };
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
     if (stopped) return;
@@ -318,28 +326,28 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     const revision = projectRevision.value;
     const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
-    preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
+    preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); }).finally(() => finish(sequence));
   }));
   subscriptions.push(channel.on("test-contrast-preview", msg => {
     if (msg.type !== "test-contrast-preview") return;
     const revision = projectRevision.value;
     const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
-    contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); });
+    contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); }).finally(() => finish(sequence));
   }));
   subscriptions.push(channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
     const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
-    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
+    componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); }).finally(() => finish(sequence));
   }));
   subscriptions.push(channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
     const revision = projectRevision.value;
     const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
-    componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
+    componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); }).finally(() => finish(sequence));
   }));
   subscriptions.push(channel.on("test-apply", () => {
     apply().catch(failed);

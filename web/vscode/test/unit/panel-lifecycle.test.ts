@@ -103,6 +103,23 @@ describe("native variant test action synchronization", () => {
     expect(panel.testStatus).toBeUndefined();
     expect(harness.state.messages).toEqual([{type: "test-component-variants", component: "outline-row", actions: [{kind: "id", index: 1, value: ""}]}]);
   });
+
+  it("ignores a status from before the asked-for preview, until the page starts again", async () => {
+    harness.state.ready = true;
+    const panel = TokenPanel.current;
+    if (!panel) throw new Error("Missing test panel");
+    await panel.testReceive({type: "ready"});
+    const shown = {type: "test-status", project: "a", route: "#/contrast/body/edit", status: "", notice: "", text: "", preview: true, canApply: true};
+    panel.testContrastPreview("body", {remove: true});
+    await panel.testReceive({...shown, drives: 0});
+    expect(panel.testStatus).toBeUndefined();
+    await panel.testReceive({...shown, drives: 1});
+    expect(panel.testStatus?.preview).toBe(true);
+    panel.testContrastPreview("body", {remove: true});
+    await panel.testReceive({type: "ready"});
+    await panel.testReceive({...shown, preview: false, drives: 0});
+    expect(panel.testStatus?.preview).toBe(false);
+  });
 });
 
 describe("explicit panel snapshot refresh", () => {
