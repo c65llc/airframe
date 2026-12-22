@@ -4,6 +4,7 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"reflect"
@@ -47,6 +48,19 @@ func baseReadFailure(cause error) error {
 	return fmt.Errorf("could not select read-only base inputs: %w; check extends settings and the vendored copy, then retry", cause)
 }
 
+// readBaseStat retains close failures from the generic FS fallback.
+func readBaseStat(app fs.FS, name string) (info fs.FileInfo, err error) {
+	if source, ok := app.(fs.StatFS); ok {
+		return source.Stat(name)
+	}
+	file, err := app.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	return file.Stat()
+}
+
 func baseReadSettings(e *config.Extends) func() error {
 	snapshot := *e
 	snapshot.Overrides = slices.Clone(e.Overrides)
@@ -88,7 +102,7 @@ func (Vendored) ReadBase(app fs.FS, e *config.Extends, _ string) (BaseRead, erro
 	if app == nil {
 		return result, baseReadFailure(fs.ErrInvalid)
 	}
-	info, err := fs.Stat(app, directory+"/"+config.File)
+	info, err := readBaseStat(app, directory+"/"+config.File)
 	if err != nil || info.IsDir() {
 		result.Diagnostics = []diag.Diagnostic{notVendored(e)}
 		if err == nil {

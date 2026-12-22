@@ -15,7 +15,7 @@ A settings revalidator captures complete extends data, including cloned override
 and exemption slices and nested token names. Mutation refuses; exact restoration
 passes. This callback does not attest source bytes or complete observations.
 
-The first tests failed on the missing BaseReader/ReadBase API. Four provider
+The first tests failed on the missing BaseReader/ReadBase API. Five provider
 consumers and the complete existing project package pass on macOS. They cover
 vendored data, unchanged legacy behavior, settings changes/restoration, original
 stat/sub-provider failures, resource ownership on failure, missing/directory
@@ -31,3 +31,10 @@ Native Git/local readonly adapters, actual read observations (including native
 consumer discovery), same-load public opt-in show results, real Corten mutation
 controls and release/pin adoption remain unimplemented. No native app, cloud or
 collaboration behavior is introduced.
+
+A failing-first regression found that the generic fs.Stat fallback discarded a
+file-close failure. The read-only path now uses an owned fallback that joins stat
+and close failures, refusing adoption while preserving both original causes.
+Direct StatFS providers and legacy BaseIn behavior remain unchanged. The full
+project package passes with this regression; corrected full Go/native validation
+remains queued under the canonical coordinator.

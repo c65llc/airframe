@@ -123,3 +123,43 @@ func TestReadBaseRetainsReturnedResourceOwnershipWithOriginalSubFailure(t *testi
 		t.Fatal("returned scope not closed")
 	}
 }
+
+type readBaseFileFailure struct {
+	fs.File
+	statFailure  error
+	closeFailure error
+	closed       bool
+}
+
+func (f *readBaseFileFailure) Stat() (fs.FileInfo, error) {
+	if f.statFailure != nil {
+		return nil, f.statFailure
+	}
+	return f.File.Stat()
+}
+func (f *readBaseFileFailure) Close() error {
+	f.closed = true
+	return errors.Join(f.File.Close(), f.closeFailure)
+}
+
+type readBaseFileFS struct{ file *readBaseFileFailure }
+
+func (f readBaseFileFS) Open(string) (fs.File, error) { return f.file, nil }
+
+func TestReadBaseRetainsCloseFailureBesideAnyStatFailure(t *testing.T) {
+	for _, statFailure := range []error{nil, fs.ErrNotExist} {
+		original, err := (fstest.MapFS{"config": &fstest.MapFile{Data: []byte("version: 1\n")}}).Open("config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeFailure := errors.New("original close failure")
+		file := &readBaseFileFailure{File: original, statFailure: statFailure, closeFailure: closeFailure}
+		selected, err := (Vendored{}).ReadBase(readBaseFileFS{file}, &config.Extends{Name: "suite"}, "")
+		if !file.closed || selected.FS != nil || !errors.Is(err, closeFailure) {
+			t.Fatalf("close cause/resource lost: %v", err)
+		}
+		if statFailure != nil && !errors.Is(err, statFailure) {
+			t.Fatalf("stat cause lost: %v", err)
+		}
+	}
+}
