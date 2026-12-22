@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import type { ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
 
-import { columnsFor, defaultSelection, describeValue, filterRows, groupRows, layoutAxes, sameSelection, visibleColumns } from "../../src/tokens/browse.ts";
+import { columnsFor, defaultSelection, describeValue, filterRows, groupRows, layoutAxes, sameSelection, sectionColumns, visibleColumns } from "../../src/tokens/browse.ts";
 
 const appearance: ValuesAxis = { name: "appearance", values: ["light", "dark"], base: "light", binding: "runtime" };
 const density: ValuesAxis = { name: "density", values: ["compact", "standard", "relaxed"], base: "standard", binding: "runtime" };
@@ -202,5 +202,29 @@ describe("visible column indexes", () => {
   it("lets the operator reveal extra axes used by none of the project’s tokens", () => {
     const layout = layoutAxes([appearance, density]);
     expect(columnsFor(layout, {}, [tok("surface")], true)).toHaveLength(5);
+  });
+});
+
+describe("sectionColumns", () => {
+  const layout = layoutAxes([appearance, density]);
+  const columns = columnsFor(layout, {}, [tok("ink", { varies: ["appearance", "density"] })], true);
+
+  it("should show one shared column for a tier whose tokens never vary on the main axis", () => {
+    const shown = sectionColumns(columns, [tok("grey-50", { varies: [] })], false);
+    expect(shown.map(({ column, index }) => [column.label, index])).toEqual([["Every appearance", 0]]);
+  });
+
+  it("should keep every main column when a token in the tier varies on it", () => {
+    const shown = sectionColumns(columns, [tok("ink", { varies: ["appearance"] })], false);
+    expect(shown.map(({ column }) => column.label)).toEqual(["light", "dark"]);
+  });
+
+  it("should keep every column when asked to show the hidden ones", () => {
+    expect(sectionColumns(columns, [tok("grey-50", { varies: [] })], true)).toHaveLength(columns.length);
+  });
+
+  it("should keep a lone value column when there is no main axis", () => {
+    const single = columnsFor(layoutAxes([]), {}, []);
+    expect(sectionColumns(single, [tok("grey-50", { varies: [] })], false).map(({ column }) => column.label)).toEqual(["Value"]);
   });
 });

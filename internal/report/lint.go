@@ -25,8 +25,8 @@ func Lint(p *project.Project, ds []diag.Diagnostic, opts lint.Options) lint.Resu
 }
 
 // nameSubjects sets each finding's Component or Token: the component whose
-// file it is in, or the token whose declaration its path names in a token
-// file. Any other finding keeps both empty.
+// file it is in, or the token whose declaration or mode value its path names
+// in a token file. Any other finding keeps both empty.
 func nameSubjects(p *project.Project, ds []diag.Diagnostic) {
 	components := map[string]string{}
 	for id, c := range p.Components {
@@ -36,6 +36,11 @@ func nameSubjects(p *project.Project, ds []diag.Diagnostic) {
 	if p.Tokens != nil {
 		for _, t := range p.Tokens.Tokens {
 			tokenFiles[t.File] = true
+			// A mode's values may live in a file of their own (a theme), which declares no token.
+			_, values := t.Values()
+			for _, v := range values {
+				tokenFiles[p.Tokens.FileOf(v)] = true
+			}
 		}
 	}
 	for i := range ds {

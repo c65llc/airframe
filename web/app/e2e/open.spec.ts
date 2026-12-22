@@ -89,7 +89,7 @@ test.describe("Open a project", () => {
     await openExample(page);
     await page.getByRole("link", { name: EXAMPLE_LINT }).click();
     await expect(page).toHaveURL(/#\/lint$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lint findings");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Problems");
     const rule = page.getByRole("link", { name: "Rule contrast-below" }).first();
     await expect(rule).toHaveAttribute("href", "https://airframe.uijig.com/rules/contrast-below/");
     // The core names the token the finding is about, and the link opens it.
@@ -142,4 +142,11 @@ test.describe("Open a project", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#\/tokens$/);
   });
+});
+
+test("a link followed here says on the start screen what it opens, and that its project is needed", async ({ page }) => {
+  await page.goto("./#/tokens/accent");
+  await expect(page.getByRole("note")).toHaveText("This link opens the token accent. Open the project it is in, and it shows here.");
+  await page.goto("./#/tokens");
+  await expect(page.getByRole("note")).toHaveCount(0);
 });

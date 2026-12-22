@@ -8,6 +8,7 @@
 // the file. The edit itself, its diff and its lint delta are the core's.
 
 import type { Component, ValuesAxis, ValuesToken } from "@c65llc/airframe-core";
+import type { AliasSource } from "./ValueEditor.tsx";
 import { duplicateContractNames, roundedContractNumber } from "./runtime-contract-draft.ts";
 
 /**
@@ -16,6 +17,14 @@ import { duplicateContractNames, roundedContractNumber } from "./runtime-contrac
  */
 export type FieldKind = "json" | "text" | "list" | "lines" | "bool";
 
+/**
+ * value: a token's value in each value of the main axis, side by side;
+ * fields: what most edits touch; density and modes: its other variations;
+ * details and names: what a token rarely changes, folded away; contract
+ * and platforms: a component's runtime contract and its implementations.
+ */
+export type FieldGroup = "value" | "fields" | "density" | "modes" | "details" | "names" | "contract" | "platforms";
+
 export interface Field {
   /** The set key: $value, modes.<key>, implementations.<platform> … */
   key: string;
@@ -23,8 +32,16 @@ export interface Field {
   kind: FieldKind;
   /** The field's starting text. */
   initial: string;
-  /** Where the form puts it: the record's own fields, its density values, or its other mode values. */
-  group: "fields" | "density" | "modes";
+  /** Where the form puts it. */
+  group: FieldGroup;
+  /** The token type of a value field, whose typed controls stand in for the raw text. */
+  valueType?: string;
+  /** The names a list field picks from, instead of a comma-separated line. */
+  options?: string[];
+  /** The value of the main axis a "value" field is for, such as "dark". */
+  context?: string;
+  /** Shown whatever its group's fold: the author asked for it. */
+  added?: boolean;
   /** Emptying it removes the key; false for $value, which every token has. */
   removable: boolean;
   hint?: string;
@@ -38,10 +55,88 @@ export interface Field {
   resolved?: string;
   /** A lines field whose one line is sent as a string, not a list: a component's ruling. */
   oneAsString?: boolean;
+  /** Values the form suggests for a text field (a tier, a component, a widget); any other text is still accepted. */
+  choices?: string[];
+  /** The tokens a value field may use, and what each resolves to in the field's context. */
+  aliases?: AliasSource;
+  /** The value of every axis where a value field applies: its own, and the base of the others. */
+  applies?: Readonly<Record<string, string>>;
+}
+
+/** The tiers the core knows by name; a project may use others, which the form keeps. */
+export const TIERS = ["primitive", "semantic", "component"] as const;
+
+/** Choices for a token's form, drawn from the project's other tokens. */
+export interface TokenChoices {
+  components: string[];
+  widgets: string[];
+  /** DTCG paths of the tokens a value of each type may alias: that type, not the token itself. */
+  aliases: Readonly<Record<string, readonly string[]>>;
+}
+
+/** tokenChoices gathers the components, widgets and alias targets the project's tokens name, sorted. */
+export function tokenChoices(token: ValuesToken, tokens: readonly ValuesToken[]): TokenChoices {
+  const sorted = (values: Iterable<string>) => [...new Set(values)].filter((value) => value !== "").sort();
+  const aliases: Record<string, string[]> = {};
+  for (const t of tokens) {
+    if (t.name !== token.name && !t.retired) (aliases[t.type] ??= []).push(t.path.join("."));
+  }
+  for (const paths of Object.values(aliases)) paths.sort();
+  return {
+    aliases,
+    components: sorted(tokens.map((t) => t.component)),
+    widgets: sorted(tokens.map((t) => t.set["widget"]).filter((w): w is string => typeof w === "string")),
+  };
 }
 
 /** The axis whose values get a field each, whether or not the token has one yet. */
 const DENSITY = "density";
+/** The axis a colour is read across first: light beside dark. */
+const APPEARANCE = "appearance";
+
+/** The output formats a token can be limited to, as people call them. */
+const FORMATS = [
+  ["css", "CSS", false], ["swift", "Swift", true], ["kotlin", "Kotlin", true], ["xaml", "XAML", true],
+  ["json", "JSON", false], ["colorsets", "Color sets", false], ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
+] as const;
+
+/** formatLabel is an output format as people call it. */
+export function formatLabel(format: string): string {
+  return FORMATS.find(([id]) => id === format)?.[1] ?? format;
+}
+
+/** The types whose value usually differs between light and dark. */
+const BY_APPEARANCE: ReadonlySet<string> = new Set(["color", "shadow", "gradient"]);
+
+/** baseValue is the value of axis that $value is. */
+export function baseValue(axis: ValuesAxis): string {
+  return axis.base ?? axis.values[0] ?? "";
+}
+
+/** fieldContext is the context a value field's own value applies in, as values takes one: {} for the base. */
+export function fieldContext(key: string): Record<string, string> {
+  if (!key.startsWith("modes.")) return {};
+  return Object.fromEntries(key.slice("modes.".length).split("+").map((part) => {
+    const at = part.indexOf(":");
+    return [part.slice(0, at), part.slice(at + 1)];
+  }));
+}
+
+/** inheritedFrom is the value field an emptied one takes its value from, given each field's text: the most specific of the others that apply in its context, as the core picks one. */
+export function inheritedFrom(fields: readonly Field[], field: Field, text: (field: Field) => string): Field | undefined {
+  const pairs = (key: string) => Object.entries(fieldContext(key));
+  return fields
+    .filter((other) => other.key !== field.key && other.applies !== undefined && text(other).trim() !== ""
+      && pairs(other.key).every(([axis, value]) => field.applies?.[axis] === value))
+    .sort((a, b) => pairs(b.key).length - pairs(a.key).length || (a.key < b.key ? -1 : 1))[0];
+}
+
+const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** contextLabel is a mode key in words: "density:compact+platform:ios" as "Compact, ios". */
+function contextLabel(key: string): string {
+  return capital(Object.values(fieldContext(key)).join(", "));
+}
 
 function toText(kind: FieldKind, v: unknown, indentation?: number): string {
   if (v === undefined || v === null) return kind === "bool" ? "false" : "";
@@ -61,13 +156,18 @@ function toText(kind: FieldKind, v: unknown, indentation?: number): string {
 
 const JSON_HINT = 'DTCG JSON: an alias in quotes, such as "{gray.50}", or a literal object';
 
+/** hasOwnControls reports whether a JSON field has controls of its own, so its text is the second way in, folded away. */
+export function hasOwnControls(field: Pick<Field, "key" | "valueType">): boolean {
+  return field.valueType !== undefined || field.key === "variants" || field.key.startsWith("contract.");
+}
+
 /** showsKey reports whether a field's label shows its key too: only where the key says more than the label ("Value $value", not "Noun noun"). */
 export function showsKey(field: Pick<Field, "key" | "label">): boolean {
   return field.label.replace(/\s+/g, "").toLowerCase() !== field.key.toLowerCase();
 }
 
 /** tokenFields offers writable metadata, native names and configured or added contexts. */
-export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = []): Field[] {
+export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = [], choices?: TokenChoices, css: (path: string, key: string) => string | undefined = () => undefined, isSpring: (path: string, key: string) => boolean = () => false): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
     key,
     label,
@@ -79,39 +179,55 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   });
   // A colour token's value fields get the colour picker, which starts from
   // the field's literal or, for an alias, the token's resolved base value.
-  const color: Partial<Field> =
-    t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {};
+  const value = (key: string): Partial<Field> => ({
+    valueType: t.type,
+    ...(t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {}),
+    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), isSpring: (path) => isSpring(path, key), inherited: () => css(t.path.join("."), key) },
+    applies: { ...Object.fromEntries(axes.map((axis) => [axis.name, baseValue(axis)])), ...fieldContext(key) },
+  });
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'
     : JSON_HINT;
+  const appearance = BY_APPEARANCE.has(t.type) || t.set[`modes.${APPEARANCE}:dark`] !== undefined ? axes.find((a) => a.name === APPEARANCE) : undefined;
   const fields: Field[] = [
-    f("$value", "Value", "json", t.set["$value"], { removable: false, hint: valueHint, ...color }),
-    f("$type", "Type", "text", t.type),
+    f("$value", "Value", "json", t.set["$value"], { removable: false, group: "value", hint: valueHint, ...value("$value"), ...(appearance ? { context: baseValue(appearance) } : {}) }),
     f("$description", "Description", "text", t.set["$description"]),
-    f("tier", "Tier", "text", t.tier, { hint: "primitive, semantic or component" }),
-    f("component", "Component", "text", t.set["component"], { hint: "The component that owns it, for a component-tier token" }),
-    f("widget", "Widget", "text", t.set["widget"], { hint: "The reusable layout widget that owns this token, if any" }),
-    f("emit", "Emit", "list", t.set["emit"], { hint: "Formats it is emitted in, comma separated; empty for all" }),
-    f("retired", "Retired", "bool", t.set["retired"]),
+    f("$type", "Type", "text", t.type, { group: "details" }),
+    f("tier", "Tier", "text", t.tier, { group: "details", hint: "primitive, semantic or component", choices: [...TIERS] }),
+    f("component", "Component", "text", t.set["component"], {
+      group: "details",
+      hint: "The component that owns it, for a component-tier token",
+      ...(choices && choices.components.length > 0 ? { choices: choices.components } : {}),
+    }),
+    f("widget", "Widget", "text", t.set["widget"], {
+      group: "details",
+      hint: "The reusable layout widget that owns this token, if any",
+      ...(choices && choices.widgets.length > 0 ? { choices: choices.widgets } : {}),
+    }),
+    f("emit", "Written for", "list", t.set["emit"], { group: "details", options: FORMATS.map(([id]) => id), hint: "Every format when none is ticked" }),
+    f("retired", "Retired", "bool", t.set["retired"], { group: "details" }),
   ];
   // xaml is the XAML resource type of a dimension token, and the core
   // refuses it on any other, so only a dimension's form offers it.
   if (t.type === "dimension") {
-    fields.push(f("xaml", "XAML", "text", t.set["xaml"], { hint: "thickness or cornerRadius, for Padding or CornerRadius; empty for x:Double" }));
+    fields.push(f("xaml", "XAML", "text", t.set["xaml"], { group: "details", hint: "thickness or cornerRadius, for Padding or CornerRadius; empty for x:Double" }));
   }
   fields.push(f("figma.scopes", "Figma scopes", "json", t.set["figma.scopes"], {
+    group: "details",
     hint: 'JSON array of canonical Figma scope names (for example ["GAP"] on a dimension). [] explicitly selects no scopes; clear the field to infer scopes.',
   }));
-  for (const [format, label, customizable] of [
-    ["swift", "Swift", true], ["kotlin", "Kotlin", true], ["xaml", "XAML", true],
-    ["css", "CSS", false], ["json", "JSON", false], ["colorsets", "Color sets", false],
-    ["tokens-studio", "Tokens Studio", false], ["figma", "Figma", false],
-  ] as const) {
+  for (const [format, label, customizable] of [...FORMATS].sort((a, b) => Number(b[2]) - Number(a[2]))) {
     fields.push(f(`names.${format}`, `${label} name`, "text", t.set[`names.${format}`], {
+      group: "names",
       hint: customizable
         ? "Emitted name; leave empty to use the generated name"
         : "Only the generated spelling is supported for this format; leave empty to use it",
     }));
+  }
+  for (const v of appearance?.values ?? []) {
+    if (!appearance || v === baseValue(appearance)) continue;
+    const key = `modes.${APPEARANCE}:${v}`;
+    fields.push(f(key, `${capital(v)} value`, "json", t.set[key], { group: "value", hint: valueHint, context: v, ...value(key) }));
   }
   const density = axes.find((a) => a.name === DENSITY);
   const modeKeys = Object.keys(t.set)
@@ -121,7 +237,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
     for (const v of density.values) {
       if (v === density.base) continue;
       const key = `modes.${DENSITY}:${v}`;
-      fields.push(f(key, v, "json", t.set[key], { group: "density", hint: valueHint, ...color }));
+      fields.push(f(key, `${capital(v)} value`, "json", t.set[key], { group: "density", hint: valueHint, ...value(key) }));
     }
   }
   for (const axis of axes) {
@@ -132,7 +248,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   modeKeys.push(...addedModes.map((key) => `modes.${key}`));
   for (const key of [...new Set(modeKeys)].sort()) {
     if (fields.some((x) => x.key === key)) continue;
-    fields.push(f(key, key.slice("modes.".length), "json", t.set[key], { group: "modes", hint: valueHint, ...color }));
+    fields.push(f(key, `${contextLabel(key)} value`, "json", t.set[key], { group: "modes", hint: valueHint, ...value(key), ...(addedModes.includes(key.slice("modes.".length)) ? { added: true } : {}) }));
   }
   return fields;
 }
@@ -153,13 +269,13 @@ export function modeKey(axes: ValuesAxis[], choices: Record<string, string>): st
 }
 
 /** componentFields is a component's form: every field componentSet takes, and an implementation per configured platform. */
-export function componentFields(c: Component, platforms: string[]): Field[] {
+export function componentFields(c: Component, platforms: string[], tokenNames: readonly string[] = []): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, hint?: string): Field => ({
     key,
     label,
     kind,
     initial: toText(kind, value, 2),
-    group: "fields",
+    group: key.includes("ontract") ? "contract" : key.startsWith("implementations.") ? "platforms" : "fields",
     removable: true,
     ...(hint ? { hint } : {}),
   });
@@ -170,7 +286,7 @@ export function componentFields(c: Component, platforms: string[]): Field[] {
       ...f("ruling", "Ruling", "lines", c.rulings.map((r) => r.ref), "@ruling:<id>, a Gantry ruling; one per line when several govern it"),
       oneAsString: true,
     },
-    f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns, comma separated"),
+    { ...f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns"), ...(tokenNames.length > 0 ? { choices: [...tokenNames].sort() } : {}) },
     {...f("variants", "Variants", "json", c.variantDefinitions, "A list of id, optional description and owned tokens; clear to remove the local declaration"), ownedTokens: c.tokens.map(token => token.name)},
     ...(c.variantsIsOverride ? [f("_resetVariants", "Reset to shared variants", "bool", false)] : []),
     f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),

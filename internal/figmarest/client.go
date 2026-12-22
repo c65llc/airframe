@@ -22,7 +22,7 @@ import (
 
 const (
 	figmaOrigin      = "https://api.figma.com"
-	maxBatchBytes    = 16 << 20
+	maxBatchBytes    = 4_000_000
 	maxResponseBytes = 32 << 20
 	maxRetryAfter    = 60 * time.Second
 	requestTimeout   = 45 * time.Second
@@ -95,7 +95,7 @@ func (c *Client) LocalVariables(ctx context.Context, key string) (json.RawMessag
 // trigger a retry; an ambiguous transport or server error is never replayed.
 func (c *Client) ApplyVariables(ctx context.Context, key string, batch json.RawMessage) (json.RawMessage, error) {
 	if len(batch) > maxBatchBytes || !jsonObject(batch) {
-		return nil, &RequestError{reason: "Figma variables batch must be a JSON object at most 16 MiB. Check the generated plan and retry"}
+		return nil, &RequestError{reason: "Figma variables batch must be a JSON object at most 4 MB. Check the generated plan and retry"}
 	}
 	return c.request(ctx, http.MethodPost, key, "", batch)
 }

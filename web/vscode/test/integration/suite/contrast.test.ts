@@ -129,7 +129,11 @@ describe("native contrast authoring", () => {
     await preview("renamed-native", {remove: true});
     assert.equal(disk(), text);
     panel().testApply();
-    await waitFor("native policy removal", () => panel().testStatus?.route === "#/contrast");
+    try {
+      await waitFor("native policy removal", () => panel().testStatus?.route === "#/contrast");
+    } catch (cause) {
+      throw new Error(`Native policy removal did not complete: ${JSON.stringify(panel().testStatus)}`, {cause});
+    }
     assert.equal(disk(), text);
     assert.equal((await rules()).some(rule => rule.id === "renamed-native"), false);
     await saveOwned();

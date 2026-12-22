@@ -6,6 +6,7 @@
 // mode values, through the core's tokenSet. The form starts from the token as values reports it.
 // A base token is read-only: the page says so and offers no form.
 
+import { TokenGroupNav } from "../components/TokenGroupNav.tsx";
 import { TokenProperties } from "../edit/TokenProperties.tsx";
 
 import { getCore } from "../core.ts";
@@ -28,6 +29,7 @@ export function TokenEdit({ route }: { route: Route }) {
       <p class="view__note">
         <a href={hrefFor({ name: "tokens", token: name })}>Back to the token</a>
       </p>
+      {token && value ? <TokenGroupNav token={token} tokens={value.tokens} /> : null}
       {error ? (
         <p class="alert" role="alert">
           {error}
@@ -44,7 +46,7 @@ export function TokenEdit({ route }: { route: Route }) {
           base&rsquo;s repository, then move the pin with <code>airframe extends update</code>.
         </p>
       ) : (
-        <TokenProperties key={token.name} token={token} axes={value.axes} />
+        <TokenProperties key={token.name} token={token} axes={value.axes} tokens={value.tokens} headings="h2" />
       )}
     </main>
   );

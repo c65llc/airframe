@@ -156,3 +156,14 @@ func TestRankStemming(t *testing.T) {
 	assert.Equal(t, scores(Rank(p, "subtle", Options{Limit: 100})), scores(Rank(p, "subtles", Options{Limit: 100})))
 	assert.Equal(t, wholeSegment-1, scores(Rank(p, "subtles", Options{Limit: 100}))["muted"], "through the stem's synonym")
 }
+
+// TestSays: the query's words count as a phrase only side by side and in
+// order, stopwords aside; one word is never a phrase.
+func TestSays(t *testing.T) {
+	x := text{desc: split("Secondary text: species names, the time of day.")}
+	assert.Equal(t, phraseFirst, x.says([]string{"secondary", "text"}))
+	assert.Equal(t, phrase, x.says([]string{"time", "day"}))
+	assert.Zero(t, x.says([]string{"text", "secondary"}))
+	assert.Zero(t, x.says([]string{"secondary", "names"}))
+	assert.Zero(t, x.says([]string{"secondary"}))
+}

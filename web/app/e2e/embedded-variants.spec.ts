@@ -18,6 +18,8 @@ for (const theme of ["vscode-light", "vscode-dark", "vscode-high-contrast"] sati
     await form.getByRole("button", {name: "Preview", exact: true}).click();
     await expect(page.getByRole("region", {name: "Preview", exact: true})).toBeVisible();
     await expect(form.getByRole("button", {name: "Apply", exact: true})).toBeEnabled();
+    // Save and Preview stick to the pane's foot over whatever is scrolled there: measure them where they rest, at the form's end.
+    await form.evaluate((element) => element.scrollIntoView({block: "end"}));
     await expectNoAxeViolations(page); expect(panel.errors).toEqual([]); expect(csp).toEqual([]);
   });
 }

@@ -624,6 +624,45 @@ describe("empty files", () => {
 describe("applyRecordEdit", () => {
   const source = "docs/flows/screens.yaml";
 
+  it("applies a held record after a queued same-project reload of unchanged source", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: state.files.value[source] ?? null };
+    const reload = state.reload();
+    const applied = state.applyRecordEdit(base, () => Promise.resolve({ [source]: "screens: {mine: 1}\n" }));
+    await reload;
+    expect(await applied).toBe("saved");
+    expect((await host.readAll())[source]).toBe("screens: {mine: 1}\n");
+  });
+
+  it("refuses a held record after a queued reload of changed source", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: state.files.value[source] ?? null };
+    host.put(source, "screens: {new: 1}\n");
+    const reload = state.reload();
+    const applied = state.applyRecordEdit(base, () => Promise.resolve({ [source]: "screens: {mine: 1}\n" }));
+    await reload;
+    expect(await applied).toBe("refused");
+    expect((await host.readAll())[source]).toBe("screens: {new: 1}\n");
+    expect(state.notice.value).toBe(CHANGED_NOTICE);
+  });
+
+  it("discards a held record when the same host was reopened before its queued Apply", async () => {
+    const host = createMemoryHost(project, { name: "p" });
+    const state = createState(fakeCore());
+    await state.open(host);
+    const base = { [source]: state.files.value[source] ?? null };
+    const reload = state.reload();
+    const applied = state.applyRecordEdit(base, () => Promise.resolve({ [source]: "screens: {mine: 1}\n" }));
+    await state.open(host);
+    await reload;
+    expect(await applied).toBe("discarded");
+    expect((await host.readAll())[source]).toBe(project[source]);
+  });
+
   it("TestSaveRefusesChangedSource: refuses when the record's source changed on disk since the edit read it", async () => {
     const log: string[] = [];
     const host = createMemoryHost(project, { name: "p" });
