@@ -8,10 +8,11 @@ import type { EditResult } from "@c65llc/airframe-core";
 import type { Field } from "../../src/edit/form.ts";
 vi.mock("../../src/core.ts", () => ({getCore: () => ({})}));
 import { EditPage } from "../../src/edit/EditPage.tsx";
+import { forgetDrafts } from "../../src/drafts.ts";
 let container: HTMLDivElement;
 const original = [{id: "plain"}, {id: "accent", description: "", tokens: []}];
 const result: EditResult = {files: {}, generated: {}, diffs: {}, lint: {version: 1, errors: [], warnings: []}, lintDelta: {added: [], removed: []}};
-afterEach(async () => { if (container) { await act(async () => render(null, container)); container.remove(); } });
+afterEach(async () => { forgetDrafts(); if (container) { await act(async () => render(null, container)); container.remove(); } });
 function required<T>(value: T | null | undefined): T { if (value == null) throw new Error("Missing variant authoring control"); return value; }
 const raw = () => required(container.querySelector<HTMLTextAreaElement>('[id="field-variants"]'));
 function control(label: string) { return required([...container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input,textarea")].find(field => [...field.labels ?? []].some(item => item.textContent?.trim() === label))); }

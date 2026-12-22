@@ -9,6 +9,7 @@
 // through the form's own controls, so a test drives what a user would.
 // embed.tsx starts it only when the config says test; otherwise nothing
 // here runs and the extension's test-preview and test-apply are ignored.
+// Each fill starts from the saved record: a draft an earlier one left is dropped.
 
 import { effect } from "@preact/signals";
 import type { ReadonlySignal } from "@preact/signals";
@@ -17,6 +18,7 @@ import type { Channel } from "./channel.ts";
 import { contractControls } from "./contract-test-controls.ts";
 import { MAX_TEST_TEXT } from "../host/vscode-messages.ts";
 import type { ContrastTestFields, TestStatus, VariantControlAction, PropertyControlAction, ContractControlAction } from "../host/vscode-messages.ts";
+import { forgetDrafts } from "../drafts.ts";
 import { hrefFor, navigate, route } from "../router.ts";
 import { app } from "../store.ts";
 
@@ -68,6 +70,7 @@ async function preview(token: string, fields: Record<string, string>, isCurrent:
     // necessarily arrives. Read those buffers before creating the next draft.
     await app.reload();
     if (!owns()) return;
+    forgetDrafts();
     navigate({ name: "tokenEdit", token });
     const form = await until("the edit form", () => {
       if (!owns()) return false;
@@ -173,6 +176,7 @@ async function componentPreview(component: string, defaults: Record<string, stri
   const owns = () => isCurrent() && app.host.value === host;
   await app.reload();
   if (!owns()) return;
+  forgetDrafts();
   navigate({ name: "components" });
   await new Promise(resolve => setTimeout(resolve, 0));
   if (!owns()) return;
@@ -224,6 +228,7 @@ async function contrastPreview(rule: string | undefined, fields: ContrastTestFie
   const owns = () => isCurrent() && app.host.value === host;
   await app.reload();
   if (!owns()) return;
+  forgetDrafts();
   navigate({name: "contrast"});
   await new Promise(resolve => setTimeout(resolve, 0));
   if (!owns()) return;
@@ -298,6 +303,11 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
     soon();
   });
   let editSequence = 0;
+  /** begin counts a new drive of the page, whose status is not the last one's failure. */
+  const begin = () => {
+    if (app.notice.value?.startsWith("test hook:")) app.notice.value = null;
+    return ++editSequence;
+  };
   const failed = (err: unknown) => {
     // The test reads this as the status, and fails on it.
     if (stopped) return;
@@ -306,28 +316,28 @@ export function startTestHook(channel: Channel, project: ReadonlySignal<string>,
   subscriptions.push(channel.on("test-preview", (msg) => {
     if (msg.type !== "test-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     preview(msg.token, msg.fields, isCurrent, msg.variation).catch((err) => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-contrast-preview", msg => {
     if (msg.type !== "test-contrast-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     contrastPreview(msg.rule, msg.fields, isCurrent).catch(err => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-component-preview", msg => {
     if (msg.type !== "test-component-preview") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, msg.defaults, isCurrent, msg.reset, undefined, msg.properties, msg.contract).catch(err => { if (isCurrent()) failed(err); });
   }));
   subscriptions.push(channel.on("test-component-variants", msg => {
     if (msg.type !== "test-component-variants") return;
     const revision = projectRevision.value;
-    const sequence = ++editSequence;
+    const sequence = begin();
     const isCurrent = () => !stopped && projectRevision.value === revision && editSequence === sequence;
     componentPreview(msg.component, {}, isCurrent, undefined, msg.actions).catch(err => { if (isCurrent()) failed(err); });
   }));

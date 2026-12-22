@@ -101,7 +101,7 @@ test.describe("Desktop token matrix", () => {
     await search.press("Enter");
     await expect(page.getByText(/Showing \d+ of \d+ tokens/)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "compact", exact: true })).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Hiding 2 empty mode columns" }).check();
+    await page.getByRole("checkbox", { name: "Show 2 empty mode columns" }).check();
     await expect(page.getByRole("columnheader", { name: "compact", exact: true }).first()).toBeVisible();
     await page.locator('tr:has(button[data-token="surface"]) .swatch').first().click();
     await expect(page.getByRole("complementary", { name: "surface" })).toBeVisible();
@@ -166,7 +166,7 @@ test.describe("Desktop design workbench", () => {
   test("authors a mode value with a chip instead of raw JSON", async ({ page }) => {
     await desktopOpen(page);
     await page.evaluate(() => { location.hash = "#/modes"; });
-    await page.getByLabel("Existing axis").selectOption("density");
+    await page.getByRole("button", { name: "Edit density", exact: true }).click();
     await page.getByRole("textbox", { name: "New value" }).fill("comfortable");
     await page.getByRole("button", { name: "Add value" }).click();
     await expect(page.getByRole("button", { name: "Remove comfortable" })).toBeVisible();

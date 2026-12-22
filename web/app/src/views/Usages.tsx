@@ -7,6 +7,7 @@
 // component's token, whether the reader owns it; then the tokens that alias
 // it. An unknown token shows the core's own message.
 
+import { TokenGroupNav } from "../components/TokenGroupNav.tsx";
 import { getCore } from "../core.ts";
 import { useState } from "preact/hooks";
 import { hrefFor } from "../router.ts";
@@ -21,12 +22,15 @@ export function Usages({ route }: { route: Route }) {
   const token = route.name === "usages" ? route.token : "";
   const [transitive, setTransitive] = useState(false);
   const { value: u, error } = useCoreCall(() => getCore().usages(files, token, undefined, { transitive }), [files, token, transitive]);
+  const all = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
+  const record = all.value?.tokens.find((t) => t.name === token || t.path.join(".") === token);
   const groups = u ? byPlatform(u.references) : [];
   return (
     <main id="main" class="view inventory" aria-labelledby="usages-title">
       <h1 id="usages-title">
         Usages of <code>{token}</code>
       </h1>
+      {record && all.value ? <TokenGroupNav token={record} tokens={all.value.tokens} to="usages" /> : null}
       <label class="radio">
         <input type="checkbox" checked={transitive} onChange={(event) => setTransitive(event.currentTarget.checked)} /> Show downstream impact
       </label>

@@ -14,19 +14,21 @@ export interface SectionNavItem {
   /** A second line: a value, a status, a file. */
   sub?: string;
   current: boolean;
+  /** Something typed for it is not saved yet. */
+  unsaved?: boolean;
   /** Where the row goes; or onSelect, for a page that picks in place. */
   href?: string;
   onSelect?: () => void;
 }
 
 /** SectionNav is the sidebar list: a heading that leads back to the whole collection, then its rows. */
-export function SectionNav({ label, back, items, empty }: { label: string; back: { text: string; href: string }; items: readonly SectionNavItem[]; empty?: string }) {
+export function SectionNav({ label, back, items, empty }: { label: string; back?: { text: string; href: string } | undefined; items: readonly SectionNavItem[]; empty?: string }) {
   return (
     <InSidebar>
       <nav class="tokens-nav section-nav" aria-label={label}>
-        <a class="src-row" href={back.href}>
+        {back ? <a class="src-row" href={back.href}>
           <span class="src-row__text">{back.text}</span>
-        </a>
+        </a> : null}
         <p class="src-head">{label}</p>
         {items.length === 0 && empty ? <p class="view__note">{empty}</p> : null}
         {items.map((item) => {
@@ -34,9 +36,10 @@ export function SectionNav({ label, back, items, empty }: { label: string; back:
             <span class="src-row__text">
               <span>{item.label}</span>
               {item.sub ? <span class="section-nav__sub">{item.sub}</span> : null}
+              {item.unsaved ? <span class="section-nav__sub">Not saved</span> : null}
             </span>
           );
-          const cls = item.sub ? "src-row src-row--two" : "src-row";
+          const cls = item.sub || item.unsaved ? "src-row src-row--two" : "src-row";
           return item.href !== undefined ? (
             <a key={item.key} class={cls} href={item.href} aria-current={item.current ? "page" : undefined}>{text}</a>
           ) : (

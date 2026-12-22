@@ -2,7 +2,7 @@
 // Copyright 2026 C65 LLC
 import { createHash } from "node:crypto";
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations, cspViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations, cspViolations } from "./helpers.ts";
 
 const source = "design-system/components/row.yaml";
 const pin = {name: "foundation", repo: "https://example.com/base", commit: "a".repeat(40)};
@@ -25,6 +25,7 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
   await page.goto("./"); await openFiles(page, fixture);
   const route = async () => page.evaluate(() => { location.hash = "#/components/row/edit"; }); await route();
   const form = page.getByRole("form", {name: "Edit component row", exact: true});
+  await openFolds(form);
   const raw = form.locator('[id="field-variants"]');
   const save = async () => {
     await form.getByRole("button", {name: "Preview", exact: true}).click();
@@ -50,15 +51,18 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
   for (const [path, bytes] of Object.entries(fixture)) if (path !== source && path !== "airframe.lock.json") expect(saved[path]).toBe(bytes);
   expect(saved[source]).toContain("# Preserve metadata");
   await openFiles(page, saved, "reopened variants"); await route();
+  await openFolds(form);
   await expect(form.getByLabel("Description for variant 2", {exact: true})).toHaveValue("Café 🐟\nالعربية");
   await expect(form.getByLabel("row-gap for variant 2", {exact: true})).toBeChecked();
   await form.getByRole("button", {name: "Use no variants", exact: true}).click(); await save();
   const empty = await hostFiles(page); await openFiles(page, empty, "empty override"); await route();
+  await openFolds(form);
   await expect(raw).toHaveValue("[]");
   await raw.fill("[");
   await form.getByLabel("Reset to shared variants", {exact: true}).check();
   await expect(raw).toBeDisabled(); await expect(form.getByRole("button", {name: "Add variant", exact: true})).toBeDisabled(); await save();
   const reset = await hostFiles(page); await openFiles(page, reset, "shared reset"); await route();
+  await openFolds(form);
   expect(JSON.parse(await raw.inputValue())).toEqual([{id: "plain"}, {id: "accent", description: "", tokens: []}]);
   expect(reset[source]).not.toContain("variants:");
   for (const path of ["generated/Tokens.swift", "generated/Tokens.kt"]) { expect(saved[path]).toBeTruthy(); expect(empty[path]).toBe(saved[path]); expect(reset[path]).toBe(saved[path]); }
@@ -68,6 +72,7 @@ test("variant controls edit, reorder, save, reopen, empty and reset shared defin
 test("invalid variant definitions retain the draft and write nothing", async ({page}) => {
   await page.goto("./"); await openFiles(page, fixture); await page.evaluate(() => { location.hash = "#/components/row/edit"; });
   const form = page.getByRole("form", {name: "Edit component row", exact: true});
+  await openFolds(form);
   const initial = await hostFiles(page);
   for (const draft of [[{id: "same"}, {id: "same"}], [{id: "plain", tokens: ["unowned"]}], [{id: ""}]]) {
     await form.locator('[id="field-variants"]').fill(JSON.stringify(draft));

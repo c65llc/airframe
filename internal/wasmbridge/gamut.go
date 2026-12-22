@@ -17,12 +17,14 @@ import (
 )
 
 // gamutResult is gamut's answer for one colour: its canonical OKLCH
-// spelling (emit.OKLCH) and DTCG $value (emit.DTCGValue), whether it lies
+// spelling (emit.OKLCH), its nearest sRGB hex without alpha (what a system
+// colour picker takes) and DTCG $value (emit.DTCGValue), whether it lies
 // in sRGB and in Display P3 (to the precision the formats write each
 // in: 8-bit, and 4 decimal places), and what each platform's colour formats write
 // for it (emit.ColorWrites).
 type gamutResult struct {
 	OKLCH     string            `json:"oklch"`
+	Hex       string            `json:"hex"`
 	Value     any               `json:"value"`
 	InSRGB    bool              `json:"inSRGB"`
 	InP3      bool              `json:"inP3"`
@@ -99,8 +101,10 @@ func gamut(arg []byte) (any, error) {
 		return nil, err
 	}
 	c = canonical(c)
+	r, g, b := c.ToSRGB(color.CSSColor4)
 	return gamutResult{
 		OKLCH:     emit.OKLCH(c),
+		Hex:       color.RGB{R: r, G: g, B: b}.Hex(),
 		Value:     emit.DTCGValue(c),
 		InSRGB:    color.InSRGB(c, emit.Half8),
 		InP3:      color.InP3(c, emit.HalfP3),

@@ -45,7 +45,7 @@
   --button-radius-small: 5px;
   --canvas-focus: oklch(62.3083% 0.188 259.8145);
   --control-h: var(--dim-28);
-  --control-h-sm: var(--dim-22);
+  --control-h-sm: var(--dim-24);
   --dim-0: 0px;
   --dim-10: 10px;
   --dim-11: 11px;
@@ -150,7 +150,7 @@
   --search-field-h: var(--control-h);
   --search-field-placeholder: var(--label-tertiary);
   --segmented-control-h: 24px;
-  --segmented-control-h-small: 20px;
+  --segmented-control-h-small: 24px;
   --segmented-control-segment-radius: 5px;
   --segmented-control-selected-bg: var(--bg-control);
   --segmented-control-selected-shadow: var(--shadow-raised);

@@ -83,7 +83,7 @@ export function SelectorMappings({ text, set }: FieldProps) {
     }
   };
   return <fieldset class="edit__group">
-    <legend>Web selectors and media fallback</legend>
+    <legend>How a web page picks a mode</legend>
     <label class="field"><span>Data attribute</span>
       <input value={typeof web["attr"] === "string" ? web["attr"] : ""}
         onInput={(event) => {

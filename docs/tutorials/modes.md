@@ -13,7 +13,7 @@ A mode axis is a way a token's value can vary: Greenhouse has **appearance** (li
 
 ## See the axes
 
-**Modes** lists the project's axes. Choose one to edit it, or name a new one and **Prepare new axis**.
+**Modes** lists the project's axes. Choose **Edit** to change one, or name a new one and **Add axis**.
 
 <figure class="shot">
   <a href="/tutorials/modes/axes.webp"><img src="/tutorials/modes/axes.webp" width="1400" height="880" alt="The Modes view with its axis chooser and a field for a new axis." loading="lazy" decoding="async"></a>

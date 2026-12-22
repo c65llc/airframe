@@ -2,7 +2,7 @@
 // Copyright 2026 C65 LLC
 import { createHash } from "node:crypto";
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles } from "./helpers.ts";
 
 const component = "design-system/components/outline-row.yaml";
 const base = {
@@ -44,6 +44,7 @@ for (const [key, value] of [
     await page.goto("./"); await openFiles(page, fixture);
     await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
     const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+    await openFolds(form);
     await form.locator(`[id="field-contract.${key}"]`).fill(value);
     await form.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
@@ -58,6 +59,7 @@ for (const [key, value] of [
     for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
     await openFiles(page, saved, "reopened inherited contract");
     await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+    await openFolds(form);
     await expect(form.locator('[id="field-contract.properties"]')).toHaveValue(/text/);
     await expect(form.locator('[id="field-contract.states"]')).toHaveValue(/disabled/);
     await expect(form.locator('[id="field-contract.events"]')).toHaveValue(/commit/);
@@ -67,8 +69,9 @@ for (const [key, value] of [
 test("an inherited axis opens with its full effective definition and supports a selector-only override", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await openFolds(form);
   await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","compact"]');
   await expect(form.locator('[id="field-base"]')).toHaveValue("standard");
   await expect(form.locator('[id="field-binding"]')).toHaveValue("runtime");
@@ -83,7 +86,8 @@ test("an inherited axis opens with its full effective definition and supports a 
   for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, saved, "reopened inherited mode override");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
+  await openFolds(form);
   await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","compact"]');
   await expect(form.locator('[id="field-web"]')).toHaveValue(/data-spacing/);
 });
@@ -92,8 +96,9 @@ test("an inherited axis opens with its full effective definition and supports a 
 test("inherited axis origins update after override and reset, including reopen", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await openFolds(form);
   await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
   await expect(form.getByRole("checkbox", { name: "Remove this axis", exact: true })).toHaveCount(0);
   await expect(form.getByRole("checkbox", { name: "Reset to shared definition", exact: true })).toHaveCount(0);
@@ -104,7 +109,8 @@ test("inherited axis origins update after override and reset, including reopen",
   const overridden = await hostFiles(page);
   await openFiles(page, overridden, "reopened axis override origin");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
+  await openFolds(form);
   await form.getByRole("checkbox", { name: "Reset to shared definition", exact: true }).check();
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -115,7 +121,8 @@ test("inherited axis origins update after override and reset, including reopen",
   for (const name of Object.keys(base)) expect(reset[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, reset, "reopened reset axis origin");
   await page.evaluate(() => { location.hash = "#/modes"; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
+  await openFolds(form);
   await expect(form.locator('[id="field-web"]')).toHaveValue(/data-density/);
   await expect(page.getByText("Inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
 });
@@ -134,8 +141,9 @@ test("file-backed base axes explain their required local declaration and offer n
   };
   await page.goto("./"); await openFiles(page, files);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
+  await openFolds(form);
   await expect(page.getByText("Declared locally from foundation. This file-backed axis requires a local declaration.", { exact: true })).toBeVisible();
   await expect(form.getByRole("checkbox", { name: "Reset to shared definition", exact: true })).toHaveCount(0);
   await expect(form.getByRole("checkbox", { name: "Remove this axis", exact: true })).toHaveCount(0);
@@ -146,6 +154,7 @@ test("runtime contract override can reset to the shared API while preserving loc
   await page.goto("./"); await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   const inherited = page.getByText("Runtime contract inherited from foundation. Changes create a local override.", { exact: true });
   await expect(inherited).toBeVisible();
   await expect(form.getByRole("checkbox", { name: "Reset to shared runtime contract", exact: true })).toHaveCount(0);
@@ -163,6 +172,7 @@ test("runtime contract override can reset to the shared API while preserving loc
   expect(saved["generated/Tokens.kt"]).toContain("Café");
   await openFiles(page, saved, "reopened runtime contract override");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await form.getByRole("checkbox", { name: "Reset to shared runtime contract", exact: true }).check();
   await form.locator('[id="field-description"]').fill("Description survives reset");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
@@ -178,6 +188,7 @@ test("runtime contract override can reset to the shared API while preserving loc
   expect(reset["generated/Tokens.kt"]).toBe(baseline["generated/Tokens.kt"]);
   await openFiles(page, reset, "reopened shared runtime contract");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(inherited).toBeVisible();
   expect(JSON.parse(await form.locator('[id="field-contract.properties"]').inputValue()).text.default).toBe("");
 });
@@ -187,11 +198,12 @@ test("editing a fully inherited component creates its first local override", asy
   await page.goto("./"); await openFiles(page, files);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   await expect(page.getByText("Runtime contract inherited from foundation. Changes create a local override.", { exact: true })).toBeVisible();
   await form.locator('[id="field-contract.properties"]').fill('{"text":{"type":"string","default":"First local 🐟"},"enabled":{"type":"boolean","default":true}}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(form.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  // The new component has no ruling, which Save says once the draft is checked.
+  await form.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
   await expect(page.getByText("Runtime contract overrides foundation. Reset restores shared properties, states and events.", { exact: true })).toBeVisible();
   const saved = await hostFiles(page);
   expect(saved[component]).toContain("contract:");
@@ -201,6 +213,7 @@ test("editing a fully inherited component creates its first local override", asy
   for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, saved, "reopened first local component");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(form.locator('[id="field-contract.properties"]')).toHaveValue(/First local/);
 });
 
@@ -208,6 +221,7 @@ test("native default controls create an inherited override and reset without cha
   await page.goto("./"); await openFiles(page, fixture);
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
   const form = page.getByRole("form", { name: "Edit component outline-row", exact: true });
+  await openFolds(form);
   await form.getByLabel("Default for text", { exact: true }).fill("Local typed default");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -216,6 +230,7 @@ test("native default controls create an inherited override and reset without cha
   for (const name of Object.keys(base)) expect(saved[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, saved, "reopened typed override");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(form.getByLabel("Default for text", { exact: true })).toHaveValue("Local typed default");
   await form.getByRole("checkbox", { name: "Reset to shared runtime contract", exact: true }).check();
   await expect(form.getByLabel("Default for text", { exact: true })).toBeDisabled();
@@ -228,5 +243,6 @@ test("native default controls create an inherited override and reset without cha
   for (const name of Object.keys(base)) expect(reset[`.airframe/base/foundation/${name}`]).toBe(base[name as keyof typeof base]);
   await openFiles(page, reset, "reopened shared defaults");
   await page.evaluate(() => { location.hash = "#/components/outline-row/edit"; });
+  await openFolds(form);
   await expect(form.getByLabel("Default for text", { exact: true })).toHaveValue("");
 });
