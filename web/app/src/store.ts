@@ -9,7 +9,7 @@ import { effect, signal } from "@preact/signals";
 import type { ExportFigmaResult, ExportSpecimenResult, Files } from "@c65llc/airframe-core";
 
 import { getCore } from "./core.ts";
-import { fetchDemo } from "./demo.ts";
+import { fetchDemo, holdsDemo } from "./demo.ts";
 import { canOpenInPlace, createProjectFolder, FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
 import type { RecentEntry } from "./host/fsaccess.ts";
 import type { CliSetup } from "./components/CliPrompt.tsx";
@@ -69,7 +69,7 @@ export async function openDemo(name: string): Promise<void> {
   const hash = location.hash;
   await openWith(async () => {
     const demo = await fetchDemo(name);
-    return createMemoryHost(demo.files, { name: demo.name });
+    return holdsDemo(createMemoryHost(demo.files, { name: demo.name }), name);
   });
   if (app.host.value && hash.length > 2) location.hash = hash;
 }

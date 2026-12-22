@@ -12,6 +12,7 @@
 
 import type { Component } from "@c65llc/airframe-core";
 
+import { RulingRefs } from "../components/RulingRefs.tsx";
 import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
 import { coverage } from "../inventory/coverage.ts";
@@ -19,7 +20,6 @@ import type { Coverage } from "../inventory/coverage.ts";
 import { isUnsaved } from "../drafts.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
-import { hasSuiteRecord, jumpToSuiteRecord } from "../shell-adapter.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import "./inventory.css";
@@ -44,35 +44,6 @@ function CoverageCell({ c }: { c: Coverage }) {
     <td class="coverage">
       <code>{c.text}</code>
     </td>
-  );
-}
-
-function RulingText({ c }: { c: Component }) {
-  if (c.rulings.length === 0) {
-    return (
-      <>
-        <span class="inventory__sub">no ref</span> <span class="inventory__status">{c.ruling.status}</span>
-      </>
-    );
-  }
-  return (
-    <>
-      {c.rulings.map((r, i) => {
-        const prefix = "@ruling:";
-        const id = r.ref.startsWith(prefix) ? r.ref.slice(prefix.length) : "";
-        const linked = id !== "" && hasSuiteRecord("gantry", "ruling", id);
-        return (
-          <span key={r.ref}>
-            {i > 0 ? ", " : null}
-            {linked ? (
-              <button type="button" class="button" aria-label={`Open ruling ${id} in Gantry`}
-                onClick={() => { jumpToSuiteRecord("gantry", "ruling", id); }}><code>{r.ref}</code></button>
-            ) : <code>{r.ref}</code>} <span class="inventory__status">{r.status}</span>
-            {r.supersededBy ? <span class="inventory__sub"> superseded by {r.supersededBy}</span> : null}
-          </span>
-        );
-      })}
-    </>
   );
 }
 
@@ -110,7 +81,7 @@ function Inventory({ components, platforms }: { components: Component[]; platfor
               </th>
               <td>{c.noun || <span class="inventory__sub">none</span>}</td>
               <td>
-                <RulingText c={c} />
+                <RulingRefs rulings={c.rulings} status={c.ruling.status} />
               </td>
               {coverage(c, platforms).map((cv) => (
                 <CoverageCell key={cv.platform} c={cv} />
@@ -146,7 +117,7 @@ function Detail({ c, platforms }: { c: Component; platforms: string[] }) {
         ) : null}
         <dt>{c.rulings.length > 1 ? "Rulings" : "Ruling"}</dt>
         <dd>
-          <RulingText c={c} />
+          <RulingRefs rulings={c.rulings} status={c.ruling.status} />
         </dd>
         <dt>Who may read its tokens</dt>
         <dd>{c.shared ? "Any file in the project (shared)" : "Only the files that own it"}</dd>

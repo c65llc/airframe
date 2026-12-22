@@ -4,7 +4,8 @@
 // Package rulingref resolves @ruling:<id> references against a Gantry
 // project: the rulings/<id>.md records under its gantry.yaml's content
 // root. It reads files only; Gantry is not a dependency. Only the front
-// matter fields Airframe needs (id, status, supersededBy) are checked, and
+// matter fields Airframe needs (id, status, supersededBy) are checked (its
+// noun is only shown), and
 // a ruling that does not read is a diagnostic, never a crash.
 package rulingref
 
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -43,7 +45,7 @@ var RefRE = regexp.MustCompile(`^@ruling:([a-z0-9][a-z0-9-]*)$`)
 // Statuses are a Gantry ruling's statuses, in Gantry's order.
 var Statuses = []string{"proposed", "ruled", "superseded", "retired"}
 
-type ruling struct{ status, supersededBy string }
+type ruling struct{ status, supersededBy, noun string }
 
 // Index is the rulings of one Gantry project. A nil *Index is no Gantry
 // project: every Lookup misses and resolution is syntax only.
@@ -62,6 +64,24 @@ func (ix *Index) Lookup(id string) (status, supersededBy string, ok bool) {
 	}
 	r, ok := ix.rulings[id]
 	return r.status, r.supersededBy, ok
+}
+
+// Noun is what ruling id rules on, as its record names it; "" when the
+// record has none, or there is no such ruling.
+func (ix *Index) Noun(id string) string {
+	if ix == nil {
+		return ""
+	}
+	return ix.rulings[id].noun
+}
+
+// Nearest is the ID of the ruling whose name is most like id, for a
+// reference that names none; "" when none is close.
+func (ix *Index) Nearest(id string) string {
+	if ix == nil {
+		return ""
+	}
+	return closest(id, maps.Keys(ix.rulings))
 }
 
 // Unreadable reports whether rulings/<id>.md exists but did not read: its
@@ -376,6 +396,10 @@ func parseRuling(file, id string, data []byte) (ruling, *diag.Diagnostic) {
 		return fail(statusNode.Line+1, "status %q is not one of %s", statusNode.Value, strings.Join(Statuses, ", "))
 	}
 	r := ruling{status: statusNode.Value}
+	// The noun is only shown: one that is not a string is Gantry's to report.
+	if n := field(doc, "noun"); n != nil && isString(n) {
+		r.noun = n.Value
+	}
 	// supersededBy with no value is null: unset, not a non-string.
 	var byNode *yaml.Node
 	if n := field(doc, "supersededBy"); n == nil || n.ShortTag() != "!!null" {
