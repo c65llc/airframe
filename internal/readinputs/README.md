@@ -20,6 +20,10 @@ test files differ only in their module import. Maintain semantic parity when
 fixing shared observation behavior; do not invent producer-specific meanings
 for the same version-1 fields. airframe_test.go additionally exercises this
 repository's real project loader, component report and native consumer scan.
+The additional sub.go adapter preserves those observations through fs.Sub,
+including StatFS; generic SDK subtrees would fall back to unsupported streaming.
+sub_test.go covers subtree metadata, nested discovery, mutation and invalid
+operations. Keep this shared gap visible when bringing the fix back to Gantry.
 
 This package is a recording primitive. Public opt-in show responses, provider
 wrapping/ownership, complete producer source descriptors and final same-load
