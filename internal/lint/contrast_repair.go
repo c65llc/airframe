@@ -14,7 +14,9 @@ import (
 	"github.com/c65llc/airframe/internal/tokens"
 )
 
-// ContrastRepair changes one OKLCH channel and leaves its chroma, hue and alpha as resolved.
+// ContrastRepair is a colour that passes: the foreground with one OKLCH
+// channel changed, its chroma, hue and alpha as resolved, or, where no
+// lightness passes (it is too translucent), the colour of Alias.
 type ContrastRepair struct {
 	// AliasChain is resolved in the measured context, including mode-dependent intermediate aliases.
 	AliasChain []string `json:"aliasChain"`
@@ -116,6 +118,23 @@ func nearestPassingLightness(foreground color.OKLCH, background color.RGB, minim
 		}
 	}
 	return nil
+}
+
+// contrastRepair is the repair of foreground, the colour of fg in context,
+// or nil when neither a lightness nor a token fg may alias passes.
+func contrastRepair(p *project.Project, c *Context, fg *tokens.Token, foreground color.OKLCH, background color.RGB, minimum float64, context config.Context) *ContrastRepair {
+	repair := nearestPassingLightness(foreground, background, minimum)
+	alias := nearestPassingAlias(p, c, fg, foreground, background, minimum, context)
+	if repair == nil {
+		if alias == nil {
+			return nil
+		}
+		own, _ := asColor(c.resolve(p, alias.Token, context))
+		repair = &ContrastRepair{Lightness: own.L, Chroma: own.C, Hue: own.H, Alpha: own.Alpha, Ratio: alias.Ratio, RatioText: alias.RatioText}
+	}
+	repair.Alias = alias
+	repair.setContext(p, fg.Name, context)
+	return repair
 }
 
 // setContext records the authored mode key and follows this context's aliases.

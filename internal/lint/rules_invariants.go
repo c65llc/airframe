@@ -628,11 +628,7 @@ func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
 				}
 				if repairs && !cell.Pass {
 					foreground, _ := asColor(e.vals[0])
-					cell.Repair = nearestPassingLightness(foreground, e.bg, inv.Min)
-					if cell.Repair != nil {
-						cell.Repair.setContext(p, fg.Name, e.ctx)
-						cell.Repair.Alias = nearestPassingAlias(p, c, fg, foreground, e.bg, inv.Min, e.ctx)
-					}
+					cell.Repair = contrastRepair(p, c, fg, foreground, e.bg, inv.Min, e.ctx)
 				}
 			}
 			out = append(out, cell)

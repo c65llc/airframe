@@ -5,6 +5,7 @@ package wasmbridge
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/report"
@@ -952,6 +953,37 @@ func TestContrastRepairNamesATokenToAliasAndEveryTokenRead(t *testing.T) {
 		}
 	}
 	assert.True(t, fixed, "the fixture has a failing check on ink-faint")
+}
+
+func TestContrastRepairNamesAnAliasWhenNoLightnessPasses(t *testing.T) {
+	colour := func(value, alpha float64, tier string) string {
+		return fmt.Sprintf(`{"$type":"color","$value":{"colorSpace":"srgb","components":[%g,%g,%g],"alpha":%g},"$extensions":{"com.c65llc.airframe":{"tier":"%s"}}}`, value, value, value, alpha, tier)
+	}
+	files := map[string]string{
+		"airframe.yaml":      "version: 1\ncontent: ds\nplatforms:\n  web: {emit: [css], out: {css: tokens.css}}\n",
+		"ds/invariants.yaml": "- {id: reads, kind: contrast, fg: ink, bg: white, min: 4.5}\n",
+		"ds/tokens/colors.tokens.json": `{"white":` + colour(1, 1, "primitive") + `,"clear":` + colour(0, 0, "primitive") + `,"black":` + colour(0, 1, "primitive") +
+			`,"ink":{"$type":"color","$value":"{clear}","$extensions":{"com.c65llc.airframe":{"tier":"semantic"}}}}`,
+	}
+	var cells []struct {
+		Repair *struct {
+			Lightness, Alpha float64
+			Alias            *struct{ Token string }
+		}
+	}
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	require.Len(t, cells, 1)
+	require.NotNil(t, cells[0].Repair)
+	require.NotNil(t, cells[0].Repair.Alias)
+	assert.Equal(t, "black", cells[0].Repair.Alias.Token)
+	assert.InDelta(t, 0, cells[0].Repair.Lightness, 1e-9, "the repair is the alias's own colour")
+	assert.InDelta(t, 1, cells[0].Repair.Alpha, 1e-9)
+
+	files["ds/tokens/colors.tokens.json"] = `{"white":` + colour(1, 1, "primitive") + `,"ink":` + colour(0, 0, "primitive") + `}`
+	cells = nil
+	mustCall(t, "matrix", map[string]any{"files": files, "repairs": true}, &cells)
+	require.Len(t, cells, 1)
+	assert.Nil(t, cells[0].Repair, "a primitive aliases nothing")
 }
 
 // TestRetireTreatment: retireTreatment plans airframe retire --treatment:

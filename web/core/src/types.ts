@@ -432,7 +432,7 @@ export interface ContrastCell {
   problem?: string;
   /** Every token the pair's colours come from in this context, through their aliases. Given with repairs only. */
   reads?: string[];
-  /** The nearest passing lightness at the editor's 0.001 increment. */
+  /** The nearest passing lightness at the editor's 0.001 increment, or, where none passes, the colour of alias. */
   repair?: {
     modeKey: string;
     aliasChain: string[];
