@@ -17,8 +17,8 @@ import { isReadable, timingOf, ValueEditor } from "../../src/edit/ValueEditor.ts
 import { rankedRows } from "../../src/tokens/browse.ts";
 
 const css: Record<string, string> = { "space.2": "8px", "duration.fast": "120ms", "ease.out": "cubic-bezier(0.2, 0, 0, 1)", "font.body": '"Inter", sans-serif', "weight.bold": "700", "motion.enter": "0.2s cubic-bezier(0.2, 0, 0, 1) 40ms" };
-const paths: Record<string, string[]> = { dimension: ["space.2"], duration: ["duration.fast"], cubicBezier: ["ease.out"], fontFamily: ["font.body"], fontWeight: ["weight.bold"], color: ["gray.50"], transition: ["motion.enter", "motion.gone"] };
-const aliases = { paths: (type: string) => paths[type] ?? [], css: (path: string) => css[path] };
+const paths: Record<string, string[]> = { dimension: ["space.2"], duration: ["duration.fast"], cubicBezier: ["ease.out", "ease.settle"], fontFamily: ["font.body"], fontWeight: ["weight.bold"], color: ["gray.50"], transition: ["motion.enter", "motion.gone"] };
+const aliases = { paths: (type: string) => paths[type] ?? [], css: (path: string) => css[path], isSpring: (path: string) => path === "ease.settle" };
 
 let container: HTMLDivElement;
 let text = "";
@@ -174,4 +174,11 @@ it("shows the checks a colour is in or changes, failing ones first", () => {
 it("lists what a search found in the search's order", () => {
   const token = (name: string) => ({ name }) as never;
   expect(rankedRows([token("a"), token("b"), token("c")], ["c", "a"]).map((t) => t.name)).toEqual(["c", "a", "b"]);
+});
+
+it("says where a duration has no effect once the easing is a spring", async () => {
+  await draw("transition", '{"duration":"{duration.fast}","delay":{"value":0,"unit":"ms"},"timingFunction":"{ease.out}"}');
+  expect(container.textContent).not.toContain("is a spring");
+  await type("Easing", "ease.settle");
+  expect(container.textContent).toContain("ease.settle is a spring. iOS and Android play it by its mass, stiffness and damping");
 });

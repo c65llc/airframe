@@ -84,7 +84,7 @@ test("runtime properties and state presets validate, generate both targets, save
 test("mode axes add edit and remove without losing config; referenced removals refuse saving", async ({ page }) => {
   await page.goto("./"); await openFiles(page, fixture);
   await page.getByRole("link", { name: "Modes", exact: true }).click();
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption("density");
+  await page.getByRole("button", { name: "Edit density", exact: true }).click();
   const form = page.getByRole("form", { name: "Edit axis density", exact: true });
   await openFolds(form);
   await form.locator('[id="field-values"]').fill('["compact","standard","relaxed"]');
@@ -100,7 +100,7 @@ test("mode axes add edit and remove without losing config; referenced removals r
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   expect((await hostFiles(page))['airframe.yaml']).toBe(saved['airframe.yaml']);
   await page.getByLabel("New axis name", { exact: true }).fill('contrast');
-  await page.getByRole("button", { name: "Prepare new axis", exact: true }).click();
+  await page.getByRole("button", { name: "Add axis", exact: true }).click();
   const fresh = page.getByRole("form", { name: "Edit axis contrast", exact: true });
   await openFolds(fresh);
   await fresh.locator('[id="field-values"]').fill('["standard","increased"]');
@@ -112,7 +112,7 @@ test("mode axes add edit and remove without losing config; referenced removals r
   const created = await hostFiles(page);
   await openFiles(page, created, 'reopened modes');
   await page.evaluate(() => { location.hash = '#/modes'; });
-  await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption('contrast');
+  await page.getByRole("button", { name: "Edit contrast", exact: true }).click();
   await openFolds(fresh);
   await expect(fresh.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
   await fresh.getByLabel("Remove this axis", { exact: false }).check();
@@ -128,7 +128,7 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
   await page.getByRole("link", { name: "Modes", exact: true }).click();
   for (const name of ["colorScheme", "font_scale"]) {
     await page.getByLabel("New axis name", { exact: true }).fill(name);
-    const prepare = page.getByRole("button", { name: "Prepare new axis", exact: true });
+    const prepare = page.getByRole("button", { name: "Add axis", exact: true });
     await expect(prepare).toBeEnabled();
     await prepare.click();
     const form = page.getByRole("form", { name: `Edit axis ${name}`, exact: true });
@@ -141,7 +141,7 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
     const saved = await hostFiles(page);
     await openFiles(page, saved, `reopened ${name}`);
     await page.evaluate(() => { location.hash = "#/modes"; });
-    await page.getByRole("combobox", { name: "Existing axis", exact: true }).selectOption(name);
+    await page.getByRole("button", { name: `Edit ${name}`, exact: true }).click();
     await openFolds(form);
     await expect(form.locator('[id="field-values"]')).toHaveValue('["standard","increased"]');
     await form.locator('[id="field-values"]').fill('["standard","increased","maximum"]');

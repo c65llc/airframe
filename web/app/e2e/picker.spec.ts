@@ -76,6 +76,8 @@ test.describe("The colour picker", () => {
     await form.getByRole("button", { name: "Pick a colour for Value" }).click();
     const picker = form.getByRole("group", { name: "Colour picker" });
     await expect(picker.locator(".picker__oklch")).toHaveText("oklch(55% 0.2 260)");
+    // It opens on the colour being edited, not on black.
+    await expect(picker.getByLabel("From the system picker (sRGB)")).toHaveValue(/^#(?!000000)[0-9a-f]{6}$/);
     await picker.getByLabel("From the system picker (sRGB)").fill("#3366cc");
     await expect(picker.getByText("In sRGB")).toBeVisible();
     const rows = picker.getByRole("table", { name: "What each platform writes for this colour" });

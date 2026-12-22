@@ -166,7 +166,7 @@ test.describe("Desktop design workbench", () => {
   test("authors a mode value with a chip instead of raw JSON", async ({ page }) => {
     await desktopOpen(page);
     await page.evaluate(() => { location.hash = "#/modes"; });
-    await page.getByLabel("Existing axis").selectOption("density");
+    await page.getByRole("button", { name: "Edit density", exact: true }).click();
     await page.getByRole("textbox", { name: "New value" }).fill("comfortable");
     await page.getByRole("button", { name: "Add value" }).click();
     await expect(page.getByRole("button", { name: "Remove comfortable" })).toBeVisible();

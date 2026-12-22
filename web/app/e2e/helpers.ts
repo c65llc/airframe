@@ -56,7 +56,7 @@ export async function toDarkTheme(page: Page): Promise<void> {
 }
 
 /** The header's lint summary link, for any project. */
-export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?$/;
+export const EXAMPLE_LINT = /^Lint: \d+ errors?, \d+ warnings?(, \d+ in all)?$/;
 
 /** The example (testdata/demo)'s lint summary: the one contrast pair it fails on purpose, in light and dark. */
 export const DEMO_LINT = "Lint: 2 errors, 0 warnings";

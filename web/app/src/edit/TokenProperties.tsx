@@ -8,13 +8,14 @@ import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
 import { EditPage } from "./EditPage.tsx";
+import type { HeadingLevel } from "./EditPage.tsx";
 import { fieldContext, tokenChoices, tokenFields } from "./form.ts";
 import { ModeVariation } from "./ModeVariation.tsx";
 import { TokenContrast } from "./TokenContrast.tsx";
 import "../views/inventory.css";
 
 /** One typed property editor, shared by token and component authoring. */
-export function TokenProperties({ token, axes, tokens = [], studio = false }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean }) {
+export function TokenProperties({ token, axes, tokens = [], studio = false, headings = "h3" }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean; /** The level under the page's own heading. */ headings?: HeadingLevel }) {
   const [added, setAdded] = useState<string[]>([]);
   const [proposed, setProposed] = useState<Files | null>(null);
   const files = app.files.value;
@@ -33,10 +34,10 @@ export function TokenProperties({ token, axes, tokens = [], studio = false }: { 
     return found?.value;
   };
   return <>
-    <EditPage key={token.name} what={what} studio={studio} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
+    <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css)} source={token.file}
       onProposed={setProposed}
       below={token.type === "color" ? {
-        value: <TokenContrast token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
+        value: <TokenContrast headings={headings} token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
           keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} />,
       } : undefined}
       run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />

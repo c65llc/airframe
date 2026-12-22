@@ -12,7 +12,7 @@ import { moveTokenDrafts } from "../drafts.ts";
 import { navigate } from "../router.ts";
 import { app } from "../store.ts";
 import { RulingLink } from "./RulingRefs.tsx";
-import { changedPlaces, planSummary, renameChanges, renamedNotice, renameTarget, rulingCitations } from "../token-rename.ts";
+import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedNotice, renameTarget, rulingCitations } from "../token-rename.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
@@ -131,7 +131,7 @@ export function RenameToken() {
         {wanted === "" || wanted === old ? null : shown === null ? (
           <p role="status">Planning the rename…</p>
         ) : "error" in shown ? (
-          <p role="alert">{shown.error}</p>
+          <p role="alert">{inThisDialog(shown.error)}</p>
         ) : (
           <div role="status" class="rename-token__plan">
             <p>

@@ -624,6 +624,8 @@ export interface ValuesToken {
   names: EmitName[];
   /** Whether values' file may read it, as canRead says; set only when a file was given. */
   readable?: CanReadResult;
+  /** Its base curve stands for a spring: SwiftUI and Compose play it by its own physics, whatever the transition's duration. */
+  spring?: boolean;
 }
 
 /**
@@ -768,6 +770,8 @@ export interface GamutRow {
  */
 export interface GamutResult {
   oklch: string;
+  /** Its nearest sRGB colour as #rrggbb, alpha aside: what a system colour picker takes. */
+  hex: string;
   value: { colorSpace: "oklch"; components: [number, number, number]; alpha?: number };
   inSRGB: boolean;
   inP3: boolean;

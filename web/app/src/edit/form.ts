@@ -70,6 +70,8 @@ export interface TokenChoices {
   widgets: string[];
   /** DTCG paths of the tokens a value of each type may alias: that type, not the token itself. */
   aliases: Readonly<Record<string, readonly string[]>>;
+  /** DTCG paths of the curves that stand for a spring. */
+  springs: ReadonlySet<string>;
 }
 
 /** tokenChoices gathers the components, widgets and alias targets the project's tokens name, sorted. */
@@ -82,6 +84,7 @@ export function tokenChoices(token: ValuesToken, tokens: readonly ValuesToken[])
   for (const paths of Object.values(aliases)) paths.sort();
   return {
     aliases,
+    springs: new Set(tokens.filter((t) => t.spring).map((t) => t.path.join("."))),
     components: sorted(tokens.map((t) => t.component)),
     widgets: sorted(tokens.map((t) => t.set["widget"]).filter((w): w is string => typeof w === "string")),
   };
@@ -171,7 +174,7 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   const value = (key: string): Partial<Field> => ({
     valueType: t.type,
     ...(t.type === "color" ? { color: true, ...(t.values[0]?.value ? { resolved: t.values[0].value } : {}) } : {}),
-    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), inherited: () => css(t.path.join("."), key) },
+    aliases: { paths: (type) => choices?.aliases[type] ?? [], css: (path) => css(path, key), isSpring: (path) => choices?.springs.has(path) ?? false, inherited: () => css(t.path.join("."), key) },
   });
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'

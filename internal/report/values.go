@@ -60,7 +60,9 @@ type ValuesAxis struct {
 // context, in order, as diff reports a value. Varies lists the axes a
 // mode key it can reach names, in config order. Layer is the name of the
 // base the token is declared in, read-only to the app (as show's layer),
-// or "" for the app's own. Readable is set when a file was given.
+// or "" for the app's own. Readable is set when a file was given. Spring
+// says its base curve stands for a spring, which SwiftUI and Compose play
+// by its own physics, whatever the transition's duration.
 type ValuesToken struct {
 	Name        string            `json:"name"`
 	Path        []string          `json:"path"`
@@ -78,6 +80,7 @@ type ValuesToken struct {
 	Origins     []ValueOrigin     `json:"origins,omitempty"`
 	Names       []EmitName        `json:"names"`
 	Readable    *CanRead          `json:"readable,omitempty"`
+	Spring      bool              `json:"spring,omitempty"`
 }
 
 // ValueOrigin identifies the authored value selected for a context, before
@@ -184,7 +187,7 @@ func Values(p *project.Project, contexts []config.Context, file *string, origins
 			Type: t.Type, Description: t.Description, Retired: t.Retired, Layer: p.LayerName(t),
 			File: t.File, Line: t.Line, Set: tokenSetFields(p.Tokens, t),
 			Varies: varies(p, t.Name), Values: make([]tokendiff.Value, len(contexts)),
-			Names: names[t.Name],
+			Names: names[t.Name], Spring: p.Tokens.SpringFor(t.Name, config.Context{}) != nil,
 		}
 		if vt.Names == nil {
 			vt.Names = []EmitName{}

@@ -220,3 +220,15 @@ func TestValuesCanReportActualAuthoredContextOrigin(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, tokenNamed(t, without, "surface").Origins)
 }
+
+func TestValuesSaysWhichCurvesStandForASpring(t *testing.T) {
+	v, err := Values(loadTestdata(t, "composites"), []config.Context{{}}, nil, false)
+	require.NoError(t, err)
+	springs := []string{}
+	for _, tok := range v.Tokens {
+		if tok.Spring {
+			springs = append(springs, tok.Name)
+		}
+	}
+	assert.Equal(t, []string{"motion-ease-bouncy", "transition-pop"}, springs, "a spring, and the transition whose easing aliases it")
+}

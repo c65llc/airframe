@@ -113,3 +113,11 @@ export function renamedNotice(outcome: EditOutcome, result: RenameResult, citati
       return null; // failed, reloaded or refused: the save already said why
   }
 }
+
+/** inThisDialog is the core's reason with its command line flag as this dialog's field. */
+export function inThisDialog(reason: string): string {
+  return reason
+    .replace(/^rename: /, "")
+    .replace("give the new path with --path", "fill in “Place in the token file” with the new one")
+    .replace("--path", "the place");
+}

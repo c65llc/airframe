@@ -385,7 +385,17 @@ describe("tokenChoices", () => {
       components: ["button"],
       widgets: ["toolbar"],
       aliases: { color: ["button.bg", "gray.50"], dimension: ["gap"] },
+      springs: new Set(),
     });
+  });
+
+  it("should know which curves stand for a spring", () => {
+    const settle: ValuesToken = { ...surface, name: "settle", path: ["ease", "settle"], type: "cubicBezier", spring: true, set: {} };
+    const plain: ValuesToken = { ...settle, name: "plain", path: ["ease", "plain"], spring: false };
+    const enter: ValuesToken = { ...surface, name: "enter", path: ["enter"], type: "transition", set: {} };
+    const field = tokenFields(enter, axes, [], tokenChoices(enter, [enter, settle, plain])).find((f) => f.key === "$value");
+    expect(field?.aliases?.isSpring?.("ease.settle")).toBe(true);
+    expect(field?.aliases?.isSpring?.("ease.plain")).toBe(false);
   });
 
   it("should give the form tier, component and widget suggestions and the alias list", () => {

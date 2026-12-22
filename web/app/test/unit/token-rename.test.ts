@@ -4,7 +4,7 @@
 import type { RenameResult } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { changedPlaces, planSummary, renameChanges, renamedNotice, rulingCitations } from "../../src/token-rename.ts";
+import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedNotice, rulingCitations } from "../../src/token-rename.ts";
 
 const report = (errors: { message: string }[] = []) => ({ version: 1, errors, warnings: [] }) as unknown as RenameResult["diagnostics"];
 
@@ -105,4 +105,10 @@ describe("changedPlaces", () => {
       { file: "a.json", lines: [1] }, { file: "b.css", lines: [2, 9] },
     ]);
   });
+});
+
+it("says a refusal in the dialog's words, not the command line's", () => {
+  expect(inThisDialog("rename: gray-500 is at path neutral.500, not gray.500; give the new path with --path"))
+    .toBe("gray-500 is at path neutral.500, not gray.500; fill in “Place in the token file” with the new one");
+  expect(inThisDialog("rename: --path a..b has an empty segment")).toBe("the place a..b has an empty segment");
 });

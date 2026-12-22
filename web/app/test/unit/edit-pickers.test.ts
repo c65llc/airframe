@@ -56,3 +56,21 @@ it("should name an alias to a token outside the list instead of hiding it", asyn
   expect(picker?.value).toBe("brand.ink");
   expect(picker?.selectedOptions[0]?.textContent).toBe("{brand.ink}");
 });
+
+it("should show an empty dark value as the base colour, following a base being changed", async () => {
+  const aliases = { paths: () => ["leaf"], css: (path: string) => path === "leaf" ? "oklch(0.5 0.1 140)" : undefined, inherited: () => "oklch(0.9 0 0)" };
+  await draw([
+    { key: "$value", label: "Value", kind: "json", initial: '{"colorSpace":"oklch","components":[0.9,0,0]}', group: "value", removable: false, valueType: "color", color: true, aliases },
+    { key: "modes.appearance:dark", label: "Dark value", kind: "json", initial: "", group: "value", removable: true, valueType: "color", color: true, aliases },
+  ]);
+  const dark = () => container.querySelectorAll(".edit__swatch")[1];
+  expect(dark()?.textContent).toBe("Same as the base oklch(0.9 0 0)");
+  expect(dark()?.querySelector(".picker__swatch")).not.toBeNull();
+  await act(async () => {
+    const picker = container.querySelector<HTMLSelectElement>("#field-\\$value-alias");
+    if (!picker) throw new Error("the base value has an alias menu");
+    picker.value = "leaf";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(dark()?.textContent).toBe("Same as the base oklch(0.5 0.1 140)");
+});

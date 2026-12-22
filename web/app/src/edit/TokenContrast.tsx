@@ -14,6 +14,7 @@ import { getCore } from "../core.ts";
 import { hrefFor, routeAvailable } from "../router.ts";
 import { app } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
+import type { HeadingLevel } from "./EditPage.tsx";
 
 const cellKey = (cell: ContrastCell): string => [cell.invariant, cell.fg, cell.bg, cell.context].join("\n");
 
@@ -32,11 +33,13 @@ interface Props {
   tier: string;
   /** The files as the draft would leave them, or null for the files as they are. */
   proposed: Files | null;
+  /** The level of its heading. */
+  headings?: HeadingLevel;
   /** Puts a passing colour in the field for the mode key a repair names ("" for the base value). */
   use(modeKey: string, value: string): void;
 }
 
-export function TokenContrast({ token, tier, proposed, use }: Props) {
+export function TokenContrast({ token, tier, proposed, use, headings: Heading = "h3" }: Props) {
   const files = app.files.value;
   // The VS Code panel's core gives no repairs: it refuses matrix with a second argument (vscode-messages.ts).
   const repairs = app.host.value?.kind !== "vscode";
@@ -55,7 +58,7 @@ export function TokenContrast({ token, tier, proposed, use }: Props) {
   const failing = rows.filter(({ cell }) => !cell.pass).length;
   return (
     <section class="token-contrast" aria-label="Contrast">
-      <h3>Contrast</h3>
+      <Heading class="token-contrast__title">Contrast</Heading>
       <p class="view__note" role="status">{failing === 0 ? `All ${rows.length} checks pass.` : `${failing} of ${rows.length} checks fail.`}</p>
       <div class="inventory__scroll">
         <table class="inventory__table">

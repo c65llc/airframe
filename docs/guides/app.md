@@ -218,12 +218,17 @@ record **Not saved**. A saved edit can be taken back with **Undo** beside
 the message, **Undo Last Edit** in the project menu, or ⌘Z (Ctrl+Z) outside
 a text field, until the project is read again.
 
+An empty dark value shows the colour it takes from the base. A transition
+whose easing is a spring says so: iOS and Android play the spring's own
+physics, so its Duration changes only the web and platforms without springs.
+
 ### The colour picker
 
 A colour token's value fields (its value, and each density and mode
 value) have **Pick a colour**. The picker starts from the field's OKLCH
 literal or, for an alias, the token's resolved value. Set lightness,
-chroma, hue and alpha, or take a colour from your system's picker (sRGB).
+chroma, hue and alpha, or take a colour from your system's picker (sRGB),
+which opens on the nearest sRGB colour.
 It shows the colour's OKLCH, whether it fits sRGB and Display P3, and a
 row for each platform format that writes a colour (CSS, Apple colorsets,
 Kotlin, XAML): the gamut option that maps it, the value exactly as
@@ -342,8 +347,9 @@ and event payload references. Each has fields of its own and its JSON object as 
 against the component contract before Save. Token properties continue to use the
 typed token editor and its variation/inheritance controls.
 
-Open Modes to select an existing axis or prepare a new named axis. Edit values
-(named, or read from a token file), base, binding, group and web selectors.
+Open Modes to edit an axis, or name a new one and choose **Add axis**. Edit its values
+(named, or read from a token file), base, when a mode is chosen (while the app runs, or
+when it is built), group and how a web page picks a mode.
 Preview validates the whole project, including every token mode and native emitter.
 A runtime axis needs its base value. Remove this axis is refused when existing
 records still reference it. Save uses the same conflict guard and regenerated-output

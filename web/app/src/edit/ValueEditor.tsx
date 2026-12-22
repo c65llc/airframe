@@ -20,6 +20,8 @@ export interface AliasSource {
   paths(type: string): readonly string[];
   /** The CSS value the token at path resolves to, in the base context. */
   css(path: string): string | undefined;
+  /** Whether the curve at path stands for a spring. */
+  isSpring?(path: string): boolean;
   /** The CSS value this one has while it is empty, so inherited. */
   inherited?(): string | undefined;
 }
@@ -167,9 +169,12 @@ function Literal({ type, label, value, set, disabled, aliases }: Props) {
     case "transition": {
       const parts = partsOf(value);
       if (!parts) return null;
+      const easing = aliasOf(parts["timingFunction"] ?? "");
+      const isSpring = easing !== undefined && aliases.isSpring?.(easing) === true;
       return <div class="value-editor__parts">
         {TRANSITION_PARTS.map((part) => <ValueEditor key={part.key} type={part.type} label={part.label} value={parts[part.key] ?? ""}
           set={(next) => set(withPart(value, part.key, next))} disabled={disabled} aliases={aliases} isPart />)}
+        {isSpring ? <p class="field__hint value-editor__note">{easing} is a spring. iOS and Android play it by its mass, stiffness and damping, so Duration changes only the web and platforms without springs.</p> : null}
       </div>;
     }
     default:
