@@ -49,6 +49,13 @@ export function changedOnly(f: Files, written: Record<string, string>): Record<s
 interface Undoable {
   before: Record<string, string>;
   after: Record<string, string>;
+  beside?: Beside | undefined;
+}
+
+/** What goes with an edit but is in no file, such as drafts that follow a renamed token: apply runs once it is saved or redone, revert once it is undone. */
+export interface Beside {
+  apply(): void;
+  revert(): void;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -120,7 +127,7 @@ export function createState(core: StateCore) {
    * their old texts would undo parts of it. In VS Code the editor's own
    * undo covers the app's edits.
    */
-  function remember(h: Host, before: Files, changes: Record<string, string | null>, outcome: EditOutcome): void {
+  function remember(h: Host, before: Files, changes: Record<string, string | null>, outcome: EditOutcome, beside?: Beside): void {
     if (h.kind === "vscode") return;
     if (outcome !== "saved" && outcome !== "pending") {
       // A failed write is kept for Save again: what it changed is no longer one clean step.
@@ -133,6 +140,7 @@ export function createState(core: StateCore) {
     const step: Undoable = {
       before: Object.fromEntries(paths.map((p) => [p, before[p] as string])),
       after: Object.fromEntries(paths.map((p) => [p, changes[p] as string])),
+      beside,
     };
     batch(() => {
       done.value = [...done.value, step];
@@ -162,6 +170,8 @@ export function createState(core: StateCore) {
         batch(() => {
           from.value = from.value.filter((u) => u !== moved);
           to.value = [...to.value, moved];
+          if (from === done) moved.beside?.revert();
+          else moved.beside?.apply();
         });
       },
     );
@@ -371,9 +381,13 @@ export function createState(core: StateCore) {
    * they stand once everything before it has run: core's tokenSet or
    * componentSet (the files and the outputs they regenerate), or texts
    * given outright. The host refuses a null (Airframe never deletes).
+   * beside is what goes with it, and is undone and redone with it.
    */
-  function applyEdit(make: (f: Files) => Promise<Record<string, string | null>>): Promise<EditOutcome> {
-    return edit(make, null);
+  function applyEdit(make: (f: Files) => Promise<Record<string, string | null>>, beside?: Beside): Promise<EditOutcome> {
+    return edit(make, null, (h, before, changes, outcome) => {
+      remember(h, before, changes, outcome, beside);
+      if (outcome === "saved" || outcome === "pending") beside?.apply();
+    });
   }
 
   /**

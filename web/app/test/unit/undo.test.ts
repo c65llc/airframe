@@ -142,3 +142,21 @@ it("keeps a draft for its record in the open project alone, and the toolbar says
   keepDraft(key, undefined);
   expect(hasDrafts()).toBe(false);
 });
+
+it("takes what goes beside an edit back and forth with it, and only once it is saved", async () => {
+  const seen: string[] = [];
+  const beside = { apply: () => { seen.push("apply"); }, revert: () => { seen.push("revert"); } };
+  await app.applyEdit(async () => ({ "a.json": "2" }), beside);
+  await app.applyChanges({ "b.json": "2" });
+  await undo();
+  expect(seen).toEqual(["apply"]);
+  await undo();
+  await redo();
+  expect(seen).toEqual(["apply", "revert", "apply"]);
+
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Example" });
+  await app.open(host);
+  vi.spyOn(host, "write").mockRejectedValueOnce(new Error("Disk full"));
+  expect(await app.applyEdit(async () => ({ "a.json": "2" }), beside)).toBe("failed");
+  expect(seen).toHaveLength(3);
+});

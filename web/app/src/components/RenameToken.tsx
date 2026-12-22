@@ -81,6 +81,13 @@ export function RenameToken() {
         error = err;
         return {};
       }
+    }, {
+      apply: () => {
+        if (result) moveTokenDrafts(result);
+      },
+      revert: () => {
+        if (result) moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
+      },
     });
     setSaving(false);
     if (outcome === "discarded") return;
@@ -92,10 +99,7 @@ export function RenameToken() {
     if (done) app.notice.value = renamedNotice(outcome, done) ?? app.notice.value;
     close();
     // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
-    if (done && (outcome === "saved" || outcome === "pending")) {
-      moveTokenDrafts(done);
-      navigate({ name: "tokens", token: wanted });
-    }
+    if (done && (outcome === "saved" || outcome === "pending")) navigate({ name: "tokens", token: wanted });
   }
 
   const shown = preview && preview.key === key ? preview : null;

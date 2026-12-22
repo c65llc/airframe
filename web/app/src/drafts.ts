@@ -69,8 +69,8 @@ export function colourDraftKey(token: string): string {
 export interface RenamedToken {
   old: string;
   new: string;
-  oldPath?: string;
-  newPath?: string;
+  oldPath?: string | undefined;
+  newPath?: string | undefined;
 }
 
 /** moveTokenDrafts takes what is typed and not saved on a renamed token to its new name, and points every draft that leads to the token at it. */
