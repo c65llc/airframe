@@ -6,10 +6,12 @@ package lint
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/c65llc/airframe/internal/color"
 	"github.com/c65llc/airframe/internal/config"
 	"github.com/c65llc/airframe/internal/project"
+	"github.com/c65llc/airframe/internal/tokens"
 )
 
 // ContrastRepair changes one OKLCH channel and leaves its chroma, hue and alpha as resolved.
@@ -25,6 +27,67 @@ type ContrastRepair struct {
 	Ratio     float64 `json:"ratio"`
 	RatioText string  `json:"ratioText"`
 	ModeKey   string  `json:"modeKey"`
+	// Alias is the token to alias instead, for a foreground whose tier
+	// reads other tokens: a literal there would be a finding of its own.
+	Alias *ContrastAlias `json:"alias,omitempty"`
+}
+
+// ContrastAlias is a token the foreground's tier may read whose colour passes.
+type ContrastAlias struct {
+	Token string `json:"token"`
+	// Path is the DTCG path an alias names it by, dotted.
+	Path      string  `json:"path"`
+	Ratio     float64 `json:"ratio"`
+	RatioText string  `json:"ratioText"`
+}
+
+// nearestPassingAlias is the colour closest to foreground's among the tokens
+// fg may alias that reach minimum on background in context, or nil. A
+// semantic token is offered primitives alone, so no alias can come back to it.
+func nearestPassingAlias(p *project.Project, c *Context, fg *tokens.Token, foreground color.OKLCH, background color.RGB, minimum float64, context config.Context) *ContrastAlias {
+	want := ""
+	switch fg.Tier {
+	case tierSemantic:
+		want = tierPrimitive
+	case tierComponent:
+		want = tierSemantic
+	default:
+		return nil
+	}
+	var nearest *ContrastAlias
+	closest := math.Inf(1)
+	eachToken(p, func(t *tokens.Token) {
+		if t.Type != "color" || t.Tier != want || t.Retired {
+			return
+		}
+		candidate, ok := asColor(c.resolve(p, t.Name, context))
+		if !ok {
+			return
+		}
+		ratio := color.ContrastOn(candidate, background)
+		if distance := color.DeltaE(foreground, candidate); ratio >= minimum && distance < closest {
+			closest = distance
+			nearest = &ContrastAlias{Token: t.Name, Path: strings.Join(t.Path, "."), Ratio: ratio, RatioText: RatioText(ratio)}
+		}
+	})
+	return nearest
+}
+
+// readsOf is every token the colours of names come from in context, those
+// they alias or derive from included, in the order they are met.
+func readsOf(p *project.Project, names []string, context config.Context) []string {
+	out := []string{}
+	for _, name := range names {
+		for name != "" && !slices.Contains(out, name) {
+			out = append(out, name)
+			value, _ := p.Tokens.ValueFor(name, context)
+			if value == nil {
+				break
+			}
+			name = value.Alias
+		}
+	}
+	return out
 }
 
 // nearestPassingLightness tests the editor's lightness increments in order of

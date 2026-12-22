@@ -546,18 +546,21 @@ func RatioText(ratio float64) string { return fmt.Sprintf("%.2f:1", ratio) }
 // as #rrggbb. Problem says why a cell has no ratio (its bottom layer is
 // translucent there); such a cell has ratio 0 and does not pass.
 type ContrastCell struct {
-	Invariant string          `json:"invariant"`
-	FG        string          `json:"fg"`
-	BG        string          `json:"bg"`
-	Stack     []string        `json:"stack,omitempty"`
-	Composite string          `json:"composite,omitempty"`
-	Context   string          `json:"context"`
-	Ratio     float64         `json:"ratio"`
-	RatioText string          `json:"ratioText"`
-	Min       float64         `json:"min"`
-	Pass      bool            `json:"pass"`
-	Problem   string          `json:"problem,omitempty"`
-	Repair    *ContrastRepair `json:"repair,omitempty"`
+	Invariant string   `json:"invariant"`
+	FG        string   `json:"fg"`
+	BG        string   `json:"bg"`
+	Stack     []string `json:"stack,omitempty"`
+	Composite string   `json:"composite,omitempty"`
+	Context   string   `json:"context"`
+	Ratio     float64  `json:"ratio"`
+	RatioText string   `json:"ratioText"`
+	Min       float64  `json:"min"`
+	Pass      bool     `json:"pass"`
+	Problem   string   `json:"problem,omitempty"`
+	// Reads is every token the pair's colours come from here, through their
+	// aliases; only MatrixWithRepairs gives it.
+	Reads  []string        `json:"reads,omitempty"`
+	Repair *ContrastRepair `json:"repair,omitempty"`
 }
 
 // OnText names the cell's background as its contrast-below finding does:
@@ -578,8 +581,10 @@ func (c ContrastCell) OnText() string {
 // colour. It is never nil.
 func Matrix(p *project.Project) []ContrastCell { return contrastMatrix(p, false) }
 
-// MatrixWithRepairs adds a lightness-only suggestion to failing cells where
-// an opaque backdrop supports WCAG contrast and a passing value is possible.
+// MatrixWithRepairs adds a suggestion to failing cells where an opaque
+// backdrop supports WCAG contrast and a passing value is possible: the
+// nearest passing lightness and, for a token whose tier reads others, the
+// nearest passing one to alias. It also gives each cell the tokens it reads.
 func MatrixWithRepairs(p *project.Project) []ContrastCell { return contrastMatrix(p, true) }
 
 func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
@@ -608,6 +613,13 @@ func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
 				Invariant: inv.ID, FG: fg.Name, BG: bg[len(bg)-1].Name, Stack: stack, Context: fullKey(shown),
 				Ratio: e.ratio, RatioText: RatioText(e.ratio), Min: inv.Min, Pass: e.ratio >= inv.Min,
 			}
+			if repairs {
+				names := []string{fg.Name}
+				for _, t := range bg {
+					names = append(names, t.Name)
+				}
+				cell.Reads = readsOf(p, names, e.ctx)
+			}
 			if e.translucent() {
 				cell.RatioText, cell.Pass, cell.Problem = "", false, translucentText(bg, e.open)
 			} else {
@@ -619,6 +631,7 @@ func contrastMatrix(p *project.Project, repairs bool) []ContrastCell {
 					cell.Repair = nearestPassingLightness(foreground, e.bg, inv.Min)
 					if cell.Repair != nil {
 						cell.Repair.setContext(p, fg.Name, e.ctx)
+						cell.Repair.Alias = nearestPassingAlias(p, c, fg, foreground, e.bg, inv.Min, e.ctx)
 					}
 				}
 			}

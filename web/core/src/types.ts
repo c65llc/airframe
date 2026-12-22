@@ -430,6 +430,8 @@ export interface ContrastCell {
   pass: boolean;
   /** Why the cell has no ratio (its bottom layer is translucent there); such a cell has ratio 0 and does not pass. */
   problem?: string;
+  /** Every token the pair's colours come from in this context, through their aliases. Given with repairs only. */
+  reads?: string[];
   /** The nearest passing lightness at the editor's 0.001 increment. */
   repair?: {
     modeKey: string;
@@ -441,6 +443,8 @@ export interface ContrastCell {
     alpha: number;
     ratio: number;
     ratioText: string;
+    /** The nearest passing token to alias instead (path is dotted), for a foreground whose tier reads others: a literal there is a lint error. */
+    alias?: { token: string; path: string; ratio: number; ratioText: string };
   };
 }
 

@@ -5,7 +5,7 @@
 // form of the record's fields, Preview (the core's tokenSet or
 // componentSet: the unified diff of every file it would write, and how
 // lint's findings would change, or why it is refused), and Save, which
-// says beforehand how many contrast errors the edit would add.
+// says beforehand how many lint errors the edit would add.
 //
 // What is typed is kept as a draft (drafts.ts) until it is saved or
 // discarded, so looking at another view does not lose it, and a saved edit
@@ -58,6 +58,12 @@ interface Props {
   onProposed?: ((files: Files | null) => void) | undefined;
   /** The core's edit of files with set, computed and not written. */
   run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
+}
+
+/** errorsText counts the lint errors an edit would add, as "2 contrast errors" when that is all they are. */
+export function errorsText(errors: readonly Pick<Diagnostic, "rule">[]): string {
+  const kind = errors.every((d) => d.rule === "contrast-below") ? "contrast " : "new ";
+  return `${errors.length} ${kind}${errors.length === 1 ? "error" : "errors"}`;
 }
 
 type Texts = Readonly<Record<string, string>>;
@@ -325,14 +331,22 @@ function FileDiff({ path, diff }: { path: string; diff: string }) {
 }
 
 /** Preview is the core's answer: why it is refused, how lint's findings change, and each source's unified diff, the regenerated outputs' folded away. */
-export function Preview({ result }: { result: EditResult }) {
+export function Preview({ result, shows = false }: { result: EditResult; /** Bring it into view when it is drawn: it answers a button that may be a screen away. */ shows?: boolean }) {
+  const section = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!shows || !section.current) return;
+    const { top } = section.current.getBoundingClientRect();
+    if (top < 0 || top > window.innerHeight / 2) section.current.scrollIntoView({ block: "start" });
+    title.current?.focus({ preventScroll: true });
+  }, [result]);
   const sources = Object.keys(result.files).sort();
   const outputs = Object.keys(result.generated).sort();
   const paths = [...sources, ...outputs];
   const { added, removed } = result.lintDelta;
   return (
-    <section class="edit__preview" aria-labelledby="preview-title">
-      <h2 id="preview-title">Preview</h2>
+    <section ref={section} class="edit__preview" aria-labelledby="preview-title">
+      <h2 ref={title} id="preview-title" tabIndex={-1}>Preview</h2>
       {result.refused ? (
         <p class="alert" role="alert">
           {result.refused}
@@ -603,10 +617,12 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     { id: "names", title: "Names in each output", folds: true },
   ];
   const problemOf = (f: Field) => inspected.problems.find((p) => p.startsWith(`${f.key}: `))?.slice(f.key.length + 2);
-  const contrastErrors = check?.lintDelta.added.filter((d) => d.rule === "contrast-below" && d.severity === "error").length ?? 0;
+  // A refused edit writes nothing, so its Save warns of nothing.
+  const newErrors = check && !check.refused ? check.lintDelta.added.filter((d) => d.severity === "error") : [];
   const saveLabel = app.host.value?.kind === "vscode" ? "Apply" : "Save";
   return (
-    <>
+    <div class="edit__work">
+      <div class="edit__record">
       <form ref={editor} class="edit__form" data-unsaved={draftCount > 0 ? "" : undefined} aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
         {groups.map((g) => {
           const list = fields.filter((f) => f.group === g.id && (!visibleFields || visibleFields.includes(f.key)));
@@ -646,7 +662,20 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
           </ul>
         ) : null}
         {refusal && !preview && status === null ? <p class="edit__refused">This cannot be saved yet: {refusal}</p> : null}
-        <div class="edit__actions edit__actions--sticky">
+        <div class="edit__foot">
+          <p role="status" class="edit__status">
+            {status}
+            {canUndoThis && app.canUndo.value ? (
+              <>
+                {" "}
+                <button type="button" class="button button--small" onClick={() => {
+                  setCanUndoThis(false);
+                  void undo().then((outcome) => setStatus(outcome === "saved" || outcome === "pending" ? "Undone." : null));
+                }}>Undo</button>
+              </>
+            ) : null}
+          </p>
+        <div class="edit__actions">
           <span>{draftCount === 0 ? "No changes" : `${draftCount} unsaved ${draftCount === 1 ? "change" : "changes"}`}</span>
           {texts !== NOTHING ? <button type="button" class="button" disabled={busy} onClick={discard}>Discard</button> : null}
           <button type="submit" class="button" disabled={busy}>
@@ -658,26 +687,11 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
             disabled={busy || draftCount === 0 || inspected.problems.length > 0 || (preview ? preview.result.refused : refusal) !== undefined}
             onClick={() => void save()}
           >
-            {contrastErrors > 0 ? `${saveLabel} with ${contrastErrors} contrast ${contrastErrors === 1 ? "error" : "errors"}` : saveLabel}
+            {newErrors.length > 0 ? `${saveLabel} with ${errorsText(newErrors)}` : saveLabel}
           </button>
         </div>
+        </div>
       </form>
-      <p role="status" class="edit__status">
-        {status}
-        {canUndoThis && app.canUndo.value ? (
-          <>
-            {" "}
-            <button type="button" class="button button--small" onClick={() => {
-              setCanUndoThis(false);
-              void undo().then((outcome) => setStatus(outcome === "saved" || outcome === "pending" ? "Undone." : null));
-            }}>Undo</button>
-          </>
-        ) : null}
-      </p>
-      {studio ? <dialog ref={diffDialog} class="token-colour-draft__dialog" aria-label={`Preview ${what}`}>
-        <form method="dialog"><button type="submit" class="button">Close Preview</button></form>
-        {preview && <Preview result={preview.result} />}
-      </dialog> : preview ? <Preview result={preview.result} /> : null}
       {source && Object.hasOwn(files, source) ? (
         <details class="edit__source">
           <summary>
@@ -686,6 +700,11 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
           <SourceEditor path={source} text={files[source] ?? ""} editable={false} onSave={() => undefined} />
         </details>
       ) : null}
-    </>
+      </div>
+      {studio ? <dialog ref={diffDialog} class="token-colour-draft__dialog" aria-label={`Preview ${what}`}>
+        <form method="dialog"><button type="submit" class="button">Close Preview</button></form>
+        {preview && <Preview result={preview.result} />}
+      </dialog> : preview ? <Preview result={preview.result} shows /> : null}
+    </div>
   );
 }

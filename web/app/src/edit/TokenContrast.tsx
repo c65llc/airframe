@@ -4,7 +4,8 @@
 // What a colour's edit does to contrast, under its value: every declared
 // pair the token is in, or that the edit changes, with the ratio it would
 // have, the least it needs and what it is now. A pair that fails offers the
-// nearest passing colour the core found.
+// nearest passing token to alias, or, for a token that holds its own colour,
+// the nearest passing lightness.
 
 import type { ContrastCell, Files } from "@c65llc/airframe-core";
 
@@ -16,24 +17,26 @@ import { useCoreCall } from "../use-core.ts";
 
 const cellKey = (cell: ContrastCell): string => [cell.invariant, cell.fg, cell.bg, cell.context].join("\n");
 
-/** relevantCells is the cells of next about token, or whose ratio differs from before, failing ones first. */
+/** relevantCells is the cells of next that read token, itself or through an alias, or whose ratio differs from before, failing ones first. */
 export function relevantCells(token: string, before: readonly ContrastCell[], next: readonly ContrastCell[]): { cell: ContrastCell; was: ContrastCell | undefined }[] {
   const old = new Map(before.map((cell) => [cellKey(cell), cell]));
   return next
     .map((cell) => ({ cell, was: old.get(cellKey(cell)) }))
-    .filter(({ cell, was }) => cell.fg === token || cell.bg === token || (cell.stack?.includes(token) ?? false) || (was !== undefined && was.ratioText !== cell.ratioText))
+    .filter(({ cell, was }) => cell.fg === token || cell.bg === token || (cell.stack?.includes(token) ?? false) || (cell.reads?.includes(token) ?? false) || (was !== undefined && was.ratioText !== cell.ratioText))
     .sort((a, b) => Number(a.cell.pass) - Number(b.cell.pass));
 }
 
 interface Props {
   token: string;
+  /** Its tier: a semantic token takes an alias, not a colour of its own. */
+  tier: string;
   /** The files as the draft would leave them, or null for the files as they are. */
   proposed: Files | null;
   /** Puts a passing colour in the field for the mode key a repair names ("" for the base value). */
   use(modeKey: string, value: string): void;
 }
 
-export function TokenContrast({ token, proposed, use }: Props) {
+export function TokenContrast({ token, tier, proposed, use }: Props) {
   const files = app.files.value;
   // The VS Code panel's core gives no repairs: it refuses matrix with a second argument (vscode-messages.ts).
   const repairs = app.host.value?.kind !== "vscode";
@@ -43,6 +46,9 @@ export function TokenContrast({ token, proposed, use }: Props) {
   if (now.error || next.error) return <p class="view__note">Contrast could not be measured: {now.error ?? next.error}</p>;
   if (!now.value || !next.value) return <p class="view__note">Measuring contrast…</p>;
   const rows = relevantCells(token, now.value, next.value);
+  if (rows.length === 0 && !repairs) {
+    return <p class="view__note">No contrast rule names this colour. One may still check a colour that aliases it: run Lint to see.</p>;
+  }
   if (rows.length === 0) {
     return <p class="view__note">No contrast rule checks this colour. {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit" })}>Add a contrast rule</a> : null}</p>;
   }
@@ -69,7 +75,11 @@ export function TokenContrast({ token, proposed, use }: Props) {
                   </td>
                   <td>{minText(cell.min)}</td>
                   <td>
-                    {repair ? (
+                    {repair?.alias ? (
+                      <button type="button" class="button button--small" onClick={() => use(repair.modeKey, JSON.stringify(`{${repair.alias?.path ?? ""}}`))}>
+                        Use {repair.alias.token}: {repair.alias.ratioText}
+                      </button>
+                    ) : repair ? (
                       <>
                         <button type="button" class="button button--small" onClick={() => use(repair.modeKey, JSON.stringify({
                           colorSpace: "oklch", components: [repair.lightness, repair.chroma, repair.hue], ...(repair.alpha === 1 ? {} : { alpha: repair.alpha }),
@@ -77,6 +87,7 @@ export function TokenContrast({ token, proposed, use }: Props) {
                           <span class="token-contrast__swatch" aria-hidden="true" style={{ backgroundColor: `oklch(${repair.lightness} ${repair.chroma} ${repair.hue} / ${repair.alpha})` }} />
                           Use a passing colour: {repair.ratioText}
                         </button>
+                        {tier === "semantic" ? <span class="inventory__sub">No primitive passes here, and a colour written into a semantic token is a lint error. Add a primitive with this colour and alias it.</span> : null}
                         {target ? <span class="inventory__sub">This replaces the alias here only. To keep it, <a href={hrefFor({ name: "tokenEdit", token: target })}>change {target}</a> instead.</span> : null}
                       </>
                     ) : cell.pass ? null : cell.fg !== token && routeAvailable("tokenEdit") ? <a href={hrefFor({ name: "tokenEdit", token: cell.fg })}>Edit {cell.fg}</a> : "No passing lightness; change the hue or the background"}

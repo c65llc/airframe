@@ -154,20 +154,25 @@ with the app's name; the version is only in About.
     emitter writes for it, and links to its usages and its edit page.
   - **Rename…** in the inspector is `airframe rename`: give a new name (and
     a dotted path when the name alone cannot say where it goes) and it
-    shows the plan, then writes the token files, `airframe.yaml`,
+    shows the plan, with each file and line under **Where it changes**, then
+    writes the token files, `airframe.yaml`,
     components, invariants, every platform's consumer files and the rebuilt
     outputs as one change. It refuses what the command refuses. References
     it cannot rewrite (a pattern wrapper's read) are listed, and it writes
     the rest only once you check that you will finish those by hand, as
     `--allow-manual`. A colorset the rename leaves stale is named for you to
-    delete, since the app deletes nothing. Following a base's rename
+    delete, since the app deletes nothing. Gantry rulings that cite the
+    token keep the old name: the dialog lists each one, with a link to
+    amend it in Gantry. **Undo** in the project menu puts a rename back.
+    Following a base's rename
     (`--base`) stays a command, run after `airframe extends update`. Not in
     the VS Code panel.
 - **Contrast** (`#/contrast`): every contrast pair `invariants.yaml`
   declares, measured in each context it applies to (appearance under each
   accent value). Each cell gives the ratio as lint writes it, the minimum,
   and pass or fail in words. A failing one links to the foreground
-  token's editor, which offers the nearest passing colour. Filter to the
+  token's editor, which offers the nearest token that passes, or, for a
+    primitive, the nearest passing colour. Filter to the
   failing checks, or to one rule, here or in the sidebar. The rules
   themselves follow the matrix.
 - **Components** (`#/components`): each component's noun, rulings and
@@ -235,9 +240,9 @@ fields you change. **Preview** shows what the edit would do, as the CLI's
 the outputs it regenerates, and the lint findings it would add or resolve.
 An edit that would leave the project not loading or not building is
 refused, and the preview says why. You can also save straight away:
-**Save** says when the edit adds contrast errors ("Save with 2 contrast
-errors"). The record's source file is shown
-below the form, read-only.
+**Save** says when the edit adds lint errors ("Save with 2 contrast
+errors"). The preview opens beside the form, or under it in a narrow
+window. The record's source file is shown below the form, read-only.
 
 ### Saving, by browser
 

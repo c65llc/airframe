@@ -4,7 +4,7 @@
 import type { RenameResult } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { planSummary, renameChanges, renamedNotice } from "../../src/token-rename.ts";
+import { changedPlaces, planSummary, renameChanges, renamedNotice, rulingCitations } from "../../src/token-rename.ts";
 
 const report = (errors: { message: string }[] = []) => ({ version: 1, errors, warnings: [] }) as unknown as RenameResult["diagnostics"];
 
@@ -70,14 +70,39 @@ describe("planSummary", () => {
 
 describe("renamedNotice", () => {
   it("says it renamed, and what is left", () => {
-    expect(renamedNotice("saved", result())).toBe("Renamed gap to spacing.");
+    expect(renamedNotice("saved", result())).toBe("Renamed gap to spacing. Undo, in the project menu, puts it back.");
     const left = result({ manual: [{ file: "Button.tsx", line: 9, message: "m" }], stale: ["apple/Ink.colorset"] });
     expect(renamedNotice("saved", left)).toBe(
-      "Renamed gap to spacing. Next: finish 1 reference by hand (Button.tsx:9); delete apple/Ink.colorset, which the build no longer writes.",
+      "Renamed gap to spacing. Undo, in the project menu, puts it back. Next: finish 1 reference by hand (Button.tsx:9); delete apple/Ink.colorset, which the build no longer writes.",
     );
     const kept = result({ kept: [{ dir: "apple/Mine.colorset", foreign: ["notes.txt"] }] });
-    expect(renamedNotice("saved", kept)).toBe("Renamed gap to spacing. Next: check apple/Mine.colorset (it holds notes.txt), which the build no longer writes but holds files Airframe did not write.");
+    expect(renamedNotice("saved", kept)).toBe("Renamed gap to spacing. Undo, in the project menu, puts it back. Next: check apple/Mine.colorset (it holds notes.txt), which the build no longer writes but holds files Airframe did not write.");
     expect(renamedNotice("pending", result())).toBe("Renaming gap to spacing is ready to download with your other changes.");
     expect(renamedNotice("failed", result())).toBeNull();
+  });
+
+  it("names the rulings still on the old name, each once", () => {
+    const cited = [{ file: "r/rulings/bar.md", line: 3, ruling: "bar" }, { file: "r/rulings/bar.md", line: 9, ruling: "bar" }];
+    expect(renamedNotice("saved", result(), cited)).toContain("Next: amend 1 Gantry ruling that still cites gap (bar).");
+  });
+});
+
+describe("rulingCitations", () => {
+  it("finds the token itself in rulings, not a longer name or another record", () => {
+    const files = {
+      "docs/design/rulings/bar.md": "---\nid: bar\n---\nUses @token:gap.\nAnd @token:gap-lg.\n(@token:gap)\n",
+      "docs/design/rulings/other.md": "@token:gap.small and gap\n",
+      "docs/notes.md": "@token:gap\n",
+    };
+    expect(rulingCitations(files, "gap").map((c) => [c.ruling, c.line])).toEqual([["bar", 4], ["bar", 6]]);
+  });
+});
+
+describe("changedPlaces", () => {
+  it("lists each source once, with its lines in order", () => {
+    const edit = (file: string, line: number) => ({ file, line, col: 1, old: "gap", new: "spacing" });
+    expect(changedPlaces({ edits: [edit("b.css", 9), edit("b.css", 2), edit("a.json", 1)], moves: [{ file: "a.json", line: 1, from: "gap", to: "spacing", reordered: false }] })).toEqual([
+      { file: "a.json", lines: [1] }, { file: "b.css", lines: [2, 9] },
+    ]);
   });
 });
