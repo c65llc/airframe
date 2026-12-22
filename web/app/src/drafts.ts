@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026 C65 LLC
+
+// Text typed into a form on a page and not saved yet, kept while the reader
+// looks at something else: a form that lived only in its component would
+// lose it on the way to another view. Drafts are held by key, for the open
+// project only (another project starts with none), and the toolbar and the
+// sidebar say which records have one.
+
+import { signal } from "@preact/signals";
+
+import type { Host } from "./host/host.ts";
+import { app } from "./store.ts";
+
+interface Held {
+  owner: Host | null;
+  entries: ReadonlyMap<string, unknown>;
+}
+
+const NONE: ReadonlyMap<string, unknown> = new Map();
+const held = signal<Held>({ owner: null, entries: NONE });
+
+/** entries is the open project's drafts by key. */
+function entries(): ReadonlyMap<string, unknown> {
+  const { owner, entries: kept } = held.value;
+  return owner === app.host.value ? kept : NONE;
+}
+
+/** draftOf is the draft kept under key, or undefined. The caller that wrote it knows its type. */
+export function draftOf<T>(key: string): T | undefined {
+  return entries().get(key) as T | undefined;
+}
+
+/** keepDraft keeps value under key for the open project; undefined forgets it. */
+export function keepDraft(key: string, value: unknown): void {
+  const next = new Map(entries());
+  if (value === undefined) {
+    if (!next.delete(key)) return;
+  } else next.set(key, value);
+  held.value = { owner: app.host.value, entries: next };
+}
+
+/** forgetDrafts drops every draft. */
+export function forgetDrafts(): void {
+  held.value = { owner: null, entries: NONE };
+}
+
+/** hasDrafts reports whether anything typed in the open project is not saved. */
+export function hasDrafts(): boolean {
+  return entries().size > 0;
+}
+
+/** editDraftKey is the key what is typed on a record's edit page is kept under; what is EditPage's, such as "token surface". */
+export function editDraftKey(what: string): string {
+  return `edit:${what}`;
+}
+
+/** colourDraftKey is the key a colour adjusted in a token's inspector is kept under. */
+export function colourDraftKey(token: string): string {
+  return `colour:${token}`;
+}
+
+/** isUnsaved reports whether the record what names has something typed and not saved. */
+export function isUnsaved(what: string): boolean {
+  return draftOf(editDraftKey(what)) !== undefined || (what.startsWith("token ") && draftOf(colourDraftKey(what.slice("token ".length))) !== undefined);
+}

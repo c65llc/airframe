@@ -27,6 +27,8 @@ const (
 	wholeDesc    = 2 // the word is a word of the description
 	descStart    = 1 // the word starts a description word
 	nounWord     = 1 // the word is a word of the component noun
+	phrase       = 4 // the description says the query's words together, in order
+	phraseFirst  = 8 // and opens with them: that is what the token is for
 )
 
 var stopwords = map[string]bool{
@@ -116,6 +118,30 @@ func best(w string, words []string, whole, start int) int {
 	for _, s := range words {
 		if strings.HasPrefix(s, w) {
 			return start
+		}
+	}
+	return 0
+}
+
+// says is what the description earns for having the query's words side by
+// side, stopwords aside, more when it opens with them: a description that opens "Secondary text" is what
+// "secondary text" asks for, more than a token that has each word apart.
+func (x text) says(words []string) int {
+	if len(words) < 2 {
+		return 0
+	}
+	var desc []string
+	for _, w := range x.desc {
+		if !stopwords[w] {
+			desc = append(desc, w)
+		}
+	}
+	for i := 0; i+len(words) <= len(desc); i++ {
+		if slices.Equal(desc[i:i+len(words)], words) {
+			if i == 0 {
+				return phraseFirst
+			}
+			return phrase
 		}
 	}
 	return 0
@@ -213,6 +239,7 @@ func Rank(p *project.Project, query string, opts Options) []Hit {
 		for _, w := range words {
 			h.Score += x.wordScore(w)
 		}
+		h.Score += x.says(words)
 		if h.Score == 0 {
 			continue
 		}

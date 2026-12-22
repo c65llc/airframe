@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export type Files = Record<string, string>;
 
@@ -38,6 +38,12 @@ export async function expectNoAxeViolations(page: Page): Promise<void> {
   expect(
     results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} (${n.failureSummary ?? ""})`).join(", ")}`),
   ).toEqual([]);
+}
+
+/** openFolds opens every folded part of a form, once it is there: its variations, names, and each value as its file has it. */
+export async function openFolds(form: Locator): Promise<void> {
+  await form.waitFor();
+  await form.locator("details").evaluateAll((folds) => { for (const fold of folds) (fold as HTMLDetailsElement).open = true; });
 }
 
 /**

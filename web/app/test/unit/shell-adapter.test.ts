@@ -57,6 +57,8 @@ describe("Airframe's shell host", () => {
     app.host.value = host;
     expect(shellHost.commands().map((c) => [c.id, c.label, c.menu])).toEqual([
       ["import-css", "Import CSS…", "file"],
+      ["undo-edit", "Undo Last Edit", "project"],
+      ["redo-edit", "Redo Last Edit", "project"],
       ["format", "Format Files", "project"],
       ["build", "Build Outputs", "project"],
       ["export-figma", "Export for Figma", "project"],

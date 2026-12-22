@@ -12,9 +12,11 @@
 
 import type { Component } from "@c65llc/airframe-core";
 
+import { SectionNav } from "../components/SectionNav.tsx";
 import { getCore } from "../core.ts";
 import { coverage } from "../inventory/coverage.ts";
 import type { Coverage } from "../inventory/coverage.ts";
+import { isUnsaved } from "../drafts.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
 import { hasSuiteRecord, jumpToSuiteRecord } from "../shell-adapter.ts";
@@ -291,6 +293,11 @@ export function Components({ route }: { route: Route }) {
   return (
     <main id="main" class="view inventory" aria-labelledby="components-title">
       <h1 id="components-title">{id === undefined ? "Components" : `Component ${id}`}</h1>
+      {value ? <SectionNav label="Components" back={id === undefined ? undefined : { text: "All components", href: hrefFor({ name: "components" }) }} empty="No components yet."
+        items={[...value.components].sort((a, b) => a.id.localeCompare(b.id)).map((x) => ({
+          key: x.id, label: x.id, ...(x.noun ? { sub: x.noun } : {}), current: x.id === id, unsaved: isUnsaved(`component ${x.id}`),
+          href: hrefFor({ name: "components", component: x.id }),
+        }))} /> : null}
       {error ? (
         <p class="alert" role="alert">
           {error}

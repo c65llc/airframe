@@ -2,7 +2,7 @@
 // Copyright 2026 C65 LLC
 
 import { test, expect } from "./test.ts";
-import { openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
+import { openFolds, openFiles, hostFiles, expectNoAxeViolations } from "./helpers.ts";
 
 const tokens = "design-system/tokens/outline.tokens.json";
 const fixture = {
@@ -32,6 +32,7 @@ test("outliner native names and combined environment overrides save, reopen and 
   await page.getByRole("combobox", { name: "Variation density", exact: true }).selectOption("compact");
   await page.getByRole("button", { name: "Edit this variation" }).click();
   const form = page.getByRole("form", { name: "Edit token outline-gap" });
+  await openFolds(form);
   const mode = form.locator('[id="field-modes.appearance:dark+density:compact"]');
   await expect(mode).toHaveValue("");
   await mode.fill('{"value":16,"unit":"px"}');
@@ -47,9 +48,10 @@ test("outliner native names and combined environment overrides save, reopen and 
   expect(saved["generated/DesignTokens.swift"]).toContain("outlineGap");
   await openFiles(page, saved, "outliner reopened");
   await page.evaluate(() => { location.hash = "#/tokens/outline-gap/edit"; });
+  await openFolds(form);
   await expect(mode).toHaveValue('{"value":16,"unit":"px"}');
   await expect(form.getByLabel("Kotlin name", { exact: false })).toHaveValue("outlineGapAndroid");
-  await form.getByRole("button", { name: "Use inherited value for appearance:dark+density:compact", exact: true }).click();
+  await form.getByRole("button", { name: "Use inherited value for Dark, compact value", exact: true }).click();
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
@@ -71,6 +73,7 @@ test("all writable name and Figma scope metadata survive the shared editor and c
   await openFiles(page, projectFiles, "all token fields");
   await page.evaluate(() => { location.hash = "#/tokens/outline-gap/edit"; });
   const form = page.getByRole("form", { name: "Edit token outline-gap" });
+  await openFolds(form);
   const scopes = form.locator('[id="field-figma.scopes"]');
   const cssName = form.locator('[id="field-names.css"]');
   const variation = form.locator('[id="field-modes.appearance:dark+density:compact"]');
@@ -112,6 +115,7 @@ test("all writable name and Figma scope metadata survive the shared editor and c
 
   await openFiles(page, revised, "token fields reopened");
   await page.evaluate(() => { location.hash = "#/tokens/outline-gap/edit"; });
+  await openFolds(form);
   await expect(scopes).toHaveValue('["GAP"]');
   await expect(cssName).toHaveValue("--outline-gap");
   await chooseVariation();
@@ -124,9 +128,10 @@ test("all writable name and Figma scope metadata survive the shared editor and c
   expect(authored(await hostFiles(page)).$extensions["com.c65llc.airframe"].figma.scopes).toEqual([]);
   await expect(scopes).toHaveValue("[]");
 
+  await openFolds(form);
   await scopes.fill("");
   await cssName.fill("");
-  await form.getByRole("button", { name: "Use inherited value for appearance:dark+density:compact", exact: true }).click();
+  await form.getByRole("button", { name: "Use inherited value for Dark, compact value", exact: true }).click();
   await preview();
   await save();
   const reset = await hostFiles(page);

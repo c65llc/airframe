@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const core = vi.hoisted(() => ({ contrastRules: vi.fn(), values: vi.fn(), contrastRuleSet: vi.fn() }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
 import { ContrastEdit } from "../../src/views/ContrastEdit.tsx";
+import { forgetDrafts } from "../../src/drafts.ts";
 import { app } from "../../src/store.ts";
 import { route } from "../../src/router.ts";
 import type { Route } from "../../src/router.ts";
@@ -26,7 +27,7 @@ beforeEach(() => {
   app.files.value = { "airframe.yaml": "version: 1", "ds/invariants.yaml": "original policy" };
   vi.spyOn(app, "applyRecordEdit").mockResolvedValue("saved");
 });
-afterEach(async () => {
+afterEach(async () => { forgetDrafts();
   if (container) { await act(async () => render(null, container)); container.remove(); }
   app.files.value = originalFiles; route.value = originalRoute; vi.restoreAllMocks();
 });

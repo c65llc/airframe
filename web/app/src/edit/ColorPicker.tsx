@@ -89,7 +89,7 @@ function Slider({ id, label, min, max, step, value, set }: { id: string; label: 
 function Rows({ result }: { result: GamutResult }) {
   if (result.platforms.length === 0) return <p class="view__note">No platform of this project writes colours.</p>;
   return (
-    <div class="picker__scroll">
+    <div class="picker__scroll" tabIndex={0} role="group" aria-label="What each platform writes for this colour">
       <table class="picker__rows">
         <caption class="visually-hidden">What each platform writes for this colour</caption>
         <thead>
