@@ -32,6 +32,13 @@ it("keeps airframe.yaml and the content root, but not outputs, generated folders
   expect(kept("content: .\n")).not.toContain(".airframe/base/b/a.json");
 });
 
+it("finds the content root however core lets its path be written", () => {
+  const kept = (content: string) => Object.keys(authoredIn({ "airframe.yaml": `content: ${content}\n`, "a/b/t.json": "1", "b/t.json": "1" }, new Set(), new Set()));
+  for (const content of ["a/b", "a//b/", "./a/./b", "b/../a/b"]) expect(kept(content), content).toEqual(["airframe.yaml", "a/b/t.json"]);
+  expect(kept("a/../b")).toEqual(["airframe.yaml", "b/t.json"]);
+  for (const content of ["./", "a/.."]) expect(kept(content), content).toEqual(["airframe.yaml", "a/b/t.json", "b/t.json"]);
+});
+
 it("keeps the files of a content root that is itself named generated", () => {
   const files = { "airframe.yaml": "content: generated\n", "generated/a.json": "1", "generated/generated/css/tokens.css": "x" };
   expect(Object.keys(authoredIn(files, new Set(), new Set()))).toEqual(["airframe.yaml", "generated/a.json"]);

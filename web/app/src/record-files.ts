@@ -17,10 +17,16 @@ import { app } from "./store.ts";
 /** The content root of a project whose airframe.yaml names none (internal/config). */
 const DEFAULT_CONTENT = "design-system";
 
-/** contentOf is the content root config names, read as plainly as it is written: History only needs where to look. */
+/** contentOf is the content root config names, its path cleaned as core cleans it: "a//b/" is "a/b". */
 function contentOf(config: string): string {
   const named = /^content:[ \t]*["']?([^"'#\r\n]*)/m.exec(config)?.[1]?.trim();
-  return named ? named.replace(/^\.\//, "").replace(/\/+$/, "") : DEFAULT_CONTENT;
+  if (!named) return DEFAULT_CONTENT;
+  const parts: string[] = [];
+  for (const part of named.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return parts.join("/") || ".";
 }
 
 /**
