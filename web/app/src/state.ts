@@ -20,7 +20,7 @@ import { batch, signal } from "@preact/signals";
 import type { AirframeCore, Files, LintReport } from "@c65llc/airframe-core";
 
 import type { Host, SaveAbout, Stamp } from "./host/host.ts";
-import { blockedBy, blockedNotice, createUndoSteps, menuTitle, saveLabel, sides, textIn } from "./undo-steps.ts";
+import { blockedBy, checkShown, blockedNotice, createUndoSteps, menuTitle, saveLabel, sides, textIn } from "./undo-steps.ts";
 import type { Direction, Texts, UndoStep } from "./undo-steps.ts";
 
 /** The part of core the state calls. */
@@ -587,10 +587,13 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     }
   }
 
-  /** applyRestore gives files the older texts History or git has of them, as one change, and makes the outputs again; the notice says when it can't. */
-  async function applyRestore(texts: Files): Promise<EditOutcome> {
+  /** applyRestore gives files the older texts History or git has of them, as one change, and makes the outputs again; the notice says when it can't. It rejects, writing nothing, when a file no longer holds its text of shown (checkShown). */
+  async function applyRestore(texts: Files, shown: Files): Promise<EditOutcome> {
     let unmade: string | null = null;
-    const outcome = await applyEdit((f) => withOutputs(f, texts, texts, (cause) => { unmade = cause; }));
+    const outcome = await applyEdit(async (f) => {
+      checkShown(f, shown);
+      return withOutputs(f, texts, texts, (cause) => { unmade = cause; });
+    });
     if (unmade !== null && (outcome === "saved" || outcome === "pending")) notice.value = `Restored. ${unmadeNotice(unmade)}`;
     return outcome;
   }

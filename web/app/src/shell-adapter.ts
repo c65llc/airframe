@@ -290,8 +290,8 @@ export const shellHost: ShellHost = {
     undoLabel: () => undoLabel.value,
     redoLabel: () => redoLabel.value,
     problems: (texts) => app.newErrors(texts),
-    restore: async (label, texts) => {
-      const outcome = await saveAs(label, () => app.applyRestore(texts));
+    restore: async (label, texts, shown) => {
+      const outcome = await saveAs(label, () => app.applyRestore(texts, shown));
       if (outcome === "saved" || outcome === "pending") return null;
       return app.notice.peek() ?? "Not restored: another project was opened. Open this one again, then restore.";
     },
