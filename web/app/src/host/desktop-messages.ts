@@ -12,6 +12,7 @@
 // checkout by the path Rust itself listed (open_recent).
 
 import { checkPath } from "./host.ts";
+import type { SaveAbout } from "./host.ts";
 import { STUDIO_CATALOG_COMMANDS } from "./suite-catalog.ts";
 
 /** inDesktop reports whether the page runs in the desktop app's window (Tauri's own global, feature detection). */
@@ -97,8 +98,8 @@ export interface Args {
   walk: { rootId: number; dir: string };
   read_text: { rootId: number; path: string };
   stat: { rootId: number; path: string };
-  /** Text for each path; Airframe never deletes, so no null. */
-  write: { rootId: number; changes: Record<string, string> };
+  /** Text for each path, or null to delete a file the app created; what the change is called and the files History keeps. */
+  write: { rootId: number; changes: Record<string, string | null>; about: SaveAbout };
   refresh: { rootId: number };
   /** What of the root the page reads (host.ts Watched): the watcher sends changes to these alone. */
   set_scope: { rootId: number; dirs: string[]; files: string[] };
@@ -176,9 +177,21 @@ export const CLI_COMMANDS: readonly string[] = ["cli_offer", "cli_install"];
 
 /**
  * The menu bar's list of the page's own commands (menu-commands.ts,
- * through store.ts's nativeMenu), so it is not in COMMANDS either.
+ * through store.ts's nativeMenu) and what its Undo and Redo would take
+ * (file-history.ts), so they are not in COMMANDS either.
  */
-export const MENU_COMMANDS: readonly string[] = ["menu_commands"];
+export const MENU_COMMANDS: readonly string[] = ["menu_commands", "menu_undo"];
+
+/** History and git. The shared host/history-port.ts sends and checks them, so they are not in COMMANDS. */
+export const HISTORY_COMMANDS: readonly string[] = [
+  "history_sync",
+  "history_list",
+  "history_texts",
+  "history_clear",
+  "git_look",
+  "git_versions",
+  "git_version_text",
+];
 
 /**
  * Settings…'s Git access switch. The shared host/git-access.ts sends and
@@ -278,8 +291,11 @@ function checkWriteArgs(a: Record<string, unknown>): string | undefined {
   if (Object.keys(changes).length === 0) return "a write changes at least one file";
   for (const [path, text] of Object.entries(changes)) {
     if (!isPath(path)) return `${JSON.stringify(path)} is not a path inside the project`;
-    if (typeof text !== "string") return `${path}: a change is text; Airframe never deletes a file`;
+    if (typeof text !== "string" && text !== null) return `${path}: a change is text, or null to delete a file the app made`;
   }
+  const about = a["about"];
+  if (!isObject(about) || !keysAre(about, ["label", "kept"]) || typeof about["label"] !== "string") return "a write says what it is called";
+  if (!Array.isArray(about["kept"]) || !about["kept"].every(isPath)) return "a write names the files History keeps";
   return undefined;
 }
 
@@ -323,7 +339,7 @@ export function checkArgs<C extends Command>(cmd: C, args: unknown): Checked<Arg
     case "stat":
       return shape(["rootId", "path"]);
     case "write":
-      return shape(["rootId", "changes"], checkWriteArgs(a));
+      return shape(["rootId", "changes", "about"], checkWriteArgs(a));
     case "set_scope":
       return shape(["rootId", "dirs", "files"], checkScopeArgs(a));
     case "git_refs":

@@ -18,7 +18,8 @@ import { listen } from "@tauri-apps/api/event";
 
 import { checkFailedNotice } from "../state.ts";
 import { checkChanges, checkPath, CONFIG_FILE, NoProjectError, selectFiles } from "./host.ts";
-import type { Files, Host, ScopeFn, Stamp } from "./host.ts";
+import type { Files, Host, SaveAbout, ScopeFn, Stamp } from "./host.ts";
+import { noteSaved } from "./history-port.ts";
 import type { NativeMenu } from "../menu-commands.ts";
 import { checkArgs, checkFilesChanged, checkMenuCommand, checkMenuOpen, checkRefusal, checkResult, FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "./desktop-messages.ts";
 import type { Args, CliAction, CliRan, Command, FilesChanged, GitRefs, Opened, RecentCheckout, Results } from "./desktop-messages.ts";
@@ -79,6 +80,8 @@ export class DesktopHost implements Host {
   readonly bridge: Bridge;
   private readonly scope: ScopeFn;
   private listed: ReadonlySet<string> = new Set();
+  /** What the page wrote: Rust checks that it created a file before it deletes it. */
+  private readonly own = new Set<string>();
 
   constructor(bridge: Bridge, opened: Opened, options: DesktopHostOptions) {
     this.bridge = bridge;
@@ -132,11 +135,31 @@ export class DesktopHost implements Host {
     return this.listed;
   }
 
-  /** write writes each file's text; a deletion is refused here (checkChanges) and again in Rust. */
-  async write(changes: Record<string, string | null>): Promise<void> {
-    checkChanges(changes);
+  /**
+   * write writes each file's text. A deletion is refused here of a file that
+   * is there and the page never wrote (checkChanges), and in Rust of one it did not create or
+   * that no longer holds the app's text. Rust keeps the texts of about.kept
+   * in History.
+   */
+  async write(changes: Record<string, string | null>, about: SaveAbout = { label: "Edit", kept: [] }): Promise<void> {
+    const gone = await this.gone(changes);
+    checkChanges(changes, (path) => this.own.has(path) || gone.has(path));
     if (Object.keys(changes).length === 0) return;
-    await this.call("write", { changes: changes as Record<string, string> });
+    // Counted before the write, so one that lands part way is the app's too.
+    for (const path of Object.keys(changes)) this.own.add(path);
+    await this.call("write", { changes, about });
+    noteSaved();
+  }
+
+  /**
+   * gone is the files changes deletes that this host never wrote and that
+   * are not there: one whose creation failed before its write, which undo
+   * takes back. There is nothing to refuse, and Rust checks again.
+   */
+  private async gone(changes: Record<string, string | null>): Promise<ReadonlySet<string>> {
+    const paths = Object.keys(changes).filter((path) => changes[path] === null && !this.own.has(path));
+    const stamps = await Promise.all(paths.map((path) => this.stat(path)));
+    return new Set(paths.filter((_, i) => stamps[i] === null));
   }
 
   /** gitRefs is the branches and tags of the project's repository. */

@@ -1,6 +1,6 @@
 ---
 title: Browse and find tokens
-description: Read every token by tier and group, find one by what it is for, and inspect its mode keys, alias chain and emitted names.
+description: Read every token by tier and group, find one by what it is for, and inspect its value in each mode, alias chain and emitted names.
 sidebar:
   order: 1
 art:

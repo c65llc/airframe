@@ -10,7 +10,15 @@
   max-width: 48rem;
 }
 
+/* The view's own headings sit under its title, not over it. */
+.edit h2 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
 .edit__group {
+  /* A fieldset is as wide as its widest child unless told not to be: a table inside it scrolls instead. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -24,6 +32,16 @@
   padding: 0 var(--space-1);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+}
+
+/* A group in a group is a heading, not a card in a card. */
+.edit__group .edit__group {
+  padding: 0;
+  border: 0;
+}
+
+.edit__group .edit__group > legend {
+  padding: 0;
 }
 
 .edit__field textarea {
@@ -45,6 +63,7 @@
 
 .edit__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
@@ -113,12 +132,15 @@
   white-space: pre;
 }
 
+/* The sign says which is which; the bar and the ground find them. An added line is the news, so it is the darker one. */
 .edit__line--add {
-  background: var(--color-ok-bg);
-  color: var(--color-ok);
+  box-shadow: inset 3px 0 var(--label-primary);
+  background: var(--fill-selected);
+  color: var(--label-primary);
 }
 
 .edit__line--del {
+  box-shadow: inset 3px 0 var(--status-error);
   background: var(--color-error-bg);
   color: var(--status-error);
 }
@@ -239,7 +261,22 @@
 }
 
 .picker__channel input[type="number"] {
+  width: 100%;
   min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.picker__range {
+  accent-color: var(--label-primary);
+}
+
+.picker__contrast {
+  font-weight: var(--weight-medium);
 }
 
 .picker__status {
@@ -301,6 +338,44 @@
   resize: vertical;
 }
 
+.mode-axis__chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-axis__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.mode-axis__chip .button {
+  min-width: 24px;
+  border: 0;
+  background: transparent;
+}
+
+.mode-axis__selectors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mode-axis__title {
+  font-size: var(--text-sm);
+  color: var(--color-secondary);
+}
+
+.mode-axis__mapping > input {
+  flex: 1;
+  min-width: min(100%, 12rem);
+  font-family: var(--font-mono);
+}
+
 .mode-axis__chips,
 .mode-axis__mapping {
   display: flex;
@@ -336,6 +411,15 @@
   border-radius: var(--radius-md);
 }
 
+.component-edit__owned [aria-pressed="true"] {
+  font-weight: var(--weight-semibold);
+}
+
+.component-edit__token {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
 .component-edit__owned code {
   overflow-wrap: anywhere;
 }
@@ -353,7 +437,7 @@
 /* The form and, once asked for, its preview: beside it where both fit, under it where they do not. */
 .edit__work {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
   align-items: start;
   gap: var(--space-4) var(--space-5);
 }
@@ -441,6 +525,32 @@ details.edit__group > summary,
   gap: var(--space-4);
 }
 
+.token-contrast {
+  min-width: 0;
+}
+
+/* The fix is what a failing row is for: it wraps rather than run off the table's edge. */
+.token-contrast td .button {
+  height: auto;
+  min-height: var(--control-h);
+  white-space: normal;
+  text-align: start;
+}
+
+.rule-cells {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule-cells li {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) max-content 1fr;
+  gap: var(--space-3);
+}
+
 .edit__group--value > .token-contrast,
 .edit__group--value > .view__note {
   grid-column: 1 / -1;
@@ -483,6 +593,10 @@ details.edit__group > summary,
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+.edit__css {
+  white-space: nowrap;
 }
 
 .edit__wrong,

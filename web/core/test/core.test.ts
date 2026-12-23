@@ -679,6 +679,7 @@ describe("airframe.wasm", () => {
   it("scope names what the project reaches, more as more is read", async () => {
     const first = await core.scope({ "airframe.yaml": files["airframe.yaml"] ?? "" });
     expect(keysMatch(first, SCOPE)).toEqual(none);
+    expect(first.content).toBe("design-system");
     expect(first.walk).toContain("design-system");
     expect(first.walk).toContain("web/src");
     expect(first.named).toContain("gantry.yaml");

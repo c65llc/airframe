@@ -15,5 +15,16 @@ The complete configuration, token parsing and lint packages pass, including the
 schema format inventory. The generated app-design module passes TypeScript
 5.9.3 strict typechecking and builds into a real Storybook 10.6.10 static preview
 using the existing Gantry compatibility fixture's pinned package/lock inputs.
-The browser-toolbar acceptance and repeatable fixture test remain subsequent
-verification work; no live toolbar switching result is claimed here.
+The generated preview module is byte-identical to the golden module in the
+rebased branch. In the actual Storybook 10.6.10 manager with Chromium and a
+dark operating-system preference, initial light/standard globals gave an
+opaque light control background and 28 px control height. The Appearance
+menu changed to dark, Density changed to touch and the height became 36 px.
+Returning to light/standard restored the original background and height.
+The unrelated root class and data attribute were retained in every state and
+no page errors were reported. The probe lives at
+`web/app/test/probe/storybook-modes.mjs` and takes the static build directory.
+
+The rebased token authoring contract also required the fixed Storybook name
+field; its existing schema regression failed before the field was added, and
+all 29 edit-form tests passed after the correction.

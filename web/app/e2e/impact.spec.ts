@@ -20,7 +20,7 @@ test("explores downstream reads by effective mode without changing direct usages
   await expect(page.getByRole("heading", { name: "Usages of root" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Show downstream impact" }).check();
   const impact = page.getByRole("region", { name: "Downstream impact" });
-  await expect(impact.getByRole("heading", { name: "appearance:light", exact: true })).toBeVisible();
+  await expect(impact.getByRole("heading", { name: "Light", exact: true })).toBeVisible();
   await expect(impact.getByText("root → gap → padding", { exact: true })).toBeVisible();
   await expect(impact.getByText(/web · web\/a.css/)).toBeVisible();
   await expect(impact.getByText("No downstream tokens in this context.")).toBeVisible();

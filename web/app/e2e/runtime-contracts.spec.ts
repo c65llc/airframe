@@ -57,7 +57,7 @@ test("runtime properties and state presets validate, generate both targets, save
   const states = form.locator('[id="field-contract.states"]');
   await states.fill('{"disabled":{"enabled":"wrong"}}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("Nothing would be written");
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   expect((await hostFiles(page))[component]).toBe(saved[component]);
   await states.fill('{"disabled":{"enabled":false},"active":{"enabled":true}}');
@@ -96,7 +96,7 @@ test("mode axes add edit and remove without losing config; referenced removals r
   expect(saved['airframe.yaml']).toContain('platforms:');
   await form.getByLabel("Remove this axis", { exact: false }).check();
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("Nothing would be written");
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   expect((await hostFiles(page))['airframe.yaml']).toBe(saved['airframe.yaml']);
   await page.getByLabel("New axis name", { exact: true }).fill('contrast');
@@ -105,7 +105,7 @@ test("mode axes add edit and remove without losing config; referenced removals r
   await openFolds(fresh);
   await fresh.locator('[id="field-values"]').fill('["standard","increased"]');
   await fresh.locator('[id="field-binding"]').selectOption('runtime');
-  await fresh.locator('[id="field-base"]').fill('standard');
+  await fresh.locator('[id="field-base"]').selectOption('standard');
   await fresh.getByRole("button", { name: "Preview", exact: true }).click();
   await fresh.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator('main .edit__status')).toHaveText(/^Saved:/);
@@ -134,7 +134,7 @@ test("schema-valid axis names can be created, edited, reopened and removed", asy
     const form = page.getByRole("form", { name: `Edit axis ${name}`, exact: true });
     await openFolds(form);
     await form.locator('[id="field-values"]').fill('["standard","increased"]');
-    await form.locator('[id="field-base"]').fill("standard");
+    await form.locator('[id="field-base"]').selectOption("standard");
     await form.getByRole("button", { name: "Preview", exact: true }).click();
     await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);

@@ -14,6 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { DiffChange, DiffChanged, DiffReport, DiffToken } from "@c65llc/airframe-core";
 
+import { SectionNav } from "../components/SectionNav.tsx";
 import { ReviewActions } from "../components/ReviewActions.tsx";
 import type { ReviewSource } from "../diff/review.ts";
 import { ValueCell } from "../components/ValueCell.tsx";
@@ -56,7 +57,7 @@ function TokenList({ title, list }: { title: string; list: DiffToken[] }) {
       {list.length === 0 ? (
         <p class="view__note">None.</p>
       ) : (
-        <div class="inventory__scroll">
+        <div class="inventory__scroll" tabIndex={0} role="group" aria-label={title}>
           <table class="inventory__table">
             <caption class="visually-hidden">{title} tokens with their base value</caption>
             <thead>
@@ -137,9 +138,9 @@ function ChangedTokens({ changes, groupAliases }: { changes: DiffChanged[]; grou
   }
   const renderToken = (token: DiffChanged) => (
     <section key={token.name} aria-labelledby={`changed-${token.name}`} class="diff__change">
-      <h3 id={`changed-${token.name}`}><code>{token.name}</code></h3>
+      <h3 id={`changed-${token.name}`} tabIndex={-1}><code>{token.name}</code></h3>
       {parents.has(token.name) && <p class="inventory__sub">Propagated via alias · {parents.get(token.name)}</p>}
-      <div class="inventory__scroll">
+      <div class="inventory__scroll" tabIndex={0} role="group" aria-label={`How ${token.name} changed`}>
         <table class="inventory__table">
           <caption class="visually-hidden">How {token.name} changed</caption>
           <thead><tr><th scope="col">Change</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
@@ -404,9 +405,17 @@ export function Diff() {
     }
   }
 
+  const report = shown && shown.owner === host ? shown.report : null;
   return (
     <main id="main" class="view inventory" aria-labelledby="diff-title">
       <h1 id="diff-title">Diff</h1>
+      <SectionNav label="Changed tokens" back={{ text: "All tokens", href: hrefFor({ name: "tokens" }) }}
+        empty={report ? "No token changed." : "Listed here once two versions are compared."}
+        items={(report?.changed ?? []).map((token) => ({ key: token.name, label: token.name, current: false, onSelect: () => {
+          const heading = document.getElementById(`changed-${token.name}`);
+          heading?.scrollIntoView({ block: "start" });
+          heading?.focus({ preventScroll: true });
+        } }))} />
       {host?.kind === "desktop" ? (
         <>
           <p class="view__note">

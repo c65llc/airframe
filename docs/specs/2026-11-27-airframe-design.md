@@ -40,7 +40,7 @@ The failures it exists to prevent are generic:
 
 - **Rulings.** What a component *should* be, and why, belongs to Gantry. Airframe links to `@ruling:<id>` and never restates it.
 - **A component library.** Airframe inventories components and points at their code; it ships no UI code.
-- **Figma sync in v1.** DTCG source files make an importer or exporter straightforward later. How tokens map to Figma variables, collections, modes and styles is now specified in [the Figma mapping spec](2026-12-12-figma.md).
+- **Figma sync in v1.** DTCG source files make an importer or exporter straightforward later. How tokens map to Figma variables, collections, modes and styles is now specified in [the Figma mapping spec](2026-12-12-figma.md). Tokens Studio, Penpot and DTCG Resolver interchange are specified in [the Tokens Studio mapping](2026-12-19-tokens-studio.md).
 - **Screens, flows, screenshots.** Those are Starboard's and Gantry's.
 
 **Anti-goals**
@@ -76,7 +76,7 @@ The three tools share conventions: lint JSON, a documentation page per rule, `fm
 
 | Option | For | Against |
 |---|---|---|
-| **A. DTCG JSON as source, CSS emitted (chosen)** | A W3C community standard (first stable version 2025); typed; Figma and Tokens Studio interop later at little cost; CSS becomes one output among several | Teams with hand-written CSS tokens convert once (`airframe import css`) |
+| **A. DTCG JSON as source, CSS emitted (chosen)** | A W3C community standard (first stable version 2025); typed; [Figma](2026-12-12-figma.md) and [Tokens Studio](2026-12-19-tokens-studio.md) interop later at little cost; CSS becomes one output among several | Teams with hand-written CSS tokens convert once (`airframe import css`) |
 | B. CSS custom properties with structured comments | No migration for web teams | The comment grammar *is* the schema; every team writes CSS-with-annotations; favours web-first over native-first teams |
 | C. YAML with Airframe's own schema | As typed as A | No ecosystem; rejected |
 

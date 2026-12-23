@@ -32,7 +32,7 @@ export function tree(texts: Record<string, string>): Tree & { walks: string[]; p
   };
 }
 
-export const empty: ScopeResult = { walk: [], named: [], read: [], present: [], outputs: [] };
+export const empty: ScopeResult = { content: "", walk: [], named: [], read: [], present: [], outputs: [] };
 
 /**
  * scope stands in for core.scope on a project whose content root is ds/
@@ -43,7 +43,7 @@ export const empty: ScopeResult = { walk: [], named: [], read: [], present: [], 
  */
 export const fakeScope: ScopeFn = (files) => {
   const has = (p: string) => p in files;
-  const s: ScopeResult = { ...empty, walk: ["ds", "web/src"], named: ["gantry.yaml"], read: [], present: [], outputs: [] };
+  const s: ScopeResult = { ...empty, content: "ds", walk: ["ds", "web/src"], named: ["gantry.yaml"], read: [], present: [], outputs: [] };
   for (const p of Object.keys(files)) {
     if (p.startsWith("ds/") || p.startsWith("web/src/") || p === "gantry.yaml" || p.startsWith("docs/rulings/") || p.startsWith("out/")) s.read.push(p);
   }

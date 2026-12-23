@@ -10,6 +10,7 @@
 import { TokenGroupNav } from "../components/TokenGroupNav.tsx";
 import { getCore } from "../core.ts";
 import { useState } from "preact/hooks";
+import { contextLabel } from "../edit/form.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
@@ -61,7 +62,7 @@ export function Usages({ route }: { route: Route }) {
                   {g.refs.length} {g.refs.length === 1 ? "read" : "reads"}
                 </span>
               </h2>
-              <div class="inventory__scroll">
+              <div class="inventory__scroll" tabIndex={0} role="group" aria-label={`Reads on ${g.platform}`}>
                 <table class="inventory__table">
                   <caption class="visually-hidden">
                     Reads of {u.name} on {g.platform}
@@ -111,7 +112,7 @@ export function Usages({ route }: { route: Route }) {
                       <code>{a.name}</code>
                     </a>{" "}
                     <span class="inventory__sub">
-                      {a.key}
+                      {a.key.includes(":") ? `${contextLabel(a.key)} value` : "its value"}
                       {a.part ? ` · ${a.part}` : ""} · {a.file}:{a.line}
                     </span>
                   </li>
@@ -125,7 +126,7 @@ export function Usages({ route }: { route: Route }) {
               <p class="view__note">These tokens depend on {u.name} in each context. Their values may change when it changes.</p>
               {u.impact.map((context) => (
                 <section key={context.context}>
-                  <h3>{context.context || "Base context"}</h3>
+                  <h3>{context.context ? contextLabel(context.context) : "Base values"}</h3>
                   {context.tokens.length === 0 ? <p class="view__note">No downstream tokens in this context.</p> : (
                     <ul class="inventory__list">
                       {context.tokens.map((dependent) => (

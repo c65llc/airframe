@@ -20,12 +20,29 @@ function decode(text: string): unknown {
   }
 }
 
+/** valuesOf is the names a Values field's text lists, none when they come from a file. */
+export function valuesOf(text: string): string[] {
+  const value = decode(text);
+  return Array.isArray(value) ? value.filter((name): name is string => typeof name === "string") : [];
+}
+
+/** withoutMapping is a web mapping's text once name is no value of its axis: its selector and media fallback go with it, as either alone would be refused. */
+export function withoutMapping(text: string, name: string): string {
+  const web = decode(text);
+  if (!record(web)) return text;
+  const without = (of: Record<string, unknown>) => Object.fromEntries(Object.entries(of).filter(([key]) => key !== name));
+  const { also, ...rest } = web;
+  const fallbacks = record(also) ? without(also) : {};
+  const next = { ...without(rest), ...(Object.keys(fallbacks).length > 0 ? { also: fallbacks } : {}) };
+  return Object.keys(next).length > 0 ? JSON.stringify(next) : "";
+}
+
 /** Mode values are either a named list or the path to a token file. */
-export function ModeValues({ text, set }: FieldProps) {
+export function ModeValues({ text, set, removed }: FieldProps & { /** Told which value was taken off the list, for what else names it. */ removed?(name: string): void }) {
   const initial = decode(text);
   const from = typeof initial === "string" && initial.startsWith("from ");
   const [entry, setEntry] = useState("");
-  const names = Array.isArray(initial) ? initial.filter((name): name is string => typeof name === "string") : [];
+  const names = valuesOf(text);
   const add = () => {
     const name = entry.trim();
     if (!name || names.includes(name)) return;
@@ -42,10 +59,13 @@ export function ModeValues({ text, set }: FieldProps) {
     {from ? <label class="field"><span>Token file path</span>
       <input value={initial.slice(5)} onInput={(event) => set(JSON.stringify(`from ${event.currentTarget.value}`))} />
     </label> : <>
-      {names.length > 0 && <div class="mode-axis__chips" role="group" aria-label="Mode values">
-        {names.map((name) => <button key={name} type="button" class="button button--small" aria-label={`Remove ${name}`}
-          onClick={() => set(JSON.stringify(names.filter((item) => item !== name)))}>{name} <span aria-hidden="true">×</span></button>)}
-      </div>}
+      {names.length > 0 && <ul class="mode-axis__chips" aria-label="Mode values">
+        {names.map((name) => <li key={name} class="mode-axis__chip">{name}
+          <button type="button" class="button button--small" aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => {
+            set(JSON.stringify(names.filter((item) => item !== name)));
+            removed?.(name);
+          }}><span aria-hidden="true">×</span></button></li>)}
+      </ul>}
       <label class="field"><span>New value</span>
         <input value={entry} onInput={(event) => setEntry(event.currentTarget.value)} onKeyDown={(event) => {
           if (event.key === "Enter") { event.preventDefault(); add(); }
@@ -93,16 +113,18 @@ export function SelectorMappings({ text, set }: FieldProps) {
           write(next);
         }} />
     </label>
-    {selectors.map(([key, val]) => <div key={key} class="mode-axis__mapping">
-      <label class="field"><span>{key} selectors</span>
-        <textarea rows={Array.isArray(val) ? val.length || 1 : 1} value={Array.isArray(val) ? val.join("\n") : String(val)}
-          onInput={(event) => {
-            const lines = event.currentTarget.value.split("\n");
-            write({ ...web, [key]: lines.length > 1 ? lines : lines[0] ?? "" });
-          }} />
-      </label>
-      <button type="button" class="button button--small" onClick={() => remove(key, "selector")}>Remove {key} selector</button>
-    </div>)}
+    {selectors.map(([key, val]) => {
+      const lines = Array.isArray(val) ? val.map(String) : [String(val)];
+      const writeLines = (next: string[]) => next.length === 0 ? remove(key, "selector") : write({ ...web, [key]: next.length > 1 ? next : next[0] ?? "" });
+      return <div key={key} class="mode-axis__selectors" role="group" aria-label={`${key} selectors`}>
+        <span class="mode-axis__title">{key}: any of these CSS selectors</span>
+        {lines.map((line, i) => <div key={i} class="mode-axis__mapping">
+          <input aria-label={`${key} selector ${i + 1}`} spellcheck={false} value={line} onInput={(event) => writeLines(lines.map((other, at) => at === i ? event.currentTarget.value : other))} />
+          <button type="button" class="button button--small" aria-label={lines.length === 1 ? `Remove ${key} selector` : `Remove ${key} selector ${i + 1}`} onClick={() => writeLines(lines.filter((_, at) => at !== i))}>Remove</button>
+        </div>)}
+        <button type="button" class="button button--small" aria-label={`Add a selector for ${key}`} onClick={() => writeLines([...lines, ""])}>Add a selector</button>
+      </div>;
+    })}
     {Object.entries(also).map(([key, val]) => <div key={key} class="mode-axis__mapping">
       <label class="field"><span>{key} media fallback</span>
         <input value={String(val)} onInput={(event) => write({ ...web, also: { ...also, [key]: event.currentTarget.value } })} />

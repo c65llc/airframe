@@ -22,17 +22,17 @@ In **Tokens**, choose **motion** in the sidebar. You'll see six durations, from 
 
 ## Read a transition
 
-Choose **sheet-enter**. The inspector's **Mode keys** table shows what it resolves to by default and under `motion:reduced`: 280 ms on the `settle` spring, or a 100 ms fade when motion is reduced. **Emitted names** lists what each platform calls it: `--sheet-enter` and its three parts in CSS, and `sheetEnter` in Swift and Kotlin.
+Choose **sheet-enter**. The inspector's **Value in each mode** table shows what it resolves to at its base and when motion is reduced: 280 ms on the `settle` spring, or a 100 ms fade when motion is reduced. **Emitted names** lists what each platform calls it: `--sheet-enter` and its three parts in CSS, and `sheetEnter` in Swift and Kotlin.
 
 <figure class="shot">
-  <a href="/tutorials/motion/token.webp"><img src="/tutorials/motion/token.webp" width="1400" height="880" alt="sheet-enter in the inspector: type transition, tier semantic, a default and a motion:reduced row in Mode keys, and the emitted names for CSS, Swift and Kotlin." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/motion/token.webp"><img src="/tutorials/motion/token.webp" width="1400" height="880" alt="sheet-enter in the inspector: type transition, tier semantic, a Base and a Reduced row under Value in each mode, and the emitted names for CSS, Swift and Kotlin." loading="lazy" decoding="async"></a>
   <figcaption>The reduced row comes from themes/reduced.tokens.json, which sets the motion:reduced value of every transition that moves.</figcaption>
 </figure>
 
-`breath-in` has only a default row. The orb paces each breath, so the token is exempt from `duration-above` and `motion-reduced-missing`, with a reason for each in its `exempt` extension. Lint accepts an exemption only with a reason.
+`breath-in` has only a base row. The orb paces each breath, so the token is exempt from `duration-above` and `motion-reduced-missing`, with a reason for each in its `exempt` extension. Lint accepts an exemption only with a reason.
 
 <figure class="shot">
-  <a href="/tutorials/motion/exempt.webp"><img src="/tutorials/motion/exempt.webp" width="1400" height="880" alt="breath-in in the inspector: 4000 ms on an ease-in-out curve, with only a default mode key." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/motion/exempt.webp"><img src="/tutorials/motion/exempt.webp" width="1400" height="880" alt="breath-in in the inspector: 4000 ms on an ease-in-out curve, with only a base value." loading="lazy" decoding="async"></a>
   <figcaption>A four-second transition passes lint because it says why it needs to be that long.</figcaption>
 </figure>
 
@@ -50,18 +50,13 @@ Open **Modes** and choose **Edit** beside **motion**. Its values are `standard` 
 **Edit** opens the token's fields. A transition has three, **Duration**, **Delay** and **Easing**, each a primitive chosen from a list, with the curve drawn under them: **Play** runs it at the duration chosen. To change how fast the sheet rises, choose another duration, such as `motion.duration.slow`, then **Preview** the CSS, Swift and Kotlin it will write before you **Save**. `sheet-enter`'s curve, `settle`, carries a spring, as the note under **Easing** says, and SwiftUI and Compose play a spring by its mass, stiffness and damping, not its duration. So a new duration retimes the web's sheet, and the plain curve that platforms without springs, such as WinUI, fall back to, but not SwiftUI or Compose. Retuning the feel takes two edits: change the `spring` extension on `motion.ease.settle` for SwiftUI and Compose, and the transition's duration for the web and the fallback, since CSS plays the spring's shape over that duration. Durations on transitions without a spring, such as `fade`, apply everywhere.
 
 <figure class="shot">
-  <a href="/tutorials/motion/edit.webp"><img src="/tutorials/motion/edit.webp" width="1400" height="880" alt="Edit token sheet-enter: menus for its duration, delay and easing, a note that settle is a spring, and the curve with a Play button." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/motion/edit.webp"><img src="/tutorials/motion/edit.webp" width="1400" height="880" alt="Edit token sheet-enter: Standard at 280 ms with a note that settle is a spring, and Reduced beside it at 100 ms, each with menus for duration, delay and easing and a curve with a Play button." loading="lazy" decoding="async"></a>
   <figcaption>Value as written in the file, folded under the curve, shows the same parts as JSON.</figcaption>
 </figure>
 
 ## Set the reduced value
 
-Under **Platform and environment variation**, set **Variation motion** to **reduced**. That previews the token's saved value for reduced motion but doesn't change which field you edit. Choose **Edit this variation** to jump to the `motion:reduced` field and change the value there, not in **Value**, which is the default. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. **Use inherited value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
-
-<figure class="shot">
-  <a href="/tutorials/motion/reduced.webp"><img src="/tutorials/motion/reduced.webp" width="1400" height="880" alt="Platform and environment variation on sheet-enter, with Variation motion set to reduced: the saved effective value is 100ms cubic-bezier(0.2, 0, 0, 1) 0ms." loading="lazy" decoding="async"></a>
-  <figcaption>The preview shows the reduced value. Edit this variation moves to its own field, so the default stays as it was.</figcaption>
-</figure>
+**Reduced** sits beside **Standard**, the base, with the same three fields and its own **Play**. `sheet-enter`'s is 100 ms on `standard`, which is a quick fade in place. Use a zero duration for anything that travels, or a fade under 200 ms where a change would otherwise be missed. For a combination, such as reduced motion on one platform, open **Other variations** and choose it there. **Use inherited value for Reduced value** removes a reduced value. Lint then warns that the transition moves for people who asked it not to ([`motion-reduced-missing`](../rules/motion-reduced-missing.md)).
 
 ## From the command line
 

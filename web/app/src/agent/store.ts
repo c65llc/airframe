@@ -10,6 +10,7 @@ import type { Host } from "../host/host.ts";
 
 import { getCore } from "../core.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { browserKeys, desktopKeys } from "./keys.ts";
 import { createLocalChoice, createLocalSession } from "./local.ts";
 import type { LocalBridge, LocalSession } from "./local.ts";
@@ -99,12 +100,12 @@ export const agent = createSession({
   audit: (line) => agentKeys.value.audit(line),
   // A record edit's check: written only if the host and the app still hold expected.
   // Sources are checked; outputs are rebuilt from the files as they are then.
-  apply: (changes, expected, _ops, generated) => app.applyRecordEdit(expected, rebuilt(getCore(), changes, generated)),
+  apply: (changes, expected, _ops, generated) => saveAs("Agent Change", () => app.applyRecordEdit(expected, rebuilt(getCore(), changes, generated))),
   transport: (req) => agentKeys.value.transport(req),
   provider: () => agentSettings.settings.value,
   projectName: () => app.host.value?.name ?? "project",
-  // Airframe never deletes a file (host.ts), so undo leaves the ones a change created.
-  canDelete: false,
+  // A host deletes a file it created, while that holds what it wrote (host.ts).
+  canDelete: true,
 });
 
 // A chat belongs to one project: opening another, or closing it, starts afresh.

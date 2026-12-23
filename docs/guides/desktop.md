@@ -198,11 +198,13 @@ as each platform expects:
   (Shift+Cmd/Ctrl+W), which goes back to the start screen, as **Close
   Project** in the toolbar's project menu does. On Windows and Linux,
   Settings… and Quit are here too.
-- **Edit**: the standard Undo, Redo, Cut, Copy, Paste and Select All.
+- **Edit**: [Undo and Redo](#undo-and-history), which name what they would
+  take, Cut, Copy, Paste and Select All.
 - **View**: Tokens, Modes, Contrast, Components, Diff and Specimen
   (Cmd/Ctrl+1 to 6), then the sidebar (Ctrl+Cmd+S on macOS, Ctrl+B
   elsewhere), the inspector (Alt+Cmd/Ctrl+I), the agent (Alt+Cmd/Ctrl+A)
-  and the problems (Shift+Cmd/Ctrl+M); macOS adds Enter Full Screen.
+  the problems (Shift+Cmd/Ctrl+M) and Show History; macOS adds Enter Full
+  Screen.
 - **Project**: what the command line does to a project. **Format Files**
   is `airframe fmt` and **Build Outputs** is `airframe build`; each writes
   only the files it changes and says how many. Build Outputs writes
@@ -224,6 +226,41 @@ as each platform expects:
 The app reads what the web app reads ([What the app
 reads](app.md#what-the-app-reads)): what the core says the project
 reaches, and never `.git` or `node_modules`.
+
+## Undo, and History
+
+**Edit → Undo** (Cmd/Ctrl+Z) takes back the last thing you did, and the menu
+names it: **Undo Rename Token**. It covers every change the app writes: edits,
+new and renamed records, the Project menu's commands and an agent's
+proposals you applied. In a text field it is the field's own undo first.
+**Redo** makes the change again. The last 100 are kept while the project is
+open.
+
+Undo never writes over someone else's change. When a file changed since (an
+editor, an agent, `git checkout`), the app says which file and writes
+nothing; your other steps still work. Undoing the change that made a file
+deletes the file, only while it holds exactly what the app wrote.
+
+**View → Show History** lists every change to the project's own files, newest
+first: yours, a local agent's, another program's, and what changed while the
+app was closed. Narrow it to the record you are looking at with **Show
+changes to**. A change opens to its differences, and **Restore** puts one
+file, or all of them, back to before or after it. The app shows what
+would change and any new errors first, and Undo takes a restore back. The outputs are built again, not kept.
+
+History is for this computer and your account alone: it is in the app's data
+folder, not in the project, for 30 days and up to 200 MB. **Clear History…**
+in Settings… deletes it. It is best effort: when it cannot be written, your
+edits still save.
+
+### Git
+
+Airframe expects a project to be in git. One that isn't shows **Not in git**
+in History, with the commands that set it up. With [Git access](#git-access)
+on, History marks each file git does not have as it is now, and **Show
+Versions in Git** lists the commits of a record's file, to look at or to
+restore. The app reads git and never writes it: commit its changes as you
+would your own.
 
 ## Edit, and changes on disk
 
@@ -297,10 +334,12 @@ an OKLCH `$value`. See [The colour picker](app.md#the-colour-picker).
   tries to leave it, by `..`, an absolute path or a symbolic link that
   points out, is refused; so is anything inside `.git`.
 - It **writes only when you save** (or when New Project writes a new
-  project into an empty folder you chose), and **never deletes a file**.
-- It **runs git itself only to compare refs**, and then only git's read-only
-  commands (`for-each-ref`, `symbolic-ref`, `rev-parse`, `ls-tree`,
-  `cat-file`), with no shell, `core.fsmonitor` off, optional locks off,
+  project into an empty folder you chose), and **deletes no file but one it
+  made itself**, when you undo making it.
+- It **runs git itself only to compare refs and to show a file's versions**
+  (Show Versions in Git), and then only git's read-only commands
+  (`for-each-ref`, `symbolic-ref`, `rev-parse`, `ls-tree`, `cat-file`,
+  `log`), with no shell, `core.fsmonitor` off, optional locks off,
   lazy fetching off, every transport refused (`GIT_ALLOW_PROTOCOL=none`,
   so a partial clone's missing file never makes git fetch it through the
   repository's own `core.sshCommand`, whatever the git version), and the
