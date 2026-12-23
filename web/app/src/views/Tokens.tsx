@@ -31,7 +31,7 @@ import type { Column, IndexedColumn, Selection } from "../tokens/browse.ts";
 import { isUnsaved } from "../drafts.ts";
 import { contextLabel } from "../edit/form.ts";
 import { hrefFor, navigate, replaceRoute } from "../router.ts";
-import { openPane } from "../shell.ts";
+import { inspectorHasContent, isNarrowPane, openPane, paneShows } from "../shell.ts";
 import type { Route } from "../router.ts";
 import { app, desktop } from "../store.ts";
 import { useCoreCall } from "../use-core.ts";
@@ -349,9 +349,12 @@ export function Tokens({ route }: { route: Route }) {
   }
 
   function open(name: string) {
+    // On a narrow window the pane covers the view and may be closed over the
+    // selected token: its row then shows it again, rather than deselect it.
+    const isDismissed = isNarrowPane() && inspectorHasContent.peek() && paneShows() !== "inspector";
     // The inspector is the right pane's: a row shows it there.
     openPane("inspector");
-    replaceRoute(selected === name ? { name: "tokens", ...narrow } : { name: "tokens", token: name, ...narrow });
+    replaceRoute(selected === name && !isDismissed ? { name: "tokens", ...narrow } : { name: "tokens", token: name, ...narrow });
   }
 
   function close() {
@@ -386,6 +389,13 @@ export function Tokens({ route }: { route: Route }) {
   const canToggleColumns = hiddenColumns > 0 || sharedColumns;
   const tiers = groupRows(grid?.result.tokens ?? []);
   const inspected = selected ? grid?.result.tokens.find((t) => t.name === selected || t.path.join(".") === selected) : undefined;
+
+  // The pane starts closed on a narrow window, where it covers the view: a
+  // link to a token asks for its details, so it opens there.
+  const inspectedName = inspected?.name;
+  useEffect(() => {
+    if (inspectedName !== undefined && isNarrowPane()) openPane("inspector");
+  }, [inspectedName]);
 
   // A link here, or the jump box, can name a token far down the table.
   const shownRow = inspected?.name;

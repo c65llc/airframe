@@ -52,6 +52,24 @@ test("the inspector sits beside the view until the window is too narrow for both
   }
 });
 
+test("on a narrow window a link to a token opens its details, and its row reopens them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./"); await openFiles(page, fixture);
+  const pane = page.locator(".pane");
+  await page.evaluate(() => { location.hash = "#/tokens"; });
+  const row = page.locator('button[data-token="gap"]');
+  await expect(row).toBeVisible();
+  await expect(pane, "browsing the tokens leaves the view uncovered").toBeHidden();
+  await page.evaluate(() => { location.hash = "#/tokens/gap"; });
+  await expect(pane).toBeVisible();
+  await expect(pane).toContainText("gap");
+  await page.getByRole("button", { name: "Close panel", exact: true }).click();
+  await expect(pane).toBeHidden();
+  await row.click();
+  await expect(pane).toBeVisible();
+  expect(new URL(page.url()).hash, "the token stays selected").toBe("#/tokens/gap");
+});
+
 test("narrow toolbar scrolling keeps project commands pointer reachable", async ({ page }) => {
   for (const width of [900, 390]) {
     await page.setViewportSize({ width, height: 844 });
