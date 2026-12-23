@@ -38,6 +38,41 @@ type StudioResult struct {
 	RetiredWidgets                []string
 	Tokens, Contexts, Comparisons int
 	Inferences                    []string
+
+	proven *provenTokens
+}
+
+// provenTokens is what a resolver import resolves on its own, in every context
+// its source has.
+type provenTokens struct {
+	set        *tokens.Set
+	source     string
+	names      []string
+	selections []map[string]string
+}
+
+// CheckStaged proves the import again once its files join the project's:
+// staged is the project's complete token set. A declaration elsewhere can
+// give an imported token another value in some context, which parses, and
+// which only this comparison sees.
+func (r StudioResult) CheckStaged(staged *tokens.Set) error {
+	if r.proven == nil {
+		return nil
+	}
+	for _, name := range r.proven.names {
+		token := strings.ReplaceAll(name, ".", "-")
+		for _, selection := range r.proven.selections {
+			expected, importErr := r.proven.set.Resolve(token, selection)
+			actual, stagedErr := staged.Resolve(token, selection)
+			if importErr != nil || stagedErr != nil {
+				return &StudioError{File: r.proven.source, Token: name, Problem: fmt.Sprintf("resolution failed: import %v, project %v", importErr, stagedErr)}
+			}
+			if !reflect.DeepEqual(emit.DTCGValue(expected.Lit), emit.DTCGValue(actual.Lit)) {
+				return &StudioError{File: r.proven.source, Token: name, Problem: "another token file in this project changes its value in context " + resolverSelectionKey(selection) + "; remove that declaration, then import again"}
+			}
+		}
+	}
+	return nil
 }
 
 type studioGroup struct {

@@ -189,7 +189,11 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 	if err != nil {
 		return StudioResult{}, err
 	}
-	return StudioResult{Files: files, RetiredWidgets: retired, Tokens: len(names), Contexts: len(doc.contexts), Comparisons: comparisons, Inferences: inferences}, nil
+	proven := &provenTokens{set: proposed, source: input, names: names}
+	for _, context := range doc.contexts {
+		proven.selections = append(proven.selections, context.selection)
+	}
+	return StudioResult{proven: proven, Files: files, RetiredWidgets: retired, Tokens: len(names), Contexts: len(doc.contexts), Comparisons: comparisons, Inferences: inferences}, nil
 }
 
 func resolverWidgetDeclaration(id string) ([]byte, error) {

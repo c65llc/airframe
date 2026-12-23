@@ -81,16 +81,7 @@ func runTokenSetImport(inv *invocation) int {
 		result, err = importer.ImportTokensStudio(root.FS(), input, cfgData, options)
 	}
 	if err != nil {
-		var problem *importer.StudioError
-		if errors.As(err, &problem) {
-			rule := css.RuleUnsupportedValue
-			if problem.Cause != nil {
-				rule = "json-syntax"
-			}
-			writeDiags(inv.stdout, []diag.Diagnostic{{Rule: rule, Severity: diag.Error, File: input, Message: err.Error(), Docs: diag.DocsURL(rule)}})
-			return ExitFindings
-		}
-		return inv.fail(err)
+		return failTokenSetImport(inv, input, err)
 	}
 	// Existing source participates in validation too: --force permits replacing
 	// this import's file, never concealing a collision in a different file.
@@ -104,6 +95,11 @@ func runTokenSetImport(inv *invocation) int {
 	if hasErrors(problems) {
 		writeDiags(inv.stdout, problems)
 		return ExitFindings
+	}
+	if planned != nil {
+		if err := result.CheckStaged(planned.Tokens); err != nil {
+			return failTokenSetImport(inv, input, err)
+		}
 	}
 	names := slices.Sorted(maps.Keys(result.Files))
 	for _, name := range names {
@@ -153,4 +149,19 @@ func runTokenSetImport(inv *invocation) int {
 		_, _ = fmt.Fprintln(inv.stdout, "removed", name)
 	}
 	return ExitOK
+}
+
+// failTokenSetImport reports a problem in the import's source as a finding,
+// and any other error as a failure.
+func failTokenSetImport(inv *invocation, input string, err error) int {
+	var problem *importer.StudioError
+	if errors.As(err, &problem) {
+		rule := css.RuleUnsupportedValue
+		if problem.Cause != nil {
+			rule = "json-syntax"
+		}
+		writeDiags(inv.stdout, []diag.Diagnostic{{Rule: rule, Severity: diag.Error, File: input, Message: err.Error(), Docs: diag.DocsURL(rule)}})
+		return ExitFindings
+	}
+	return inv.fail(err)
 }

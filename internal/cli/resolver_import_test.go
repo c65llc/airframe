@@ -81,3 +81,26 @@ func TestResolverReimportRetiresOnlyGeneratedWidgets(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, authored, got)
 }
+
+func TestResolverImportComparesTheCompleteStagedProject(t *testing.T) {
+	dir := t.TempDir()
+	input := filepath.Join(dir, "design.resolver.json")
+	require.NoError(t, os.WriteFile(input, []byte(`{"version":"2025.10","resolutionOrder":[{"type":"set","name":"base","sources":[{"gap":{"$type":"number","$value":4}}]},{"type":"modifier","name":"appearance","default":"light","contexts":{"light":[],"dark":[]}}]}`), 0o644))
+	code, _, stderr := run("--root", dir, "import", "resolver", input)
+	require.Equal(t, ExitOK, code, stderr)
+	target := filepath.Join(dir, "design-system/tokens/imported-resolver.tokens.json")
+	require.NoError(t, os.Remove(target))
+	override := filepath.Join(dir, "design-system/tokens/dark.tokens.json")
+	declare := func(value string) {
+		require.NoError(t, os.WriteFile(override, []byte(`{"$extensions":{"com.c65llc.airframe":{"mode":"appearance:dark"}},"gap":{"$type":"number","$value":`+value+`}}`), 0o644))
+	}
+	declare("100")
+	code, out, stderr := run("--root", dir, "import", "resolver", input, "--force")
+	require.Equal(t, ExitFindings, code, stderr)
+	assert.Contains(t, out, "changes its value in context appearance:dark")
+	require.NoFileExists(t, target)
+	declare("4")
+	code, out, stderr = run("--root", dir, "import", "resolver", input, "--force")
+	require.Equal(t, ExitOK, code, out+stderr)
+	require.FileExists(t, target)
+}
