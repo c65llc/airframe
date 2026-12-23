@@ -489,7 +489,10 @@ func (inv *invocation) vendor(w io.Writer, dir string, p *project.Project) int {
 			want[vdir+"/"+rel] = b
 		}
 	}
-	lock := emit.Lock(p)
+	lock, err := emit.VendorLock(p)
+	if err != nil {
+		return inv.fail(err)
+	}
 	writes := map[string][]byte{emit.LockFile: lock}
 	maps.Copy(writes, want)
 	if code := inv.refuseLinks(dir, writes); code != ExitOK {

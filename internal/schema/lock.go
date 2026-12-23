@@ -6,7 +6,8 @@ package schema
 import _ "embed"
 
 // lockSchema describes airframe.lock.json, which build writes for a
-// project that extends a base and sibling tools read; it is served by
+// project that extends a base or emits Tokens Studio. Sibling tools read
+// the base token names; it is served by
 // airframe schema lock.
 //
 //go:embed lock.schema.json

@@ -104,7 +104,7 @@ func TestBuildRemovesStrayLock(t *testing.T) {
 	code, stdout, stderr = run("--root", dir, "build")
 	require.Equal(t, ExitOK, code, stderr)
 	assert.Empty(t, stdout)
-	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand")
+	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base or emits Tokens Studio, but it is not airframe's lock, so build keeps it — delete it by hand")
 	assert.FileExists(t, lockPath)
 }
 
@@ -120,6 +120,36 @@ func TestBuildCheckForeignLock(t *testing.T) {
 	code, stdout, stderr := run("--root", dir, "build", "--check")
 	assert.Equal(t, ExitOK, code, stderr)
 	assert.Empty(t, stdout)
-	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand")
+	assert.Contains(t, stderr, "airframe.lock.json is stale: the project no longer extends a base or emits Tokens Studio, but it is not airframe's lock, so build keeps it — delete it by hand")
 	assert.FileExists(t, lockPath)
+}
+
+func TestStudioBuildDoesNotAdvanceReceiptBeforeOutputWrite(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "design-system"), 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "airframe.yaml"), []byte("version: 1\nplatforms:\n  studio: {emit: [tokens-studio], out: ts/tokens.json, options: {singleFile: true}}\n"), 0o600))
+	tokenPath := filepath.Join(dir, "design-system/tokens.tokens.json")
+	token := `{"gap":{"$type":"dimension","$value":{"value":4,"unit":"px"},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+	require.NoError(t, os.WriteFile(tokenPath, []byte(token), 0o600))
+	code, _, stderr := run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	lockPath := filepath.Join(dir, "airframe.lock.json")
+	baseline, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	require.Contains(t, string(baseline), "tokensStudio")
+	require.NoError(t, os.WriteFile(tokenPath, []byte(strings.Replace(token, `"value":4`, `"value":8`, 1)), 0o600))
+	output := filepath.Join(dir, "ts/tokens.json")
+	require.NoError(t, os.Remove(output))
+	require.NoError(t, os.Mkdir(output, 0o750))
+	code, _, _ = run("--root", dir, "build")
+	require.NotEqual(t, ExitOK, code)
+	unchanged, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	require.Equal(t, baseline, unchanged)
+	require.NoError(t, os.Remove(output))
+	code, _, stderr = run("--root", dir, "build")
+	require.Equal(t, ExitOK, code, stderr)
+	updated, err := os.ReadFile(lockPath)
+	require.NoError(t, err)
+	require.NotEqual(t, baseline, updated)
 }

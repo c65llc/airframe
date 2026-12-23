@@ -414,7 +414,19 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     };
     try {
       const about: SaveAbout = { label, kept: paths.filter((p) => !outputs.value.has(p)) };
-      await h.write(all, about);
+      const studioReceipt = all["airframe.lock.json"];
+      if (h.kind !== "vscode" && typeof studioReceipt === "string" && studioReceipt.includes('"tokensStudio"') && paths.length > 1) {
+        // File-writing hosts may leave a partial batch. Install the receipt
+        // only after every source and output write succeeds. VS Code verifies
+        // the entire held edit and applies it with a single WorkspaceEdit.
+        const rest = { ...all };
+        delete rest["airframe.lock.json"];
+        await h.write(rest, about);
+        if (gen !== generation) return "discarded";
+        await h.write({ "airframe.lock.json": studioReceipt }, { label, kept: [] });
+      } else {
+        await h.write(all, about);
+      }
     } catch (err) {
       markUnverified();
       return fail(err);

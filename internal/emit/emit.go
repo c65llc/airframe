@@ -78,6 +78,8 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 		return out, nil
 	}
 	written := map[string]string{} // path → the platform.format that wrote it
+	studio := map[string]StudioSnapshot{}
+	studioConfigured := HasStudioOutputs(p)
 	for _, pl := range p.Config.Platforms {
 		native := false
 		for _, format := range pl.Emit {
@@ -108,16 +110,31 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 				ds = append(ds, failure(pl, format, err))
 				continue
 			}
+			if format == "tokens-studio" && len(filter) == 0 {
+				snapshot, err := SnapshotTokensStudio(files, tsOutPath(p, pl), tsSingle(pl))
+				if err != nil {
+					ds = append(ds, failure(pl, format, err))
+					continue
+				}
+				studio[pl.Name] = snapshot
+			}
 			for _, f := range slices.Sorted(maps.Keys(files)) {
-				if _, isSource := p.Sources[f]; (format == "figma" || format == "resolver") && isSource {
-					displayFormat := "Figma"
-					if format == "resolver" {
-						displayFormat = "Resolver"
+				if studioConfigured && f == LockFile {
+					ds = append(ds, diag.Diagnostic{Rule: "schema-invalid", Severity: diag.Error, File: config.File, Path: "platforms." + pl.Name + ".out", Message: fmt.Sprintf("%s.%s writes %s, reserved for the Tokens Studio output lock", pl.Name, format, LockFile), Docs: diag.DocsURL("schema-invalid")})
+					continue
+				}
+				if _, isSource := p.Sources[f]; isSource && (format == "figma" || format == "tokens-studio" || format == "resolver") {
+					provider := "Figma"
+					switch format {
+					case "tokens-studio":
+						provider = "Tokens Studio"
+					case "resolver":
+						provider = "Resolver"
 					}
 					ds = append(ds, diag.Diagnostic{
 						Rule: "schema-invalid", Severity: diag.Error, File: config.File,
 						Path:    "platforms." + pl.Name + ".out",
-						Message: fmt.Sprintf("%s output would overwrite source %s; choose another output folder", displayFormat, f),
+						Message: fmt.Sprintf("%s output would overwrite source %s; choose another output folder", provider, f),
 						Docs:    diag.DocsURL("schema-invalid"),
 					})
 					continue
@@ -160,7 +177,8 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 			out[file] = files[file]
 		}
 	}
-	if lock := Lock(p); lock != nil && len(filter) == 0 {
+	// Do not advance a studio baseline when any part of a full build failed.
+	if lock := lockWithStudio(p, studio); lock != nil && len(filter) == 0 && (!studioConfigured || !slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Severity == diag.Error })) {
 		if prev, dup := written[LockFile]; dup {
 			ds = append(ds, diag.Diagnostic{
 				Rule: "schema-invalid", Severity: diag.Error, File: config.File, Path: "platforms",

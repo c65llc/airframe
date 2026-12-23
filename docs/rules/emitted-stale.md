@@ -5,7 +5,7 @@ since: v0.1.0
 
 # emitted-stale
 
-A generated output differs from what `airframe build` would write, or is missing. A colorset in a catalog folder airframe wrote (its `Contents.json` says `"author": "airframe"`) that no token makes any more, after a rename or removal, is stale too. So is `airframe.lock.json`, the lock of a project that extends a base, when its pin moved without a rebuild, or when the project no longer extends a base at all.
+A generated output differs from what `airframe build` would write, or is missing. A colorset in a catalog folder airframe wrote (its `Contents.json` says `"author": "airframe"`) that no token makes any more, after a rename or removal, is stale too. So is `airframe.lock.json`, when a base pin or Tokens Studio output receipt changed without a rebuild, or when the project has neither a base nor a Tokens Studio output.
 
 ## Why
 

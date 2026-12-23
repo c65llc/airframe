@@ -99,9 +99,9 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 // it is airframe's own (ours), and keeps any other file there.
 func StaleLockMessage(ours bool) string {
 	if ours {
-		return emit.LockFile + " is stale: the project no longer extends a base — run `airframe build`, which removes it"
+		return emit.LockFile + " is stale: the project no longer extends a base or emits Tokens Studio — run `airframe build`, which removes it"
 	}
-	return emit.LockFile + " is stale: the project no longer extends a base, but it is not airframe's lock, so build keeps it — delete it by hand"
+	return emit.LockFile + " is stale: the project no longer extends a base or emits Tokens Studio, but it is not airframe's lock, so build keeps it — delete it by hand"
 }
 
 // StaleColorsetMessage says what to do about a colorset no token makes.
