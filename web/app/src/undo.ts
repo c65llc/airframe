@@ -27,6 +27,7 @@ export const stepNotice = signal<{ notice: string; offers: Direction } | null>(n
 /** isShowing reports whether key is what a draft of the record showing, or an axis of the modes showing, is kept under. */
 function isShowing(key: string): boolean {
   if (route.value.name === "modes") return key.startsWith(editDraftKey("axis "));
+  if (route.value.name === "contrastEdit" && route.value.rule === undefined) return key === editDraftKey("contrast rule new");
   const record = recordOf(route.value);
   return record !== null && (key === editDraftKey(`${record.kind} ${record.id}`) || (record.kind === "token" && key === colourDraftKey(record.id)));
 }

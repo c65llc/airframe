@@ -223,6 +223,15 @@ it("takes back what is typed and not saved in the record showing before any save
   expect(undoLabel.value).toBe("Edit");
   navigate({ name: "modes" });
   expect(undoLabel.value).toBe("Unsaved Change");
+  navigate({ name: "contrastEdit" });
+  // A rule not yet made is a draft of the form that makes it.
+  draftField("contrast rule new", "min", "4", "");
+  expect(undoLabel.value).toBe("Unsaved Change");
+  navigate({ name: "contrastEdit", rule: "body" });
+  expect(undoLabel.value).toBe("Edit");
+  navigate({ name: "contrastEdit" });
+  await undo();
+  expect(draftOf(editDraftKey("contrast rule new"))).toBeUndefined();
   navigate({ name: "contrast" });
   await undo();
   expect(app.files.value["a.json"]).toBe("1");
