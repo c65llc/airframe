@@ -3,8 +3,8 @@
 Part of c65llc/corten#178; follows read-only native provider selection.
 
 The recorder reuses the published Gantry version-1 operation semantics at commit
-1ad8a45940f0b7b30b05e8601a01a0769604f199. Its three implementation files are
-unchanged; the 49 generic tests change only their module import. Those tests
+1ad8a45940f0b7b30b05e8601a01a0769604f199. The initial three implementation files were
+unchanged and the 49 generic tests changed only their module import. Those tests
 failed first because Airframe had no implementation, then passed with 100%
 statement coverage. No dependency, lock, runner or workflow change is needed.
 
@@ -37,3 +37,17 @@ or native-consumer discovery in Corten, actual Corten native contexts, Windows
 symlink behavior, complete local Go/native compiler lane, required platform and
 browser CI, current-head automated review, or generated UI adoption. Generic
 100% recorder coverage does not certify those paths or the whole workspace.
+
+The current-head automated review then found that directory listing limits were
+checked after unbounded allocation. New failing-first virtual billion-entry
+controls reject both unbounded APIs. Capture now requests only the remaining
+entry budget plus one; sealing requests previous membership plus one. It stops
+at overflow, rejects zero-progress and overproducing providers, closes each owned
+directory and preserves simultaneous read/close causes. Six additional controls
+cover initial/seal/aggregate quotas, no-progress, overproduction and observation
+count refusal. Complete recorder/project tests pass and recorder coverage is
+100%. The existing directory budget is enforced before collecting excess names;
+the obsolete post-allocation check is removed rather than left unreachable.
+The original upstream parity receipt remains evidence for the initial port,
+not a byte-parity claim for these appended corrections. Provider internals are
+not allocation-attested; they must honor the requested bounded SDK operation.

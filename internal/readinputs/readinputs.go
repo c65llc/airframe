@@ -175,9 +175,6 @@ func (v *View) retain(key string, value captured) error {
 	if len(v.inputs) >= maximumObservations || v.bytes+int64(len(value.data)) > maximumTotalBytes {
 		return v.refuse(value.observation.Path, "read set exceeds the observation or byte limit", nil)
 	}
-	if v.entries+len(value.observation.Entries) > maximumDirectoryEntries {
-		return v.refuse(value.observation.Path, "read set exceeds the directory entry limit", nil)
-	}
 	v.inputs[key] = value
 	v.bytes += int64(len(value.data))
 	v.entries += len(value.observation.Entries)
@@ -213,10 +210,9 @@ func (v *View) ReadFile(name string) ([]byte, error) {
 	return slices.Clone(data), err
 }
 
-func readDirectory(base fs.FS, name string) (entries []fs.DirEntry, err error) {
-	if provider, ok := base.(fs.ReadDirFS); ok {
-		return provider.ReadDir(name)
-	}
+func readDirectory(base fs.FS, name string, limit int) (entries []fs.DirEntry, err error) {
+	// ReadDirFS exposes only an unbounded listing. Open the provider's directory
+	// iterator so both capture and sealing stop before collecting excess names.
 	file, err := base.Open(name)
 	if err != nil {
 		return nil, err
@@ -230,16 +226,32 @@ func readDirectory(base fs.FS, name string) (entries []fs.DirEntry, err error) {
 	if !ok {
 		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrInvalid}
 	}
-	return reader.ReadDir(-1)
+	for {
+		count := limit + 1 - len(entries)
+		batch, readError := reader.ReadDir(count)
+		if len(batch) > count {
+			return nil, errors.Join(&Error{Path: name, Reason: "directory provider exceeded the requested entry limit"}, readError)
+		}
+		entries = append(entries, batch...)
+		if len(entries) > limit {
+			return nil, errors.Join(&Error{Path: name, Reason: "directory entry limit exceeded"}, readError)
+		}
+		if readError == io.EOF {
+			return entries, nil
+		}
+		if readError != nil {
+			return nil, readError
+		}
+		if len(batch) == 0 {
+			return nil, io.ErrNoProgress
+		}
+	}
 }
 
-func directory(base fs.FS, name string) ([]Entry, error) {
-	entries, err := readDirectory(base, name)
+func directory(base fs.FS, name string, limit int) ([]Entry, error) {
+	entries, err := readDirectory(base, name, limit)
 	if err != nil {
 		return nil, err
-	}
-	if len(entries) > maximumDirectoryEntries {
-		return nil, &Error{Path: name, Reason: "directory exceeds the entry limit"}
 	}
 	values := make([]Entry, 0, len(entries))
 	for _, entry := range entries {
@@ -283,7 +295,7 @@ func (v *View) ReadDir(name string) ([]fs.DirEntry, error) {
 	if value, ok := v.inputs[key]; ok {
 		return slices.Clone(value.entries), value.err
 	}
-	values, err := directory(v.base, name)
+	values, err := directory(v.base, name, maximumDirectoryEntries-v.entries)
 	entries := make([]fs.DirEntry, 0, len(values))
 	for _, entry := range values {
 		entries = append(entries, capturedEntry{entry: entry, view: v, path: path.Join(name, entry.Name)})
@@ -332,7 +344,7 @@ func (v *View) Seal() (Snapshot, error) {
 			matches = err == nil && value.info != nil && value.info.matches(info)
 		default:
 			var entries []Entry
-			entries, err = directory(v.base, value.observation.Path)
+			entries, err = directory(v.base, value.observation.Path, len(value.observation.Entries))
 			matches = err == nil && slices.Equal(entries, value.observation.Entries)
 		}
 		if value.observation.Kind == "missing" {
