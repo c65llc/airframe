@@ -94,8 +94,11 @@ export class StubDesktop {
       case "stat":
         return Promise.resolve(entry ? { mtime: entry.mtime, size: new TextEncoder().encode(entry.text).length } : null);
       case "write": {
-        const changes = a["changes"] as Record<string, string>;
-        for (const [p, text] of Object.entries(changes)) this.put(p, text);
+        const changes = a["changes"] as Record<string, string | null>;
+        for (const [p, text] of Object.entries(changes)) {
+          if (text === null) this.files.delete(p);
+          else this.put(p, text);
+        }
         return Promise.resolve(Object.keys(changes).sort());
       }
       case "refresh":
