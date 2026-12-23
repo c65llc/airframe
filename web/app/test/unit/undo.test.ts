@@ -14,7 +14,7 @@ const core = vi.hoisted(() => ({
     errors: files["a.json"] === "broken" ? [{ file: "a.json", message: "does not parse" }, { file: "out.css", message: "stale" }] : [],
     warnings: [],
   })),
-  scope: vi.fn(async (files: Record<string, string>) => ({ outputs: "out.css" in files ? ["out.css"] : [] })),
+  scope: vi.fn(async (files: Record<string, string>) => ({ content: "design-system", outputs: "out.css" in files ? ["out.css"] : [] })),
   build: vi.fn(async (files: Record<string, string>) => ({
     files: "out.css" in files ? { "out.css": `made of ${files["a.json"]}` } : {},
     diagnostics: { errors: files["a.json"] === "broken" ? [{ rule: "parse" }] : [] },
@@ -114,7 +114,7 @@ it("takes back an edit that made a file, deleting it only while it holds what th
 
 it("builds the outputs from the sources as they are now, not as they were when the step was made", async () => {
   const options: StateOptions = {
-    outputs: async () => ["out.css"],
+    scope: async () => ({ content: "design-system", outputs: ["out.css"] }),
     rebuild: async (files) => ({ "out.css": `${files["a.json"]}${files["b.json"]}` }),
   };
   const state = createState(core as unknown as Parameters<typeof createState>[0], options);

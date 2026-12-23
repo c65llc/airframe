@@ -60,10 +60,17 @@ export interface Place {
   beside?: Beside | undefined;
 }
 
+/** The content root of a project whose airframe.yaml names none (internal/config). */
+const DEFAULT_CONTENT = "design-system";
+
 /** What the state asks the rest of the app for, each left out where the core lacks it (the VS Code panel's). */
 export interface StateOptions {
-  /** The paths of the files build makes from f: undo does not hold them to what they were, and History keeps none. */
-  outputs?(f: Files): Promise<Iterable<string>>;
+  /**
+   * f's content root ("" when its config does not load), whose files History
+   * keeps, and the paths of the files build makes from f: undo does not hold
+   * them to what they were, and History keeps none.
+   */
+  scope?(f: Files): Promise<{ content: string; outputs: Iterable<string> }>;
   /** The outputs f's sources make, where they differ from f's, or null when they do not build. */
   rebuild?(f: Files): Promise<Files | null>;
   /** What is showing as an edit is asked for. */
@@ -128,15 +135,20 @@ export function createState(core: StateCore, options: StateOptions = {}) {
   /** The files the build makes from the others, as the files last stood. */
   const outputs = signal<ReadonlySet<string>>(new Set());
 
+  /** The content root, as the files last stood. */
+  const content = signal(DEFAULT_CONTENT);
+
   /** The saved edits Undo can take back and those Redo can make again (undo-steps.ts), for the open project. */
   const steps = createUndoSteps<Place>();
 
-  /** outputsOf is the outputs f's sources make; as last known when they cannot be told. */
-  async function outputsOf(f: Files): Promise<ReadonlySet<string>> {
+  /** scopeOf is f's content root and the outputs its sources make; as last known when they cannot be told. */
+  async function scopeOf(f: Files): Promise<{ content: string; outputs: ReadonlySet<string> }> {
+    const known = { content: content.value, outputs: outputs.value };
     try {
-      return options.outputs ? new Set(await options.outputs(f)) : outputs.value;
+      const scope = await options.scope?.(f);
+      return scope ? { content: scope.content || known.content, outputs: new Set(scope.outputs) } : known;
     } catch {
-      return outputs.value; // lint says what is wrong with the files
+      return known; // lint says what is wrong with the files
     }
   }
 
@@ -257,18 +269,19 @@ export function createState(core: StateCore, options: StateOptions = {}) {
 
   /** derive lints f and says which of its files are outputs, unless something newer has started meanwhile. */
   async function derive(f: Files, gen: number): Promise<void> {
-    const [l, made] = await Promise.all([core.lint(f), outputsOf(f)]);
+    const [l, scope] = await Promise.all([core.lint(f), scopeOf(f)]);
     if (gen !== generation) return;
     batch(() => {
       lint.value = l;
-      outputs.value = made;
+      content.value = scope.content;
+      outputs.value = scope.outputs;
     });
   }
 
   /** load reads h afresh, as generation gen. */
   async function load(h: Host, gen: number): Promise<boolean> {
     const f = await h.readAll();
-    const [s, made] = await Promise.all([stampAll(h, f), outputsOf(f)]);
+    const [s, scope] = await Promise.all([stampAll(h, f), scopeOf(f)]);
     if (gen !== generation) return false;
     stamps = s;
     loaded = new Set(Object.keys(f));
@@ -280,7 +293,8 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     batch(() => {
       host.value = h;
       files.value = f;
-      outputs.value = made;
+      content.value = scope.content;
+      outputs.value = scope.outputs;
       dirty.value = new Set();
       reads.value++;
     });
@@ -623,6 +637,7 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     batch(() => {
       host.value = null;
       files.value = {};
+      content.value = DEFAULT_CONTENT;
       outputs.value = new Set();
       lint.value = null;
       dirty.value = new Set();
@@ -645,6 +660,7 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     applyTidy,
     applyRestore,
     newErrors,
+    content,
     outputs,
     canUndo: steps.canUndo,
     canRedo: steps.canRedo,

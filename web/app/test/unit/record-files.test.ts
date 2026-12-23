@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const core = vi.hoisted(() => ({
   lint: vi.fn(async () => ({ version: 1, errors: [], warnings: [] })),
-  scope: vi.fn(async () => ({ outputs: ["ds/out.json"] })),
+  scope: vi.fn(async () => ({ content: "ds", outputs: ["ds/out.json"] })),
   values: vi.fn(async () => ({ tokens: [{ name: "ink", path: ["color", "ink"], file: "ds/a.json" }] })),
   components: vi.fn(async () => ({ components: [{ id: "button", file: "ds/button.yaml" }] })),
   contrastRules: vi.fn(async () => [{ id: "body", file: "airframe.yaml" }]),
@@ -25,23 +25,28 @@ afterEach(() => app.close());
 const FILES = { "airframe.yaml": "content: ds # tokens\n", "ds/a.json": "1", "ds/button.yaml": "x", "ds/out.json": "1", "ds/generated/x.css": "x", "ds/seen.tsx": "", ".airframe/base/b/a.json": "1", "docs/design/rulings/r.md": "x", "src/app.css": "x" };
 
 it("keeps airframe.yaml and the content root, but not outputs, generated folders, vendored copies or other programs' files", () => {
-  const kept = (config: string) => Object.keys(authoredIn({ ...FILES, "airframe.yaml": config, "design-system/b.json": "1" }, new Set(["ds/out.json"]), new Set(["ds/seen.tsx"])));
-  expect(kept("content: ds # tokens\n")).toEqual(["airframe.yaml", "ds/a.json", "ds/button.yaml"]);
-  expect(kept('version: 1\ncontent: "./ds/"\n')).toEqual(["airframe.yaml", "ds/a.json", "ds/button.yaml"]);
-  expect(kept("version: 1\n")).toEqual(["airframe.yaml", "design-system/b.json"]);
-  expect(kept("content: .\n")).not.toContain(".airframe/base/b/a.json");
+  const kept = (content: string) => Object.keys(authoredIn({ ...FILES, "design-system/b.json": "1" }, content, new Set(["ds/out.json"]), new Set(["ds/seen.tsx"])));
+  expect(kept("ds")).toEqual(["airframe.yaml", "ds/a.json", "ds/button.yaml"]);
+  expect(kept("design-system")).toEqual(["airframe.yaml", "design-system/b.json"]);
+  expect(kept(".")).toContain("ds/a.json");
+  expect(kept(".")).not.toContain(".airframe/base/b/a.json");
 });
 
-it("finds the content root however core lets its path be written", () => {
-  const kept = (content: string) => Object.keys(authoredIn({ "airframe.yaml": `content: ${content}\n`, "a/b/t.json": "1", "b/t.json": "1" }, new Set(), new Set()));
-  for (const content of ["a/b", "a//b/", "./a/./b", "b/../a/b"]) expect(kept(content), content).toEqual(["airframe.yaml", "a/b/t.json"]);
-  expect(kept("a/../b")).toEqual(["airframe.yaml", "b/t.json"]);
-  for (const content of ["./", "a/.."]) expect(kept(content), content).toEqual(["airframe.yaml", "a/b/t.json", "b/t.json"]);
+it("takes the content root as core parsed it, and as it last was while airframe.yaml does not load", async () => {
+  await app.open(new MemoryHost({ "airframe.yaml": '"content": ds\n', "ds/a.json": "1", "design-system/b.json": "1" }, { name: "Example" }));
+  expect(Object.keys(historyFiles())).toEqual(["airframe.yaml", "ds/a.json"]);
+  core.scope.mockResolvedValue({ content: "", outputs: [] });
+  await app.applyChanges({ "airframe.yaml": "content: [" });
+  expect(Object.keys(historyFiles())).toEqual(["airframe.yaml", "ds/a.json"]);
+  app.close();
+  await app.open(new MemoryHost({ "airframe.yaml": "content: [", "ds/a.json": "1", "design-system/b.json": "1" }, { name: "Other" }));
+  expect(Object.keys(historyFiles())).toEqual(["airframe.yaml", "design-system/b.json"]);
+  core.scope.mockResolvedValue({ content: "ds", outputs: ["ds/out.json"] });
 });
 
 it("keeps the files of a content root that is itself named generated", () => {
-  const files = { "airframe.yaml": "content: generated\n", "generated/a.json": "1", "generated/generated/css/tokens.css": "x" };
-  expect(Object.keys(authoredIn(files, new Set(), new Set()))).toEqual(["airframe.yaml", "generated/a.json"]);
+  const files = { "airframe.yaml": "", "generated/a.json": "1", "generated/generated/css/tokens.css": "x" };
+  expect(Object.keys(authoredIn(files, "generated", new Set(), new Set()))).toEqual(["airframe.yaml", "generated/a.json"]);
 });
 
 it("follows the record showing to the file it is in", async () => {

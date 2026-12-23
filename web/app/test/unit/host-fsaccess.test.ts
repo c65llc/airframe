@@ -223,7 +223,7 @@ describe("the fsaccess host", () => {
 
   it("readAll walks the whole folder but .git and node_modules when scope says the project can reach anywhere", async () => {
     const whole: ScopeFn = (files) =>
-      Promise.resolve({ walk: ["."], named: [], read: Object.keys(files), present: [], outputs: [] });
+      Promise.resolve({ content: "ds", walk: ["."], named: [], read: Object.keys(files), present: [], outputs: [] });
     const dir = project();
     const host = await openFolder({ scope: whole, store: memoryRecentStore(), picker: () => Promise.resolve(dir) });
     dir.log.ops.length = 0;
@@ -236,7 +236,7 @@ describe("the fsaccess host", () => {
 
   it("readAll lists nothing under a walked directory that is missing or a file", async () => {
     const odd: ScopeFn = (files) =>
-      Promise.resolve({ walk: ["ds", "gone/deeper", "notes/todo.txt"], named: ["notes/todo.txt/x"], read: Object.keys(files), present: [], outputs: [] });
+      Promise.resolve({ content: "ds", walk: ["ds", "gone/deeper", "notes/todo.txt"], named: ["notes/todo.txt/x"], read: Object.keys(files), present: [], outputs: [] });
     const dir = project();
     const host = await openFolder({ scope: odd, store: memoryRecentStore(), picker: () => Promise.resolve(dir) });
     expect(Object.keys(await host.readAll()).sort()).toEqual(["airframe.yaml", "ds/a.tokens.json", "ds/components/button.yaml"]);
@@ -245,7 +245,7 @@ describe("the fsaccess host", () => {
   it("a named file the browser refuses to open counts as missing, as the CLI finds no such file", async () => {
     const refusing: ScopeFn = (files) =>
       Promise.resolve({
-        walk: [],
+        content: "ds", walk: [],
         named: ["impl/Button.tsx ", "impl/Button.", "impl/Button.tsx", "impl/secret.tsx", "bad:dir/x.tsx"],
         read: [],
         present: Object.keys(files).filter((p) => p.startsWith("impl/")),

@@ -7,4 +7,4 @@
 
 import type { StateOptions } from "../state.ts";
 
-export const coreOutputs: Pick<StateOptions, "outputs" | "rebuild"> = {};
+export const coreOutputs: Pick<StateOptions, "scope" | "rebuild"> = {};

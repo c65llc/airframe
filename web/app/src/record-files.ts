@@ -14,29 +14,13 @@ import { route } from "./router.ts";
 import type { Route } from "./router.ts";
 import { app } from "./store.ts";
 
-/** The content root of a project whose airframe.yaml names none (internal/config). */
-const DEFAULT_CONTENT = "design-system";
-
-/** contentOf is the content root config names, its path cleaned as core cleans it: "a//b/" is "a/b". */
-function contentOf(config: string): string {
-  const named = /^content:[ \t]*["']?([^"'#\r\n]*)/m.exec(config)?.[1]?.trim();
-  if (!named) return DEFAULT_CONTENT;
-  const parts: string[] = [];
-  for (const part of named.split("/")) {
-    if (part === "..") parts.pop();
-    else if (part !== "" && part !== ".") parts.push(part);
-  }
-  return parts.join("/") || ".";
-}
-
 /**
- * authoredIn is airframe.yaml and what is under the content root, but the
+ * authoredIn is airframe.yaml and what is under content, the content root, but the
  * outputs, its generated folder and files known by name only. Gantry's
  * rulings and a platform's code, which Airframe reads too, are other
  * programs' to keep.
  */
-export function authoredIn(files: Files, outputs: ReadonlySet<string>, listedOnly: ReadonlySet<string>): Files {
-  const content = contentOf(files[CONFIG_FILE] ?? "");
+export function authoredIn(files: Files, content: string, outputs: ReadonlySet<string>, listedOnly: ReadonlySet<string>): Files {
   const under = content === "." ? "" : `${content}/`;
   const isAuthored = (path: string) =>
     path === CONFIG_FILE ||
@@ -46,7 +30,7 @@ export function authoredIn(files: Files, outputs: ReadonlySet<string>, listedOnl
 
 /** historyFiles is the open project's files History keeps. */
 export function historyFiles(): Files {
-  return authoredIn(app.files.value, app.outputs.value, app.host.value?.listedOnly?.() ?? new Set());
+  return authoredIn(app.files.value, app.content.value, app.outputs.value, app.host.value?.listedOnly?.() ?? new Set());
 }
 
 /** The record showing and the files it is in, or null when none is; kept by followRecord. */
