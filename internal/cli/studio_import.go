@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,9 +23,13 @@ import (
 	"github.com/c65llc/airframe/internal/rename"
 )
 
-func runStudioImport(inv *invocation) int {
+func runTokenSetImport(inv *invocation) int {
 	if len(inv.args) != 2 {
-		return inv.usageError("import tokens-studio takes one export folder or file")
+		return inv.usageError("import %s takes one export input", inv.args[0])
+	}
+	isResolver := inv.args[0] == "resolver"
+	if isResolver && (inv.value("base") != "" || inv.value("tier-map") != "") {
+		return inv.usageError("resolver import uses defaults and tier metadata from the resolver; --base and --tier-map apply to Tokens Studio")
 	}
 	dir, err := inv.rootDir()
 	if err != nil {
@@ -69,18 +74,14 @@ func runStudioImport(inv *invocation) int {
 			return inv.fail(fmt.Errorf("read tier map %s: %w; use a JSON object of token-path globs to tiers", filename, err))
 		}
 	}
-	result, err := importer.ImportTokensStudio(root.FS(), input, cfgData, options)
+	var result importer.StudioResult
+	if isResolver {
+		result, err = importer.ImportResolver(root.FS(), input, cfgData)
+	} else {
+		result, err = importer.ImportTokensStudio(root.FS(), input, cfgData, options)
+	}
 	if err != nil {
-		var problem *importer.StudioError
-		if errors.As(err, &problem) {
-			rule := css.RuleUnsupportedValue
-			if problem.Cause != nil {
-				rule = "json-syntax"
-			}
-			writeDiags(inv.stdout, []diag.Diagnostic{{Rule: rule, Severity: diag.Error, File: input, Message: err.Error(), Docs: diag.DocsURL(rule)}})
-			return ExitFindings
-		}
-		return inv.fail(err)
+		return failTokenSetImport(inv, input, err)
 	}
 	// Existing source participates in validation too: --force permits replacing
 	// this import's file, never concealing a collision in a different file.
@@ -94,6 +95,11 @@ func runStudioImport(inv *invocation) int {
 	if hasErrors(problems) {
 		writeDiags(inv.stdout, problems)
 		return ExitFindings
+	}
+	if planned != nil {
+		if err := result.CheckStaged(planned.Tokens); err != nil {
+			return failTokenSetImport(inv, input, err)
+		}
 	}
 	names := slices.Sorted(maps.Keys(result.Files))
 	for _, name := range names {
@@ -111,16 +117,51 @@ func runStudioImport(inv *invocation) int {
 	}
 	if *inv.bools["dry-run"] {
 		for _, name := range names {
-			_, _ = fmt.Fprintln(inv.stdout, "would write", name)
+			if slices.Contains(result.RetiredWidgets, name) {
+				_, _ = fmt.Fprintln(inv.stdout, "would remove", name)
+			} else {
+				_, _ = fmt.Fprintln(inv.stdout, "would write", name)
+			}
 		}
 		return ExitOK
 	}
 	written, err := project.WriteStaged(root, result.Files)
 	for _, name := range written {
-		_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
+		if !slices.Contains(result.RetiredWidgets, name) {
+			_, _ = fmt.Fprintln(inv.stdout, "wrote", name)
+		}
 	}
 	if err != nil {
 		return inv.fail(err)
 	}
+	for _, name := range result.RetiredWidgets {
+		filename := filepath.FromSlash(name)
+		current, err := root.ReadFile(filename)
+		if err != nil {
+			return inv.fail(err)
+		}
+		if !bytes.Equal(current, result.Files[name]) {
+			return inv.fail(fmt.Errorf("retired widget %s changed during import; review it before retrying", name))
+		}
+		if err := root.Remove(filename); err != nil {
+			return inv.fail(fmt.Errorf("remove retired widget %s: %w; remove the empty declaration or retry", name, err))
+		}
+		_, _ = fmt.Fprintln(inv.stdout, "removed", name)
+	}
 	return ExitOK
+}
+
+// failTokenSetImport reports a problem in the import's source as a finding,
+// and any other error as a failure.
+func failTokenSetImport(inv *invocation, input string, err error) int {
+	var problem *importer.StudioError
+	if errors.As(err, &problem) {
+		rule := css.RuleUnsupportedValue
+		if problem.Cause != nil {
+			rule = "json-syntax"
+		}
+		writeDiags(inv.stdout, []diag.Diagnostic{{Rule: rule, Severity: diag.Error, File: input, Message: err.Error(), Docs: diag.DocsURL(rule)}})
+		return ExitFindings
+	}
+	return inv.fail(err)
 }
