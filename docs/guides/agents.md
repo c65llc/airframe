@@ -323,6 +323,7 @@ makes to the files by hand.
 | `airframe_contrast` | every declared contrast pair in every context, with its ratio and verdict, as `airframe contrast --json` |
 | `airframe_rules` | every rule, as `airframe rules --json` |
 | `airframe_figma_export` | native Figma mode files and named skip diagnostics; read-only |
+| `airframe_figma_diff` | Native snapshot differences against the current Figma projection; read-only. |
 | `airframe_token_set` | creates a token, or sets or removes its fields |
 | `airframe_component_set` | creates a component file, or sets or removes its fields |
 
@@ -687,6 +688,23 @@ import note before importing in Figma. The file contents are omitted here:
 …
 }
 </untrusted-data>
+```
+
+`airframe_figma_diff` compares a project-relative native snapshot with the
+current projection. The optional `snapshot` and `platform` arguments override
+`figma.snapshot` and `figma.platform`. Configure the snapshot before using it
+inside the app agent panel. The tool reports contextual differences without
+writing a file or fetching a design base. The guide project has no native
+snapshot configured, so the tool gives the next step.
+
+<!-- mcp: call -->
+```json
+{"name": "airframe_figma_diff", "arguments": {}}
+```
+
+<!-- mcp: error -->
+```text
+set figma.snapshot in airframe.yaml or pass a project-relative native snapshot, then retry
 ```
 
 `airframe_diff` is shown after the edit below, which gives it a change to

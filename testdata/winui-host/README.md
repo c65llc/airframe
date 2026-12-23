@@ -34,3 +34,9 @@ and a nonzero exit code, and restores the original bytes in `finally`. The posit
 case still requires every dictionary/theme and guide snippet to be covered.
 Timeouts print any completed report so startup/validation and shutdown failures
 can be distinguished without accepting either as a pass.
+
+Each invocation also records its managed constructor, XAML initialization,
+launch, dictionary and snippet stages, and completion of the report in a
+separate `.progress` file. The launcher prints these markers on both completed
+and timed-out invocations and requires the lifecycle markers on every completed
+report. A missing progress file indicates the constructor was not reached.

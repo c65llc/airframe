@@ -36,17 +36,28 @@ $output = "$stage/bin/x64/Debug/net8.0-windows10.0.19041.0/win-x64"
 Copy-Item -LiteralPath "$stage/Snippets" -Destination $output -Recurse -Force
 function Invoke-WinUIValidation([string] $report) {
     $env:AIRFRAME_WINUI_REPORT = $report
-    if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
+    $progress = "$report.progress"
+    foreach ($previous in @($report, $progress)) {
+        if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous }
+    }
     $process = Start-Process -FilePath "$output/WinUIHost.exe" -WindowStyle Hidden -PassThru
     if (-not $process.WaitForExit(45000)) {
         # Distinguish validation/startup hangs from a completed report whose
         # windowless process failed to terminate. Both remain failures.
         if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw | Write-Host }
         else { Write-Host 'WinUI has not produced its validation report.' }
+        if (Test-Path -LiteralPath $progress) { Get-Content -LiteralPath $progress | Write-Host }
+        else { Write-Host 'WinUI has not reached its managed application constructor.' }
         Stop-Process -Id $process.Id
         throw 'WinUI validation timed out.'
     }
+    if (Test-Path -LiteralPath $progress) { $progressLines = @(Get-Content -LiteralPath $progress) }
+    else { $progressLines = @() }
+    $progressLines | Write-Host
     if (-not (Test-Path -LiteralPath $report)) { throw "WinUI exited without a report (exit $($process.ExitCode))." }
+    foreach ($expectedStage in @('constructor', 'initialized', 'launched', 'report-written')) {
+        if ($progressLines -notcontains $expectedStage) { throw "WinUI did not report the $expectedStage validation stage." }
+    }
     $process.Refresh()
     if ($null -eq $process.ExitCode) { throw 'WinUI did not return a process exit code.' }
     return [pscustomobject]@{

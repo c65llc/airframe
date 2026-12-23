@@ -668,7 +668,7 @@
       "$description": "OK text: grey, as label-secondary, not green."
     },
     "focus-ring": {
-      "$value": "{black.a380}",
+      "$value": "{black.a450}",
       "$type": "color",
       "$description": "The :focus-visible outline."
     },
@@ -815,9 +815,9 @@
       }
     },
     "text-caption": {
-      "$value": "{dim.11}",
+      "$value": "{dim.12}",
       "$type": "dimension",
-      "$description": "11px. Captions, section heads and badges."
+      "$description": "12px. Captions, section heads and badges."
     },
     "suite-surface-active": {
       "$value": "{gray.40}",
@@ -1281,10 +1281,10 @@
         "$type": "color",
         "$description": "Black at 17% opacity."
       },
-      "a380": {
-        "$value": "#00000061",
+      "a450": {
+        "$value": "#00000073",
         "$type": "color",
-        "$description": "Black at 38% opacity."
+        "$description": "Black at 45% opacity."
       },
       "a550": {
         "$value": "#0000008c",

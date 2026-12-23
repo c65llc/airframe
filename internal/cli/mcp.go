@@ -12,8 +12,10 @@ import (
 	"strings"
 
 	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/extends"
 	"github.com/c65llc/airframe/internal/mcp"
 	"github.com/c65llc/airframe/internal/mcp/mcpgit"
+	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/version"
 )
 
@@ -60,7 +62,12 @@ func runMCP(inv *invocation) int {
 	if in == nil { // Main given no stdin reads an empty one
 		in = strings.NewReader("")
 	}
-	if err := mcp.Serve(in, inv.stdout, inv.stderr, root, mcp.Options{ReadOnly: readOnly, Version: version.Version, Git: mcpgit.Git{}}); err != nil {
+	offlineBase := project.DefaultBase
+	if source, ok := offlineBase.(extends.Source); ok {
+		source.Offline = true
+		offlineBase = source
+	}
+	if err := mcp.Serve(in, inv.stdout, inv.stderr, root, mcp.Options{ReadOnly: readOnly, Version: version.Version, Git: mcpgit.Git{}, OfflineBase: offlineBase}); err != nil {
 		return inv.fail(err)
 	}
 	return ExitOK

@@ -17,7 +17,8 @@ import "../views/inventory.css";
 /** One typed property editor, shared by token and component authoring. */
 export function TokenProperties({ token, axes, tokens = [], studio = false, headings = "h3" }: { token: ValuesToken; axes: ValuesAxis[]; tokens?: readonly ValuesToken[]; studio?: boolean; /** The level under the page's own heading. */ headings?: HeadingLevel }) {
   const [added, setAdded] = useState<string[]>([]);
-  const [proposed, setProposed] = useState<Files | null>(null);
+  const [{ proposed, isRefused }, setProposed] = useState<{ proposed: Files | null; isRefused: boolean }>({ proposed: null, isRefused: false });
+  const [contrast, setContrast] = useState<string | null>(null);
   const files = app.files.value;
   const what = `token ${token.name}`;
   const texts = draftOf<Record<string, string>>(editDraftKey(what)) ?? {};
@@ -31,14 +32,13 @@ export function TokenProperties({ token, axes, tokens = [], studio = false, head
   const at = (list: readonly ValuesToken[] | undefined, path: string) => list?.find((candidate) => candidate.path.join(".") === path);
   const css = (path: string, key: string): string | undefined => (at(value?.tokens, path)?.values[keys.indexOf(key)] ?? at(tokens, path)?.values[0])?.value;
   const isSpring = (path: string, key: string): boolean => at(value?.tokens, path)?.springs?.[keys.indexOf(key)] === true;
-  return <>
-    <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css, isSpring)} source={token.file}
-      onProposed={setProposed}
-      below={token.type === "color" ? {
-        value: <TokenContrast headings={headings} token={token.name} tier={token.tier} proposed={proposed} use={(modeKey, text) =>
-          keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} />,
-      } : undefined}
-      run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />
-    <ModeVariation axes={axes} token={token.name} add={(key) => setAdded((previous) => [...new Set([...previous, key])])} />
-  </>;
+  return <EditPage key={token.name} what={what} studio={studio} headings={headings} fields={tokenFields(token, axes, modes, choices, css, isSpring)} source={token.file}
+      onProposed={(next, refused) => setProposed({ proposed: next, isRefused: refused })}
+      pickerNote={contrast === null ? null : <span class="picker__contrast">Contrast: {contrast}</span>}
+      below={{
+        ...(axes.length > 0 ? { modes: <ModeVariation axes={axes} token={token.name} proposed={proposed} add={(key) => setAdded((previous) => [...new Set([...previous, key])])} /> } : {}),
+        ...(token.type === "color" ? { value: <TokenContrast headings={headings} token={token.name} tier={token.tier} proposed={proposed} isInvalid={isRefused} onMeasured={setContrast} use={(modeKey, text) =>
+          keepDraft(editDraftKey(what), { ...texts, [modeKey === "" ? "$value" : `modes.${modeKey}`]: text })} /> } : {}),
+      }}
+      run={(at, set) => getCore().tokenSet(at, { name: token.name, set })} />;
 }

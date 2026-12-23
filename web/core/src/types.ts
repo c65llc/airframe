@@ -558,6 +558,8 @@ export interface ComponentSetArgs {
  * asks again until nothing new comes.
  */
 export interface ScopeResult {
+  /** The content root, cleaned; "" when airframe.yaml is not there or does not load. */
+  content: string;
   walk: string[];
   named: string[];
   read: string[];

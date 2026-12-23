@@ -17,6 +17,7 @@ vi.mock("../../src/shell.ts", async () => {
   const paneOpen = signal(false);
   return {
     paneOpen,
+    sidebarSlot: signal(null),
     openPane: (tab: "inspector" | "agent") => {
       paneOpen.value = true;
       agentOpen.value = tab === "agent";

@@ -11,6 +11,7 @@
 // and a row for each platform warns where the colour had to be mapped
 // into gamut, with the value written and its ΔE.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ColorInput, Files, GamutResult } from "@c65llc/airframe-core";
 
@@ -64,7 +65,7 @@ function Slider({ id, label, min, max, step, value, set }: { id: string; label: 
   return (
     <div class="picker__channel">
       <label for={id}>{label}</label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onInput={(e) => set(Number(e.currentTarget.value))} />
+      <input id={id} class="picker__range" type="range" min={min} max={max} step={step} value={value} onInput={(e) => set(Number(e.currentTarget.value))} />
       <input
         type="number"
         aria-label={`${label}, exactly`}
@@ -127,14 +128,19 @@ function Rows({ result }: { result: GamutResult }) {
   );
 }
 
-export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
+export function ColorPicker({ id, text, resolved, files, use, onDraft, onTry, note }: {
   id: string; text: string; resolved: string | undefined; files: Files;
   use?(text: string): void; onDraft?(value: ColorInput): void;
+  /** The colour shown, as "Use this colour" would write it, each time one is chosen. */
+  onTry?(text: string): void;
+  /** What the colour shown does, under it: the contrast it would have. */
+  note?: ComponentChildren;
 }) {
   const [color, setColor] = useState<ColorInput>(() => startColor(text, resolved));
   const [result, setResult] = useState<GamutResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const hasChosen = useRef(false);
   useEffect(() => {
     let live = true;
     getCore()
@@ -144,6 +150,8 @@ export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
           if (!live) return;
           setResult(r);
           setProblem(null);
+          // The colour it opened on is what the form already holds: nothing is being tried.
+          if (hasChosen.current) onTry?.(JSON.stringify(r.value));
         },
         (err: unknown) => live && setProblem(err instanceof Error ? err.message : String(err)),
       );
@@ -162,6 +170,7 @@ export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
     if (!base) return;
     const next = { ...base, ...patch };
     asked.current = next;
+    hasChosen.current = true;
     const input = asInput(next);
     setColor(input);
     onDraft?.(input);
@@ -170,6 +179,7 @@ export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
   // is the core's to convert: the channels follow its answer again.
   const take = (c: ColorInput) => {
     asked.current = null;
+    hasChosen.current = true;
     setColor(c);
   };
   const clipped = result?.platforms.filter((r) => r.clipped) ?? [];
@@ -198,6 +208,7 @@ export function ColorPicker({ id, text, resolved, files, use, onDraft }: {
                 {/* It opens on the colour being edited; the core gives its nearest sRGB. */}
                 <input type="color" value={result.hex} onChange={(e) => take(e.currentTarget.value)} />
               </label>}
+              {note}
             </div>
           </div>
           <Slider id={`${id}-l`} label="Lightness" min={0} max={1} step={0.001} value={v.l} set={(l) => set({ l })} />

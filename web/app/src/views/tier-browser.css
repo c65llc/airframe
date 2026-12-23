@@ -73,7 +73,15 @@
 }
 
 .tokens-nav__find {
-  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+/* Only in the sidebar, which scrolls on its own: in the editor's panel the list is part of the page. */
+.sidebar__slot .tokens-nav__find {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--sidebar-bg);
 }
 
 .tokens-nav__find .field {
@@ -502,7 +510,7 @@
 }
 
 .token-colour-draft__picker .picker__channel {
-  grid-template-columns: 4.5rem minmax(0, 1fr) 3.5rem;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 5rem;
 }
 
 .token-colour-draft__chain {

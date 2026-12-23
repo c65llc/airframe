@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { getCore } from "../core.ts";
 import { colourDraftKey, draftOf, keepDraft } from "../drafts.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { Preview } from "./EditPage.tsx";
 
@@ -151,7 +152,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
     };
     const saved = "Saved. Build outputs were updated with the source.";
     try {
-      const outcome = await app.applyRecordEdit(base, async (current) => {
+      const outcome = await saveAs("Change Colour", () => app.applyRecordEdit(base, async (current) => {
         const result = await runDraft(draft, current);
         if (result.refused) throw new Error(result.refused);
         if (draft.check) {
@@ -165,7 +166,7 @@ export function TokenColourDraft({ token, shown, contrast, onDraftFiles }: Props
       }, () => {
         // Save again landed it. A colour picked since is a draft of its own.
         if (draftOf<Kept>(keptKey) === kept) landed(saved);
-      });
+      }));
       if (outcome === "saved" || outcome === "pending") landed(outcome === "saved" ? saved : "Kept for download, with the build outputs it changes.");
       else if (alive.current) {
         onDraftFiles(null);
