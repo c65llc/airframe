@@ -10,10 +10,8 @@
    platform qualification. Select existing providers without fetch and name the
    actual working-tree fallback. Retain discarded lower-level Git causes as an
    explicit remaining qualification gap, not a provenance claim.
-3. Recorder port and real Airframe loader/native-report consumer checks added;
-   integrate bounded project/base views into one owned load. Seal only after all
-   report/ruling/native reads and retain cleanup causes. Account for every read;
-   the standalone recorder is not a public provenance result.
+3. Record bounded actual project/base/native-consumer observations, sealing and
+   ownership; account for all loader/report reads and original cleanup errors.
 4. Expose a compatible opt-in public show contract from the same owned load.
 5. Replay real Corten macOS/Android and mutation/base controls, full selected
    Go/browser/native gates, current-head review and protected merge.
