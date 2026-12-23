@@ -1357,8 +1357,29 @@ mod tests {
         let g = got.clone();
         let sink: Sink = Arc::new(move |e| g.lock().unwrap().push(e));
         desk.watch(id, &sink).unwrap();
+        // Wait for demonstrated delivery from this subscription before
+        // draining startup events. Quiet alone cannot establish readiness.
+        let marker = "design-system/watch-ready.json";
+        d.write(&format!("alpha/{marker}"), "{}");
+        let start = Instant::now();
+        while !got
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event: &FilesChanged| event.paths.iter().any(|path| path == marker))
+            && start.elapsed().as_secs() < 10
+        {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(
+            got.lock()
+                .unwrap()
+                .iter()
+                .any(|event| { event.paths.iter().any(|path| path == marker) }),
+            "native watcher did not deliver the readiness marker"
+        );
         // FSEvents can deliver the writes made just before the watch began:
-        // wait for a quiet second (at most ten), then forget them.
+        // drain those completed events before checking suppression.
         let start = Instant::now();
         let (mut seen, mut quiet) = (usize::MAX, Instant::now());
         while start.elapsed().as_secs() < 10 {
@@ -1378,7 +1399,16 @@ mod tests {
         .unwrap();
         d.write("alpha/README.md", "changed");
         std::thread::sleep(Duration::from_millis(900));
-        assert!(got.lock().unwrap().is_empty(), "{:?}", got.lock().unwrap());
+        {
+            let mut events = got.lock().unwrap();
+            assert!(
+                events
+                    .iter()
+                    .all(|event| event.truncated && event.paths.is_empty()),
+                "{events:?}"
+            );
+            events.clear();
+        }
         let start = Instant::now();
         d.write("alpha/design-system/a.json", "{\"theirs\":1}");
         while got.lock().unwrap().is_empty() && start.elapsed().as_secs() < 10 {
