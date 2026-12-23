@@ -90,6 +90,44 @@ Read tools are always served:
 | `airframe_figma_diff` | Native snapshot differences against the current Figma projection; read-only. |
 | `airframe_rules` | Every rule and its documentation page. |
 
+## Read inputs for generation
+
+Call `airframe_show` with `includeInputs: true` when an answer must carry its
+actual source dependencies, for example:
+
+```json
+{"name":"button","component":true,"includeInputs":true}
+```
+
+The existing record and `recordVersion` gain `readInputs`: version 1, a `context`
+containing the exact requested `name` and `component` flag, and sorted `sources`.
+Each source identifies its logical role (`project` or `extends/<name>`), actual
+provider, logical root and captured observations. Observations cover complete
+file bytes, bounded prefixes, directory membership, optional absence and portable
+metadata fields actually consumed. A component's native consumer discovery is
+part of the same owned load. A referenced token or newly discovered Swift/Kotlin
+consumer can change `readInputs` while its component's `recordVersion` stays the
+same; keep using `recordVersion` as the edit guard.
+
+Native bases are observed from their selected repository root, including the
+path the loader descends into. Vendored bases explicitly alias `projectRoot`
+inside the observed project; their physical observations belong to `project`.
+`configuredCommit` records the configured pin. The provider identifies when a
+local directory or working-tree fallback actually supplied the bytes.
+
+The request never fetches or creates caches. Prepare a missing cache or vendored
+copy before retrying. Unsupported, incomplete or changed inputs refuse the
+answer; owned providers remain open through report reads and final validation.
+This is optimistic validation rather than an atomic filesystem transaction.
+The encoded result counts both fenced text and structured content and is limited
+to 8 MiB, including escaping. Failed qualification returns `isError: true`, a
+server-written recovery message and fenced original cause/diagnostic data. If
+those details exceed the limit, the error directs you to local lint instead.
+Always discard a failed result. Omitted/false `includeInputs` preserves existing
+show response bytes. The Go `Show` entry point supports the same option.
+
+## Write tools
+
 Write tools are left out with `--read-only`:
 
 | Tool | Does |
