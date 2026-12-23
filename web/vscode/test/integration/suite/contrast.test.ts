@@ -36,9 +36,13 @@ describe("native contrast authoring", () => {
   const disk = () => readFileSync(fileIn(workspace, source).fsPath, "utf8");
   const rules = async () => project().core.contrastRules(await airframe.projects.files(project()));
   const ask = (request: Record<string, unknown>) => panel().testRequest({...request, id: next++});
-  const preview = async (rule: string | undefined, fields: Parameters<ReturnType<typeof panel>["testContrastPreview"]>[1]) => {
+  const preview = async (rule: string | undefined, fields: Parameters<ReturnType<typeof panel>["testContrastPreview"]>[1], expectedDiff?: string) => {
+    const normalized = (text: string) => text.replace(/\s+/g, " ").trim();
     panel().testContrastPreview(rule, fields);
-    await waitFor("native contrast Preview", () => panel().testStatus?.preview === true);
+    await waitFor("native contrast Preview", () => {
+      const status = panel().testStatus;
+      return status?.preview === true && (expectedDiff === undefined || normalized(status.text).includes(normalized(expectedDiff)));
+    });
     assert.equal(panel().testStatus?.canApply, true, JSON.stringify(panel().testStatus));
   };
   const apply = async (newId: string) => {
@@ -126,7 +130,17 @@ describe("native contrast authoring", () => {
     assert.equal(forged.ok, false);
     assert.deepEqual(snapshot(workspace), before);
     const text = disk();
-    await preview("renamed-native", {remove: true});
+    // The previous stale preview can still be visible while the webview
+    // processes the new request. Wait for the exact removal diff, not merely
+    // any enabled Apply button. Read the expected edit from the independent
+    // project core without changing the panel's held preview.
+    const selected = (await rules()).find(rule => rule.id === "renamed-native");
+    assert.ok(selected);
+    const removal = await project().core.contrastRuleSet(await airframe.projects.files(project()), {id: selected.id, baseVersion: selected.recordVersion, remove: true});
+    assert.equal(removal.refused, undefined);
+    const expectedDiff = removal.diffs[source];
+    assert.ok(expectedDiff, "The core removal must produce an actual source diff");
+    await preview("renamed-native", {remove: true}, expectedDiff);
     assert.equal(disk(), text);
     panel().testApply();
     try {
