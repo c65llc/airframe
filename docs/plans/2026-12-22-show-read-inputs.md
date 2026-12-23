@@ -10,11 +10,8 @@
    platform qualification. Select existing providers without fetch and name the
    actual working-tree fallback. Retain discarded lower-level Git causes as an
    explicit remaining qualification gap, not a provenance claim.
-3. Owned ReadWith path added: record project/base reads through the report,
-   validate settings, seal scopes and retain original cleanup causes before
-   returning any inputs. Vendored aliases use the app view; actual Swift/Kotlin
-   component-report consumers are covered. Finish full provider/platform gates;
-   public show wiring and actual Corten source authority remain open.
+3. Record bounded actual project/base/native-consumer observations, sealing and
+   ownership; account for all loader/report reads and original cleanup errors.
 4. Expose a compatible opt-in public show contract from the same owned load.
 5. Replay real Corten macOS/Android and mutation/base controls, full selected
    Go/browser/native gates, current-head review and protected merge.
@@ -22,3 +19,9 @@
 The source observer and provider helper are prerequisites, not completion of
 public API or Corten generation. Keep focused review layers and unchanged tests,
 budgets and runner choices. Never claim unavailable native/browser checks passed.
+
+Progress on step 3: owned ReadWith path added. Record project/base reads through
+the report, validate settings, seal scopes and retain original cleanup causes
+before returning any inputs. Vendored aliases use the app view; actual
+Swift/Kotlin component-report consumers are covered. Finish full provider/platform
+gates; public show wiring and actual Corten source authority remain open.
