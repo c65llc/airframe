@@ -9,6 +9,7 @@ import { effect, signal } from "@preact/signals";
 import type { ExportFigmaResult, ExportSpecimenResult, Files } from "@c65llc/airframe-core";
 
 import { arrivalFor } from "./arrival.ts";
+import { coreOutputs } from "./core-outputs.ts";
 import { getCore } from "./core.ts";
 import { fetchDemo, holdsDemo } from "./demo.ts";
 import { canOpenInPlace, createProjectFolder, FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
@@ -28,12 +29,7 @@ import type { EditOutcome } from "./state.ts";
 import { saveAs } from "./undo-steps.ts";
 
 export const app = createState(getCore(), {
-  outputs: async (files) => (await getCore().scope(files)).outputs,
-  // Both the outputs that differ, and nothing for sources that do not build: lint then says they are stale.
-  rebuild: async (files) => {
-    const built = await getCore().build(files);
-    return built.diagnostics.errors.length === 0 ? built.files : null;
-  },
+  ...coreOutputs,
   showing: () => route.value,
   // The desktop app keeps a History (src-tauri/src/history.rs).
   hasHistory: () => app.host.peek()?.kind === "desktop",

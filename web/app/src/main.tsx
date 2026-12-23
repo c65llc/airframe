@@ -6,7 +6,9 @@ import { render } from "preact";
 import "./generated/chrome.css";
 import "./app.css";
 import { App } from "./App.tsx";
+import { connectHistory, followUndoLabels, refreshHistory } from "./file-history.ts";
 import { startPwa } from "./pwa.ts";
+import { followRecord } from "./record-files.ts";
 import { startRouter } from "./router.ts";
 import { closeProject } from "./shell.ts";
 import { enableStudio, shellHost } from "./shell-adapter.ts";
@@ -60,11 +62,11 @@ if (desktop) {
       });
   }
   // History and git (src-tauri/src/history.rs), and the Edit menu's Undo and Redo, which are the page's.
-  void Promise.all([import("./host/desktop.ts"), import("./file-history.ts"), import("./host/desktop-edit.ts"), import("./record-files.ts")])
-    .then(([host, history, edit, records]) => {
+  void Promise.all([import("./host/desktop.ts"), import("./host/desktop-edit.ts")])
+    .then(([host, edit]) => {
       const bridge = host.tauriBridge();
-      records.followRecord();
-      history.connectHistory({
+      followRecord();
+      connectHistory({
         invoke: (command, args) => bridge.invoke(command, args),
         rootId: () => {
           const open = app.host.value;
@@ -73,8 +75,8 @@ if (desktop) {
         project: shellHost.history,
       });
       // A commit made in a terminal changes what git has, and no file.
-      addEventListener("focus", history.refreshHistory);
-      history.followUndoLabels(shellHost.history, (labels) => bridge.invoke("menu_undo", { labels }), document);
+      addEventListener("focus", refreshHistory);
+      followUndoLabels(shellHost.history, (labels) => bridge.invoke("menu_undo", { labels }), document);
       const edits = new edit.DesktopEdits({
         execCommand: (step) => void document.execCommand(step),
         now: () => performance.now(),

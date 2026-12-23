@@ -4,9 +4,10 @@
 // The embed build: src/embed.tsx, the Tokens, Contrast and token-edit
 // views for VS Code's webview, into dist-embed/ as embed.js and embed.css
 // (fixed names, which the extension's panel page links). It is a build of its own, so the PWA's bundle is
-// untouched. Two modules are swapped in: src/core.ts becomes
+// untouched. Three modules are swapped in: src/core.ts becomes
 // src/embed/core.ts (core is the extension's, over postMessage, so no wasm
-// ships here) and virtual:pwa-register a stub (a webview has no service
+// ships here), src/core-outputs.ts becomes src/embed/core-outputs.ts (that
+// core has no scope or build) and virtual:pwa-register a stub (a webview has no service
 // worker). The stylesheet needs no change: the app follows
 // prefers-color-scheme, which in a webview is the operating system's, not
 // the editor's theme, but src/generated/chrome.css also writes each theme
@@ -25,14 +26,14 @@ const src = (path: string) => fileURLToPath(new URL(`src/${path}`, import.meta.u
 function embedModules(): Plugin {
   // Compared as Vite ids: on Windows a resolved id has forward slashes
   // (D:/…/core.ts) where fileURLToPath gives backslashes.
-  const core = normalizePath(src("core.ts"));
+  const swapped = new Map(["core.ts", "core-outputs.ts"].map((file) => [normalizePath(src(file)), src(`embed/${file}`)]));
   return {
     name: "airframe-embed-modules",
     enforce: "pre",
     async resolveId(source, importer, options) {
       if (source === "virtual:pwa-register") return src("embed/pwa-register.ts");
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-      return resolved && normalizePath(resolved.id) === core ? src("embed/core.ts") : null;
+      return (resolved && swapped.get(normalizePath(resolved.id))) ?? null;
     },
   };
 }
