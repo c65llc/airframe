@@ -25,15 +25,16 @@ function contentOf(config: string): string {
 
 /**
  * authoredIn is airframe.yaml and what is under the content root, but the
- * outputs, the generated folders and files known by name only. Gantry's
+ * outputs, its generated folder and files known by name only. Gantry's
  * rulings and a platform's code, which Airframe reads too, are other
  * programs' to keep.
  */
 export function authoredIn(files: Files, outputs: ReadonlySet<string>, listedOnly: ReadonlySet<string>): Files {
   const content = contentOf(files[CONFIG_FILE] ?? "");
+  const under = content === "." ? "" : `${content}/`;
   const isAuthored = (path: string) =>
     path === CONFIG_FILE ||
-    ((content === "." || path.startsWith(`${content}/`)) && !path.startsWith(".airframe/") && !/(^|\/)generated\//.test(path) && !outputs.has(path) && !listedOnly.has(path));
+    (path.startsWith(under) && !path.startsWith(".airframe/") && !path.startsWith(`${under}generated/`) && !outputs.has(path) && !listedOnly.has(path));
   return Object.fromEntries(Object.entries(files).filter(([path]) => isAuthored(path)));
 }
 

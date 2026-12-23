@@ -316,7 +316,6 @@ describe("the fsaccess host", () => {
     await host.write({ "ds/made/new.json": "{}" });
     await host.write({ "ds/made/new.json": null });
     expect(await host.stat("ds/made/new.json")).toBeNull();
-    await expect(host.write({ "ds/made/new.json": null })).rejects.toBeInstanceOf(DeletionRefusedError);
     expect(dir.read("ds/a.tokens.json")).toBe("{}\n");
     expect(dir.read("out/tokens.css")).toBe(":root {}\n");
   });
@@ -330,6 +329,17 @@ describe("the fsaccess host", () => {
     refused.mockRestore();
     await host.write({ [made]: null });
     expect(await host.stat(made)).toBeNull();
+  });
+
+  it("deletes a file it made again, as Save again does when the rest of a save failed", async () => {
+    const { dir, host } = await opened();
+    const made = "ds/made/new.json";
+    await host.write({ [made]: "x\n" });
+    await host.write({ [made]: null });
+    await host.write({ [made]: null });
+    dir.put(made, "theirs\n");
+    await expect(host.write({ [made]: null })).rejects.toBeInstanceOf(DeletionRefusedError);
+    expect(dir.read(made)).toBe("theirs\n");
   });
 
   it("refuses paths outside the project", async () => {

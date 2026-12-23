@@ -455,14 +455,15 @@ export class FsAccessHost implements Host {
   }
 
   async write(changes: Record<string, string | null>): Promise<void> {
-    // The texts there now, for what this host created, or is about to.
+    // The texts there now, for what this host created, is about to, or deletes.
     const was: Record<string, string | null> = {};
-    for (const [path, text] of Object.entries(changes)) {
+    for (const path of Object.keys(changes)) {
       checkPath(path);
       if (this.own.has(path)) was[path] = await this.read(path);
-      else if (text !== null) was[path] = (await this.stat(path)) === null ? null : "";
+      else was[path] = (await this.stat(path)) === null ? null : "";
     }
-    checkChanges(changes, (path) => this.own.made(path, was[path] ?? null));
+    // A file already gone may be deleted: Save again repeats a save that failed after deleting it.
+    checkChanges(changes, (path) => was[path] === null || this.own.made(path, was[path] ?? null));
     for (const [path, text] of Object.entries(changes)) {
       // A file written part way is this host's; one not deleted yet stays so, for Save again to delete.
       if (text !== null) this.own.wrote(was, { [path]: text });
@@ -470,8 +471,10 @@ export class FsAccessHost implements Host {
       const base = parts.pop() as string;
       let dir = this.root;
       if (text === null) {
-        for (const part of parts) dir = await dir.getDirectoryHandle(part);
-        await dir.removeEntry(base);
+        if ((await this.stat(path)) !== null) {
+          for (const part of parts) dir = await dir.getDirectoryHandle(part);
+          await dir.removeEntry(base);
+        }
         this.own.wrote(was, { [path]: null });
         continue;
       }

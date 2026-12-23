@@ -32,6 +32,11 @@ it("keeps airframe.yaml and the content root, but not outputs, generated folders
   expect(kept("content: .\n")).not.toContain(".airframe/base/b/a.json");
 });
 
+it("keeps the files of a content root that is itself named generated", () => {
+  const files = { "airframe.yaml": "content: generated\n", "generated/a.json": "1", "generated/generated/css/tokens.css": "x" };
+  expect(Object.keys(authoredIn(files, new Set(), new Set()))).toEqual(["airframe.yaml", "generated/a.json"]);
+});
+
 it("follows the record showing to the file it is in", async () => {
   const stop = followRecord();
   expect(recordShowing.value).toBeNull();
