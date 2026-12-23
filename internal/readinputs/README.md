@@ -14,16 +14,20 @@ refuses sealing. Original read/close failures remain available through Unwrap.
 Do not share a view across requests or goroutines. No configuration or runtime
 dependency is required. Run go test ./internal/readinputs for development.
 
-The three implementation files are byte-identical to Gantry commit
-1ad8a45940f0b7b30b05e8601a01a0769604f199, internal/readinputs. Its four generic
-test files differ only in their module import. Maintain semantic parity when
-fixing shared observation behavior; do not invent producer-specific meanings
-for the same version-1 fields. airframe_test.go additionally exercises this
-repository's real project loader, component report and native consumer scan.
-The additional sub.go adapter preserves those observations through fs.Sub,
-including StatFS; generic SDK subtrees would fall back to unsupported streaming.
-sub_test.go covers subtree metadata, nested discovery, mutation and invalid
-operations. Keep this shared gap visible when bringing the fix back to Gantry.
+The initial port used Gantry commit
+1ad8a45940f0b7b30b05e8601a01a0769604f199, internal/readinputs. prefix.go and
+stat.go retain that implementation; readinputs.go now bounds directory iteration
+before collecting listings, using the remaining capture budget or previous
+membership plus one when sealing. Unbounded ReadDirFS shortcuts are not invoked.
+Opaque provider implementations remain responsible for honoring bounded SDK
+requests. The additional sub.go adapter retains observed file/directory/stat
+operations through fs.Sub. Streaming remains refused.
+
+The original generic tests retain their assertions, with extra directory quota,
+no-progress, overproduction and cleanup controls. airframe_test.go exercises the
+real project loader, component report and native scan; sub_test.go covers SDK
+subtree metadata and mutation. Maintain shared observation semantics when
+bringing these corrections back to Gantry.
 
 This package is a recording primitive. Public opt-in show responses, provider
 wrapping/ownership, complete producer source descriptors and final same-load
