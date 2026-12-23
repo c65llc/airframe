@@ -7,7 +7,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -168,4 +170,42 @@ func TestReadBaseRejectsReplacementAtSameLocalPath(t *testing.T) {
 	require.NoError(t, os.Remove(directory))
 	require.NoError(t, os.Rename(moved, directory))
 	require.NoError(t, result.Revalidate())
+}
+
+// A git before 2.44 ignores GIT_NO_LAZY_FETCH, so asking whether a partial
+// cache holds a commit would fetch it. The wrapper leaves that variable out.
+func TestReadBaseNeverFetchesFromAPromisorRemoteOnAnOldGit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the git wrapper is a shell script")
+	}
+	base := newBase(t)
+	isolate(t)
+	directory, err := Fetch(base.url, base.first)
+	require.NoError(t, err)
+	for _, setting := range [][]string{
+		{"core.repositoryFormatVersion", "1"},
+		{"extensions.partialClone", "origin"},
+		{"remote.origin.url", base.url},
+		{"remote.origin.promisor", "true"},
+		{"remote.origin.partialclonefilter", "blob:none"},
+	} {
+		out, err := gitIn(t, directory, append([]string{"config"}, setting...)...)
+		require.NoError(t, err, out)
+	}
+	actual, err := exec.LookPath("git")
+	require.NoError(t, err)
+	wrapper := t.TempDir()
+	script := "#!/bin/sh\nunset GIT_NO_LAZY_FETCH\nexec '" + actual + "' \"$@\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(wrapper, "git"), []byte(script), 0o755))
+	t.Setenv("PATH", wrapper+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	_, err = (Source{}).ReadBase(nil, ext(base, base.second), t.TempDir())
+	require.ErrorIs(t, err, errNoFetch)
+	t.Setenv("GIT_NO_LAZY_FETCH", "1")
+	out, err := exec.Command(actual, "--git-dir="+directory, "cat-file", "-e", base.second).CombinedOutput()
+	require.Error(t, err, "the selection fetched the missing commit: %s", out)
+
+	cached, err := (Source{}).ReadBase(nil, ext(base, base.first), t.TempDir())
+	closeReadBase(t, cached)
+	require.NoError(t, err)
 }
