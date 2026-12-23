@@ -248,6 +248,30 @@ func TestReadWithRetainsOriginalAppReadFailure(t *testing.T) {
 	assert.Equal(t, ReadInputs{}, result)
 }
 
+func TestReadWithRetainsACauseTheLoaderReportsAsAbsence(t *testing.T) {
+	original := errors.New("original close failure")
+	_, err := ReadWith(failingReadLoadFS{cause: errors.Join(fs.ErrNotExist, original)}, nil, "", func(*Project, []diag.Diagnostic) error {
+		t.Fatal("failed app cannot answer")
+		return nil
+	})
+	require.ErrorIs(t, err, original)
+	var findings *InputDiagnosticsError
+	require.ErrorAs(t, err, &findings)
+	assert.Equal(t, "config-missing", findings.Diagnostics[0].Rule)
+}
+
+func TestReadWithRetainsAnObserverFailureBesideTheConsumers(t *testing.T) {
+	consumer := errors.New("consumer failure")
+	app := MemFS{"airframe.yaml": cfg, "design-system/a.tokens.json": tokA}
+	_, err := ReadWith(app, nil, "", func(p *Project, _ []diag.Diagnostic) error {
+		_, opened := p.FS.Open("airframe.yaml")
+		require.Error(t, opened)
+		return consumer
+	})
+	require.ErrorIs(t, err, consumer)
+	require.ErrorIs(t, err, fs.ErrInvalid)
+}
+
 func TestReadWithRefusesPartialProjectWithStaleVendoredCopy(t *testing.T) {
 	app := vendored(appOf(""), reefUI())
 	app[LockFile] = "{}"

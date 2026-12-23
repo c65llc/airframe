@@ -122,6 +122,21 @@ func (owner *inputReadOwner) Base(e *config.Extends, directory string) (fs.FS, B
 	return scope.view, selected.Info, selected.Diagnostics
 }
 
+// withObserved adds what the observers know to the error of a read that
+// stopped early. The loader reports a failure that is absence among other
+// causes as a missing file; only its observer still holds the rest.
+func (owner *inputReadOwner) withObserved(err error) error {
+	for _, scope := range owner.scopes {
+		if scope.view == nil {
+			continue
+		}
+		if _, observed := scope.view.Seal(); observed != nil && !errors.Is(err, observed) {
+			err = errors.Join(err, observed)
+		}
+	}
+	return err
+}
+
 type borrowedInputAlias struct{ fs.FS }
 
 func (alias borrowedInputAlias) ReadFile(name string) ([]byte, error) {
@@ -165,10 +180,10 @@ func ReadWith(fsys fs.FS, src BaseSource, appDir string, consume func(*Project, 
 		err = errors.Join(err, &InputDiagnosticsError{Diagnostics: slices.Clone(diagnostics)})
 	}
 	if err != nil {
-		return ReadInputs{}, err
+		return ReadInputs{}, owner.withObserved(err)
 	}
 	if consumed := consume(p, diagnostics); consumed != nil {
-		return ReadInputs{}, consumed
+		return ReadInputs{}, owner.withObserved(consumed)
 	}
 	// Validation callbacks run before final source sealing, so any callback read
 	// or provider-state change precedes the source observations being qualified.
