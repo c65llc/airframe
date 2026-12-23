@@ -88,6 +88,18 @@ func selectReadBase(settings *config.Extends, appDir string) (project.BaseRead, 
 	if err != nil {
 		return result, identity, err
 	}
-	identity.directory, err = os.Stat(identity.path)
+	identity.directory, err = directoryIdentity(identity.path)
 	return result, identity, err
+}
+
+// directoryIdentity describes the directory now at path. On Windows os.Stat
+// looks the file ID up by path only when os.SameFile first asks, so a directory
+// replaced in between would pass for the original; an open handle fixes it now.
+func directoryIdentity(path string) (_ os.FileInfo, err error) {
+	directory, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, directory.Close()) }()
+	return directory.Stat()
 }
