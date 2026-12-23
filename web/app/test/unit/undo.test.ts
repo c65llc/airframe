@@ -28,7 +28,7 @@ it("takes a saved edit back, and makes it again", async () => {
   await app.applyChanges({ "a.json": "3" });
   expect(await undo()).toBe("saved");
   expect(app.files.value).toEqual({ "airframe.yaml": "", "a.json": "2", "b.json": "2" });
-  expect(app.notice.value).toBe("Undid the last edit. Redo makes it again.");
+  expect(app.notice.value).toBe("Undid the last edit.");
   await undo();
   expect(app.files.value).toEqual({ "airframe.yaml": "", "a.json": "1", "b.json": "1" });
   expect(app.canUndo.value).toBe(false);

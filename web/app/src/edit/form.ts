@@ -42,6 +42,10 @@ export interface Field {
   context?: string;
   /** Shown whatever its group's fold: the author asked for it. */
   added?: boolean;
+  /** The names a text field takes, in a menu: any other text would be refused. */
+  menu?: string[];
+  /** What every name of a lines field starts with in the file, which the form leaves out and puts back. */
+  prefix?: string;
   /** Emptying it removes the key; false for $value, which every token has. */
   removable: boolean;
   hint?: string;
@@ -74,12 +78,34 @@ export interface TokenChoices {
   aliases: Readonly<Record<string, readonly string[]>>;
 }
 
-/** tokenChoices gathers the components, widgets and alias targets the project's tokens name, sorted. */
+/** readsOf is the DTCG paths a token's own values take, aliases anywhere in them. */
+function readsOf(token: ValuesToken): string[] {
+  const values = Object.entries(token.set).filter(([key]) => key === "$value" || key.startsWith("modes.")).map(([, value]) => value);
+  return [...JSON.stringify(values).matchAll(/"\{([^{}"]+)\}"/g)].flatMap(([, path]) => path ?? []);
+}
+
+/** dependents is the paths of token and of every token that takes its value from it, however many aliases on: one it aliased would lead back to itself. */
+function dependents(token: ValuesToken, tokens: readonly ValuesToken[]): Set<string> {
+  const reads = new Map(tokens.map((t) => [t.path.join("."), readsOf(t)]));
+  const found = new Set([token.path.join(".")]);
+  // A set's iterator goes on to what is added during the walk.
+  for (const path of found) for (const [reader, read] of reads) if (read.includes(path)) found.add(reader);
+  return found;
+}
+
+/** isAbove reports whether tier sits over other: a primitive that read a component token would turn the tiers round. */
+function isAbove(tier: string, other: string): boolean {
+  const order: readonly string[] = TIERS;
+  return order.includes(other) && order.indexOf(tier) > order.indexOf(other);
+}
+
+/** tokenChoices gathers the components and widgets the project's tokens name, and the tokens this one may alias, sorted. */
 export function tokenChoices(token: ValuesToken, tokens: readonly ValuesToken[]): TokenChoices {
   const sorted = (values: Iterable<string>) => [...new Set(values)].filter((value) => value !== "").sort();
   const aliases: Record<string, string[]> = {};
+  const readers = dependents(token, tokens);
   for (const t of tokens) {
-    if (t.name !== token.name && !t.retired) (aliases[t.type] ??= []).push(t.path.join("."));
+    if (!readers.has(t.path.join(".")) && !t.retired && !isAbove(t.tier, token.tier)) (aliases[t.type] ??= []).push(t.path.join("."));
   }
   for (const paths of Object.values(aliases)) paths.sort();
   return {
@@ -109,6 +135,18 @@ export function formatLabel(format: string): string {
 
 /** The types whose value usually differs between light and dark. */
 const BY_APPEARANCE: ReadonlySet<string> = new Set(["color", "shadow", "gradient"]);
+/** The axis a movement is read across first: as designed beside reduced. */
+const MOTION = "motion";
+/** The types whose value usually differs where less motion is asked for, and never between light and dark. */
+const BY_MOTION: ReadonlySet<string> = new Set(["transition", "duration", "cubicBezier"]);
+
+/** mainAxisFor is the axis whose values a token's form shows side by side: the one its type is read across, or one it already differs on. */
+function mainAxisFor(t: ValuesToken, axes: readonly ValuesAxis[]): ValuesAxis | undefined {
+  const named = (name: string) => axes.find((a) => a.name === name);
+  if (BY_MOTION.has(t.type)) return named(MOTION);
+  const hasDark = Object.keys(t.set).some((key) => key.startsWith(`modes.${APPEARANCE}:`) && !key.includes("+"));
+  return BY_APPEARANCE.has(t.type) || hasDark ? named(APPEARANCE) : undefined;
+}
 
 /** baseValue is the value of axis that $value is. */
 export function baseValue(axis: ValuesAxis): string {
@@ -136,8 +174,8 @@ export function inheritedFrom(fields: readonly Field[], field: Field, text: (fie
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** contextLabel is a mode key in words: "density:compact+platform:ios" as "Compact, ios". */
-function contextLabel(key: string): string {
-  return capital(Object.values(fieldContext(key)).join(", "));
+export function contextLabel(key: string): string {
+  return capital(Object.values(fieldContext(key.startsWith("modes.") ? key : `modes.${key}`)).join(", "));
 }
 
 function toText(kind: FieldKind, v: unknown, indentation?: number): string {
@@ -163,11 +201,6 @@ export function hasOwnControls(field: Pick<Field, "key" | "valueType">): boolean
   return field.valueType !== undefined || field.key === "variants" || field.key.startsWith("contract.");
 }
 
-/** showsKey reports whether a field's label shows its key too: only where the key says more than the label ("Value $value", not "Noun noun"). */
-export function showsKey(field: Pick<Field, "key" | "label">): boolean {
-  return field.label.replace(/\s+/g, "").toLowerCase() !== field.key.toLowerCase();
-}
-
 /** tokenFields offers writable metadata, native names and configured or added contexts. */
 export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: string[] = [], choices?: TokenChoices, css: (path: string, key: string) => string | undefined = () => undefined, isSpring: (path: string, key: string) => boolean = () => false): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, extra: Partial<Field> = {}): Field => ({
@@ -190,9 +223,9 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
   const valueHint = t.type === "dimension"
     ? 'DTCG JSON: {"value":16,"unit":"px"} or an alias such as "{space.2}". Units: px or rem.'
     : JSON_HINT;
-  const appearance = BY_APPEARANCE.has(t.type) || t.set[`modes.${APPEARANCE}:dark`] !== undefined ? axes.find((a) => a.name === APPEARANCE) : undefined;
+  const main = mainAxisFor(t, axes);
   const fields: Field[] = [
-    f("$value", "Value", "json", t.set["$value"], { removable: false, group: "value", hint: valueHint, ...value("$value"), ...(appearance ? { context: baseValue(appearance) } : {}) }),
+    f("$value", "Value", "json", t.set["$value"], { removable: false, group: "value", hint: valueHint, ...value("$value"), ...(main ? { context: baseValue(main) } : {}) }),
     f("$description", "Description", "text", t.set["$description"]),
     f("$type", "Type", "text", t.type, { group: "details" }),
     f("tier", "Tier", "text", t.tier, { group: "details", hint: "primitive, semantic or component", choices: [...TIERS] }),
@@ -226,9 +259,9 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
         : "Only the generated spelling is supported for this format; leave empty to use it",
     }));
   }
-  for (const v of appearance?.values ?? []) {
-    if (!appearance || v === baseValue(appearance)) continue;
-    const key = `modes.${APPEARANCE}:${v}`;
+  for (const v of main?.values ?? []) {
+    if (!main || v === baseValue(main)) continue;
+    const key = `modes.${main.name}:${v}`;
     fields.push(f(key, `${capital(v)} value`, "json", t.set[key], { group: "value", hint: valueHint, context: v, ...value(key) }));
   }
   const density = axes.find((a) => a.name === DENSITY);
@@ -243,6 +276,8 @@ export function tokenFields(t: ValuesToken, axes: ValuesAxis[], addedModes: stri
     }
   }
   for (const axis of axes) {
+    // A duration is the same in light and dark: only one that says otherwise shows it.
+    if (axis.name === APPEARANCE && BY_MOTION.has(t.type)) continue;
     for (const value of axis.values) {
       if (value !== (axis.base ?? axis.values[0])) modeKeys.push(`modes.${axis.name}:${value}`);
     }
@@ -271,7 +306,7 @@ export function modeKey(axes: ValuesAxis[], choices: Record<string, string>): st
 }
 
 /** componentFields is a component's form: every field componentSet takes, and an implementation per configured platform. */
-export function componentFields(c: Component, platforms: string[], tokenNames: readonly string[] = []): Field[] {
+export function componentFields(c: Component, platforms: string[], tokenNames: readonly string[] = [], componentNames: readonly string[] = []): Field[] {
   const f = (key: string, label: string, kind: FieldKind, value: unknown, hint?: string): Field => ({
     key,
     label,
@@ -285,20 +320,21 @@ export function componentFields(c: Component, platforms: string[], tokenNames: r
     f("noun", "Noun", "text", c.noun),
     f("description", "Description", "text", c.description),
     {
-      ...f("ruling", "Ruling", "lines", c.rulings.map((r) => r.ref), "@ruling:<id>, a Gantry ruling; one per line when several govern it"),
+      ...f("ruling", "Gantry rulings", "lines", c.rulings.map((r) => r.ref.replace(/^@ruling:/, "")), "The ID of each ruling that governs it, one per line"),
       oneAsString: true,
+      prefix: "@ruling:",
     },
     { ...f("tokens", "Tokens", "list", c.tokens.map((t) => t.name), "The tokens it owns"), ...(tokenNames.length > 0 ? { choices: [...tokenNames].sort() } : {}) },
     {...f("variants", "Variants", "json", c.variantDefinitions, "A list of id, optional description and owned tokens; clear to remove the local declaration"), ownedTokens: c.tokens.map(token => token.name)},
     ...(c.variantsIsOverride ? [f("_resetVariants", "Reset to shared variants", "bool", false)] : []),
     f("owners", "Owners", "lines", c.owners, "Globs of the files that may read its tokens, one per line"),
-    f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"),
+    { ...f("hostedBy", "Hosted by", "text", c.hostedBy, "The component that hosts it"), ...(componentNames.length > 0 ? { menu: componentNames.filter((id) => id !== c.id).sort() } : {}) },
     f("shared", "Shared", "bool", c.shared),
     f("contract.properties", "Runtime properties", "json", c.contract?.properties, "Map each property to type and default; enum supports values; integer supports minimum"),
     f("contract.states", "State presets", "json", c.contract?.states, "Named partial assignments to declared properties"),
     f("contract.events", "Events and payloads", "json", c.contract?.events, "Map each event to the property names its payload carries"),
     ...(c.contractIsOverride ? [f("_resetContract", "Reset to shared runtime contract", "bool", false)] : []),
-    ...platforms.map((p) => f(`implementations.${p}`, p, "text", c.implementations[p], 'A file, or "n/a: <reason>"')),
+    ...platforms.map((p) => f(`implementations.${p}`, `${capital(p)} implementation`, "text", c.implementations[p], 'A file, or "n/a: <reason>"')),
   ];
 }
 
@@ -324,7 +360,7 @@ function parse(field: Field, text: string): { value: unknown } | { problem: stri
     case "list":
       return { value: text.split(",").map((s) => s.trim()).filter((s) => s !== "") };
     case "lines":
-      return { value: text.split("\n").map((s) => s.trim()).filter((s) => s !== "") };
+      return { value: text.split("\n").map((s) => s.trim()).filter((s) => s !== "").map((s) => field.prefix === undefined || s.startsWith(field.prefix) ? s : field.prefix + s) };
     case "bool":
       // Retirement is an optional token marker, unlike a component's
       // explicit shared flag which may override an inherited true value.

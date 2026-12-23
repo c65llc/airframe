@@ -27,6 +27,23 @@ export interface RenameAsk {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * suggestedPath is where a token at path goes under its new name, for one
+ * whose path does not follow from its name (`ink-muted` at ink-muted, not
+ * ink.muted), which core would ask for: the groups it is in, if the new
+ * name still starts with them. "" where core works it out, or cannot be
+ * told.
+ */
+export function suggestedPath(path: readonly string[], old: string, wanted: string): string {
+  if (wanted === "" || wanted === old || path.join(".") === old.replaceAll("-", ".")) return "";
+  const groups = path.slice(0, -1);
+  const start = groups.map((group) => `${group}-`).join("");
+  return wanted.length > start.length && wanted.startsWith(start) ? [...groups, wanted.slice(start.length)].join(".") : "";
+}
+
+/** The last rename that left Gantry rulings on the old name, for its notice to link them. */
+export const renamedCitations = signal<{ notice: string; rulings: string[] } | null>(null);
+
 /** refusal is a refused plan's reason: the CLI's message, then the first problem it names. */
 function refusal(result: RenameResult): string {
   const msg = (result.refused ?? "").replace(/^rename: /, "");
@@ -106,7 +123,7 @@ export function renamedNotice(outcome: EditOutcome, result: RenameResult, citati
   const then = left.length > 0 ? ` Next: ${left.join("; ")}.` : "";
   switch (outcome) {
     case "saved":
-      return `Renamed ${result.old} to ${result.new}. Undo, in the project menu, puts it back.${then}`;
+      return `Renamed ${result.old} to ${result.new}.${then}`;
     case "pending":
       return `Renaming ${result.old} to ${result.new} is ready to download with your other changes.${then}`;
     default:

@@ -9,19 +9,19 @@ exists design-system/generated/json/tokens.json
 
 exec airframe lint
 ! stderr .
-stdout '^accent-flip  '
-stdout '^accent-group-partial  '
-stdout '^contrast-below  '
-stdout '^density-missing  '
-stdout '^dimension-below  '
-stdout '^emitted-stale  '
-stdout '^exemption-without-reason  '
-stdout '^hue-reserved  '
-stdout '^literal-in-semantic  '
-stdout '^not-formatted  '
-stdout '^prefix-multiple-hues  '
-stdout '^tier-violation  '
-stdout '^token-unclassified  '
+stdout '^accent-flip: '
+stdout '^accent-group-partial: '
+stdout '^contrast-below: '
+stdout '^density-missing: '
+stdout '^dimension-below: '
+stdout '^emitted-stale: '
+stdout '^exemption-without-reason: '
+stdout '^hue-reserved: '
+stdout '^literal-in-semantic: '
+stdout '^not-formatted: '
+stdout '^prefix-multiple-hues: '
+stdout '^tier-violation: '
+stdout '^token-unclassified: '
 ! stdout ': error '
 
 # A second init refuses to overwrite the project.

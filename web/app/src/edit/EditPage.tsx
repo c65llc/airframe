@@ -22,6 +22,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Diagnostic, EditResult, Files } from "@c65llc/airframe-core";
 
 import { SourceEditor } from "../components/SourceEditor.tsx";
+import { hrefFor, replaceRoute, route } from "../router.ts";
+import type { Route } from "../router.ts";
 import { app } from "../store.ts";
 import { ComponentVariants } from "./ComponentVariants.tsx";
 import { ComponentEvents } from "./ComponentEvents.tsx";
@@ -30,10 +32,9 @@ import { ComponentProperties } from "./ComponentProperties.tsx";
 import { ComponentDefaults } from "./ComponentDefaults.tsx";
 import { ColorPicker } from "./ColorPicker.tsx";
 import { decode, aliasOf } from "./dtcg.ts";
-import { draftOf, editDraftKey, keepDraft } from "../drafts.ts";
-import { changedSet, diffLines, formatLabel, hasOwnControls, inheritedFrom, showsKey } from "./form.ts";
+import { draftField, draftOf, editDraftKey, keepDraft } from "../drafts.ts";
+import { changedSet, diffLines, formatLabel, hasOwnControls, inheritedFrom } from "./form.ts";
 import type { Field, FieldGroup } from "./form.ts";
-import { undo } from "../undo.ts";
 import { isReadable, ValueEditor } from "./ValueEditor.tsx";
 import "../views/lint-panel.css";
 import "./edit.css";
@@ -45,19 +46,22 @@ interface Props {
   /** The record's source file, shown read-only. */
   source: string | null;
   visibleFields?: string[] | undefined;
-  renderField?(field: Field, value: string, set: (value: string) => void, disabled: boolean): ComponentChildren;
+  /** Draws a field its own way; change sets another field of the form with it, and text reads one. */
+  renderField?(field: Field, value: string, set: (value: string) => void, disabled: boolean, form: FormAccess): ComponentChildren;
   sourceLabel?: string;
   studio?: boolean;
   /** The level of a value's headings, under the page's own; h3 where the form has a section heading over it. */
   headings?: HeadingLevel;
   /** Keep a record editor owned while its host transaction is in flight. */
   onApplying?: ((isApplying: boolean) => void) | undefined;
-  /** Applied current fields, for identity/create navigation; never a stale completion. */
-  onApplied?: ((set: Record<string, unknown>) => void) | undefined;
+  /** Applied current fields, for identity/create navigation; never a stale completion. It gives the record now open in this one's place, if another is, whose page then says what was saved. */
+  onApplied?: ((set: Record<string, unknown>) => string | undefined) | undefined;
   /** What goes under a group's fields, such as a colour's contrast. */
   below?: Partial<Record<FieldGroup, ComponentChildren>> | undefined;
-  /** The project's files as the draft would leave them, or null while there is none that can be saved. */
-  onProposed?: ((files: Files | null) => void) | undefined;
+  /** The project's files as the draft would leave them, or null while there is none that can be saved; isRefused when that is because of what the draft says. */
+  onProposed?: ((files: Files | null, isRefused: boolean) => void) | undefined;
+  /** Under the colour a picker is trying: what it would do. */
+  pickerNote?: ComponentChildren;
   /** The core's edit of files with set, computed and not written. */
   run(files: Files, set: Record<string, unknown>): Promise<EditResult>;
 }
@@ -67,6 +71,18 @@ export function errorsText(errors: readonly Pick<Diagnostic, "rule">[]): string 
   const kind = errors.every((d) => d.rule === "contrast-below") ? "contrast " : "new ";
   return `${errors.length} ${kind}${errors.length === 1 ? "error" : "errors"}`;
 }
+
+/** What a field drawn by its page can do with the rest of the form. */
+export interface FormAccess {
+  text(key: string): string;
+  change(key: string, value: string): void;
+}
+
+/** What was saved on a page that another replaced, for that one to say: a new rule's page becomes the rule's own. */
+let carried: { what: string; status: string; step: "undo" | "redo" } | null = null;
+
+/** Whether the step being taken was asked for beside a form's status, which then says how it went. */
+let isStepping = false;
 
 type Texts = Readonly<Record<string, string>>;
 /** The draft of a page nothing was typed on; one object, so it equals itself. */
@@ -81,6 +97,20 @@ function sameFiles(before: Files, after: Files): boolean {
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** What a refusal is once the errors it would add are named. */
+const MOST_REASONS = 3;
+
+/** refusalText is why an edit is refused, in words for the person making it: the errors it would add, which the core's own message only counts by rule. */
+export function refusalText(result: Pick<EditResult, "refused" | "lint" | "lintDelta">): string | undefined {
+  if (result.refused === undefined) return undefined;
+  const errors = (list: readonly Diagnostic[]) => [...new Set(list.filter((d) => d.severity === "error").map((d) => d.message))];
+  const added = errors(result.lintDelta.added);
+  const reasons = added.length > 0 ? added : errors(result.lint.errors);
+  if (reasons.length === 0) return result.refused.replace(/^refused: /, "");
+  const more = reasons.length - MOST_REASONS;
+  return `${reasons.slice(0, MOST_REASONS).join("; ")}${more > 0 ? `; and ${more} more` : ""}.`.replace(/\.\.$/, ".");
 }
 
 const names = (text: string): string[] => text.split(",").map((name) => name.trim()).filter((name) => name !== "");
@@ -134,6 +164,9 @@ function NameList({ field, value, set, disabled }: { field: Field; value: string
   );
 }
 
+/** percent is OKLCH's lightness as the picker and the tables write it. */
+const percent = (lightness: unknown): string => typeof lightness === "number" ? `${Number((lightness * 100).toFixed(3))}%` : String(lightness);
+
 /** shownCss is the CSS colour text says, for its swatch: a token's own value, or a literal. */
 function shownCss(field: Field, text: string): string | undefined {
   const alias = aliasOf(text);
@@ -141,8 +174,9 @@ function shownCss(field: Field, text: string): string | undefined {
   const value = decode(text) as { colorSpace?: unknown; components?: unknown; alpha?: unknown; from?: unknown } | undefined;
   if (typeof value !== "object" || value === null || value.from !== undefined || !Array.isArray(value.components)) return undefined;
   const alpha = typeof value.alpha === "number" && value.alpha !== 1 ? ` / ${value.alpha}` : "";
+  const [first, ...rest] = value.components as unknown[];
   const channels = value.components.join(" ");
-  return value.colorSpace === "oklch" ? `oklch(${channels}${alpha})` : value.colorSpace === "srgb" ? `color(srgb ${channels}${alpha})` : undefined;
+  return value.colorSpace === "oklch" ? `oklch(${[percent(first), ...rest].join(" ")}${alpha})` : value.colorSpace === "srgb" ? `color(srgb ${channels}${alpha})` : undefined;
 }
 
 /** AsWritten folds away the text a field's own controls write, for whoever would rather type it. */
@@ -167,6 +201,12 @@ interface InputProps {
   disabled: boolean;
   /** The text the field will inherit while it is empty, where the draft changes that. */
   inherited?: string | undefined;
+  /** What an empty field takes its value from: the token that one aliases, if it does, and the colour it has there. */
+  source?: { alias: string | undefined; css: string | undefined } | undefined;
+  /** A colour being tried in the picker, not chosen yet; null once it is closed. */
+  attempt?(text: string | null): void;
+  /** Under the colour being tried: what it would do. */
+  pickerNote?: ComponentChildren;
   /** Why this field's text cannot be used, from the last check. */
   problem?: string | undefined;
 }
@@ -182,12 +222,6 @@ function RawText({ field, value, set, disabled, problem }: Omit<InputProps, "fil
     <>
       <label for={id}>
         {field.label}
-        {showsKey(field) ? (
-          <>
-            {" "}
-            <code class="edit__key">{field.key}</code>
-          </>
-        ) : null}
       </label>
       {multi ? (
         <textarea
@@ -221,9 +255,16 @@ function RawText({ field, value, set, disabled, problem }: Omit<InputProps, "fil
 }
 
 function FieldInput(props: InputProps & { headings: HeadingLevel }) {
-  const { field, value, set, files, disabled, properties, problem, inherited, headings: Heading } = props;
+  const { field, value, set, files, disabled, properties, problem, inherited, source, attempt, pickerNote, headings: Heading } = props;
   const id = `field-${field.key}`;
   const [picking, setPicking] = useState(false);
+  const pick = useRef<HTMLButtonElement>(null);
+  const stopPicking = () => {
+    setPicking(false);
+    attempt?.(null);
+    // The control that had the focus goes with the picker; the button that opened it stays.
+    pick.current?.focus();
+  };
   if (field.kind === "bool") {
     return (
       <label class="radio edit__field">
@@ -234,12 +275,18 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
   }
   if (field.kind === "list" && field.options) return <FormatList field={field} value={value} set={set} disabled={disabled} />;
   if (field.kind === "list" && field.choices) return <NameList field={field} value={value} set={set} disabled={disabled} />;
+  if (field.menu) return <MenuField field={field} value={value} set={set} disabled={disabled} />;
   if (!hasOwnControls(field)) return <div class="field edit__field"><RawText {...props} /></div>;
   const readable = problem === undefined && (field.valueType === undefined || isReadable(field.valueType, value));
   const isInherited = field.key !== "$value" && value.trim() === "";
   const shown = field.color ? (isInherited && inherited === undefined ? field.aliases?.inherited?.() : shownCss(field, isInherited ? inherited ?? "" : value)) : undefined;
+  const follows = isInherited && source?.alias !== undefined && shown !== source.css ? source.alias : undefined;
   return (
-    <div class={picking ? "edit__typed edit__typed--picking" : "edit__typed"}>
+    <div id={`${id}-group`} class={picking ? "edit__typed edit__typed--picking" : "edit__typed"} onKeyDown={(event) => {
+      if (!picking || event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      stopPicking();
+    }}>
       {field.key === "contract.events" ? <ComponentEvents value={value} properties={properties} set={set} disabled={disabled} /> : null}
       {field.key === "contract.states" ? <ComponentStates value={value} properties={properties} set={set} disabled={disabled} /> : null}
       {field.key === "variants" ? <ComponentVariants value={value} set={set} ownedTokens={field.ownedTokens ?? []} disabled={disabled} /> : null}
@@ -252,7 +299,7 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
             <p class="edit__swatch">
               {/* Set through the CSSOM (Preact's style object), which style-src 'self' allows. */}
               {shown === undefined ? null : <span class="picker__swatch" aria-hidden="true" style={{ backgroundColor: shown }} />}
-              <span>{isInherited ? <>Same as the base{shown === undefined ? null : <span class="field__hint"> {shown}</span>}</> : shown ?? "Shown after Preview"}</span>
+              <span>{isInherited ? <>{follows === undefined ? "Same as the base" : <>Follows {follows}</>}{shown === undefined ? null : <span class="field__hint edit__css"> {shown}</span>}</> : shown ?? "Shown after Preview"}</span>
             </p>
           ) : null}
           {field.aliases ? <ValueEditor id={`${id}-alias`} type={field.valueType} label={field.label} value={value} set={set} disabled={disabled} aliases={{ ...field.aliases, inheritedText: inherited }} /> : null}
@@ -260,7 +307,7 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
       ) : null}
       {field.color ? (
         <>
-          <button type="button" class="button button--small edit__pick" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+          <button ref={pick} type="button" class="button button--small edit__pick" aria-expanded={picking} onClick={() => picking ? stopPicking() : setPicking(true)}>
             {picking ? "Close the colour picker" : `Pick a colour for ${field.label}`}
           </button>
           {picking ? (
@@ -269,23 +316,45 @@ function FieldInput(props: InputProps & { headings: HeadingLevel }) {
               text={value}
               resolved={shown ?? field.resolved}
               files={files}
+              note={pickerNote}
+              onTry={(text) => attempt?.(text)}
               use={(text) => {
                 set(text);
-                setPicking(false);
+                stopPicking();
               }}
             />
           ) : null}
         </>
       ) : null}
-      {field.valueType !== undefined && field.removable ? (
-        <>
-          <small class="field__hint">{value.trim() ? "Its own value here" : "Inherits its value here"}</small>
-          <button type="button" class="button button--small edit__pick" disabled={!value.trim()} onClick={() => set("")}>
-            Use inherited value for {field.label}
-          </button>
-        </>
+      {field.valueType !== undefined && field.removable && !value.trim() ? <small class="field__hint">Inherits its value here</small> : null}
+      {field.valueType !== undefined && field.removable && value.trim() ? (
+        <button type="button" class="button button--small edit__pick" disabled={disabled} onClick={(event) => {
+          // The button goes with the value: the menu it sat under stays.
+          const group = event.currentTarget.closest(".edit__typed");
+          set("");
+          group?.querySelector<HTMLElement>("select, button")?.focus();
+        }}>
+          Use inherited value for {field.label}
+        </button>
       ) : null}
-      <AsWritten field={field} value={value} set={set} disabled={disabled} problem={problem} open={!readable || (field.added ?? false)} />
+      <AsWritten field={field} value={value} set={set} disabled={disabled} problem={problem} open={!readable} />
+    </div>
+  );
+}
+
+/** MenuField is a text field whose text is one of the project's names, or nothing; a name the project does not have stays, marked. */
+function MenuField({ field, value, set, disabled }: { field: Field; value: string; set(v: string): void; disabled: boolean }) {
+  const id = `field-${field.key}`;
+  const menu = field.menu ?? [];
+  return (
+    <div class="field edit__field">
+      <label for={id}>{field.label}</label>
+      <select id={id} disabled={disabled} value={value} aria-describedby={field.hint ? `${id}-hint` : undefined} onChange={(e) => set(e.currentTarget.value)}>
+        <option value="">None</option>
+        {value !== "" && !menu.includes(value) ? <option value={value}>{value} (not in this project)</option> : null}
+        {menu.map((name) => <option key={name} value={name}>{name}</option>)}
+      </select>
+      {field.hint ? <small id={`${id}-hint`} class="field__hint">{field.hint}</small> : null}
     </div>
   );
 }
@@ -364,7 +433,7 @@ export function Preview({ result, asked }: {
       <h2 ref={title} id="preview-title" tabIndex={-1}>Preview</h2>
       {result.refused ? (
         <p class="alert" role="alert">
-          {result.refused}
+          Nothing would be written: {refusalText(result)}
         </p>
       ) : null}
       <h3>Lint</h3>
@@ -397,7 +466,7 @@ export function Preview({ result, asked }: {
   );
 }
 
-export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, headings = "h3", below, onProposed, run, onApplied, onApplying }: Props) {
+export function EditPage({ what, fields, source, visibleFields, renderField, sourceLabel, studio, headings = "h3", below, onProposed, pickerNote, run, onApplied, onApplying }: Props) {
   const files = app.files.value;
   const draftKey = editDraftKey(what);
   const texts = draftOf<Texts>(draftKey) ?? NOTHING;
@@ -407,16 +476,35 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   const [checked, setChecked] = useState<{ result: EditResult; texts: Texts } | null>(null);
   const check = checked?.texts === texts ? checked.result : null;
   const [cannot, setCannot] = useState<{ why: string; texts: Texts } | null>(null);
-  const refusal = check?.refused ?? (cannot?.texts === texts ? cannot.why : undefined);
-  const [canUndoThis, setCanUndoThis] = useState(false);
+  const [attempt, setAttempt] = useState<Texts | null>(null);
+  const refusal = (check ? refusalText(check) : undefined) ?? (cannot?.texts === texts ? cannot.why : undefined);
+  const [arrived] = useState(() => {
+    const note = carried?.what === what ? carried : null;
+    carried = null;
+    return note;
+  });
+  /** The way back from what the status says: Undo after a save, Redo after that. */
+  const [step, setStep] = useState<"undo" | "redo" | null>(arrived?.step ?? null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(arrived?.status ?? null);
   const [problems, setProblems] = useState<string[]>([]);
 
   const request = useRef(0);
   const diffDialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLFormElement>(null);
   const asked = useRef<Element | null>(null);
+  const statusLine = useRef<HTMLParagraphElement>(null);
+  /** What Save left without the focus: its button is disabled once nothing is left to save. */
+  const answers = useRef(arrived !== null);
+  useEffect(() => {
+    if (!answers.current || status === null) return;
+    answers.current = false;
+    const focused = document.activeElement;
+    // Whoever has gone on to a field meanwhile keeps their place.
+    if (focused !== null && focused !== document.body && !statusLine.current?.parentElement?.contains(focused)) return;
+    // The line itself, not its Undo: a second Enter must not take back what the first saved.
+    statusLine.current?.focus();
+  }, [status]);
   const mounted = useRef(true);
   const context = useRef({ what, source });
   context.current = { what, source };
@@ -448,19 +536,20 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     const isAsSaved = f.initial.trim() === "" && from?.key === inheritedFrom(fields, f, (other) => other.initial)?.key && from !== undefined && value(from) === from.initial;
     return isAsSaved || from === undefined ? undefined : value(from);
   };
+  /** What an empty mode value takes its value from, for its swatch to name. */
+  const sourceOf = (f: Field) => {
+    const from = f.applies === undefined ? undefined : inheritedFrom(fields, f, value);
+    return from === undefined ? undefined : { alias: aliasOf(value(from)), css: shownCss(from, value(from)) };
+  };
   const isInactive = (field: Field) => (field.inactiveWhen !== undefined && fields.some(other => other.key === field.inactiveWhen?.key && value(other) === field.inactiveWhen?.value))
     || (field.key.startsWith("contract.") && fields.some(reset => reset.key === "_resetContract" && value(reset) === "true"))
     || (field.key === "variants" && fields.some(reset => reset.key === "_resetVariants" && value(reset) === "true"));
   const set = (key: string, v: string) => {
-    const others = Object.entries(draftOf<Texts>(draftKey) ?? NOTHING).filter(([k]) => k !== key);
-    // Text put back as it was is no change to keep.
-    const isChange = !fields.some((f) => f.key === key && f.initial === v);
-    const next: Texts = Object.fromEntries(isChange ? [...others, [key, v]] : others);
-    keepDraft(draftKey, Object.keys(next).length > 0 ? next : undefined);
+    draftField(what, key, v, fields.find((f) => f.key === key)?.initial ?? "");
     setPreview(null);
     setStatus(null);
     setProblems([]);
-    setCanUndoThis(false);
+    setStep(null);
   };
   const discard = () => {
     keepDraft(draftKey, undefined);
@@ -477,25 +566,28 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
   // contrast it breaks shows on Save, and the pages around the form show it.
   // The VS Code panel's core works in the extension, a round trip a key: there Preview says it.
   const checks = app.host.value?.kind !== "vscode";
+  // A colour being tried in the picker is checked the same way, and is no change until it is used.
+  const tried = attempt === null ? texts : { ...texts, ...attempt };
   useEffect(() => {
-    if (!checks || texts === NOTHING || inspected.problems.length > 0) {
-      onProposed?.(null);
+    const draft = attempt === null ? inspected : changedSet(fields.filter((field) => !isInactive(field)), tried);
+    if (!checks || tried === NOTHING || draft.problems.length > 0) {
+      onProposed?.(null, draft.problems.length > 0);
       return;
     }
     let live = true;
     const wait = setTimeout(() => {
-      void run(files, inspected.set).then((result) => {
+      void run(files, draft.set).then((result) => {
         if (!live) return;
-        setChecked({ result, texts });
-        onProposed?.(result.refused ? null : { ...files, ...result.files, ...result.generated });
+        if (attempt === null) setChecked({ result, texts });
+        onProposed?.(result.refused ? null : { ...files, ...result.files, ...result.generated }, result.refused !== undefined);
       }, (err: unknown) => {
         if (!live) return;
-        setCannot({ why: message(err), texts });
-        onProposed?.(null);
+        if (attempt === null) setCannot({ why: message(err), texts });
+        onProposed?.(null, true);
       });
-    }, 250);
+    }, attempt === null ? 250 : 120);
     return () => { live = false; clearTimeout(wait); };
-  }, [texts, files, checks]);
+  }, [texts, attempt, files, checks]);
 
   async function prepare() {
     const owner = ownership();
@@ -546,6 +638,31 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
       return;
     }
     const createdSources = new Set<string>();
+    const count = Object.keys(plan.result.files).length + Object.keys(plan.result.generated).length;
+    const wrote = `${count} ${count === 1 ? "file" : "files"}`;
+    const savedText = () => app.host.value?.kind === "vscode"
+      // In VS Code the files are changed in the editor, not on disk: they are not saved yet.
+      ? `Applied: changed ${wrote}. They are unsaved: save them with File: Save All, or undo.`
+      : `Saved: wrote ${wrote}.`;
+    const keptText = `Kept for download: ${wrote}. Download them from “Not saved to disk” in the header.`;
+    const applied = (text: string) => {
+      const next = onApplied?.(plan.set);
+      if (next === undefined || next === what) return;
+      carried = { what: next, status: text, step: "undo" };
+      moved = { what: next, to: route.peek() };
+    };
+    /** Where the record is once it is saved, when its page is no longer this one: Undo and Redo go between the two, as either names no record without its edit. */
+    let moved: { what: string; to: Route } | null = null;
+    const from = route.peek();
+    const follow = (leaving: Route, going: Route, note: NonNullable<typeof carried>) => {
+      if (hrefFor(route.peek()) !== hrefFor(leaving)) return;
+      if (isStepping) carried = note;
+      replaceRoute(going);
+    };
+    const beside = {
+      apply: () => { if (moved) follow(from, moved.to, { what: moved.what, status: "Made again.", step: "undo" }); },
+      revert: () => { if (moved) follow(moved.to, from, { what, status: "Undone.", step: "redo" }); },
+    };
     const owner = ownership(createdSources);
     onApplying?.(true);
     setBusy(true);
@@ -563,31 +680,25 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         if (!isCurrent) return;
         setStatus("Saved.");
         setPreview(null);
-        onApplied?.(plan.set);
-      });
+        applied("Saved.");
+      }, beside);
       // What was saved is a draft no longer, even once the reader has gone to another record.
       const isCurrent = owner.current();
       if (outcome === "saved" || outcome === "pending") owner.forget();
       if (!isCurrent) return;
-      const n = Object.keys(plan.result.files).length + Object.keys(plan.result.generated).length;
-      const files = `${n} ${n === 1 ? "file" : "files"}`;
+      answers.current = true;
       switch (outcome) {
         case "saved":
-          // In VS Code the files are changed in the editor, not on disk: they are not saved yet.
-          setStatus(
-            app.host.value?.kind === "vscode"
-              ? `Applied: changed ${files}. They are unsaved: save them with File: Save All, or undo.`
-              : `Saved: wrote ${files}.`,
-          );
+          setStatus(savedText());
           setPreview(null);
-          setCanUndoThis(app.canUndo.value);
-          onApplied?.(plan.set);
+          setStep("undo");
+          applied(savedText());
           break;
         case "pending":
-          setStatus(`Kept for download: ${files}. Download them from “Not saved to disk” in the header.`);
+          setStatus(keptText);
           setPreview(null);
-          setCanUndoThis(app.canUndo.value);
-          onApplied?.(plan.set);
+          setStep("undo");
+          applied(keptText);
           break;
         case "refused":
           setStatus("Not written: the record changed on disk since the preview read it. Reload, then make the edit again.");
@@ -641,6 +752,15 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     { id: "details", title: "Type, tier and outputs", folds: true },
     { id: "names", title: "Names in each output", folds: true },
   ];
+  const access: FormAccess = {
+    text: (key) => { const f = fields.find((each) => each.key === key); return f ? value(f) : ""; },
+    change: set,
+  };
+  /** labelled is a problem with its field as the form calls it, not as the file does. */
+  const labelled = (problem: string) => {
+    const f = fields.find((each) => problem.startsWith(`${each.key}: `));
+    return f ? `${f.label}: ${problem.slice(f.key.length + 2)}` : problem;
+  };
   const problemOf = (f: Field) => inspected.problems.find((p) => p.startsWith(`${f.key}: `))?.slice(f.key.length + 2);
   // A refused edit writes nothing, so its Save warns of nothing.
   const newErrors = check && !check.refused ? check.lintDelta.added.filter((d) => d.severity === "error") : [];
@@ -651,13 +771,14 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
       <form ref={editor} class="edit__form" data-unsaved={draftCount > 0 ? "" : undefined} aria-label={`Edit ${what}`} onSubmit={(e) => void doPreview(e)}>
         {groups.map((g) => {
           const list = fields.filter((f) => f.group === g.id && (!visibleFields || visibleFields.includes(f.key)));
-          if (list.length === 0) return null;
+          if (list.length === 0 && !below?.[g.id]) return null;
           const isTouched = (f: Field) => f.added === true || texts[f.key] !== undefined;
           const inputs = (
             <>
-              {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v), isInactive(f)) ?? (
+              {list.map((f) => renderField?.(f, value(f), (v) => set(f.key, v), isInactive(f), access) ?? (
                 <FieldInput key={f.key} field={f} value={value(f)} set={(v) => set(f.key, v)} files={files}
-                  headings={headings} inherited={inheritedText(f)} properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
+                  headings={headings} inherited={inheritedText(f)} source={sourceOf(f)} pickerNote={pickerNote}
+                  attempt={(text) => setAttempt(text === null ? null : { [f.key]: text })} properties={fields.filter(peer => peer.key === "contract.properties").map(value)[0] ?? ""} disabled={isInactive(f)} problem={problemOf(f)} />
               ))}
               {below?.[g.id]}
             </>
@@ -682,28 +803,36 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         {problems.length > 0 ? (
           <ul class="alert edit__problems" role="alert">
             {problems.map((p) => (
-              <li key={p}>{p}</li>
+              <li key={p}>{labelled(p)}</li>
             ))}
           </ul>
         ) : null}
         {refusal && !preview && status === null ? <p class="edit__refused">This cannot be saved yet: {refusal}</p> : null}
         <div class="edit__foot">
-          <p role="status" class="edit__status">
+          <p ref={statusLine} role="status" class="edit__status" tabIndex={-1}>
             {status}
-            {canUndoThis && app.canUndo.value ? (
+            {step !== null && (step === "undo" ? app.canUndo.value : app.canRedo.value) ? (
               <>
                 {" "}
                 <button type="button" class="button button--small" onClick={() => {
-                  setCanUndoThis(false);
-                  void undo().then((outcome) => setStatus(outcome === "saved" || outcome === "pending" ? "Undone." : null));
-                }}>Undo</button>
+                  statusLine.current?.focus();
+                  setStep(null);
+                  isStepping = true;
+                  // Said here, beside the button, so not in a notice as well.
+                  void (step === "undo" ? app.undo() : app.redo()).then((outcome) => {
+                    if (!mounted.current) return;
+                    const hasLanded = outcome === "saved" || outcome === "pending";
+                    setStatus(!hasLanded ? null : step === "undo" ? "Undone." : "Made again.");
+                    setStep(!hasLanded ? null : step === "undo" ? "redo" : "undo");
+                  }).finally(() => { isStepping = false; });
+                }}>{step === "undo" ? "Undo" : "Redo"}</button>
               </>
             ) : null}
           </p>
         <div class="edit__actions">
           <span>{draftCount === 0 ? "No changes" : `${draftCount} unsaved ${draftCount === 1 ? "change" : "changes"}`}</span>
           {texts !== NOTHING ? <button type="button" class="button" disabled={busy} onClick={discard}>Discard</button> : null}
-          <button type="submit" class="button" disabled={busy}>
+          <button type="submit" class="button" disabled={busy || draftCount === 0}>
             {studio ? "Preview Diff" : "Preview"}
           </button>
           <button

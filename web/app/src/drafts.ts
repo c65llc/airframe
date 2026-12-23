@@ -40,6 +40,14 @@ export function keepDraft(key: string, value: unknown): void {
   held.value = { owner: app.host.value, entries: next };
 }
 
+/** draftField keeps text typed into one field of the record what names, as its edit page does: text put back as it was, initial, is no change to keep. */
+export function draftField(what: string, field: string, text: string, initial: string): void {
+  const key = editDraftKey(what);
+  const others = Object.entries(draftOf<Readonly<Record<string, string>>>(key) ?? {}).filter(([name]) => name !== field);
+  const next = Object.fromEntries(text === initial ? others : [...others, [field, text]]);
+  keepDraft(key, Object.keys(next).length > 0 ? next : undefined);
+}
+
 /** forgetDrafts drops every draft. */
 export function forgetDrafts(): void {
   held.value = { owner: null, entries: NONE };

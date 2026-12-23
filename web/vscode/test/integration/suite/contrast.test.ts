@@ -104,7 +104,7 @@ describe("native contrast authoring", () => {
   it("refuses invalid and stale previews without overwriting newer buffers", async () => {
     const before = disk();
     panel().testContrastPreview("renamed-native", {min: "0"});
-    await waitFor("native invalid contrast refusal", () => panel().testStatus?.preview === true && panel().testStatus?.text.includes("refused") === true);
+    await waitFor("native invalid contrast refusal", () => panel().testStatus?.preview === true && panel().testStatus?.text.includes("Nothing would be written") === true);
     assert.equal(panel().testStatus?.canApply, false);
     assert.equal(disk(), before);
     await preview("renamed-native", {min: "7"});

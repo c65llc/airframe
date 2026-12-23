@@ -130,7 +130,7 @@ test.describe("Edit", () => {
     const form = page.getByRole("form", { name: "Edit component button" });
     await openFolds(form);
     await form.getByRole("textbox", { name: /^Noun/ }).fill("Button");
-    await form.getByRole("textbox", { name: /^web implementations\.web/ }).fill("n/a: the web uses the platform's button");
+    await form.getByRole("textbox", { name: /^Web implementation/ }).fill("n/a: the web uses the platform's button");
     await form.getByRole("button", { name: "Preview" }).click();
     await expect(page.getByLabel("Changes to design-system/components/button.yaml")).toContainText("+noun: Button");
     await page.getByRole("button", { name: "Save", exact: true }).click();

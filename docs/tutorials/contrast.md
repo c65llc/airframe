@@ -22,10 +22,10 @@ Each row is a pair; each column a context. Each check gives the ratio, pass or f
 
 ## Break one
 
-Open `ink-muted`, choose **Edit** and lighten it with the picker (lightness 0.72). **Contrast**, under the value, measures again as you go: muted text on the page background drops to 2.38:1 in light and fails, while dark still passes. **Use a passing colour** puts the nearest one that passes in the field.
+Open `ink-muted`, choose **Edit** and lighten it with the picker (lightness 0.72). The picker says that one of two checks now fails. Choose **Use this colour**, and **Contrast**, under the value, has the detail: muted text on the page background drops to 2.38:1 in light and fails, while dark still passes. **Use sand-500: 5.28:1** puts the nearest one that passes in the field.
 
 <figure class="shot">
-  <a href="/tutorials/contrast/editing.webp"><img src="/tutorials/contrast/editing.webp" width="1400" height="880" alt="The ink-muted edit page with its contrast table: 2.38:1 in light fails and was 5.28:1, with a Use a passing colour button." loading="lazy" decoding="async"></a>
+  <a href="/tutorials/contrast/editing.webp"><img src="/tutorials/contrast/editing.webp" width="1400" height="880" alt="The ink-muted edit page with its contrast table: 2.38:1 in light fails and was 5.28:1, with a Use sand-500: 5.28:1 button." loading="lazy" decoding="async"></a>
   <figcaption>The Save button says how many contrast errors the change would leave.</figcaption>
 </figure>
 

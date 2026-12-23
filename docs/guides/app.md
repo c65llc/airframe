@@ -144,13 +144,15 @@ with the app's name; the version is only in About.
   - **Find** searches the tokens by what they are for, as `airframe find`
     does, while you type, and lists the best match first.
   - A mode column none of the shown tokens varies on is left out; **Show
-    empty mode columns** brings it back.
+    every mode column** brings it back.
+  - The tier and group chosen in the sidebar are in the address
+    (`#/tokens?in=primitive/sand`), so a link opens the same rows.
   - **Readable by file** takes a consumer file, such as
     `web/src/App.tsx`, and keeps the tokens it may read, each with the
     reason; uncheck "Show only the tokens it may read" to see the refusals
     too.
-  - A token's name opens the inspector (`#/tokens/<name>`): its mode keys
-    with their alias chains and resolved values, the names each platform's
+  - A token's name opens the inspector (`#/tokens/<name>`): its value in
+    each mode, with the alias chain behind it, the names each platform's
     emitter writes for it, and links to its usages and its edit page.
   - **Rename…** in the inspector is `airframe rename`: give a new name (and
     a dotted path when the name alone cannot say where it goes) and it
@@ -163,7 +165,7 @@ with the app's name; the version is only in About.
     `--allow-manual`. A colorset the rename leaves stale is named for you to
     delete, since the app deletes nothing. Gantry rulings that cite the
     token keep the old name: the dialog lists each one, with a link to
-    amend it in Gantry. **Undo** in the project menu puts a rename back.
+    amend it in Gantry. **Undo**, beside the message, puts a rename back.
     Following a base's rename
     (`--base`) stays a command, run after `airframe extends update`. Not in
     the VS Code panel.
@@ -209,8 +211,9 @@ flag, an implementation for each platform and its runtime contract.
 
 Under a colour's value, **Contrast** lists every declared pair the colour
 is in, or that your change affects: its ratio as it would be, the least it
-needs, and what it was. **Use a passing colour** puts the nearest one that
-passes in the field.
+needs, and what it was. **Use sand-500: 5.28:1** puts the nearest one that
+passes in the field. While the colour picker is open it says how many of
+those checks the colour being chosen would fail.
 
 What you type is kept until you save or discard it, also while you look at
 another page: the toolbar says **Unsaved changes** and the sidebar marks the
