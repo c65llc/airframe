@@ -25,6 +25,7 @@ import { SourceEditor } from "../components/SourceEditor.tsx";
 import { hrefFor, replaceRoute, route } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { ComponentVariants } from "./ComponentVariants.tsx";
 import { ComponentEvents } from "./ComponentEvents.tsx";
 import { ComponentStates } from "./ComponentStates.tsx";
@@ -76,6 +77,12 @@ export function errorsText(errors: readonly Pick<Diagnostic, "rule">[]): string 
 export interface FormAccess {
   text(key: string): string;
   change(key: string, value: string): void;
+}
+
+/** editLabel is what saving the record what names is called in the menus: "Edit Token", "New Contrast Rule". */
+function editLabel(what: string, isNew: boolean): string {
+  const kind = ["Token", "Component", "Contrast Rule", "Axis"].find((name) => what.startsWith(`${name.toLowerCase()} `)) ?? "Record";
+  return `${isNew ? "New" : "Edit"} ${kind}`;
 }
 
 /** What was saved on a page that another replaced, for that one to say: a new rule's page becomes the rule's own. */
@@ -668,7 +675,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
     setBusy(true);
     setStatus(null);
     try {
-      const outcome = await app.applyRecordEdit(plan.base, async (f) => {
+      const outcome = await saveAs(editLabel(what, source === null), () => app.applyRecordEdit(plan.base, async (f) => {
         const r = await run(f, plan.set);
         if (r.refused) throw new Error(r.refused);
         // A first inherited edit gains its local source before the host write returns.
@@ -681,7 +688,7 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
         setStatus("Saved.");
         setPreview(null);
         applied("Saved.");
-      }, beside);
+      }, beside));
       // What was saved is a draft no longer, even once the reader has gone to another record.
       const isCurrent = owner.current();
       if (outcome === "saved" || outcome === "pending") owner.forget();

@@ -11,6 +11,7 @@ import type { Diagnostic, ImportCSSResult } from "@c65llc/airframe-core";
 import { getCore } from "../core.ts";
 import { blocker, importChanges, importCSSOpen, importedNotice, readSheets, type Sheets } from "../css-import.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
@@ -89,7 +90,7 @@ export function ImportCSS() {
     setSaving(true);
     let result: ImportCSSResult | null = null;
     let error: unknown = null;
-    const outcome = await app.applyEdit(async (f) => {
+    const outcome = await saveAs("Import CSS", () => app.applyEdit(async (f) => {
       try {
         const planned = await importChanges(getCore(), f, sheets, replace);
         result = planned.result;
@@ -98,7 +99,7 @@ export function ImportCSS() {
         error = err;
         return {};
       }
-    });
+    }));
     setSaving(false);
     if (outcome === "discarded") return;
     if (error) app.notice.value = `Airframe could not import the stylesheets: ${message(error)}`;

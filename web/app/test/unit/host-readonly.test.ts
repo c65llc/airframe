@@ -91,6 +91,12 @@ describe("pending changes", () => {
   it("refuses to delete anything", async () => {
     const host = await fromDirectoryInput(picked("brand-kit", project), { scope });
     await expect(host.write({ "ds/a.tokens.json": null })).rejects.toBeInstanceOf(DeletionRefusedError);
+    // One the app made is only forgotten.
+    await host.write({ "ds/made.json": "{}" });
+    expect(host.summary()).toContain("ds/made.json");
+    await host.write({ "ds/made.json": null });
+    expect(await host.read("ds/made.json")).toBeNull();
+    expect(host.summary()).not.toContain("ds/made.json");
     expect(host.pending).toEqual({});
   });
 

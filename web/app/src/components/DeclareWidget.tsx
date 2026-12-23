@@ -10,6 +10,7 @@ import type { DeclareWidgetResult, Files } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { declarationChanges, declaredNotice, declareWidgetOpen, readStarboard } from "../widget-declare.ts";
 import type { StarboardRead } from "../widget-declare.ts";
 
@@ -79,7 +80,7 @@ export function DeclareWidget() {
     setSaving(true);
     let result: DeclareWidgetResult | null = null;
     let error: unknown = null;
-    const outcome = await app.applyEdit(async (f) => {
+    const outcome = await saveAs("Declare Widget", () => app.applyEdit(async (f) => {
       try {
         const planned = await declarationChanges(getCore(), f, starboard, id);
         result = planned.result;
@@ -88,7 +89,7 @@ export function DeclareWidget() {
         error = err;
         return {};
       }
-    });
+    }));
     setSaving(false);
     if (outcome === "discarded") return;
     if (error) app.notice.value = `Airframe could not declare widget ${id}: ${message(error)}. Fix it, then declare the widget again.`;

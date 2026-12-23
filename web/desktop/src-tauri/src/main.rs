@@ -29,6 +29,7 @@ mod confine;
 mod fsops;
 mod git;
 mod git_access;
+mod history;
 mod menu;
 mod new_project;
 mod recents;
@@ -44,6 +45,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
+use tarmac_desktop::kept::{About, Kept};
 use tauri::utils::assets::{AssetKey, AssetsIter, CspHash};
 use tauri::{Assets, Emitter, Runtime};
 
@@ -299,10 +301,14 @@ impl Desktop {
     }
 
     /// write writes changes under the root; the watcher passes over them.
+    /// History keeps the texts before and after, as about says; a failure to
+    /// keep them stops nothing.
     fn write(
         &self,
         id: u32,
         changes: &BTreeMap<String, Option<String>>,
+        about: &About,
+        kept: &Kept,
     ) -> Result<Vec<String>, Refusal> {
         let root = self.root(id)?;
         // Hold suppression through I/O and start its quiet window at completion;
@@ -311,7 +317,15 @@ impl Desktop {
         self.suppress
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .during_write(id, &named, || fsops::write(&root, changes))
+            .during_write(id, &named, || {
+                kept.write(
+                    &root,
+                    about,
+                    changes,
+                    &|path| history::read(&root, path),
+                    || fsops::write(&root, changes, &|path| kept.may_delete(&root, path)),
+                )
+            })
     }
 
     /// git_refs lists the branches and tags of root id's repository.
@@ -500,8 +514,10 @@ async fn write(
     desktop: tauri::State<'_, Desktop>,
     root_id: u32,
     changes: BTreeMap<String, Option<String>>,
+    about: About,
+    kept: tauri::State<'_, Arc<Kept>>,
 ) -> Reply<Vec<String>> {
-    desktop.write(root_id, &changes)
+    desktop.write(root_id, &changes, &about, &kept)
 }
 
 #[tauri::command]
@@ -828,6 +844,7 @@ fn main() {
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(agent::Agent::new(Box::new(agent::Keychain)))
         .manage(git.clone())
+        .manage(history::load(git.clone()))
         .manage(Arc::new(
             acp::Acp::new(acp::settings_file()).with_git_access(git),
         ))
@@ -904,7 +921,15 @@ fn main() {
             cli::cli_offer,
             cli::cli_install,
             cli_run,
-            menu::menu_commands
+            menu::menu_commands,
+            menu::menu_undo,
+            history::history_sync,
+            history::history_list,
+            history::history_texts,
+            history::history_clear,
+            history::git_look,
+            history::git_versions,
+            history::git_version_text
         ])
         .run(context)
         .expect("error while running Airframe");
@@ -1036,6 +1061,59 @@ mod tests {
 
     use super::*;
     use crate::testdir::TestDir;
+
+    use tarmac_desktop::git_access::GitAccess;
+
+    impl Desktop {
+        /// put is write by an app with nowhere to keep a History.
+        fn put(
+            &self,
+            id: u32,
+            changes: &BTreeMap<String, Option<String>>,
+        ) -> Result<Vec<String>, Refusal> {
+            let git = GitAccess::from_parts(git_access::APP, PathBuf::new(), false);
+            let kept = Kept::new("Airframe", None, Arc::new(git));
+            self.write(id, changes, &About::default(), &kept)
+        }
+    }
+
+    #[test]
+    fn a_save_is_kept_and_only_a_file_the_app_made_can_be_unmade() {
+        let d = TestDir::new();
+        d.write("alpha/airframe.yaml", "version: 1\n");
+        let desk = Desktop::new(None);
+        let id = desk.open(&d.path().join("alpha")).unwrap().root_id;
+        let git = GitAccess::from_parts(git_access::APP, d.path().join("settings.json"), false);
+        let kept = Kept::new("Airframe", Some(d.path().join("history")), Arc::new(git));
+        let write = |path: &str, text: Option<&str>| {
+            let changes = [(path.to_string(), text.map(str::to_string))].into();
+            let about = About {
+                label: "New File".into(),
+                kept: vec![path.into()],
+            };
+            desk.write(id, &changes, &about, &kept)
+        };
+        let new = "design-system/new.tokens.json";
+        write(new, Some("x")).unwrap();
+        let root = desk.root(id).unwrap();
+        let steps = kept.steps(&root).unwrap();
+        assert_eq!(steps[0].label, "New File");
+        assert_eq!(steps[0].files[0].path, new);
+
+        let theirs = "design-system/theirs.tokens.json";
+        d.write(&format!("alpha/{theirs}"), "x");
+        assert_eq!(
+            write(theirs, None).unwrap_err().name,
+            "DeletionRefusedError"
+        );
+        write(new, Some("y")).unwrap();
+        d.write(&format!("alpha/{new}"), "changed by hand");
+        assert_eq!(write(new, None).unwrap_err().name, "DeletionRefusedError");
+        d.write(&format!("alpha/{new}"), "y");
+        write(new, None).unwrap();
+        assert!(!d.path().join("alpha").join(new).exists());
+        assert_eq!(kept.steps(&root).unwrap()[0].files[0].change, "deleted");
+    }
     use std::time::{Duration, Instant};
 
     fn project(d: &TestDir, name: &str) -> PathBuf {
@@ -1126,7 +1204,7 @@ mod tests {
         assert_eq!(desk.walk(7, ".").unwrap_err().name, "UnknownRootError");
         assert!(desk.read_text(7, "airframe.yaml").is_err());
         assert!(desk.stat(7, "airframe.yaml").is_err());
-        assert!(desk.write(7, &changes(&[("a.json", Some("x"))])).is_err());
+        assert!(desk.put(7, &changes(&[("a.json", Some("x"))])).is_err());
         assert!(desk.set_scope(7, vec![], vec![]).is_err());
     }
 
@@ -1157,7 +1235,7 @@ mod tests {
             assert!(desk.stat(id, bad).is_err(), "{bad}");
             assert!(desk.walk(id, bad).is_err(), "{bad}");
             assert!(
-                desk.write(id, &changes(&[(bad, Some("x"))])).is_err(),
+                desk.put(id, &changes(&[(bad, Some("x"))])).is_err(),
                 "{bad}"
             );
             // A scope only names paths (the watcher filters by them), so
@@ -1189,13 +1267,10 @@ mod tests {
             (".GIT/config", Some("pwned")),
             ("design-system/a.json", None),
         ] {
-            assert!(
-                desk.write(id, &changes(&[(path, value)])).is_err(),
-                "{path}"
-            );
+            assert!(desk.put(id, &changes(&[(path, value)])).is_err(), "{path}");
         }
         assert_eq!(
-            desk.write(id, &changes(&[("design-system/a.json", None)]))
+            desk.put(id, &changes(&[("design-system/a.json", None)]))
                 .unwrap_err()
                 .name,
             "DeletionRefusedError"
@@ -1203,7 +1278,7 @@ mod tests {
         assert_eq!(d.read("alpha/.git/config"), "[core]\n");
         assert_eq!(d.read("alpha/design-system/a.json"), "keep");
         assert_eq!(
-            desk.write(
+            desk.put(
                 id,
                 &changes(&[
                     ("design-system/a.json", Some("new")),
@@ -1296,7 +1371,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         got.lock().unwrap().clear();
-        desk.write(
+        desk.put(
             id,
             &changes(&[("design-system/a.json", Some("{\"mine\":1}"))]),
         )

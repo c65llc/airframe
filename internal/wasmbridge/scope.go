@@ -29,6 +29,9 @@ import (
 // is, the rulings once gantry.yaml is, the outputs once the tokens load),
 // so the host asks again until nothing new comes.
 type Scope struct {
+	// Content is the content root, cleaned; "" when airframe.yaml is not
+	// there or does not load.
+	Content string `json:"content"`
 	// Walk are the directories to list every file of: the content root,
 	// the vendored copy of the base airframe.yaml extends, each consumer
 	// glob's fixed prefix ("." when a glob has none), each colorset
@@ -59,8 +62,9 @@ func scope(f Files) (Scope, error) {
 		return Scope{}, err
 	}
 	walk, named, read, present, outputs := set{}, set{}, set{}, set{}, set{}
+	content := ""
 	out := func() Scope {
-		return Scope{Walk: walk.sorted(), Named: named.sorted(), Read: read.sorted(), Present: present.minus(read), Outputs: outputs.sorted()}
+		return Scope{Content: content, Walk: walk.sorted(), Named: named.sorted(), Read: read.sorted(), Present: present.minus(read), Outputs: outputs.sorted()}
 	}
 	data, ok := f[config.File]
 	if !ok {
@@ -71,7 +75,7 @@ func scope(f Files) (Scope, error) {
 	if cfg == nil {
 		return out(), nil // lint reports why; nothing else can be known
 	}
-	content := path.Clean(cfg.Content)
+	content = path.Clean(cfg.Content)
 	walk.add(content)
 	// A base is read from the app's vendored copy, which the lock checks.
 	vendored := ""

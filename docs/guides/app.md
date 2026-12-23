@@ -218,8 +218,11 @@ those checks the colour being chosen would fail.
 What you type is kept until you save or discard it, also while you look at
 another page: the toolbar says **Unsaved changes** and the sidebar marks the
 record **Not saved**. A saved edit can be taken back with **Undo** beside
-the message, **Undo Last Edit** in the project menu, or ⌘Z (Ctrl+Z) outside
-a text field, until the project is read again.
+the message, **Undo** in the project menu, which names the edit, or ⌘Z (Ctrl+Z) outside
+a text field, while the project is open. ⌘Z on a page with something typed
+and not saved takes that back first. When another program changed a file
+since, the app says which and writes nothing. The desktop app also keeps a
+[History](desktop.md#undo-and-history).
 
 An empty dark value shows the colour it takes from the base. A transition
 whose easing is a spring says so: iOS and Android play the spring's own

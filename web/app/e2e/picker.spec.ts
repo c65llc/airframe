@@ -62,7 +62,7 @@ test.describe("The colour picker", () => {
     await expect(form.getByRole("textbox", { name: /^Value/ })).toHaveValue('{"colorSpace":"oklch","components":[0.7,0.35,30]}');
     await form.getByRole("button", { name: "Preview" }).click();
     await page.getByRole("button", { name: "Save with 1 new error", exact: true }).click();
-    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     const files = await hostFiles(page);
     expect(files["windows/Generated/DesignTokens.xaml"]).toContain(`x:Key="DesignAccent" Color="${written}"`);
     expect(files["web/src/generated/tokens.css"]).toContain("--accent: oklch(70% 0.35 30);");

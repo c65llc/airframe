@@ -10,6 +10,7 @@ import type { RetireTreatmentResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { ADAPTERS, requestFrom, retiredNotice, retirementChanges, retireTreatmentOpen, usesSummary } from "../treatment-retire.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
@@ -76,7 +77,7 @@ export function RetireTreatment() {
     setSaving(true);
     let result: RetireTreatmentResult | null = null;
     let error: unknown = null;
-    const outcome = await app.applyEdit(async (f) => {
+    const outcome = await saveAs("Retire Treatment", () => app.applyEdit(async (f) => {
       try {
         const planned = await retirementChanges(getCore(), f, req);
         result = planned.result;
@@ -85,7 +86,7 @@ export function RetireTreatment() {
         error = err;
         return {};
       }
-    });
+    }));
     setSaving(false);
     if (outcome === "discarded") return;
     if (error) {

@@ -166,6 +166,22 @@ func TestScopeBeforeTheConfigLoads(t *testing.T) {
 
 // scope never names a directory outside the root, even for a config that
 // does not load because a consumers glob climbs out of it.
+func TestScopeGivesTheContentRootAsTheConfigIsParsed(t *testing.T) {
+	for config, want := range map[string]string{
+		"version: 1\n":                               "design-system",
+		"version: 1\n\"content\": ds\n":              "ds",
+		"{version: 1, content: ds}\n":                "ds",
+		"version: 1\ncontent: >-\n  ds\n":            "ds",
+		"version: 1\ncontent: ./a//b/../c/ # here\n": "a/c",
+		"version: 1\ncontent: a/..\n":                ".",
+		"version: 1\ncontent: [\n":                   "",
+	} {
+		var s Scope
+		mustCall(t, "scope", map[string]any{"files": map[string]string{"airframe.yaml": config}}, &s)
+		assert.Equal(t, want, s.Content, config)
+	}
+}
+
 func TestScopeNeverWalksOutOfTheRoot(t *testing.T) {
 	cfg := "version: 1\ncontent: ds\nplatforms:\n  web:\n    emit: [css]\n    consumers: ['../../../**/*.css', '/abs/**/*.css', 'web/**/*.css']\n"
 	var got Scope
