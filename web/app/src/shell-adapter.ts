@@ -21,7 +21,9 @@ import type { ShellHost, ShellStudio } from "./shell-host.ts";
 import type { StudioEntry } from "./studio.ts";
 import { retireTreatmentOpen } from "./treatment-retire.ts";
 import { countDrafts, hasDrafts } from "./drafts.ts";
-import { redo, undo } from "./undo.ts";
+import { canRedo, canUndo, redo, redoLabel, undo, undoLabel } from "./undo.ts";
+import { menuTitle, saveAs } from "./undo-steps.ts";
+import { historyFiles, recordShowing } from "./record-files.ts";
 import { createSuiteLinks } from "./host/suite-catalog.ts";
 import { openPane, subtitle } from "./shell.ts";
 import { app, canCreateProject, cliSetup, createProject, desktop, desktopRecents, exportForFigma, exportSpecimens, nativeMenu, newProjectBlocker, newProjectOpen, openDesktopFolder, openDesktopRecent } from "./store.ts";
@@ -71,11 +73,15 @@ export function airframeCommands(): MenuCommand[] {
     ...creation,
     // Import CSS… is `airframe import css` (css-import.ts).
     { id: "import-css", label: "Import CSS…", menu: "file", run: () => (importCSSOpen.value = true) },
-    // In the project menu, where the browser has it too; the native Edit menu's Undo is the text field's.
-    { id: "undo-edit", label: "Undo Last Edit", menu: "project", enabled: app.canUndo.value, run: () => void undo() },
-    { id: "redo-edit", label: "Redo Last Edit", menu: "project", enabled: app.canRedo.value, run: () => void redo() },
-    { id: "format", label: "Format Files", menu: "project", separator: true, run: () => void app.applyTidy("formatted", (f) => formatted(getCore(), f)) },
-    { id: "build", label: "Build Outputs", menu: "project", run: () => void app.applyTidy("built", (f) => built(getCore(), f)) },
+    // The desktop app's Edit menu has them (src-tauri/src/menu.rs); the browser's window has no Edit menu of the app's.
+    ...(host.kind === "desktop"
+      ? []
+      : [
+          { id: "undo-edit", label: menuTitle("undo", undoLabel.value), menu: "project" as const, enabled: canUndo.value, run: () => void undo() },
+          { id: "redo-edit", label: menuTitle("redo", redoLabel.value), menu: "project" as const, enabled: canRedo.value, run: () => void redo() },
+        ]),
+    { id: "format", label: "Format Files", menu: "project", separator: true, run: () => void saveAs("Format Files", () => app.applyTidy("formatted", (f) => formatted(getCore(), f))) },
+    { id: "build", label: "Build Outputs", menu: "project", run: () => void saveAs("Build Outputs", () => app.applyTidy("built", (f) => built(getCore(), f))) },
     // Export for Figma writes the folder Figma's variables import reads (store.ts exportForFigma).
     { id: "export-figma", label: "Export for Figma", menu: "project", separator: true, run: () => void exportForFigma() },
     // Export Specimen Sheets writes what `airframe specimen` does (store.ts exportSpecimens).
@@ -276,6 +282,20 @@ export const shellHost: ShellHost = {
     return null;
   },
   notice: () => null,
+
+  history: {
+    files: historyFiles,
+    reads: () => app.reads.value,
+    record: () => recordShowing.value,
+    undoLabel: () => undoLabel.value,
+    redoLabel: () => redoLabel.value,
+    problems: (texts) => app.newErrors(texts),
+    restore: async (label, texts) => {
+      const outcome = await saveAs(label, () => app.applyRestore(texts));
+      if (outcome === "saved" || outcome === "pending") return null;
+      return app.notice.peek() ?? "Not restored: another project was opened. Open this one again, then restore.";
+    },
+  },
 
   pendingChanges: () => {
     const host = app.host.value;

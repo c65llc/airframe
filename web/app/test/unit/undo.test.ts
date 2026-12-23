@@ -7,13 +7,28 @@
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const core = vi.hoisted(() => ({ lint: vi.fn(async () => ({ version: 1, errors: [], warnings: [] })) }));
+// out.css is made from a.json, which no longer builds once it says "broken".
+const core = vi.hoisted(() => ({
+  lint: vi.fn(async (files: Record<string, string>): Promise<{ version: number; errors: { file: string; message: string }[]; warnings: [] }> => ({
+    version: 1,
+    errors: files["a.json"] === "broken" ? [{ file: "a.json", message: "does not parse" }, { file: "out.css", message: "stale" }] : [],
+    warnings: [],
+  })),
+  scope: vi.fn(async (files: Record<string, string>) => ({ outputs: "out.css" in files ? ["out.css"] : [] })),
+  build: vi.fn(async (files: Record<string, string>) => ({
+    files: "out.css" in files ? { "out.css": `made of ${files["a.json"]}` } : {},
+    diagnostics: { errors: files["a.json"] === "broken" ? [{ rule: "parse" }] : [] },
+  })),
+  values: vi.fn(async (files: Record<string, string>) => ({ tokens: Object.keys(files).filter((p) => p.startsWith("ds/")).map((file) => ({ name: file.slice(3, -5), path: [file.slice(3, -5)], file })) })),
+}));
 vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
-import { draftOf, editDraftKey, forgetDrafts, hasDrafts, isUnsaved, keepDraft } from "../../src/drafts.ts";
+import { colourDraftKey, draftField, draftOf, draftsUndone, editDraftKey, forgetDrafts, hasDrafts, isUnsaved, keepDraft } from "../../src/drafts.ts";
 import { MemoryHost } from "../../src/host/memory.ts";
 import { subtitleFor } from "../../src/shell-adapter.ts";
 import { app } from "../../src/store.ts";
-import { listenUndo, redo, undo } from "../../src/undo.ts";
+import { navigate, route } from "../../src/router.ts";
+import { saveAs } from "../../src/undo-steps.ts";
+import { canUndo, listenUndo, redo, stepNotice, undo, undoLabel } from "../../src/undo.ts";
 
 beforeEach(async () => {
   await app.open(new MemoryHost({ "airframe.yaml": "", "a.json": "1", "b.json": "1" }, { name: "Example" }));
@@ -25,10 +40,12 @@ afterEach(() => {
 
 it("takes a saved edit back, and makes it again", async () => {
   await app.applyChanges({ "a.json": "2", "b.json": "2" });
-  await app.applyChanges({ "a.json": "3" });
+  await saveAs("Rename Token", () => app.applyChanges({ "a.json": "3" }));
+  expect(undoLabel.value).toBe("Rename Token");
   expect(await undo()).toBe("saved");
   expect(app.files.value).toEqual({ "airframe.yaml": "", "a.json": "2", "b.json": "2" });
-  expect(app.notice.value).toBe("Undid the last edit.");
+  expect(app.notice.value).toBe("Undid Rename Token.");
+  expect(stepNotice.value).toEqual({ notice: "Undid Rename Token.", offers: "redo" });
   await undo();
   expect(app.files.value).toEqual({ "airframe.yaml": "", "a.json": "1", "b.json": "1" });
   expect(app.canUndo.value).toBe(false);
@@ -48,16 +65,16 @@ it("takes back two edits when asked twice before the first is written", async ()
   expect(app.files.value["a.json"]).toBe("3");
 });
 
-it("offers neither undo nor redo of an undo whose write failed, before or after it is saved again", async () => {
+it("moves an undo whose write failed as the files moved, and it can be made again before or after it is saved again", async () => {
   const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Example" });
   await app.open(host);
   await app.applyChanges({ "a.json": "2" });
   vi.spyOn(host, "write").mockRejectedValueOnce(new Error("Disk full"));
   expect(await app.undo()).toBe("failed");
-  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, false]);
+  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, true]);
   expect(await app.retrySave()).toBe("saved");
   expect(app.files.value["a.json"]).toBe("1");
-  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, false]);
+  expect([app.canUndo.value, app.canRedo.value]).toEqual([false, true]);
 });
 
 it("forgets what was undone once a new edit is saved", async () => {
@@ -72,10 +89,124 @@ it("records nothing for an edit that changed nothing", async () => {
   expect(app.canUndo.value).toBe(false);
 });
 
-it("cannot take back an edit that made a file, nor what came before it", async () => {
+it("takes back an edit that made a file, deleting it only while it holds what the app wrote", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1" }, { name: "Example" });
+  await app.open(host);
   await app.applyChanges({ "a.json": "2" });
   await app.applyChanges({ "a.json": "3", "new.json": "1" });
-  expect(app.canUndo.value).toBe(false);
+  expect(await undo()).toBe("saved");
+  expect(await host.stat("new.json")).toBeNull();
+  await redo();
+  expect(await host.read("new.json")).toBe("1");
+  host.put("new.json", "theirs");
+  await app.reload();
+  expect(await undo()).toBeNull();
+  expect(app.notice.value).toBe("Can't undo Edit: new.json changed since. Nothing was written. Its older version is in git, if it was committed.");
+  expect(await host.read("new.json")).toBe("theirs");
+  // The step under it is still good.
+  host.put("a.json", "2");
+  await app.reload();
+  expect(await undo()).toBe("saved");
+  expect(app.files.value["a.json"]).toBe("1");
+});
+
+it("keeps its steps when another program changes other files, and never writes over what it changed", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1", "b.json": "1" }, { name: "Example" });
+  await app.open(host);
+  await app.applyChanges({ "a.json": "2" });
+  await app.applyChanges({ "b.json": "2" });
+  host.put("b.json", "theirs");
+  // Not yet noticed: the write finds it, and reads the project again.
+  expect(await undo()).toBe("reloaded");
+  expect(await undo()).toBeNull();
+  expect(await undo()).toBe("saved");
+  expect(app.files.value).toMatchObject({ "a.json": "1", "b.json": "theirs" });
+});
+
+it("builds the outputs again when a program built them since, and leaves them when the sources do not build", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1", "out.css": "made of 1" }, { name: "Example" });
+  await app.open(host);
+  await app.applyChanges({ "a.json": "2", "out.css": "made of 2" });
+  host.put("out.css", "/* newer */ made of 2");
+  await app.reload();
+  expect(await undo()).toBe("saved");
+  expect(app.files.value).toMatchObject({ "a.json": "1", "out.css": "made of 1" });
+  expect(await app.applyRestore({ "a.json": "broken" })).toBe("saved");
+  expect(app.files.value).toMatchObject({ "a.json": "broken", "out.css": "made of 1" });
+});
+
+it("restores older texts as a step, and says which errors they would bring", async () => {
+  expect(await app.newErrors({ "a.json": "broken" })).toEqual(["a.json: does not parse", "out.css: stale"]);
+  expect(await app.newErrors({ "b.json": "2" })).toEqual([]);
+  await saveAs("Restore a.json", () => app.applyRestore({ "a.json": "0" }));
+  expect(undoLabel.value).toBe("Restore a.json");
+  await undo();
+  expect(app.files.value["a.json"]).toBe("1");
+});
+
+it("tells the host what a save is called and which files are authored", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1", "out.css": "made of 1" }, { name: "Example" });
+  await app.open(host);
+  const write = vi.spyOn(host, "write");
+  await saveAs("Edit Token", () => app.applyChanges({ "a.json": "2", "out.css": "made of 2" }));
+  expect(write).toHaveBeenLastCalledWith({ "a.json": "2", "out.css": "made of 2" }, { label: "Edit Token", kept: ["a.json"] });
+  await undo();
+  expect(write).toHaveBeenLastCalledWith({ "a.json": "1", "out.css": "made of 1" }, { label: "Undo Edit Token", kept: ["a.json"] });
+});
+
+it("goes back to the record an edit was made on, while it is there", async () => {
+  const host = new MemoryHost({ "airframe.yaml": "", "ds/ink.json": "1", "ds/paper.json": "1" }, { name: "Example" });
+  await app.open(host);
+  navigate({ name: "tokens", token: "ink" });
+  await app.applyChanges({ "ds/ink.json": "2" });
+  navigate({ name: "contrast" });
+  await undo();
+  expect(route.value).toEqual({ name: "tokens", token: "ink" });
+  // Another view of the same record is left as it is.
+  navigate({ name: "usages", token: "ink" });
+  await redo();
+  expect(route.value.name).toBe("usages");
+  navigate({ name: "tokens", token: "gone" });
+  await app.applyChanges({ "ds/ink.json": "3" });
+  navigate({ name: "contrast" });
+  await undo();
+  expect(route.value.name).toBe("contrast");
+  navigate({ name: "tokens" });
+});
+
+it("takes back what is typed and not saved in the record showing before any saved edit", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  await app.applyChanges({ "a.json": "2" });
+  navigate({ name: "tokenEdit", token: "ink" });
+  draftField("token ink", "description", "D", "");
+  draftField("token ink", "description", "Da", "");
+  vi.setSystemTime(Date.now() + 2000);
+  draftField("token ink", "description", "Dark", "");
+  draftField("token ink", "tier", "semantic", "primitive");
+  expect(undoLabel.value).toBe("Unsaved Change");
+  await undo();
+  expect(draftOf(editDraftKey("token ink"))).toEqual({ description: "Dark" });
+  await undo();
+  expect(draftOf(editDraftKey("token ink"))).toEqual({ description: "Da" });
+  const undone = draftsUndone.value;
+  await undo();
+  expect(draftOf(editDraftKey("token ink"))).toBeUndefined();
+  expect(draftsUndone.value).toBe(undone + 1);
+  expect(app.files.value["a.json"]).toBe("2");
+  // A draft of a record that is not showing is left alone, and one saved or discarded has nothing to take back.
+  keepDraft(colourDraftKey("paper"), { colour: "red" });
+  draftField("axis theme", "values", "x", "");
+  draftField("token ink", "tier", "semantic", "primitive");
+  keepDraft(editDraftKey("token ink"), undefined);
+  expect(undoLabel.value).toBe("Edit");
+  navigate({ name: "modes" });
+  expect(undoLabel.value).toBe("Unsaved Change");
+  navigate({ name: "contrast" });
+  await undo();
+  expect(app.files.value["a.json"]).toBe("1");
+  expect(canUndo.value).toBe(false);
+  navigate({ name: "tokens" });
+  vi.useRealTimers();
 });
 
 it("starts a newly opened project with nothing to undo", async () => {

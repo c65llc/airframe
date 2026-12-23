@@ -10,22 +10,23 @@ import { app } from "../store.ts";
 import { applyUpdate, dismissUpdate, updateAvailable } from "../pwa.ts";
 import { CHANGED_NOTICE, needsRetry } from "../state.ts";
 import { renamedCitations } from "../token-rename.ts";
-import { redo, REDONE, undo, UNDONE } from "../undo.ts";
+import { canRedo, canUndo, redo, stepNotice, undo } from "../undo.ts";
 import { RulingLink } from "./RulingRefs.tsx";
 
 export function Toasts() {
   const notice = app.notice.value;
   const renamed = notice !== null && renamedCitations.value?.notice === notice ? renamedCitations.value : null;
+  const offers = notice !== null && stepNotice.value?.notice === notice ? stepNotice.value.offers : null;
   return (
     <div class="toasts" role="status" aria-live="polite">
       {notice ? (
         <div class="toast">
           <span class="toast__text">{notice}</span>
           {renamed?.rulings.map((id) => <RulingLink key={id} id={id}>Open {id}</RulingLink>)}
-          {(notice === REDONE || renamed) && app.canUndo.value ? (
+          {(offers === "undo" || renamed) && canUndo.value ? (
             <button type="button" class="button button--small" onClick={() => void undo()}>Undo</button>
           ) : null}
-          {notice === UNDONE && app.canRedo.value ? (
+          {offers === "redo" && canRedo.value ? (
             <button type="button" class="button button--small" onClick={() => void redo()}>Redo</button>
           ) : null}
           {needsRetry(notice) ? (

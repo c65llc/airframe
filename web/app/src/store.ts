@@ -25,8 +25,19 @@ import { hrefFor, navigate, replaceRoute, route } from "./router.ts";
 import type { Route } from "./router.ts";
 import { createState } from "./state.ts";
 import type { EditOutcome } from "./state.ts";
+import { saveAs } from "./undo-steps.ts";
 
-export const app = createState(getCore());
+export const app = createState(getCore(), {
+  outputs: async (files) => (await getCore().scope(files)).outputs,
+  // Both the outputs that differ, and nothing for sources that do not build: lint then says they are stale.
+  rebuild: async (files) => {
+    const built = await getCore().build(files);
+    return built.diagnostics.errors.length === 0 ? built.files : null;
+  },
+  showing: () => route.value,
+  // The desktop app keeps a History (src-tauri/src/history.rs).
+  hasHistory: () => app.host.peek()?.kind === "desktop",
+});
 
 /** What went wrong opening a project, in words the user can act on; null when nothing did. */
 export const openError = signal<string | null>(null);
@@ -263,7 +274,7 @@ export async function exportForFigma(): Promise<void> {
   if (!app.host.value) return;
   let result: ExportFigmaResult | null = null;
   let error: unknown = null;
-  const outcome = await app.applyEdit(async (files) => {
+  const outcome = await saveAs("Export for Figma", () => app.applyEdit(async (files) => {
     try {
       result = await getCore().exportFigma(files);
     } catch (err) {
@@ -271,7 +282,7 @@ export async function exportForFigma(): Promise<void> {
       return {};
     }
     return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
-  });
+  }));
   // applyEdit discards work from an earlier project, including its notice.
   if (outcome === "discarded") return;
   app.notice.value = figmaNotice(outcome, result, error);
@@ -306,7 +317,7 @@ export async function exportSpecimens(): Promise<void> {
   if (!app.host.value) return;
   let result: ExportSpecimenResult | null = null;
   let error: unknown = null;
-  const outcome = await app.applyEdit(async (files) => {
+  const outcome = await saveAs("Export Specimen Sheets", () => app.applyEdit(async (files) => {
     try {
       result = await getCore().exportSpecimen(files);
     } catch (err) {
@@ -314,7 +325,7 @@ export async function exportSpecimens(): Promise<void> {
       return {};
     }
     return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
-  });
+  }));
   // applyEdit discards work from an earlier project, including its notice.
   if (outcome === "discarded") return;
   app.notice.value = specimenNotice(outcome, result, error);

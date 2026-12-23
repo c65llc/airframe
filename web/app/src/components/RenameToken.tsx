@@ -11,6 +11,7 @@ import { getCore } from "../core.ts";
 import { moveTokenDrafts } from "../drafts.ts";
 import { navigate, replaceRoute, route } from "../router.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { RulingLink } from "./RulingRefs.tsx";
 import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedCitations, renamedNotice, renameTarget, rulingCitations, suggestedPath } from "../token-rename.ts";
 
@@ -82,7 +83,7 @@ export function RenameToken({ name: inspected, path: inspectedPath }: { name: st
     let result: RenameResult | null = null;
     let error: unknown = null;
     const ask = { old, new: wanted, path: path.trim(), allowManual };
-    const outcome = await app.applyEdit(async (f) => {
+    const outcome = await saveAs("Rename Token", () => app.applyEdit(async (f) => {
       try {
         const planned = await renameChanges(getCore(), f, ask);
         result = planned.result;
@@ -102,7 +103,7 @@ export function RenameToken({ name: inspected, path: inspectedPath }: { name: st
         moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
         followRename(result.new, result.old);
       },
-    });
+    }));
     setSaving(false);
     if (outcome === "discarded") return;
     if (error) {

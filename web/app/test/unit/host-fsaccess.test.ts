@@ -312,6 +312,11 @@ describe("the fsaccess host", () => {
   it("deletes nothing, and refuses the whole write that asks to", async () => {
     const { dir, host } = await opened();
     await expect(host.write({ "ds/a.tokens.json": "x\n", "out/tokens.css": null })).rejects.toBeInstanceOf(DeletionRefusedError);
+    // A file this host made goes with the edit that made it, while it holds what the host wrote.
+    await host.write({ "ds/made/new.json": "{}" });
+    await host.write({ "ds/made/new.json": null });
+    expect(await host.stat("ds/made/new.json")).toBeNull();
+    await expect(host.write({ "ds/made/new.json": null })).rejects.toBeInstanceOf(DeletionRefusedError);
     expect(dir.read("ds/a.tokens.json")).toBe("{}\n");
     expect(dir.read("out/tokens.css")).toBe(":root {}\n");
   });

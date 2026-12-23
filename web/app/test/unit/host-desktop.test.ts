@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createProject, DesktopError, DesktopHost, desktopNativeMenu, followChanges, MENU_CLOSE, onMenuClose, onMenuOpen, openDialog, openRecentCheckout, recentCheckouts } from "../../src/host/desktop.ts";
 import { FILES_CHANGED, MENU_COMMAND, MENU_OPEN } from "../../src/host/desktop-messages.ts";
+import { saves } from "../../src/host/history-port.ts";
 import { DeletionRefusedError, InvalidPathError, NoProjectError } from "../../src/host/host.ts";
 import { createState, RELOADED_NOTICE } from "../../src/state.ts";
 import type { StateCore } from "../../src/state.ts";
@@ -100,10 +101,20 @@ describe("DesktopHost writes", () => {
     const h = host(desk);
     await h.write({ [TOKENS]: '{"a": 1}\n', "web/src/generated.css": ":root {}\n" });
     expect(desk.files.get(TOKENS)?.text).toBe('{"a": 1}\n');
-    expect(desk.called("write")).toEqual([{ rootId: 0, changes: { [TOKENS]: '{"a": 1}\n', "web/src/generated.css": ":root {}\n" } }]);
-    await expect(h.write({ [TOKENS]: null })).rejects.toBeInstanceOf(DeletionRefusedError);
+    expect(desk.called("write")).toEqual([{ rootId: 0, changes: { [TOKENS]: '{"a": 1}\n', "web/src/generated.css": ":root {}\n" }, about: { label: "Edit", kept: [] } }]);
+    await expect(h.write({ "airframe.yaml": null })).rejects.toBeInstanceOf(DeletionRefusedError);
     await h.write({});
     expect(desk.called("write")).toHaveLength(1);
+  });
+
+  it("asks Rust to delete a file the page wrote, and says what the change is called", async () => {
+    const desk = new FakeDesktop(project());
+    const h = host(desk);
+    const before = saves.value;
+    await h.write({ "ds/new.json": "{}" }, { label: "Import CSS", kept: ["ds/new.json"] });
+    await h.write({ "ds/new.json": null }, { label: "Undo Import CSS", kept: ["ds/new.json"] });
+    expect(desk.called("write").at(-1)).toEqual({ rootId: 0, changes: { "ds/new.json": null }, about: { label: "Undo Import CSS", kept: ["ds/new.json"] } });
+    expect(saves.value).toBe(before + 2);
   });
 
   it("passes Rust's refusal on by name", async () => {

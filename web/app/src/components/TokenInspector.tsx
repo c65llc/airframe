@@ -18,6 +18,7 @@ import { contextLabel } from "../edit/form.ts";
 import { RenameToken } from "./RenameToken.tsx";
 import { TokenHistory } from "./TokenHistory.tsx";
 import { TokenColourDraft } from "../edit/TokenColourDraft.tsx";
+import { draftsUndone } from "../drafts.ts";
 import { getCore } from "../core.ts";
 import { matchesDesktopShortcut } from "../desktop-shortcut.ts";
 import { hrefFor, navigate, routeAvailable } from "../router.ts";
@@ -202,7 +203,7 @@ export function TokenInspector({ token, close, studio, contrast, draft }: Props)
       </div>
 
       {studio && draft && shown && !token.layer && token.type === "color" &&
-        <TokenColourDraft key={token.name} token={token} shown={shown} contrast={contrast} onDraftFiles={draft} />}
+        <TokenColourDraft key={`${token.name}/${draftsUndone.value}`} token={token} shown={shown} contrast={contrast} onDraftFiles={draft} />}
       <h3 class="token-inspector__subtitle">Value in each mode</h3>
       {error ? (
         <p class="token-inspector__note" role="alert">
