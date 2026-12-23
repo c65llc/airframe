@@ -19,3 +19,9 @@
 The source observer and provider helper are prerequisites, not completion of
 public API or Corten generation. Keep focused review layers and unchanged tests,
 budgets and runner choices. Never claim unavailable native/browser checks passed.
+
+Progress on step 3: owned ReadWith path added. Record project/base reads through
+the report, validate settings, seal scopes and retain original cleanup causes
+before returning any inputs. Vendored aliases use the app view; actual
+Swift/Kotlin component-report consumers are covered. Finish full provider/platform
+gates; public show wiring and actual Corten source authority remain open.
