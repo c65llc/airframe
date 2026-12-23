@@ -87,12 +87,20 @@ export class ReadonlyHost implements Host {
 
   write(changes: Record<string, string | null>): Promise<void> {
     try {
-      checkChanges(changes);
+      checkChanges(changes, (path) => !this.files.has(path));
     } catch (err) {
       return Promise.reject(err as Error);
     }
     if (Object.keys(changes).length > 0) this.lastDownload = {};
-    for (const [path, text] of Object.entries(changes)) if (text !== null) this.pending[path] = text;
+    for (const [path, text] of Object.entries(changes)) {
+      if (text !== null) {
+        this.pending[path] = text;
+        continue;
+      }
+      // A file the app made, undone: it is in no folder the app can reach, so it is only no longer kept.
+      Reflect.deleteProperty(this.pending, path);
+      Reflect.deleteProperty(this.downloaded, path);
+    }
     return Promise.resolve();
   }
 

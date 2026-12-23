@@ -45,3 +45,10 @@ Metadata remains available for the next planning layer.
 No Figma or DOM globals, configuration file, credentials or runtime dependency
 are needed by this domain layer. See the design, plan and ADR in `docs/` for the
 remaining native API, review UI and verification requirements.
+
+`planNativePush(input, snapshot)` combines these layers. The input contains the
+native modes, an explicit base/mode choice for every collection, the file-scoped
+identity mapping and declared mode capacity. The result identifies existing or
+new collections, modes and variables, carries every value and alias cell, and
+reports retained orphans. Existing ID mappings are refused unless the selected
+file key agrees. No API writes occur in the aggregate planner.

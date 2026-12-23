@@ -187,3 +187,15 @@ func TestMCPCommand(t *testing.T) {
 type failWriter struct{}
 
 func (failWriter) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+func TestMCPFigmaDiffMatchesCLI(t *testing.T) {
+	dir := figmaBuildProject(t)
+	code, _, stderr := run("--root", dir, "export", "figma")
+	require.Equal(t, ExitOK, code, stderr)
+	code, want, stderr := run("--root", dir, "figma", "diff", "--snapshot", "fg", "--format", "json")
+	require.Equal(t, ExitOK, code, stderr)
+	result := mcpCalls(t, dir, `{"name":"airframe_figma_diff","arguments":{"snapshot":"fg"}}`)
+	require.Len(t, result, 1)
+	assert.JSONEq(t, want, string(result[0].Structured))
+	assert.Equal(t, fencedJSON(want), result[0].Text)
+}

@@ -14,9 +14,9 @@ cp legacy.tokens.json design-system/tokens/legacy.tokens.json
 exec airframe build
 exec airframe lint
 ! stderr .
-stdout '^component-unruled  3 components and retired treatments$'
-stdout '^component-incomplete  2 components$'
-stdout '^retired-used  \d+ references, tokens and spelling checks'
+stdout '^component-unruled: examined 3 components and retired treatments, findings \d+$'
+stdout '^component-incomplete: examined 2 components, findings \d+$'
+stdout '^retired-used: examined \d+ references, tokens and spelling checks'
 ! stdout ' (error|warn) '
 
 # A component with no ruling is not in the system.

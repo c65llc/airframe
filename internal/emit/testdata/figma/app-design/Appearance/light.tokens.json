@@ -331,13 +331,13 @@
         0,
         0
       ],
-      "alpha": 0.38,
+      "alpha": 0.45,
       "hex": "#000000"
     },
     "$description": "The :focus-visible outline.\n\ntier: semantic",
     "$extensions": {
       "com.figma.aliasData": {
-        "targetVariableName": "black/a380",
+        "targetVariableName": "black/a450",
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [

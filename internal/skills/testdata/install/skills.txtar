@@ -5,18 +5,18 @@
     ".claude/skills/airframe-add-token/SKILL.md": "87a0e00592b338f9cc838a346c7873d6bf0b359d2af3878bdeee8057ffb290bc",
     ".claude/skills/airframe-adopt/SKILL.md": "f8f39d486750c089688bd8a4d39b81c62782c22bc49efff221bcc2e2e0f0c7a6",
     ".claude/skills/airframe-component/SKILL.md": "82e794fa613460bdd76d2cc0c5eb396547af31db6067e410d704a616e3887d5a",
-    ".claude/skills/airframe/SKILL.md": "dc6c511b3cbfc29c8f43f6f4679533d4508556ff91eeff0151a68ee008514965",
+    ".claude/skills/airframe/SKILL.md": "9690890a9bd5ca2007c710adc6a0624a4443ed5219d20b28052767a01ffdc2c5",
     ".cursor/commands/airframe-add-token.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".cursor/commands/airframe-adopt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".cursor/commands/airframe-component.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
-    ".cursor/commands/airframe.md": "6807f8e1700aaedb570ee5f35bfaeff795e299e5b9bf5f445b49fcfecfb0d6b3",
+    ".cursor/commands/airframe.md": "d61121be11db50deca405afe702790ca45ff5bd48a5a4aa081e3be91cb43fe5e",
     ".github/prompts/airframe-add-token.prompt.md": "79301fe24f1a446ae4036498570d0428bee8c0e37f38b11bc7a2043e9075c888",
     ".github/prompts/airframe-adopt.prompt.md": "feaee28896503ba80b813944d4b740385a1437aff1963f1c26a00909e0c037cc",
     ".github/prompts/airframe-component.prompt.md": "251afd39ac14fc5c28724fe1c6f12cb74c3f7c9a5a480ebb4cb0a8dee71c40ae",
-    ".github/prompts/airframe.prompt.md": "6807f8e1700aaedb570ee5f35bfaeff795e299e5b9bf5f445b49fcfecfb0d6b3",
-    "AGENTS.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391",
-    "CONVENTIONS.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391",
-    "GEMINI.md": "3b7bd6e1e2394b875c90c01f5d1c3b1145da967c685201fd30854fdcf56de391"
+    ".github/prompts/airframe.prompt.md": "d61121be11db50deca405afe702790ca45ff5bd48a5a4aa081e3be91cb43fe5e",
+    "AGENTS.md": "62598af8ad7a67d9c264db5f1c7a0922081589b62cc88acd38ce6bd994740cda",
+    "CONVENTIONS.md": "62598af8ad7a67d9c264db5f1c7a0922081589b62cc88acd38ce6bd994740cda",
+    "GEMINI.md": "62598af8ad7a67d9c264db5f1c7a0922081589b62cc88acd38ce6bd994740cda"
   }
 }
 -- .claude/skills/airframe-add-token/SKILL.md --
@@ -296,6 +296,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ## Rules
 
@@ -579,6 +583,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ## Rules
 
@@ -862,6 +870,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ## Rules
 
@@ -961,6 +973,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ##### Rules
 
@@ -1252,6 +1268,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ##### Rules
 
@@ -1543,6 +1563,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ##### Rules
 

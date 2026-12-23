@@ -13,7 +13,7 @@ import { TokenProperties } from "../edit/TokenProperties.tsx";
 import { getCore } from "../core.ts";
 import { EditPage } from "../edit/EditPage.tsx";
 import { componentFields } from "../edit/form.ts";
-import { isUnsaved } from "../drafts.ts";
+import { draftField, draftOf, editDraftKey, isUnsaved } from "../drafts.ts";
 import { hrefFor } from "../router.ts";
 import type { Route } from "../router.ts";
 import { app, desktop } from "../store.ts";
@@ -28,7 +28,13 @@ export function ComponentEdit({ route }: { route: Route }) {
   const [tab, setTab] = useState<"properties" | "inventory" | "runtime">("properties");
   const properties = useCoreCall(() => getCore().values(files, { contexts: [{}] }), [files]);
   const c = value?.components.find((x) => x.id === id);
-  const token = properties.value?.tokens.find((candidate) => candidate.name === property && c?.tokens.some((owned) => owned.name === candidate.name));
+  // Its tokens as the draft has them: the list here is where one is added or taken away.
+  const saved = c?.tokens.map((t) => t.name).join(", ") ?? "";
+  const text = draftOf<Record<string, string>>(editDraftKey(`component ${id}`))?.["tokens"] ?? saved;
+  const owned = text.split(",").map((name) => name.trim()).filter((name) => name !== "");
+  const own = (names: readonly string[]) => draftField(`component ${id}`, "tokens", names.join(", "), saved);
+  const others = (properties.value?.tokens ?? []).map((t) => t.name).filter((name) => !owned.includes(name)).sort();
+  const token = properties.value?.tokens.find((candidate) => candidate.name === property && owned.includes(candidate.name));
   const source = c?.inherited ? null : c?.file ?? Object.keys(files).find((p) => p.endsWith(`/components/${id}.yaml`)) ?? null;
   return (
     <main id="main" class="view edit" aria-labelledby="edit-title">
@@ -61,19 +67,32 @@ export function ComponentEdit({ route }: { route: Route }) {
         </div>}
         <section aria-label="Component token properties" hidden={studio && tab !== "properties"}>
           <h2>Its tokens</h2>
-          <p class="view__note">The tokens this component owns. Choose one to change its value.</p>
+          <p class="view__note">The tokens this component owns. Choose one to change its value{studio ? "" : ", or add and remove them; Save below writes the list"}.</p>
           {properties.error ? <p role="alert">{properties.error}</p> : null}
           <ul class="component-edit__owned" aria-label="Owned tokens">
-            {c.tokens.flatMap((owned) => {
-              const value = properties.value?.tokens.find((candidate) => candidate.name === owned.name)?.values[0];
-              return value ? [<li key={owned.name}><button type="button" class="link-button" onClick={() => setProperty(owned.name)}>{owned.name}</button>
-                <ValueCell value={value} /></li>] : [];
+            {owned.map((name) => {
+              const value = properties.value?.tokens.find((candidate) => candidate.name === name)?.values[0];
+              return <li key={name}>
+                <button type="button" class="link-button" aria-pressed={name === property} onClick={() => setProperty(name === property ? "" : name)}>{name}</button>
+                {value ? <ValueCell value={value} /> : null}
+                {studio ? null : <button type="button" class="button button--small" aria-label={`Remove ${name}`} onClick={() => {
+                  own(owned.filter((other) => other !== name));
+                  document.getElementById("add-owned-token")?.focus();
+                }}>Remove</button>}
+              </li>;
             })}
           </ul>
-          <label class="field"><span>Property token</span><select value={property} onChange={(event) => setProperty(event.currentTarget.value)}>
-            <option value="">Choose a property</option>
-            {c.tokens.map((owned) => <option key={owned.name} value={owned.name}>{owned.name}</option>)}
-          </select></label>
+          {studio ? null : <label class="field" for="add-owned-token"><span>Add a token</span>
+            <select id="add-owned-token" value="" onChange={(event) => {
+              const name = event.currentTarget.value;
+              event.currentTarget.value = "";
+              if (name !== "") own([...owned, name]);
+            }}>
+              <option value="">Choose one to add</option>
+              {others.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>}
+          {token ? <h3 class="component-edit__token">Edit <code>{token.name}</code></h3> : null}
           {token && properties.value ? <TokenProperties key={token.name} token={token} axes={properties.value.axes} tokens={properties.value.tokens} studio={studio} /> : null}
         </section>
         <div hidden={studio && tab === "properties"}>
@@ -93,13 +112,13 @@ export function ComponentEdit({ route }: { route: Route }) {
         <EditPage
           key={c.id}
           what={`component ${c.id}`}
-          fields={componentFields(c, value.platforms, properties.value?.tokens.map((t) => t.name))}
+          fields={componentFields(c, value.platforms, properties.value?.tokens.map((t) => t.name), value.components.map((other) => other.id))}
           source={source}
           studio={studio}
           visibleFields={studio ? componentFields(c, value.platforms).filter((field) => {
             const runtime = field.key.startsWith("contract.") || field.key === "_resetContract";
             return tab === "runtime" ? runtime : !runtime;
-          }).map((field) => field.key) : undefined}
+          }).map((field) => field.key) : componentFields(c, value.platforms).map((field) => field.key).filter((key) => key !== "tokens")}
           run={(f, set) => {
             const reset = set["_resetContract"] === true;
             const resetVariants = set["_resetVariants"] === true;

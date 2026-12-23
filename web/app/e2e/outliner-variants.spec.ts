@@ -28,10 +28,11 @@ test("outliner native names and combined environment overrides save, reopen and 
   await page.goto("./");
   await openFiles(page, fixture, "outliner");
   await page.evaluate(() => { location.hash = "#/tokens/outline-gap/edit"; });
+  const form = page.getByRole("form", { name: "Edit token outline-gap" });
+  await openFolds(form);
   await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("dark");
   await page.getByRole("combobox", { name: "Variation density", exact: true }).selectOption("compact");
   await page.getByRole("button", { name: "Edit this variation" }).click();
-  const form = page.getByRole("form", { name: "Edit token outline-gap" });
   await openFolds(form);
   const mode = form.locator('[id="field-modes.appearance:dark+density:compact"]');
   await expect(mode).toHaveValue("");
@@ -78,9 +79,11 @@ test("all writable name and Figma scope metadata survive the shared editor and c
   const cssName = form.locator('[id="field-names.css"]');
   const variation = form.locator('[id="field-modes.appearance:dark+density:compact"]');
   const chooseVariation = async () => {
+    await openFolds(form);
     await page.getByRole("combobox", { name: "Variation appearance", exact: true }).selectOption("dark");
     await page.getByRole("combobox", { name: "Variation density", exact: true }).selectOption("compact");
     await page.getByRole("button", { name: "Edit this variation", exact: true }).click();
+    await openFolds(form);
   };
   const preview = () => form.getByRole("button", { name: "Preview", exact: true }).click();
   // The label says what lint would add once the check is done, so waiting for it is waiting for the check.

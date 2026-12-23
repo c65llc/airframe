@@ -163,7 +163,7 @@
   },
   "focus-ring": {
     "$type": "color",
-    "$value": "{black.a380}",
+    "$value": "{black.a450}",
     "$description": "The :focus-visible outline."
   },
   "focus-ring-width": {
@@ -627,8 +627,8 @@
   },
   "text-caption": {
     "$type": "dimension",
-    "$value": "{dim.11}",
-    "$description": "11px. Captions, section heads and badges."
+    "$value": "{dim.12}",
+    "$description": "12px. Captions, section heads and badges."
   },
   "text-large": {
     "$type": "dimension",

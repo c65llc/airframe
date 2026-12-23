@@ -4,7 +4,7 @@
 import type { RenameResult } from "@c65llc/airframe-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedNotice, rulingCitations } from "../../src/token-rename.ts";
+import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedNotice, rulingCitations, suggestedPath } from "../../src/token-rename.ts";
 
 const report = (errors: { message: string }[] = []) => ({ version: 1, errors, warnings: [] }) as unknown as RenameResult["diagnostics"];
 
@@ -70,13 +70,13 @@ describe("planSummary", () => {
 
 describe("renamedNotice", () => {
   it("says it renamed, and what is left", () => {
-    expect(renamedNotice("saved", result())).toBe("Renamed gap to spacing. Undo, in the project menu, puts it back.");
+    expect(renamedNotice("saved", result())).toBe("Renamed gap to spacing.");
     const left = result({ manual: [{ file: "Button.tsx", line: 9, message: "m" }], stale: ["apple/Ink.colorset"] });
     expect(renamedNotice("saved", left)).toBe(
-      "Renamed gap to spacing. Undo, in the project menu, puts it back. Next: finish 1 reference by hand (Button.tsx:9); delete apple/Ink.colorset, which the build no longer writes.",
+      "Renamed gap to spacing. Next: finish 1 reference by hand (Button.tsx:9); delete apple/Ink.colorset, which the build no longer writes.",
     );
     const kept = result({ kept: [{ dir: "apple/Mine.colorset", foreign: ["notes.txt"] }] });
-    expect(renamedNotice("saved", kept)).toBe("Renamed gap to spacing. Undo, in the project menu, puts it back. Next: check apple/Mine.colorset (it holds notes.txt), which the build no longer writes but holds files Airframe did not write.");
+    expect(renamedNotice("saved", kept)).toBe("Renamed gap to spacing. Next: check apple/Mine.colorset (it holds notes.txt), which the build no longer writes but holds files Airframe did not write.");
     expect(renamedNotice("pending", result())).toBe("Renaming gap to spacing is ready to download with your other changes.");
     expect(renamedNotice("failed", result())).toBeNull();
   });
@@ -105,6 +105,14 @@ describe("changedPlaces", () => {
       { file: "a.json", lines: [1] }, { file: "b.css", lines: [2, 9] },
     ]);
   });
+});
+
+it("fills in the place of a token whose path does not follow from its name", () => {
+  expect(suggestedPath(["ink-muted"], "ink-muted", "ink-secondary")).toBe("ink-secondary");
+  expect(suggestedPath(["checkout", "main-action"], "checkout-main-action", "checkout-pay-now")).toBe("checkout.pay-now");
+  // Core works this one out, and only a person knows where a token goes that leaves its group.
+  expect(suggestedPath(["leaf", "600"], "leaf-600", "leaf-650")).toBe("");
+  expect(suggestedPath(["checkout", "main-action"], "checkout-main-action", "pay-now")).toBe("");
 });
 
 it("says a refusal in the dialog's words, not the command line's", () => {

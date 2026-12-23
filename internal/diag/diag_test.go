@@ -153,15 +153,13 @@ func TestWriteTextTallyByName(t *testing.T) {
 	var buf bytes.Buffer
 	WriteText(&buf, ds, tallies)
 	want := "a.json: error tier-violation: m\n" +
-		"tier-violation  12 tokens\n" +
-		"orphan  1 items\n" +
-		"component-unruled  2 components (note: rulings checked for syntax only)\n" +
-		"contrast-below  n/a (no contrast invariants declared)\n"
+		"tier-violation: examined 12 tokens, findings 1\n" +
+		"orphan: examined 1 item, findings 0\n" +
+		"component-unruled: examined 2 components, findings 0 (note: rulings checked for syntax only)\n" +
+		"contrast-below: n/a (no contrast invariants declared)\n" +
+		"1 error, 0 warnings\n"
 	if buf.String() != want {
 		t.Fatalf("got %q, want %q", buf.String(), want)
-	}
-	if !strings.HasSuffix(buf.String(), "(no contrast invariants declared)\n") {
-		t.Fatal("output must end with the tally lines")
 	}
 }
 

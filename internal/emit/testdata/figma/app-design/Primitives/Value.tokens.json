@@ -151,7 +151,7 @@
         "com.figma.hiddenFromPublishing": true
       }
     },
-    "a380": {
+    "a450": {
       "$type": "color",
       "$value": {
         "colorSpace": "srgb",
@@ -160,14 +160,14 @@
           0,
           0
         ],
-        "alpha": 0.38,
+        "alpha": 0.45,
         "hex": "#000000"
       },
-      "$description": "Black at 38% opacity.\n\ntier: primitive",
+      "$description": "Black at 45% opacity.\n\ntier: primitive",
       "$extensions": {
         "com.figma.scopes": [],
         "com.figma.codeSyntax": {
-          "WEB": "var(--black-a380)"
+          "WEB": "var(--black-a450)"
         },
         "com.figma.hiddenFromPublishing": true
       }

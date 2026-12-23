@@ -46,7 +46,7 @@ const LAZY_LIBRARIES = /^(@codemirror\/.*|@lezer\/.*)$/;
 // src/host/desktop.ts loads only in the desktop app, with @tauri-apps/api;
 // src/host/window-chrome.ts, which follows the window into full screen,
 // only in the desktop app on macOS (main.tsx).
-const EXPECTED_LAZY_ENTRIES = ["src/e2e-hook.ts", "src/example.ts", "src/host/desktop.ts", "src/host/window-chrome.ts", "src/source/codemirror.ts", "workbox-window"];
+const EXPECTED_LAZY_ENTRIES = ["src/e2e-hook.ts", "src/example.ts", "src/host/desktop-edit.ts", "src/host/desktop.ts", "src/host/window-chrome.ts", "src/source/codemirror.ts", "workbox-window"];
 
 interface ManifestChunk {
   file: string;
