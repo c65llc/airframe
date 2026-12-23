@@ -210,8 +210,16 @@ var removed = []string{
 	"GIT_ALLOW_PROTOCOL",
 }
 
-// fetchEnv is the environment fetching runs in.
-func fetchEnv() []string {
+// networkTransports are what fetching may use. noTransport names none git
+// has: it also stops the lazy fetch a git before 2.44, which does not know
+// GIT_NO_LAZY_FETCH, makes for an object a partial clone lacks.
+const (
+	networkTransports = "https:ssh:file"
+	noTransport       = "none"
+)
+
+// gitEnv is the environment git runs in, allowed only transports.
+func gitEnv(transports string) []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
@@ -222,7 +230,7 @@ func fetchEnv() []string {
 	return append(out,
 		// Only these transports, overriding any protocol.<name>.allow in
 		// the user's config (which would beat -c protocol.allow=never).
-		"GIT_ALLOW_PROTOCOL=https:ssh:file",
+		"GIT_ALLOW_PROTOCOL="+transports,
 		// Never wait on a terminal; credential helpers still answer.
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_NO_LAZY_FETCH=1",
@@ -230,10 +238,10 @@ func fetchEnv() []string {
 }
 
 // git runs git on the bare repository at dir, named explicitly, with
-// transports limited and hooks off, and returns its stdout; the error
+// every transport refused and hooks off, and returns its stdout; the error
 // carries its stderr.
 func git(bin, dir string, args ...string) ([]byte, error) {
-	return runGit(context.Background(), bin, dir, args...)
+	return runGit(context.Background(), noTransport, bin, dir, args...)
 }
 
 // gitNet is git for a command that reaches the network: it is stopped
@@ -241,15 +249,15 @@ func git(bin, dir string, args ...string) ([]byte, error) {
 func gitNet(bin, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), netTimeout)
 	defer cancel()
-	out, err := runGit(ctx, bin, dir, args...)
+	out, err := runGit(ctx, networkTransports, bin, dir, args...)
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return nil, fmt.Errorf("%w after %s", errTimedOut, netTimeout)
 	}
 	return out, err
 }
 
-// runGit is git under ctx.
-func runGit(ctx context.Context, bin, dir string, args ...string) ([]byte, error) {
+// runGit is git under ctx, allowed only transports.
+func runGit(ctx context.Context, transports, bin, dir string, args ...string) ([]byte, error) {
 	full := append([]string{
 		"--no-pager",
 		"-c", "protocol.allow=never",
@@ -263,7 +271,7 @@ func runGit(ctx context.Context, bin, dir string, args ...string) ([]byte, error
 	// A process git started (an ssh connection master, say) may outlive
 	// git and hold its output open; stop waiting for it.
 	cmd.WaitDelay = time.Second
-	cmd.Env = fetchEnv()
+	cmd.Env = gitEnv(transports)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	// ErrWaitDelay means git itself succeeded and only that process
