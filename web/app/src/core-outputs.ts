@@ -11,9 +11,10 @@ import type { StateOptions } from "./state.ts";
 
 export const coreOutputs: Pick<StateOptions, "scope" | "rebuild"> = {
   scope: (files) => getCore().scope(files),
-  // Both the outputs that differ, and nothing for sources that do not build: lint then says they are stale.
   rebuild: async (files) => {
     const built = await getCore().build(files);
-    return built.diagnostics.errors.length === 0 ? built.files : null;
+    const [first] = built.diagnostics.errors;
+    if (first) throw new Error(`${first.file}: ${first.message}`);
+    return built.files;
   },
 };

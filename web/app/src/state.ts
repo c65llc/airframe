@@ -71,8 +71,8 @@ export interface StateOptions {
    * them to what they were, and History keeps none.
    */
   scope?(f: Files): Promise<{ content: string; outputs: Iterable<string> }>;
-  /** The outputs f's sources make, where they differ from f's, or null when they do not build. */
-  rebuild?(f: Files): Promise<Files | null>;
+  /** The outputs f's sources make, where they differ from f's; rejects, saying why, when they do not build. */
+  rebuild?(f: Files): Promise<Files>;
   /** What is showing as an edit is asked for. */
   showing?(): unknown;
   /** Whether there is a History to send the user to. */
@@ -116,6 +116,14 @@ export function checkFailedNotice(err: unknown): string {
 
 function same(a: Stamp | null, b: Stamp | null): boolean {
   return a === b || (a !== null && b !== null && a.mtime === b.mtime && a.size === b.size);
+}
+
+/** What hears a step once it has happened, and why what is generated could not be made again; null when it was. */
+export type OnStep = (step: UndoStep<Place>, unmade: string | null) => void;
+
+/** unmadeNotice says that an undo, a redo or a restore could not make the outputs again, why, and what to do. */
+export function unmadeNotice(cause: string): string {
+  return `The outputs were left as they were: ${cause.replace(/\.$/, "")}. Fix that, then choose Build Outputs.`;
 }
 
 export function createState(core: StateCore, options: StateOptions = {}) {
@@ -162,11 +170,15 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     steps.record({ label, before: Object.fromEntries(Object.keys(changes).map((p) => [p, textIn(before, p)])), after: { ...changes }, place });
   }
 
-  /** withOutputs is written, with the outputs the sources of f make once it holds that; without them when they do not build, and lint then says they are stale. */
-  async function withOutputs(f: Files, written: Texts): Promise<Record<string, string | null>> {
+  /** withOutputs is written, with the outputs the sources of f make once it holds that; without them when they do not build, and onUnmade then hears why. */
+  async function withOutputs(f: Files, written: Texts, onUnmade: (cause: string) => void): Promise<Record<string, string | null>> {
     const next = Object.fromEntries(Object.entries({ ...f, ...written }).filter((e): e is [string, string] => e[1] !== null));
-    const made = await options.rebuild?.(next).catch(() => null);
-    return { ...written, ...(made ?? {}) };
+    try {
+      return { ...written, ...(await options.rebuild?.(next)) };
+    } catch (err) {
+      onUnmade(reason(err));
+      return { ...written };
+    }
   }
 
   /**
@@ -177,11 +189,12 @@ export function createState(core: StateCore, options: StateOptions = {}) {
    * from the sources as the step leaves them, since one it does not touch
    * may have changed meanwhile. Which step is newest is asked in the edit's own turn,
    * so that two presses in a row take back two edits. onStep hears the step
-   * once it has happened.
+   * once it has happened, and why its outputs could not be built, if they couldn't.
    */
-  async function step(dir: Direction, onStep?: (step: UndoStep<Place>) => void): Promise<EditOutcome | null> {
+  async function step(dir: Direction, onStep?: OnStep): Promise<EditOutcome | null> {
     if (!steps.next(dir)) return null;
     let taking: UndoStep<Place> | undefined;
+    let unmade: string | null = null;
     const outcome = await edit(
       async (f) => {
         const next = steps.next(dir);
@@ -198,7 +211,7 @@ export function createState(core: StateCore, options: StateOptions = {}) {
         const isAsLeft = Object.keys(to).every((p) => textIn(f, p) === from[p]);
         // A step of outputs alone is taken back as it was, since building again would undo nothing; one that touched none leaves them be.
         if (isAsLeft && (written.length === 0 || written.length === Object.keys(to).length)) return { ...to };
-        return withOutputs(f, isAsLeft ? to : Object.fromEntries(written));
+        return withOutputs(f, isAsLeft ? to : Object.fromEntries(written), (cause) => { unmade = cause; });
       },
       () => ({}),
       (_host, _before, _changes, landed) => {
@@ -212,7 +225,7 @@ export function createState(core: StateCore, options: StateOptions = {}) {
           if (landed === "failed") owed.push(follow);
           else follow();
         });
-        onStep?.(took);
+        onStep?.(took, unmade);
       },
       () => (taking ? menuTitle(dir, taking.label) : "Edit"),
     );
@@ -220,10 +233,10 @@ export function createState(core: StateCore, options: StateOptions = {}) {
   }
 
   /** undo takes back the last saved edit (step). */
-  const undo = (onStep?: (step: UndoStep<Place>) => void) => step("undo", onStep);
+  const undo = (onStep?: OnStep) => step("undo", onStep);
 
   /** redo makes the last undone edit again (step). */
-  const redo = (onStep?: (step: UndoStep<Place>) => void) => step("redo", onStep);
+  const redo = (onStep?: OnStep) => step("redo", onStep);
 
   // The stamp of each file as last read or written. Files the host lists by
   // name only (Host.listedOnly) are not stamped: they are never written,
@@ -573,9 +586,12 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     }
   }
 
-  /** applyRestore gives files the older texts History or git has of them, as one change, and makes the outputs again. */
-  function applyRestore(texts: Files): Promise<EditOutcome> {
-    return applyEdit((f) => withOutputs(f, texts));
+  /** applyRestore gives files the older texts History or git has of them, as one change, and makes the outputs again; the notice says when it can't. */
+  async function applyRestore(texts: Files): Promise<EditOutcome> {
+    let unmade: string | null = null;
+    const outcome = await applyEdit((f) => withOutputs(f, texts, (cause) => { unmade = cause; }));
+    if (unmade !== null && (outcome === "saved" || outcome === "pending")) notice.value = `Restored. ${unmadeNotice(unmade)}`;
+    return outcome;
   }
 
   /** newErrors is what lint would report as errors with texts in place, and doesn't now: the outputs aside, which a restore makes again. */

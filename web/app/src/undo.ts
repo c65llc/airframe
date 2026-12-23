@@ -14,6 +14,7 @@ import { getCore } from "./core.ts";
 import { canUndoDraft, colourDraftKey, editDraftKey, undoDraft } from "./drafts.ts";
 import { hrefFor, navigate, route } from "./router.ts";
 import type { Route } from "./router.ts";
+import { unmadeNotice } from "./state.ts";
 import type { Place } from "./state.ts";
 import { app } from "./store.ts";
 import { undoKey } from "./undo-steps.ts";
@@ -60,14 +61,15 @@ async function goBack(step: UndoStep<Place>): Promise<void> {
 /** run takes one step, says what it was, and goes back to where it was made. */
 async function run(dir: Direction): Promise<Outcome> {
   let taken: UndoStep<Place> | undefined;
-  const outcome = await app[dir]((step) => { taken = step; });
+  let unmade: string | null = null;
+  const outcome = await app[dir]((step, cause) => { taken = step; unmade = cause; });
   if (outcome === null && !taken) {
     if (app.notice.value === null) app.notice.value = `Nothing to ${dir}.`;
     return outcome;
   }
   if (!taken) return outcome;
   if (outcome === "saved" || outcome === "pending") {
-    const notice = dir === "undo" ? `Undid ${taken.label}.` : `Redid ${taken.label}.`;
+    const notice = `${dir === "undo" ? "Undid" : "Redid"} ${taken.label}.${unmade === null ? "" : ` ${unmadeNotice(unmade)}`}`;
     stepNotice.value = { notice, offers: dir === "undo" ? "redo" : "undo" };
     app.notice.value = notice;
   }

@@ -17,7 +17,7 @@ const core = vi.hoisted(() => ({
   scope: vi.fn(async (files: Record<string, string>) => ({ content: "design-system", outputs: "out.css" in files ? ["out.css"] : [] })),
   build: vi.fn(async (files: Record<string, string>) => ({
     files: "out.css" in files ? { "out.css": `made of ${files["a.json"]}` } : {},
-    diagnostics: { errors: files["a.json"] === "broken" ? [{ rule: "parse" }] : [] },
+    diagnostics: { errors: files["a.json"] === "broken" ? [{ rule: "parse", file: "a.json", message: "does not parse" }] : [] },
   })),
   values: vi.fn(async (files: Record<string, string>) => ({ tokens: Object.keys(files).filter((p) => p.startsWith("ds/")).map((file) => ({ name: file.slice(3, -5), path: [file.slice(3, -5)], file })) })),
 }));
@@ -155,6 +155,14 @@ it("builds the outputs again when a program built them since, and leaves them wh
   expect(app.files.value).toMatchObject({ "a.json": "1", "out.css": "made of 1" });
   expect(await app.applyRestore({ "a.json": "broken" })).toBe("saved");
   expect(app.files.value).toMatchObject({ "a.json": "broken", "out.css": "made of 1" });
+  const unmade = "The outputs were left as they were: a.json: does not parse. Fix that, then choose Build Outputs.";
+  expect(app.notice.value).toBe(`Restored. ${unmade}`);
+  await saveAs("Edit Token", () => app.applyChanges({ "a.json": "3", "out.css": "made of 3" }));
+  host.put("out.css", "/* newer */ made of 3");
+  await app.reload();
+  expect(await undo()).toBe("saved");
+  expect(app.files.value["a.json"]).toBe("broken");
+  expect(app.notice.value).toBe(`Undid Edit Token. ${unmade}`);
 });
 
 it("restores older texts as a step, and says which errors they would bring", async () => {
