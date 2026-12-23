@@ -224,3 +224,30 @@ func TestFigmaCLIAppDesignRoundTripPreservesJSONContract(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, after, "the complete emitted JSON contract is preserved")
 }
+
+func TestFigmaCLIImportsVersionedPluginPullWithFileScopedIdentity(t *testing.T) {
+	dir, _ := figmaCLIProject(t)
+	file := filepath.Join(t.TempDir(), "uijig-figma.json")
+	source := `{"format":"uijig.figma","version":1,"fileKey":"selectedFile","fileName":"Test","collections":[{"id":"c1","name":"Tokens","defaultModeId":"m1","isExtension":false,"modes":[{"id":"m1","name":"Value"}]}],"variables":[{"id":"v1","collectionId":"c1","name":"original","type":"FLOAT","description":"tier: primitive","scopes":[],"codeSyntax":{},"hiddenFromPublishing":true,"valuesByMode":{"m1":2}}],"effectStyles":[],"textStyles":[]}`
+	require.NoError(t, os.WriteFile(file, []byte(source), 0644))
+	code, out, stderr := run("--root", dir, "import", "figma", file, "--dry-run", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var report struct {
+		PlanVersion string
+		Sources     map[string]string
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &report))
+	require.NotEmpty(t, report.PlanVersion)
+	require.Contains(t, report.Sources, "figma.lock.json")
+	require.Contains(t, report.Sources["figma.lock.json"], "selectedFile")
+	code, _, stderr = run("--root", dir, "import", "figma", file, "--dry-run", "--file-key", "differentFile")
+	require.NotEqual(t, ExitOK, code, stderr)
+	require.Contains(t, stderr, "file key")
+	code, _, stderr = run("--root", dir, "import", "figma", file, "--force", "--plan-version", report.PlanVersion)
+	require.Equal(t, ExitOK, code, stderr)
+	lock, err := os.ReadFile(filepath.Join(dir, "figma.lock.json"))
+	require.NoError(t, err)
+	identities, err := importer.ReadFigmaIdentities(lock, "selectedFile")
+	require.NoError(t, err)
+	require.NotEmpty(t, identities)
+}

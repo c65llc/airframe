@@ -357,8 +357,12 @@ choices. The report flags inferred tiers for review.
 
 Configure the named axes and values in `airframe.yaml` first. Unknown modes are
 refused with their source location; mapping does not silently invent an axis.
-The mapping file is limited to 1 MiB. This command reads native DTCG exports;
-plugin and REST transport payloads have separate integration work.
+The mapping file is limited to 1 MiB. The same command also accepts a local
+`uijig.figma` version 1 plugin pull JSON file containing native variables.
+The observed file key populates the identity lock; an explicit conflicting
+`--file-key` is refused. Preview and apply use the same proof and exact plan
+version as a native directory import. A pull containing style records is
+refused by this variable-only import until its style proof is available.
 
 ## 7. Generate component Code Connect templates
 
