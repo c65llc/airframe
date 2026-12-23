@@ -72,6 +72,69 @@ func TestResolverImportRoundTripsAppDesign(t *testing.T) {
 	}
 }
 
+// An existing project whose axes have CSS selectors refuses a mode key that
+// names an axis's base value, so the import must write its keys without one.
+func TestResolverImportKeepsCSSModeKeysValidInAnExistingProject(t *testing.T) {
+	original, problems, err := project.Load(os.DirFS("../../app-design"))
+	require.NoError(t, err)
+	require.Empty(t, problems)
+	disk, err := emit.Resolver(original, config.Platform{Name: "design", Out: map[string]string{"resolver": "dist/design.resolver.json"}})
+	require.NoError(t, err)
+	files := fstest.MapFS{}
+	for name, data := range disk {
+		files[name] = &fstest.MapFile{Data: data}
+	}
+	cfg, err := os.ReadFile("../../app-design/airframe.yaml")
+	require.NoError(t, err)
+	result, err := ImportResolver(files, "dist/design.resolver.json", cfg)
+	require.NoError(t, err)
+	require.Equal(t, len(original.Tokens.Tokens)*result.Contexts, result.Comparisons)
+}
+
+func TestResolverImportOverridesOnlyContextsThatInheritAnotherValue(t *testing.T) {
+	const configuration = `version: 1
+content: design-system
+modes:
+  appearance: {values: [light, dark], base: light, binding: runtime, web: {attr: data-theme}}
+  density: {values: [standard, touch], base: standard, binding: runtime, web: {attr: data-density}}
+platforms:
+  contract: {emit: [json]}
+`
+	resolver := func(touch, darkTouch string) fstest.MapFS {
+		return fstest.MapFS{"design.resolver.json": {Data: []byte(`{
+      "version":"2025.10",
+      "resolutionOrder":[
+        {"type":"set","name":"base","sources":[{"gap":{"$type":"number","$value":4}}]},
+        {"type":"modifier","name":"appearance","default":"light","contexts":{"light":[],"dark":[{"gap":{"$type":"number","$value":2}}]}},
+        {"type":"modifier","name":"density","default":"standard","contexts":{"standard":[],"touch":[]}},
+        {"type":"modifier","name":"airframe-combined","contexts":{
+          "appearance:light+density:standard":[],"appearance:dark+density:standard":[],
+          "appearance:light+density:touch":[{"gap":{"$type":"number","$value":` + touch + `}}],
+          "appearance:dark+density:touch":[{"gap":{"$type":"number","$value":` + darkTouch + `}}]
+        }}
+      ]}`)}}
+	}
+	for name, test := range map[string]struct {
+		touch, darkTouch string
+		modes            map[config.ModeKey]float64
+	}{
+		"inherits the less specific key": {"4", "2", map[config.ModeKey]float64{"appearance:dark": 2}},
+		"returns to the default":         {"4", "4", map[config.ModeKey]float64{"appearance:dark": 2, "appearance:dark+density:touch": 4}},
+		"settles two matching keys":      {"3", "2", map[config.ModeKey]float64{"appearance:dark": 2, "density:touch": 3, "appearance:dark+density:touch": 2}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := ImportResolver(resolver(test.touch, test.darkTouch), "design.resolver.json", []byte(configuration))
+			require.NoError(t, err)
+			require.Equal(t, 4, result.Comparisons)
+			modes := map[config.ModeKey]float64{}
+			for key, value := range result.proven.set.Tokens["gap"].Modes {
+				modes[key] = emit.DTCGValue(value.Lit).(float64)
+			}
+			require.Equal(t, test.modes, modes)
+		})
+	}
+}
+
 func TestResolverImportRefusesChangingInventoryAndInvalidReferences(t *testing.T) {
 	for _, sources := range []string{
 		`{"additional":{"$type":"number","$value":2}}`,

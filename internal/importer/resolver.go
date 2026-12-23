@@ -109,14 +109,7 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 	for _, name := range names {
 		item := resolverSourceToken(base[name], metadata[name])
 		ext := maps.Clone(metadata[name])
-		modes := map[string]any{}
-		for index, context := range doc.contexts {
-			value := context.tokens[name]["$value"]
-			if index != baseIndex && !reflect.DeepEqual(value, base[name]["$value"]) {
-				modes[resolverSelectionKey(context.selection)] = value
-			}
-		}
-		if len(modes) > 0 {
+		if modes := resolverModes(cfg, doc.contexts, name, base[name]["$value"]); len(modes) > 0 {
 			ext["modes"] = modes
 		}
 		item["$extensions"] = map[string]any{tokens.Namespace: ext}
@@ -194,6 +187,51 @@ func ImportResolver(fsys fs.FS, input string, cfgData []byte) (StudioResult, err
 		proven.selections = append(proven.selections, context.selection)
 	}
 	return StudioResult{proven: proven, Files: files, RetiredWidgets: retired, Tokens: len(names), Contexts: len(doc.contexts), Comparisons: comparisons, Inferences: inferences}, nil
+}
+
+// resolverModes writes a token's value in each context as mode overrides. A key
+// may not name the base value of an axis with CSS selectors, so without that
+// pair it also reaches more specific contexts. Those contexts get their own key
+// whenever the values they would inherit differ, even to return to the default.
+func resolverModes(cfg *config.Config, contexts []resolverContext, name string, base any) map[string]any {
+	type override struct {
+		key   config.ModeKey
+		value any
+	}
+	overrides := make([]override, 0, len(contexts))
+	for _, context := range contexts {
+		overrides = append(overrides, override{resolverModeKey(cfg, context.selection), context.tokens[name]["$value"]})
+	}
+	slices.SortStableFunc(overrides, func(a, b override) int { return a.key.Pairs() - b.key.Pairs() })
+	modes := map[string]any{}
+	var written []override
+	for _, item := range overrides {
+		inherited, specificity := []any{base}, 0
+		for _, other := range written {
+			if !other.key.Matches(item.key.Context()) {
+				continue
+			}
+			if other.key.Pairs() > specificity {
+				inherited, specificity = nil, other.key.Pairs()
+			}
+			inherited = append(inherited, other.value)
+		}
+		if slices.ContainsFunc(inherited, func(value any) bool { return !reflect.DeepEqual(value, item.value) }) {
+			modes[string(item.key)] = item.value
+			written = append(written, item)
+		}
+	}
+	return modes
+}
+
+func resolverModeKey(cfg *config.Config, selection config.Context) config.ModeKey {
+	pairs := maps.Clone(selection)
+	for _, axis := range cfg.Axes {
+		if axis.IsBase(pairs[axis.Name]) && !axis.AllowsBaseConstraint() {
+			delete(pairs, axis.Name)
+		}
+	}
+	return config.ModeKey(resolverSelectionKey(pairs))
 }
 
 func resolverWidgetDeclaration(id string) ([]byte, error) {
