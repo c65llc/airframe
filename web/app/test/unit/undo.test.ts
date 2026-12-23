@@ -163,6 +163,11 @@ it("builds the outputs again when a program built them since, and leaves them wh
   expect(await undo()).toBe("saved");
   expect(app.files.value["a.json"]).toBe("broken");
   expect(app.notice.value).toBe(`Undid Edit Token. ${unmade}`);
+  // Nor does it put back the outputs the step remembers, with every file as the step left it.
+  await saveAs("Edit Token", () => app.applyChanges({ "a.json": "4", "out.css": "made of 4" }));
+  expect(await undo()).toBe("saved");
+  expect(app.files.value).toMatchObject({ "a.json": "broken", "out.css": "made of 4" });
+  expect(app.notice.value).toBe(`Undid Edit Token. ${unmade}`);
 });
 
 it("restores older texts as a step, and says which errors they would bring", async () => {

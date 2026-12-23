@@ -170,14 +170,14 @@ export function createState(core: StateCore, options: StateOptions = {}) {
     steps.record({ label, before: Object.fromEntries(Object.keys(changes).map((p) => [p, textIn(before, p)])), after: { ...changes }, place });
   }
 
-  /** withOutputs is written, with the outputs the sources of f make once it holds that; without them when they do not build, and onUnmade then hears why. */
-  async function withOutputs(f: Files, written: Texts, onUnmade: (cause: string) => void): Promise<Record<string, string | null>> {
+  /** withOutputs is written, with the outputs the sources of f make once it holds that; when they do not build, it is sources, the part of written that is no output, and onUnmade hears why. */
+  async function withOutputs(f: Files, written: Texts, sources: Texts, onUnmade: (cause: string) => void): Promise<Record<string, string | null>> {
     const next = Object.fromEntries(Object.entries({ ...f, ...written }).filter((e): e is [string, string] => e[1] !== null));
     try {
       return { ...written, ...(await options.rebuild?.(next)) };
     } catch (err) {
       onUnmade(reason(err));
-      return { ...written };
+      return { ...sources };
     }
   }
 
@@ -207,11 +207,12 @@ export function createState(core: StateCore, options: StateOptions = {}) {
         }
         taking = next;
         const { from, to } = sides(dir, next);
-        const written = Object.entries(to).filter(([p]) => !outputs.value.has(p));
+        const sources = Object.fromEntries(Object.entries(to).filter(([p]) => !outputs.value.has(p)));
+        const count = Object.keys(sources).length;
         const isAsLeft = Object.keys(to).every((p) => textIn(f, p) === from[p]);
         // A step of outputs alone is taken back as it was, since building again would undo nothing; one that touched none leaves them be.
-        if (isAsLeft && (written.length === 0 || written.length === Object.keys(to).length)) return { ...to };
-        return withOutputs(f, isAsLeft ? to : Object.fromEntries(written), (cause) => { unmade = cause; });
+        if (isAsLeft && (count === 0 || count === Object.keys(to).length)) return { ...to };
+        return withOutputs(f, isAsLeft ? to : sources, sources, (cause) => { unmade = cause; });
       },
       () => ({}),
       (_host, _before, _changes, landed) => {
@@ -589,7 +590,7 @@ export function createState(core: StateCore, options: StateOptions = {}) {
   /** applyRestore gives files the older texts History or git has of them, as one change, and makes the outputs again; the notice says when it can't. */
   async function applyRestore(texts: Files): Promise<EditOutcome> {
     let unmade: string | null = null;
-    const outcome = await applyEdit((f) => withOutputs(f, texts, (cause) => { unmade = cause; }));
+    const outcome = await applyEdit((f) => withOutputs(f, texts, texts, (cause) => { unmade = cause; }));
     if (unmade !== null && (outcome === "saved" || outcome === "pending")) notice.value = `Restored. ${unmadeNotice(unmade)}`;
     return outcome;
   }
