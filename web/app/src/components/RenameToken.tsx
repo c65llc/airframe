@@ -9,20 +9,28 @@ import type { RenameResult } from "@c65llc/airframe-core";
 
 import { getCore } from "../core.ts";
 import { moveTokenDrafts } from "../drafts.ts";
-import { navigate } from "../router.ts";
+import { navigate, replaceRoute, route } from "../router.ts";
 import { app } from "../store.ts";
+import { saveAs } from "../undo-steps.ts";
 import { RulingLink } from "./RulingRefs.tsx";
-import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedNotice, renameTarget, rulingCitations } from "../token-rename.ts";
+import { changedPlaces, inThisDialog, planSummary, renameChanges, renamedCitations, renamedNotice, renameTarget, rulingCitations, suggestedPath } from "../token-rename.ts";
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : String(err));
 
+/** followRename keeps the address on the token from once it is called to: the page would say there is no such token. */
+function followRename(from: string, to: string): void {
+  const now = route.value;
+  if ((now.name === "tokens" || now.name === "tokenEdit" || now.name === "usages") && now.token === from) replaceRoute({ ...now, token: to });
+}
+
 type Preview = { key: string; result: RenameResult; changes: number } | { key: string; error: string };
 
-export function RenameToken() {
+/** RenameToken is the dialog; name and path are the inspected token's, which says where a renamed one goes. */
+export function RenameToken({ name: inspected, path: inspectedPath }: { name: string; path: readonly string[] }) {
   const old = renameTarget.value;
   const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
-  const [path, setPath] = useState("");
+  const [typedPath, setPath] = useState<string | null>(null);
   const [allowManual, setAllowManual] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [saving, setSaving] = useState(false);
@@ -35,7 +43,7 @@ export function RenameToken() {
     if (old !== null && !d.open) d.showModal();
     if (old === null && d.open) d.close();
     setName(old ?? "");
-    setPath("");
+    setPath(null);
     setAllowManual(false);
     setPreview(null);
   }, [old]);
@@ -48,6 +56,7 @@ export function RenameToken() {
   }, [openHost]);
 
   const wanted = name.trim();
+  const path = typedPath ?? (old === inspected ? suggestedPath(inspectedPath, inspected, wanted) : "");
   const key = `${old}\u0000${wanted}\u0000${path.trim()}`;
   useEffect(() => {
     if (old === null || wanted === "" || wanted === old) return;
@@ -74,7 +83,7 @@ export function RenameToken() {
     let result: RenameResult | null = null;
     let error: unknown = null;
     const ask = { old, new: wanted, path: path.trim(), allowManual };
-    const outcome = await app.applyEdit(async (f) => {
+    const outcome = await saveAs("Rename Token", () => app.applyEdit(async (f) => {
       try {
         const planned = await renameChanges(getCore(), f, ask);
         result = planned.result;
@@ -85,12 +94,16 @@ export function RenameToken() {
       }
     }, {
       apply: () => {
-        if (result) moveTokenDrafts(result);
+        if (!result) return;
+        moveTokenDrafts(result);
+        followRename(result.old, result.new);
       },
       revert: () => {
-        if (result) moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
+        if (!result) return;
+        moveTokenDrafts({ old: result.new, new: result.old, oldPath: result.newPath, newPath: result.oldPath });
+        followRename(result.new, result.old);
       },
-    });
+    }));
     setSaving(false);
     if (outcome === "discarded") return;
     if (error) {
@@ -98,7 +111,11 @@ export function RenameToken() {
       return;
     }
     const done: RenameResult | null = result;
-    if (done) app.notice.value = renamedNotice(outcome, done, citations) ?? app.notice.value;
+    const notice = done ? renamedNotice(outcome, done, citations) : null;
+    if (notice !== null) {
+      renamedCitations.value = { notice, rulings: [...new Set(citations.map((c) => c.ruling))] };
+      app.notice.value = notice;
+    }
     close();
     // A view-only folder's rename is pending download but already in the app's files: open the new name either way.
     if (done && (outcome === "saved" || outcome === "pending")) navigate({ name: "tokens", token: wanted });

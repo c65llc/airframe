@@ -19,7 +19,7 @@
   --black-a090: oklch(0% 0 0 / 0.09);
   --black-a110: oklch(0% 0 0 / 0.11);
   --black-a170: oklch(0% 0 0 / 0.17);
-  --black-a380: oklch(0% 0 0 / 0.38);
+  --black-a450: oklch(0% 0 0 / 0.45);
   --black-a550: oklch(0% 0 0 / 0.55);
   --black-a560: oklch(0% 0 0 / 0.56);
   --black-a880: oklch(0% 0 0 / 0.88);
@@ -79,7 +79,7 @@
   --fill-quiet: var(--black-a055);
   --fill-selected: var(--black-a090);
   --focus-canvas: var(--canvas-focus);
-  --focus-ring: var(--black-a380);
+  --focus-ring: var(--black-a450);
   --focus-ring-width: var(--dim-3);
   --font-mono: var(--font-system-mono);
   --font-system-mono: ui-monospace, "SF Mono", "SFMono-Regular", "Cascadia Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
@@ -223,7 +223,7 @@
   --suite-titlebar-height: var(--dim-38);
   --suite-workspace-height: var(--dim-42);
   --text-body: var(--dim-13);
-  --text-caption: var(--dim-11);
+  --text-caption: var(--dim-12);
   --text-large: var(--dim-20);
   --text-small: var(--dim-12);
   --text-title: var(--dim-15);

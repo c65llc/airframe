@@ -159,6 +159,9 @@ var Commands = []Command{
 			{Name: "snapshot", Arg: "FILE", Summary: "native mode file or collection folder under the project root; defaults to figma.snapshot"},
 			{Name: "platform", Arg: "NAME", Summary: "configured platform emitting figma; defaults to figma.platform or the unique emitter"},
 			{Name: "format", Arg: "F", Summary: "print as F: text, md or json"},
+		}}, {Name: "connect", Summary: "Generate Code Connect templates from mapped components offline.", Flags: []Flag{
+			{Name: "check", Summary: "list changes without writing and exit 1 when stale"},
+			{Name: "json", Summary: "print a versioned report of changed paths and diagnostics"},
 		}}},
 	},
 	{
@@ -249,24 +252,25 @@ var Commands = []Command{
 
 // handlers run each command by name.
 var handlers = map[string]func(*invocation) int{
-	"export figma": runExportFigma,
-	"figma diff":   runFigmaDiff,
-	"init":         runInit,
-	"fmt":          runFmt,
-	"lint":         runLint,
-	"build":        runBuild,
-	"import":       runImport,
-	"show":         runShow,
-	"usages":       runUsages,
-	"contrast":     runContrast,
-	"find":         runFind,
-	"extract":      runExtract,
-	"diff":         runDiff,
-	"retire":       runRetire,
-	"explain":      runExplain,
-	"rules":        runRules,
-	"schema":       runSchema,
-	"version":      runVersion,
+	"export figma":  runExportFigma,
+	"figma diff":    runFigmaDiff,
+	"figma connect": runFigmaConnect,
+	"init":          runInit,
+	"fmt":           runFmt,
+	"lint":          runLint,
+	"build":         runBuild,
+	"import":        runImport,
+	"show":          runShow,
+	"usages":        runUsages,
+	"contrast":      runContrast,
+	"find":          runFind,
+	"extract":       runExtract,
+	"diff":          runDiff,
+	"retire":        runRetire,
+	"explain":       runExplain,
+	"rules":         runRules,
+	"schema":        runSchema,
+	"version":       runVersion,
 }
 
 // selftestRun is the self-test lint --format gate runs; tests replace it.
@@ -867,7 +871,7 @@ func runBuild(inv *invocation) int {
 	}
 	filter := *inv.lists["platform"]
 	if p != nil {
-		var known []string
+		known := []string{emit.FigmaConnectFormat}
 		for _, pl := range p.Config.Platforms {
 			known = append(known, pl.Name)
 			known = append(known, pl.Emit...)
@@ -932,6 +936,23 @@ func (inv *invocation) build(dir string, p *project.Project, ds []diag.Diagnosti
 			return output.fail(err)
 		}
 		output.written(name)
+	}
+	if !hasErrors(bds) && (len(filter) == 0 || slices.Contains(filter, emit.FigmaConnectFormat)) {
+		stale, err := emit.StaleFigmaConnect(p, gen)
+		if err != nil {
+			return output.fail(err)
+		}
+		for _, file := range stale {
+			if check {
+				output.stale(file)
+				code = ExitFindings
+				continue
+			}
+			if err := root.Remove(file); err != nil {
+				return output.fail(err)
+			}
+			output.removed(file)
+		}
 	}
 	// A lock left behind once extends is dropped is stale too. When it is
 	// airframe's own, --check names it and an unfiltered build removes it;

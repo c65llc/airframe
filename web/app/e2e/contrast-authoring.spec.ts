@@ -38,6 +38,13 @@ test("contrast controls create, rename, reorder, reopen and remove across all co
   await form.getByLabel("Rule ID", { exact: true }).fill("readable-café");
   await form.getByLabel("Foreground", { exact: true }).selectOption("ink");
   await form.getByLabel("Background layer 1", { exact: true }).selectOption("surface");
+  // Only the axes these colours vary by are on to begin with; the rest are there to add.
+  await expect(form.getByRole("checkbox", { name: "Check appearance", exact: true })).toBeChecked();
+  for (const axis of ["density", "platform", "text-scale"]) {
+    const check = form.getByRole("checkbox", { name: `Check ${axis}`, exact: true });
+    await expect(check).not.toBeChecked();
+    await check.check();
+  }
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText(source);
   expect(await hostFiles(page)).toEqual(before);
@@ -89,7 +96,7 @@ test("invalid policy edits and changed source snapshots cannot write", async ({ 
   const before = await hostFiles(page);
   await form.getByLabel("Minimum ratio", { exact: true }).fill("0");
   await form.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+  await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("Nothing would be written");
   await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   expect(await hostFiles(page)).toEqual(before);
   await form.getByLabel("Minimum ratio", { exact: true }).fill("7");

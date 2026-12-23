@@ -13,7 +13,7 @@ stdout 'error mode-base-value: density:standard is the base density'
 cp component-ok.tokens.json design-system/tokens/component.tokens.json
 exec airframe build
 exec airframe lint
-! stdout 'error'
+! stdout ': error '
 
 -- component.tokens.json --
 {

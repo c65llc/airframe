@@ -11,6 +11,7 @@ import (
 	"github.com/c65llc/airframe/internal/project"
 	"go.yaml.in/yaml/v3"
 	"io/fs"
+	"reflect"
 )
 
 // AxisSetArgs replaces one complete mode-axis definition; null removes it.
@@ -62,8 +63,15 @@ func PlanAxisSet(fsys fs.FS, a AxisSetArgs) (*Plan, error) {
 	if value != nil {
 		v = value
 	}
+	var old *yaml.Node
+	if i := pair(modes, a.Name); i >= 0 {
+		old = modes.Content[i+1]
+	}
 	if err = setYAML(modes, a.Name, v); err != nil {
 		return nil, err
+	}
+	if i := pair(modes, a.Name); i >= 0 && old != nil {
+		modes.Content[i+1] = asWritten(old, modes.Content[i+1])
 	}
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
@@ -77,4 +85,49 @@ func PlanAxisSet(fsys fs.FS, a AxisSetArgs) (*Plan, error) {
 		return nil, err
 	}
 	return (prepared{p: p, changed: map[string][]byte{config.File: canonical}, versionOf: func(np *project.Project) string { return fileVersion(np, config.File, true) }}).planned(fsys)
+}
+
+// asWritten is next, spelled as old spells what the two share: its key
+// order, its quotes and its comments. The edit's diff then shows the
+// change, not a definition written over in another style.
+func asWritten(old, next *yaml.Node) *yaml.Node {
+	if sameYAML(old, next) {
+		return old
+	}
+	if old.Kind != next.Kind || old.Kind == yaml.ScalarNode {
+		return next
+	}
+	out := *old
+	out.Content = nil
+	if old.Kind == yaml.SequenceNode {
+		for _, item := range next.Content {
+			kept := item
+			for _, was := range old.Content {
+				if sameYAML(was, item) {
+					kept = was
+					break
+				}
+			}
+			out.Content = append(out.Content, kept)
+		}
+		return &out
+	}
+	for i := 0; i+1 < len(old.Content); i += 2 {
+		if j := pair(next, old.Content[i].Value); j >= 0 {
+			out.Content = append(out.Content, old.Content[i], asWritten(old.Content[i+1], next.Content[j+1]))
+		}
+	}
+	for j := 0; j+1 < len(next.Content); j += 2 {
+		if pair(old, next.Content[j].Value) < 0 {
+			out.Content = append(out.Content, next.Content[j], next.Content[j+1])
+		}
+	}
+	return &out
+}
+
+// sameYAML reports whether a and b hold the same value, however each is
+// written.
+func sameYAML(a, b *yaml.Node) bool {
+	var x, y any
+	return a.Decode(&x) == nil && b.Decode(&y) == nil && reflect.DeepEqual(x, y)
 }

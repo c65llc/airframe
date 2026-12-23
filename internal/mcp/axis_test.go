@@ -27,6 +27,17 @@ func TestAxisEditPreservesConfigAndRefusesDanglingVariants(t *testing.T) {
 	require.Contains(t, files["airframe.yaml"], "density:")
 }
 
+func TestAxisEditKeepsTheRestOfTheDefinitionAsWritten(t *testing.T) {
+	line := `  appearance: {values: [light, dark], binding: runtime, web: {light: ":root", dark: ["@media (prefers-color-scheme: dark) :root", ":root[data-theme='dark']"]}} # themes` + "\n"
+	files := project.MemFS{
+		"airframe.yaml":               "version: 1\ncontent: design-system\nmodes:\n" + line + "platforms:\n  macos: {emit: [swift], out: {swift: out.swift}}\n",
+		"design-system/a.tokens.json": `{"gap":{"$type":"number","$value":8}}`,
+	}
+	plan, err := PlanAxisSet(files, AxisSetArgs{Name: "appearance", Value: json.RawMessage(`{"web":{"light":":root"},"binding":"runtime","values":["light"],"group":"theme"}`)})
+	require.NoError(t, err)
+	require.Contains(t, string(plan.Sources["airframe.yaml"]), `  appearance: {values: [light], binding: runtime, web: {light: ":root"}, group: theme} # themes`+"\n")
+}
+
 func TestComponentFormCanRemoveItsWholeRuntimeContract(t *testing.T) {
 	const file = "design-system/components/row.yaml"
 	files := project.MemFS{

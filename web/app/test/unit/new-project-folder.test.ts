@@ -7,7 +7,7 @@ import { checkNewProject, createProjectFolder, memoryRecentStore, NEW_PROJECT_LI
 import type { ScopeFn } from "../../src/host/host.ts";
 import { folder } from "./fake-fs.ts";
 
-const scope: ScopeFn = (files) => Promise.resolve({ walk: ["design-system"], named: ["airframe.yaml", "README.md"], read: Object.keys(files).sort(), present: [], outputs: [] });
+const scope: ScopeFn = (files) => Promise.resolve({ content: "ds", walk: ["design-system"], named: ["airframe.yaml", "README.md"], read: Object.keys(files).sort(), present: [], outputs: [] });
 
 const plan = {
   "airframe.yaml": "version: 1\n",

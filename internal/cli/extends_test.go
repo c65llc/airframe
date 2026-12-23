@@ -655,7 +655,7 @@ func TestInitBaseProfile(t *testing.T) {
 	assert.Contains(t, string(readme), "extends:\n  name: my-base")
 	code, out, stderr = run("--root", r.Dir, "lint", "--strict")
 	require.Equal(t, ExitOK, code, out+stderr)
-	assert.Contains(t, out, "reference-undeclared  n/a (no platform declares consumers)")
+	assert.Contains(t, out, "reference-undeclared: n/a (no platform declares consumers)")
 	pin := r.Commit("the base")
 
 	t.Setenv("AIRFRAME_CACHE", t.TempDir())

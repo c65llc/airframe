@@ -9,6 +9,7 @@
 import { get, set } from "idb-keyval";
 
 import { checkChanges, checkPath, CONFIG_FILE, NoProjectError, selectFiles, SKIPPED_DIRS } from "./host.ts";
+import { OwnFiles } from "../undo-steps.ts";
 import type { Files, Host, ScopeFn, Stamp } from "./host.ts";
 
 // The parts of the File System Access API this host uses. TypeScript's DOM
@@ -339,6 +340,7 @@ export class FsAccessHost implements Host {
   /** This folder's entry in Recent. */
   recentId: string;
   private listed: ReadonlySet<string> = new Set();
+  private readonly own = new OwnFiles();
   private readonly root: DirHandle;
   private readonly scope: ScopeFn;
 
@@ -453,12 +455,29 @@ export class FsAccessHost implements Host {
   }
 
   async write(changes: Record<string, string | null>): Promise<void> {
-    checkChanges(changes);
+    // The texts there now, for what this host created, is about to, or deletes.
+    const was: Record<string, string | null> = {};
+    for (const path of Object.keys(changes)) {
+      checkPath(path);
+      if (this.own.has(path)) was[path] = await this.read(path);
+      else was[path] = (await this.stat(path)) === null ? null : "";
+    }
+    // A file already gone may be deleted: Save again repeats a save that failed after deleting it.
+    checkChanges(changes, (path) => was[path] === null || this.own.made(path, was[path] ?? null));
     for (const [path, text] of Object.entries(changes)) {
-      if (text === null) continue; // refused by checkChanges
+      // A file written part way is this host's; one not deleted yet stays so, for Save again to delete.
+      if (text !== null) this.own.wrote(was, { [path]: text });
       const parts = path.split("/");
       const base = parts.pop() as string;
       let dir = this.root;
+      if (text === null) {
+        if ((await this.stat(path)) !== null) {
+          for (const part of parts) dir = await dir.getDirectoryHandle(part);
+          await dir.removeEntry(base);
+        }
+        this.own.wrote(was, { [path]: null });
+        continue;
+      }
       for (const part of parts) dir = await dir.getDirectoryHandle(part, { create: true });
       await writeAtomically(dir, base, text);
     }

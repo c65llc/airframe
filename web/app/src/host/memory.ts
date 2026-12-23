@@ -9,6 +9,7 @@
 // how a test plays an editor changing a file underneath the app.
 
 import { byteLength, checkChanges, checkPath, CONFIG_FILE, NoProjectError } from "./host.ts";
+import { OwnFiles } from "../undo-steps.ts";
 import type { Files, Host, Stamp } from "./host.ts";
 
 export interface MemoryOptions {
@@ -28,6 +29,7 @@ export class MemoryHost implements Host {
   readonly canWrite: boolean;
   private readonly files = new Map<string, Entry>();
   private clock = 0;
+  private readonly own = new OwnFiles();
 
   constructor(files: Files, opts: MemoryOptions) {
     this.name = opts.name;
@@ -53,12 +55,18 @@ export class MemoryHost implements Host {
   }
 
   write(changes: Record<string, string | null>): Promise<void> {
+    const was = Object.fromEntries(Object.keys(changes).map((path) => [path, this.files.get(path)?.text ?? null]));
     try {
-      checkChanges(changes);
+      checkChanges(changes, (path) => this.own.made(path, was[path] ?? null));
     } catch (err) {
       return Promise.reject(err as Error);
     }
-    if (this.canWrite) for (const [path, text] of Object.entries(changes)) if (text !== null) this.put(path, text);
+    if (!this.canWrite) return Promise.resolve();
+    this.own.wrote(was, changes);
+    for (const [path, text] of Object.entries(changes)) {
+      if (text === null) this.remove(path);
+      else this.put(path, text);
+    }
     return Promise.resolve();
   }
 

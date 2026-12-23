@@ -6,7 +6,9 @@ import { render } from "preact";
 import "./generated/chrome.css";
 import "./app.css";
 import { App } from "./App.tsx";
+import { connectHistory, followUndoLabels, refreshHistory } from "./file-history.ts";
 import { startPwa } from "./pwa.ts";
+import { followRecord } from "./record-files.ts";
 import { startRouter } from "./router.ts";
 import { closeProject } from "./shell.ts";
 import { enableStudio, shellHost } from "./shell-adapter.ts";
@@ -59,6 +61,33 @@ if (desktop) {
         console.warn("Airframe could not follow the window into full screen; the toolbar keeps room for the window's buttons there.", err);
       });
   }
+  // History and git (src-tauri/src/history.rs), and the Edit menu's Undo and Redo, which are the page's.
+  void Promise.all([import("./host/desktop.ts"), import("./host/desktop-edit.ts")])
+    .then(([host, edit]) => {
+      const bridge = host.tauriBridge();
+      followRecord();
+      connectHistory({
+        invoke: (command, args) => bridge.invoke(command, args),
+        rootId: () => {
+          const open = app.host.value;
+          return open instanceof host.DesktopHost ? open.rootId : null;
+        },
+        project: shellHost.history,
+      });
+      // A commit made in a terminal changes what git has, and no file.
+      addEventListener("focus", refreshHistory);
+      followUndoLabels(shellHost.history, (labels) => bridge.invoke("menu_undo", { labels }), document);
+      const edits = new edit.DesktopEdits({
+        execCommand: (step) => void document.execCommand(step),
+        now: () => performance.now(),
+        mac: /Mac/.test(navigator.platform),
+      });
+      edits.listen(window);
+      return edit.onMenuEdit(bridge, edits, document);
+    })
+    .catch((err: unknown) => {
+      console.warn("Airframe could not start History or follow the Edit menu; saving works as usual, and Ctrl+Z or ⌘Z undoes.", err);
+    });
   void import("./host/desktop.ts")
     .then((m) =>
       Promise.all([

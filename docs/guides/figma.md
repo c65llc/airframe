@@ -363,3 +363,62 @@ The observed file key populates the identity lock; an explicit conflicting
 `--file-key` is refused. Preview and apply use the same proof and exact plan
 version as a native directory import. A pull containing style records is
 refused by this variable-only import until its style proof is available.
+
+## 7. Generate component Code Connect templates
+
+Copy the component or component set's Figma node URL into its inventory entry.
+Declare the repository-relative source file for each platform, and use contract
+property names and enum values as the exact Figma property names and options.
+
+```yaml
+id: button
+shared: true
+figma: https://www.figma.com/design/ExampleFile/Button?node-id=1-2
+implementations:
+  web: src/Button.tsx
+contract:
+  properties:
+    label: {type: string, default: Save}
+    disabled: {type: boolean, default: false}
+    variant: {type: enum, values: [primary, plain], default: primary}
+```
+
+Run `airframe figma connect` (or a full `airframe build`). The template lives at
+`<content>/generated/figma-connect/web/button.figma.ts`. The command works
+with cached bases offline, and `--check` reports missing, changed or obsolete
+templates without writing. `fmt` leaves the generated templates alone. Use the
+ordinary `emitted-stale` rule to check the outputs in a full lint run.
+
+Airframe supports JSX/TSX, Swift, Kotlin and XAML declarations. The code name
+comes from the implementation filename (or the Pascal-case inventory ID when
+the basename is not a code identifier). Snippets assume the named component
+accepts the contract's properties; review the real signature before publishing.
+String, Boolean and enum properties read the corresponding Figma instance
+properties. Integer properties are recorded as manual mapping comments. Source
+files declared as unavailable, style-only files and inherited base entries with
+no local implementations do not produce templates. Widgets require their own
+component mapping inventory and are deferred.
+
+Use a separate Code Connect configuration per platform when publishing so that
+Figma receives the appropriate language and label. For the example above, save
+this configuration at your project root:
+
+```json
+{
+  "codeConnect": {
+    "include": ["design-system/generated/figma-connect/web/**/*.figma.ts"],
+    "label": "React",
+    "language": "jsx"
+  }
+}
+```
+
+Adjust `include` to your content root; for SwiftUI use `swift`, for Compose use
+`kotlin`, and for WinUI markup use `xml`. Install the official CLI and use its
+`figma connect parse --config figma.config.json --exit-on-unreadable-files`
+command to validate locally. After checking the source links and property
+mappings, an authorized Figma user can run `figma connect publish --config
+figma.config.json` with the required seat and library permissions. See Figma's
+[CLI guide](https://developers.figma.com/docs/code-connect/cli-reference/) and
+[template guide](https://developers.figma.com/docs/code-connect/template-files/).
+Airframe generates files only. Publishing remains an explicit Figma CLI action.

@@ -223,10 +223,10 @@ they keep their pacing under reduced motion:
 ```console
 $ airframe lint --strict
 …
-duration-above  9 tokens
-motion-literal  5 files
-motion-reduced-missing  9 tokens
-spring-fallback-drift  2 tokens
+duration-above: examined 9 tokens, findings 0
+motion-literal: examined 5 files, findings 0
+motion-reduced-missing: examined 9 tokens, findings 0
+spring-fallback-drift: examined 2 tokens, findings 0
 …
 ```
 

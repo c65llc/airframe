@@ -7,6 +7,7 @@
 // nearest passing token to alias, or, for a token that holds its own colour,
 // the nearest passing lightness.
 
+import { useEffect } from "preact/hooks";
 import type { ContrastCell, Files } from "@c65llc/airframe-core";
 
 import { minText } from "../contrast/matrix.ts";
@@ -27,40 +28,61 @@ export function relevantCells(token: string, before: readonly ContrastCell[], ne
     .sort((a, b) => Number(a.cell.pass) - Number(b.cell.pass));
 }
 
+/** contrastSummary is what the checks come to, in a line: how many fail, and the ratio furthest from what it needs. */
+export function contrastSummary(cells: readonly ContrastCell[]): string {
+  const failing = cells.filter((cell) => !cell.pass);
+  const count = `${cells.length} ${cells.length === 1 ? "check" : "checks"}`;
+  if (failing.length === 0) return cells.length === 1 ? "Its contrast check passes." : `All ${count} pass.`;
+  return `${failing.length} of ${count} ${cells.length === 1 ? "fails" : "fail"}.`;
+}
+
+/** worstOf is the check with the least room over what it needs. */
+function worstOf(cells: readonly ContrastCell[]): ContrastCell | undefined {
+  return [...cells].sort((a, b) => a.ratio / a.min - b.ratio / b.min)[0];
+}
+
 interface Props {
   token: string;
   /** Its tier: a semantic token takes an alias, not a colour of its own. */
   tier: string;
   /** The files as the draft would leave them, or null for the files as they are. */
   proposed: Files | null;
+  /** The draft cannot be saved, so there is no colour to measure. */
+  isInvalid?: boolean;
+  /** Told what the checks come to, for a picker further up the page to repeat. */
+  onMeasured?(summary: string | null): void;
   /** The level of its heading. */
   headings?: HeadingLevel;
   /** Puts a passing colour in the field for the mode key a repair names ("" for the base value). */
   use(modeKey: string, value: string): void;
 }
 
-export function TokenContrast({ token, tier, proposed, use, headings: Heading = "h3" }: Props) {
+export function TokenContrast({ token, tier, proposed, isInvalid = false, onMeasured, use, headings: Heading = "h3" }: Props) {
   const files = app.files.value;
   // The VS Code panel's core gives no repairs: it refuses matrix with a second argument (vscode-messages.ts).
   const repairs = app.host.value?.kind !== "vscode";
   const measure = (at: Files) => repairs ? getCore().matrix(at, true) : getCore().matrix(at);
   const now = useCoreCall(() => measure(files), [files, repairs]);
   const next = useCoreCall(() => measure(proposed ?? files), [proposed ?? files, repairs]);
+  const rows = now.value && next.value ? relevantCells(token, now.value, next.value) : null;
+  const cells = rows?.map(({ cell }) => cell) ?? [];
+  const worst = worstOf(cells);
+  const summary = worst && !isInvalid ? `${contrastSummary(cells)} ${cells.length > 1 ? "Closest" : "Ratio"}: ${worst.problem ?? worst.ratioText}, needs ${minText(worst.min)}.` : null;
+  useEffect(() => { onMeasured?.(summary); }, [summary]);
+  if (isInvalid) return <p class="view__note">Contrast is measured once this value can be saved.</p>;
   if (now.error || next.error) return <p class="view__note">Contrast could not be measured: {now.error ?? next.error}</p>;
-  if (!now.value || !next.value) return <p class="view__note">Measuring contrast…</p>;
-  const rows = relevantCells(token, now.value, next.value);
+  if (rows === null) return <p class="view__note">Measuring contrast…</p>;
   if (rows.length === 0 && !repairs) {
     return <p class="view__note">No contrast rule names this colour. One may still check a colour that aliases it: run Lint to see.</p>;
   }
   if (rows.length === 0) {
     return <p class="view__note">No contrast rule checks this colour. {routeAvailable("contrastEdit") ? <a href={hrefFor({ name: "contrastEdit" })}>Add a contrast rule</a> : null}</p>;
   }
-  const failing = rows.filter(({ cell }) => !cell.pass).length;
   return (
     <section class="token-contrast" aria-label="Contrast">
       <Heading class="token-contrast__title">Contrast</Heading>
-      <p class="view__note" role="status">{failing === 0 ? `All ${rows.length} checks pass.` : `${failing} of ${rows.length} checks fail.`}</p>
-      <div class="inventory__scroll">
+      <p class="view__note" role="status">{contrastSummary(cells)}</p>
+      <div class="inventory__scroll" tabIndex={0} role="group" aria-label="Contrast checks">
         <table class="inventory__table">
           <caption class="visually-hidden">Contrast checks this colour affects</caption>
           <thead><tr><th scope="col">Pair</th><th scope="col">Where</th><th scope="col">Ratio</th><th scope="col">Needs</th><th scope="col">Fix</th></tr></thead>

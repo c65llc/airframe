@@ -61,7 +61,7 @@ test.describe("The desktop app's path", () => {
     await form.getByRole("textbox", { name: /^Description/ }).fill("Saved from the desktop app");
     await form.getByRole("button", { name: "Preview" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     expect(await text(page, SEMANTIC)).toContain("Saved from the desktop app");
     // The app's own write is no outside change.
     await expect(page.locator(".toast").filter({ hasText: "Reloaded: changed on disk" })).toHaveCount(0);
@@ -101,7 +101,7 @@ test.describe("Desktop token matrix", () => {
     await search.press("Enter");
     await expect(page.getByText(/Showing \d+ of \d+ tokens/)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "compact", exact: true })).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Show 2 empty mode columns" }).check();
+    await page.getByRole("checkbox", { name: "Show every mode column" }).check();
     await expect(page.getByRole("columnheader", { name: "compact", exact: true }).first()).toBeVisible();
     await page.locator('tr:has(button[data-token="surface"]) .swatch').first().click();
     await expect(page.getByRole("complementary", { name: "surface" })).toBeVisible();
@@ -151,6 +151,8 @@ test("keeps an unauthored contrast repair in its selected appearance after a sli
     (input) => (globalThis as unknown as { __airframeE2E: DesktopHook }).__airframeE2E.desktopOpen(input, "repair"),
     files,
   );
+  // The badge sets the context it measured apart from the level reached.
+  await expect(page.locator('tr:has(button[data-token="blue-500"]) .tokens__guard')).toHaveText(/ Fail · Dark$/i);
   await page.getByRole("button", { name: "blue-500", exact: true }).click();
   await page.getByRole("button", { name: "Apply Suggested Fix" }).click();
   await expect(page.getByRole("combobox", { name: "Colour context" })).toHaveValue("appearance:dark");
@@ -189,7 +191,7 @@ test.describe("Desktop design workbench", () => {
     await page.getByRole("button", { name: "Runtime Contract" }).click();
     await expect(page.getByRole("heading", { name: "Runtime contract" })).toBeVisible();
     await page.getByRole("button", { name: "Properties" }).click();
-    await page.getByRole("combobox", { name: "Property token" }).selectOption("button-bg");
+    await page.getByRole("list", { name: "Owned tokens" }).getByRole("button", { name: "button-bg", exact: true }).click();
     const tokenEditor = page.getByRole("form", { name: "Edit token button-bg" });
     await tokenEditor.getByRole("textbox", { name: /^Description/ }).fill("Saved by the visible token editor");
     await page.keyboard.press("ControlOrMeta+s");
