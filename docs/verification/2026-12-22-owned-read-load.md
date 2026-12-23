@@ -34,3 +34,13 @@ qualification, real Corten platform inputs and base controls, Starboard closure,
 complete local Go/native compiler lane, required browser/platform CI, clean
 current-head automated review, or generated UI adoption. No dependency, lock,
 workflow, runner, source-byte budget or assertion change is introduced.
+
+The first full Go/native run at f8779ff6 failed the existing emitted-rule
+inventory test: its generic ID-field regex mistook ReadSource.ID project for a
+diagnostic rule. Preserve that failed receipt. The gate now recognizes local
+and imported lint.Rule registrations through Go AST type context, including
+elided collection literals. It keeps the existing diagnostic constructors,
+Rule fields, constants, documentation references and all inventory assertions.
+A failing-first regression retains both real registered and unknown diagnostic
+IDs while rejecting ordinary record IDs; the complete lint suite then passed.
+No project source ID was renamed or hidden to evade the gate.
