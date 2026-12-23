@@ -61,7 +61,7 @@ test.describe("The desktop app's path", () => {
     await form.getByRole("textbox", { name: /^Description/ }).fill("Saved from the desktop app");
     await form.getByRole("button", { name: "Preview" }).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(page.locator("main .edit__status")).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     expect(await text(page, SEMANTIC)).toContain("Saved from the desktop app");
     // The app's own write is no outside change.
     await expect(page.locator(".toast").filter({ hasText: "Reloaded: changed on disk" })).toHaveCount(0);
