@@ -153,7 +153,7 @@ it("builds the outputs again when a program built them since, and leaves them wh
   await app.reload();
   expect(await undo()).toBe("saved");
   expect(app.files.value).toMatchObject({ "a.json": "1", "out.css": "made of 1" });
-  expect(await app.applyRestore({ "a.json": "broken" }, {})).toBe("saved");
+  expect(await app.applyRestore({ "a.json": "broken" }, app.files.value)).toBe("saved");
   expect(app.files.value).toMatchObject({ "a.json": "broken", "out.css": "made of 1" });
   const unmade = "The outputs were left as they were: a.json: does not parse. Fix that, then choose Build Outputs.";
   expect(app.notice.value).toBe(`Restored. ${unmade}`);
@@ -173,7 +173,7 @@ it("builds the outputs again when a program built them since, and leaves them wh
 it("restores older texts as a step, and says which errors they would bring", async () => {
   expect(await app.newErrors({ "a.json": "broken" })).toEqual(["a.json: does not parse", "out.css: stale"]);
   expect(await app.newErrors({ "b.json": "2" })).toEqual([]);
-  await saveAs("Restore a.json", () => app.applyRestore({ "a.json": "0" }, {}));
+  await saveAs("Restore a.json", () => app.applyRestore({ "a.json": "0" }, app.files.value));
   expect(undoLabel.value).toBe("Restore a.json");
   await undo();
   expect(app.files.value["a.json"]).toBe("1");
