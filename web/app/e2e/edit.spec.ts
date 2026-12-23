@@ -100,7 +100,7 @@ test.describe("Edit", () => {
     await expectNoAxeViolations(page);
 
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     const files = await hostFiles(page);
     expect(files[SEMANTIC]).toContain('"$value": "{gray.900}"');
     expect(files["web/src/generated/tokens.css"]).toContain("--accent: var(--gray-900);");
@@ -130,11 +130,11 @@ test.describe("Edit", () => {
     const form = page.getByRole("form", { name: "Edit component button" });
     await openFolds(form);
     await form.getByRole("textbox", { name: /^Noun/ }).fill("Button");
-    await form.getByRole("textbox", { name: /^web implementations\.web/ }).fill("n/a: the web uses the platform's button");
+    await form.getByRole("textbox", { name: /^Web implementation/ }).fill("n/a: the web uses the platform's button");
     await form.getByRole("button", { name: "Preview" }).click();
     await expect(page.getByLabel("Changes to design-system/components/button.yaml")).toContainText("+noun: Button");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     await go(page, "#/components");
     const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "button" }) });
     await expect(row).toContainText("n/a: the web uses the platform's button");
@@ -163,7 +163,7 @@ test.describe("Edit", () => {
     await expect(page.getByLabel(`Changes to ${SEMANTIC}`)).toContainText(`"$description": "${EVIL}"`);
     await expectNothingRan(page, dialogs);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     await go(page, "#/tokens/accent");
     await expect(page.getByRole("complementary", { name: "accent" }).getByText(EVIL)).toBeVisible({ timeout: 30_000 });
     await expectNothingRan(page, dialogs);
@@ -201,7 +201,7 @@ test.describe("Edit", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tokens", { timeout: 30_000 });
     await editDescription(page, "accent", "Written in place.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\.$/);
+    await expect(editStatus(page)).toHaveText(/^Saved: wrote \d+ files\. Undo$/);
     const onDisk = await page.evaluate(async (path) => {
       let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("consumers");
       const parts = path.split("/");

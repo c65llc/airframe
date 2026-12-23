@@ -5,7 +5,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import type { EditResult } from "@c65llc/airframe-core";
-const core = vi.hoisted(() => ({ contrastRules: vi.fn(), values: vi.fn(), contrastRuleSet: vi.fn() }));
+const core = vi.hoisted(() => ({ contrastRules: vi.fn(), values: vi.fn(), contrastRuleSet: vi.fn(), matrix: vi.fn(async () => []) }));
 vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
 import { ContrastEdit } from "../../src/views/ContrastEdit.tsx";
 import { app } from "../../src/store.ts";

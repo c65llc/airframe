@@ -92,7 +92,7 @@ test("unfinished, unsafe and below-minimum integers refuse Preview without write
   for (const value of ["-", "9007199254740993", "-1"]) {
     await form.getByLabel("Default for depth", { exact: true }).fill(value);
     await form.getByRole("button", { name: "Preview", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+    await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("Nothing would be written");
     await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await expect(form.getByLabel("Default for depth", { exact: true })).toHaveValue(value);
     expect(await hostFiles(page)).toEqual(initial);
@@ -123,7 +123,7 @@ test("integer minimum controls preserve drafts, validate, save, reopen and remov
   for (const value of ["-", "1e309", "-9007199254740993", "1e-400", "1.5"]) {
     await minimum.fill(value);
     await form.getByRole("button", { name: "Preview", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("refused");
+    await expect(page.getByRole("region", { name: "Preview", exact: true })).toContainText("Nothing would be written");
     await expect(form.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await expect(minimum).toHaveValue(value);
     expect(await hostFiles(page)).toEqual(initial);
@@ -198,7 +198,7 @@ test("property definition controls create enum contracts, preserve references an
   };
   await (await nameFor("text")).fill("caption");
   await preview();
-  await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+  await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("Nothing would be written");
   await expect(save).toBeDisabled(); expect(await hostFiles(page)).toEqual(initial);
   await (await nameFor("caption")).fill("text");
   await form.getByRole("button",{name:"Add property",exact:true}).click();
@@ -207,7 +207,7 @@ test("property definition controls create enum contracts, preserve references an
   await form.getByLabel("Type for mode",{exact:true}).selectOption("enum");
   const members = form.getByLabel("Enum members for mode",{exact:true});
   await members.fill("plain\nplain"); await preview();
-  await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+  await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("Nothing would be written");
   await expect(save).toBeDisabled(); expect(await hostFiles(page)).toEqual(initial);
   await members.fill("plain\naccent");
   expect(await members.evaluate((field: HTMLTextAreaElement) => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
@@ -248,14 +248,14 @@ test("duplicate contract names refuse Preview before serializing any member", as
   const form=page.getByRole("form",{name:"Edit component outline-row",exact:true});
   await openFolds(form);
   const before=await hostFiles(page);
-  for (const [key,text] of [
-    ["properties",'{"text":{"type":"string","default":"first","default":"second"}}'],
-    ["states",'{"editing":{"text":"first","text":"second"}}'],
-    ["events",'{"commit":["text"],"commit":[]}'],
+  for (const [key,label,text] of [
+    ["properties","Runtime properties",'{"text":{"type":"string","default":"first","default":"second"}}'],
+    ["states","State presets",'{"editing":{"text":"first","text":"second"}}'],
+    ["events","Events and payloads",'{"commit":["text"],"commit":[]}'],
   ] as const) {
     const field=form.locator(`[id="field-contract.${key}"]`); const original=await field.inputValue();
     await field.fill(text); await form.getByRole("button",{name:"Preview",exact:true}).click();
-    await expect(form.locator(".edit__problems")).toContainText(`contract.${key}: duplicate`);
+    await expect(form.locator(".edit__problems")).toContainText(`${label}: duplicate`);
     await expect(form.getByRole("button",{name:"Save",exact:true})).toBeDisabled();
     await expect(field).toHaveValue(text); expect(await hostFiles(page)).toEqual(before);
     await field.fill(original);
@@ -291,7 +291,7 @@ test("state controls validate assignments, save and reopen without losing inheri
   const depth=form.getByLabel("Value for depth in editing",{exact:true});
   for (const invalid of ["-","9007199254740993","-1"]) {
     await depth.fill(invalid); await preview();
-    await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+    await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("Nothing would be written");
     await expect(save).toBeDisabled(); await expect(depth).toHaveValue(invalid);
     expect(await hostFiles(page)).toEqual(before);
   }
@@ -355,7 +355,7 @@ test("event controls preserve payload order, refuse unknown references and reope
   if(textIndex<0)throw new Error("Missing text property");
   await propertyNames.nth(textIndex).fill("caption");
   await expect(form.getByLabel("Payload property 2 for change",{exact:true}).locator("option:checked")).toHaveText("Unknown property: text");
-  await preview();await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("refused");
+  await preview();await expect(page.getByRole("region",{name:"Preview",exact:true})).toContainText("Nothing would be written");
   await expect(save).toBeDisabled();expect(await hostFiles(page)).toEqual(before);
   await propertyNames.nth(textIndex).fill("text");await preview();await expect(save).toBeEnabled();await save.click();
   await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);

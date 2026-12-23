@@ -29,11 +29,14 @@ test("dimension guidance supports shared and platform/environment edits without 
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("main .edit__status")).toHaveText(/^Saved:/);
+  await openFolds(form);
   await page.getByRole("combobox", { name: "Variation platform", exact: true }).selectOption("macos");
   await page.getByRole("combobox", { name: "Variation text-scale", exact: true }).selectOption("large");
   await page.getByRole("button", { name: "Edit this variation", exact: true }).click();
   const variation = form.locator('[id="field-modes.platform:macos+text-scale:large"]');
-  await expect(variation).toBeFocused();
+  // Its first control takes the focus; the value as written is folded beside it.
+  await expect(form.locator('[id="field-modes.platform:macos+text-scale:large-group"] :focus')).toHaveCount(1);
+  await openFolds(form);
   await variation.fill('{"value":32,"unit":"px"}');
   await form.getByRole("button", { name: "Preview", exact: true }).click();
   await form.getByRole("button", { name: "Save", exact: true }).click();

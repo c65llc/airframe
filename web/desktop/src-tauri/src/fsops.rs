@@ -7,8 +7,8 @@
 //! fsops is every file operation the page may ask for, on one opened root:
 //! walk a folder, read a file's text, stat it, and write. Every path goes
 //! through confine first. A write is checked whole before any of it
-//! happens: every path confined, and nothing deleted (Airframe never
-//! deletes a file). Each file is written atomically: to a temporary file
+//! happens: every path confined, and nothing deleted but a file the app
+//! made itself. Each file is written atomically: to a temporary file
 //! beside it, synced, then renamed over it.
 
 use std::collections::BTreeMap;
@@ -156,21 +156,25 @@ pub fn stat(root: &Path, rel: &str) -> Result<Option<Stamp>, Refusal> {
 }
 
 /// write writes changes (each path's new text) under root. A None is a
-/// deletion, which Airframe never makes: the whole write is refused,
-/// writing nothing, when any path is one, or is not confined (confine), or
+/// deletion, which Airframe makes only of a file it created and nothing
+/// changed since (is_own: undoing the edit that made it): the whole write is
+/// refused, writing nothing, when any path is another's deletion, or is not
+/// confined (confine), or
 /// resolves to the root itself, or is in the vendored base copy
 /// (is_vendored), which only `airframe extends vendor` writes. Then each file is written atomically, in
 /// path order. It gives the paths written.
 pub fn write(
     root: &Path,
     changes: &BTreeMap<String, Option<String>>,
+    is_own: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<String>, Refusal> {
-    let mut plan: Vec<(String, PathBuf, &str)> = Vec::new();
+    let mut plan: Vec<(String, PathBuf, Option<&str>)> = Vec::new();
     for (rel, value) in changes {
-        let Some(text) = value else {
-            return Err(Refusal::deletion_refused(rel));
-        };
         let path = confine(root, rel)?;
+        // The file itself, reached through no link.
+        if value.is_none() && !(path == root.join(rel) && is_own(rel)) {
+            return Err(Refusal::deletion_refused(rel));
+        }
         if path == root {
             return Err(Refusal::invalid_path(rel));
         }
@@ -184,11 +188,18 @@ pub fn write(
         if is_vendored(rel.split('/')) || is_vendored(segments.iter().map(String::as_str)) {
             return Err(Refusal::vendored(rel));
         }
-        plan.push((rel.clone(), path, text));
+        plan.push((rel.clone(), path, value.as_deref()));
     }
     let mut written = Vec::new();
     for (rel, path, text) in plan {
-        atomic_write(&path, text.as_bytes()).map_err(|e| Refusal::io(&rel, &e))?;
+        match text {
+            Some(text) => atomic_write(&path, text.as_bytes()),
+            None => fs::remove_file(&path).or_else(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => Ok(()),
+                _ => Err(e),
+            }),
+        }
+        .map_err(|e| Refusal::io(&rel, &e))?;
         written.push(rel);
     }
     Ok(written)
@@ -243,6 +254,15 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use crate::confine::canonical_root;
+
+    /// write, by an app that created none of the files.
+    fn write(
+        root: &Path,
+        changes: &BTreeMap<String, Option<String>>,
+    ) -> Result<Vec<String>, Refusal> {
+        super::write(root, changes, &|_| false)
+    }
+
     use crate::testdir::TestDir;
 
     fn root(d: &TestDir) -> PathBuf {

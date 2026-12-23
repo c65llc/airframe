@@ -2551,13 +2551,13 @@
   "text-caption": {
     "$type": "dimension",
     "$value": {
-      "value": 11,
+      "value": 12,
       "unit": "px"
     },
-    "$description": "11px. Captions, section heads and badges.\n\ntier: semantic",
+    "$description": "12px. Captions, section heads and badges.\n\ntier: semantic",
     "$extensions": {
       "com.figma.aliasData": {
-        "targetVariableName": "dim/11",
+        "targetVariableName": "dim/12",
         "targetVariableSetName": "Primitives"
       },
       "com.figma.scopes": [

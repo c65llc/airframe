@@ -44,22 +44,26 @@ func ruleEmittedStale(p *project.Project, c *Context) ([]diag.Diagnostic, diag.T
 			Rule: id, Severity: diag.Error, File: emit.LockFile, Message: StaleLockMessage(ours), Docs: diag.DocsURL(id),
 		})
 	}
-	// A project that extends a base has its lock to check, platforms or not.
-	if len(p.Config.Platforms) == 0 && p.Base == nil {
-		if len(out) > 0 {
-			return out, tally
-		}
-		tally.NotApplicable = "no platforms configured"
-		return nil, tally
-	}
 	gen := c.Generated
 	if gen == nil {
 		var bds []diag.Diagnostic
 		gen, bds = emit.Build(p, nil)
 		out = append(out, bds...)
 	}
+	staleConnect, err := emit.StaleFigmaConnect(p, gen)
+	if err != nil {
+		out = append(out, diag.Diagnostic{Rule: id, Severity: diag.Error, Message: "cannot scan for stale Code Connect templates: " + err.Error(), Docs: diag.DocsURL(id)})
+	}
+	for _, file := range staleConnect {
+		tally.Files++
+		tally.Items++
+		out = append(out, diag.Diagnostic{Rule: id, Severity: diag.Error, File: file, Message: file + " is stale — run `airframe figma connect` to remove the obsolete template", Docs: diag.DocsURL(id)})
+	}
 	if len(gen) == 0 && len(out) == 0 {
 		tally.NotApplicable = "no configured platform emits a format airframe builds"
+		if len(p.Config.Platforms) == 0 && p.Base == nil {
+			tally.NotApplicable = "no platforms configured"
+		}
 		return nil, tally
 	}
 	for _, path := range slices.Sorted(maps.Keys(gen)) {

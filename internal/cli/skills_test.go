@@ -220,7 +220,7 @@ func TestSkillsInstallErrors(t *testing.T) {
 
 	code, _, errOut := run("--root", dir, "skills", "install")
 	assert.Equal(t, ExitUsage, code)
-	assert.Contains(t, errOut, "airframe skills install: no agents detected: pass --agent\n")
+	assert.Contains(t, errOut, "airframe skills install: nothing installed: no agent detected in this project; pass --agent with one or more of claude-code, ")
 
 	code, _, errOut = run("--root", dir, "skills", "install", "--agent", "vim")
 	assert.Equal(t, ExitUsage, code)

@@ -321,7 +321,7 @@
         "alpha": 0.17
       }
     },
-    "black-a380": {
+    "black-a450": {
       "type": "color",
       "tier": "primitive",
       "value": {
@@ -331,7 +331,7 @@
           0,
           0
         ],
-        "alpha": 0.38
+        "alpha": 0.45
       }
     },
     "black-a550": {
@@ -1340,7 +1340,7 @@
           0,
           0
         ],
-        "alpha": 0.38
+        "alpha": 0.45
       },
       "modes": {
         "appearance:dark": {
@@ -3756,7 +3756,7 @@
       "type": "dimension",
       "tier": "semantic",
       "value": {
-        "value": 11,
+        "value": 12,
         "unit": "px"
       }
     },

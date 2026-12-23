@@ -16,11 +16,3 @@ shots:
     steps:
       - click: "role=button[name='Edit motion']"
       - wait: 500
-  - id: reduced
-    app: airframe
-    route: "#/tokens/sheet-enter/edit"
-    steps:
-      - select: {selector: "role=combobox[name='Variation motion']", value: reduced}
-      - wait: 600
-      - eval: "(() => { const el = [...document.querySelectorAll('main h2, main h3, main legend')].find((h) => h.textContent.trim() === 'Platform and environment variation'); let p = el?.parentElement; while (p && p.scrollHeight <= p.clientHeight + 1) p = p.parentElement; if (el && p) p.scrollTop += el.getBoundingClientRect().top - p.getBoundingClientRect().top - 16; })()"
-      - wait: 300

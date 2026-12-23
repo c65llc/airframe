@@ -19,6 +19,12 @@ export interface Stamp {
   size: number;
 }
 
+/** What a write is called and which of its files a History keeps: all but the outputs. */
+export interface SaveAbout {
+  label: string;
+  kept: string[];
+}
+
 export interface Host {
   kind: "fsaccess" | "readonly" | "memory" | "desktop" | "vscode";
   /** The project folder's name, shown in the header. */
@@ -41,12 +47,14 @@ export interface Host {
   stat(path: string): Promise<Stamp | null>;
   /**
    * Writes each file: edited sources and the outputs build regenerates.
-   * Airframe never deletes a file, so a null value is refused with
-   * DeletionRefusedError, and never writes the vendored base copy, so a
-   * path under VENDOR_DIR is refused with VendoredBaseError; either way
-   * nothing of that call is written.
+   * Airframe never deletes a file a person or another program made, so a
+   * null value is refused with DeletionRefusedError unless this host created
+   * the file and it still holds what it wrote there (undoing its creation).
+   * It never writes the vendored base copy, so a path under VENDOR_DIR is
+   * refused with VendoredBaseError; either way nothing of that call is
+   * written. about is for a host that keeps a History.
    */
-  write(changes: Record<string, string | null>): Promise<void>;
+  write(changes: Record<string, string | null>, about?: SaveAbout): Promise<void>;
   /**
    * The paths the last readAll gave by name only (as ""), which the app
    * never writes and so need no stamp; absent when every file is read in full.
@@ -86,12 +94,12 @@ export const CONFIG_FILE = "airframe.yaml";
  */
 export const MAX_OUTPUT_BYTES = 1024 * 1024;
 
-/** A write tried to delete a file: Airframe never deletes one. */
+/** A write tried to delete a file Airframe did not make. */
 export class DeletionRefusedError extends Error {
   override name = "DeletionRefusedError";
   readonly path: string;
   constructor(path: string) {
-    super(`Airframe never deletes files; ${path} was not deleted. Delete it yourself if you meant to.`);
+    super(`Airframe deletes only files it made; ${path} was not deleted. Delete it yourself if you meant to.`);
     this.path = path;
   }
 }
@@ -152,13 +160,14 @@ export function inVendorDir(path: string): boolean {
 
 /**
  * checkChanges validates a write before any of it happens: every path is
- * clean, none is in the vendored base copy, and nothing is deleted.
+ * clean, none is in the vendored base copy, and nothing is deleted but a
+ * file the host made itself (isOwn).
  */
-export function checkChanges(changes: Record<string, string | null>): void {
+export function checkChanges(changes: Record<string, string | null>, isOwn: (path: string) => boolean = () => false): void {
   for (const [path, value] of Object.entries(changes)) {
     checkPath(path);
     if (inVendorDir(path)) throw new VendoredBaseError(path);
-    if (value === null) throw new DeletionRefusedError(path);
+    if (value === null && !isOwn(path)) throw new DeletionRefusedError(path);
   }
 }
 

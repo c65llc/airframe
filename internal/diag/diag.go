@@ -106,12 +106,17 @@ func sorted(ds []Diagnostic) []Diagnostic {
 
 // WriteText writes ds in sorted order, one per line, as
 // "file:line: severity rule: message (path)" (file:line:col when the
-// finding has a column), then one line per tally:
-// "rule  N noun", with " (note: …)" when the tally has a note, or
-// "rule  n/a (reason)" when the tally is not applicable.
+// finding has a column). With tallies it is a whole lint run's report, so
+// it goes on with one line per tally, "rule: examined N noun, findings K",
+// with " (note: …)" when the tally has a note, or "rule: n/a (reason)" when
+// the tally is not applicable, and ends with the run's totals.
 func WriteText(w io.Writer, ds []Diagnostic, tallies []Tally) {
 	var b strings.Builder
+	found := map[string]int{}
+	totals := map[Severity]int{}
 	for _, d := range sorted(ds) {
+		found[d.Rule]++
+		totals[d.Severity]++
 		b.WriteString(d.File)
 		if d.Line > 0 {
 			fmt.Fprintf(&b, ":%d", d.Line)
@@ -127,20 +132,34 @@ func WriteText(w io.Writer, ds []Diagnostic, tallies []Tally) {
 	}
 	for _, t := range tallies {
 		if t.NotApplicable != "" {
-			fmt.Fprintf(&b, "%s  n/a (%s)\n", t.Rule, t.NotApplicable)
+			fmt.Fprintf(&b, "%s: n/a (%s)\n", t.Rule, t.NotApplicable)
 			continue
 		}
 		noun := t.Noun
 		if noun == "" {
 			noun = "items"
 		}
-		fmt.Fprintf(&b, "%s  %d %s", t.Rule, t.Items, noun)
+		if t.Items == 1 && !strings.Contains(noun, " ") {
+			noun = strings.TrimSuffix(noun, "s")
+		}
+		fmt.Fprintf(&b, "%s: examined %d %s, findings %d", t.Rule, t.Items, noun, found[t.Rule])
 		if t.Note != "" {
 			fmt.Fprintf(&b, " (note: %s)", t.Note)
 		}
 		b.WriteByte('\n')
 	}
+	if len(tallies) > 0 {
+		fmt.Fprintf(&b, "%s, %s\n", counted(totals[Error], "error"), counted(totals[Warn], "warning"))
+	}
 	_, _ = io.WriteString(w, b.String())
+}
+
+// counted is n of noun: "1 error", "2 errors".
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // report is the JSON document WriteJSON emits.

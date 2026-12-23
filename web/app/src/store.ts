@@ -8,6 +8,8 @@
 import { effect, signal } from "@preact/signals";
 import type { ExportFigmaResult, ExportSpecimenResult, Files } from "@c65llc/airframe-core";
 
+import { arrivalFor } from "./arrival.ts";
+import { coreOutputs } from "./core-outputs.ts";
 import { getCore } from "./core.ts";
 import { fetchDemo, holdsDemo } from "./demo.ts";
 import { canOpenInPlace, createProjectFolder, FsAccessHost, openFolder, reconnect, summaryRecorder } from "./host/fsaccess.ts";
@@ -20,11 +22,18 @@ import type { RecentCheckout } from "./host/desktop-messages.ts";
 import type { Host, ScopeFn } from "./host/host.ts";
 import { createMemoryHost } from "./host/memory.ts";
 import { fromDirectoryInput, fromDrop, ReadonlyHost } from "./host/readonly.ts";
-import { navigate } from "./router.ts";
+import { hrefFor, navigate, replaceRoute, route } from "./router.ts";
+import type { Route } from "./router.ts";
 import { createState } from "./state.ts";
 import type { EditOutcome } from "./state.ts";
+import { saveAs } from "./undo-steps.ts";
 
-export const app = createState(getCore());
+export const app = createState(getCore(), {
+  ...coreOutputs,
+  showing: () => route.value,
+  // The desktop app keeps a History (src-tauri/src/history.rs).
+  hasHistory: () => app.host.peek()?.kind === "desktop",
+});
 
 /** What went wrong opening a project, in words the user can act on; null when nothing did. */
 export const openError = signal<string | null>(null);
@@ -37,10 +46,16 @@ async function openWith(make: () => Promise<Host>): Promise<void> {
   if (opening.value) return;
   opening.value = true;
   openError.value = null;
+  // A link followed here with no project open names what it wants to show; from another project, a new one starts at its tokens.
+  const wanted: Route = app.host.value === null ? route.value : { name: "open" };
   try {
     const host = await make();
     await app.open(host);
-    navigate({ name: "tokens" });
+    const { to, notice } = await arrivalFor(wanted, getCore(), app.files.value);
+    if (app.host.value !== host) return;
+    if (hrefFor(to) === hrefFor(wanted)) replaceRoute(to);
+    else navigate(to);
+    if (notice !== undefined) app.notice.value = notice;
   } catch (err) {
     // The picker's own Cancel is not an error.
     if (!(err instanceof DOMException && err.name === "AbortError")) openError.value = describe(err);
@@ -66,12 +81,10 @@ export const openExample = () =>
  * without one, the Tokens view.
  */
 export async function openDemo(name: string): Promise<void> {
-  const hash = location.hash;
   await openWith(async () => {
     const demo = await fetchDemo(name);
     return holdsDemo(createMemoryHost(demo.files, { name: demo.name }), name);
   });
-  if (app.host.value && hash.length > 2) location.hash = hash;
 }
 
 /** openMemory opens files held in memory: the e2e hook's way in (src/e2e-hook.ts). */
@@ -257,7 +270,7 @@ export async function exportForFigma(): Promise<void> {
   if (!app.host.value) return;
   let result: ExportFigmaResult | null = null;
   let error: unknown = null;
-  const outcome = await app.applyEdit(async (files) => {
+  const outcome = await saveAs("Export for Figma", () => app.applyEdit(async (files) => {
     try {
       result = await getCore().exportFigma(files);
     } catch (err) {
@@ -265,7 +278,7 @@ export async function exportForFigma(): Promise<void> {
       return {};
     }
     return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
-  });
+  }));
   // applyEdit discards work from an earlier project, including its notice.
   if (outcome === "discarded") return;
   app.notice.value = figmaNotice(outcome, result, error);
@@ -300,7 +313,7 @@ export async function exportSpecimens(): Promise<void> {
   if (!app.host.value) return;
   let result: ExportSpecimenResult | null = null;
   let error: unknown = null;
-  const outcome = await app.applyEdit(async (files) => {
+  const outcome = await saveAs("Export Specimen Sheets", () => app.applyEdit(async (files) => {
     try {
       result = await getCore().exportSpecimen(files);
     } catch (err) {
@@ -308,7 +321,7 @@ export async function exportSpecimens(): Promise<void> {
       return {};
     }
     return Object.fromEntries(Object.entries(result.files).filter(([p, text]) => files[p] !== text));
-  });
+  }));
   // applyEdit discards work from an earlier project, including its notice.
   if (outcome === "discarded") return;
   app.notice.value = specimenNotice(outcome, result, error);
