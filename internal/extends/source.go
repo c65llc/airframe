@@ -41,6 +41,12 @@ var _ project.BaseSource = Source{}
 // appDir's (see RepoLocation). Any failure is one extends-unavailable
 // error naming the repo, commit, cache path and cause, with a nil FS.
 func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+	files, info, diagnostics, _, _ := s.selectBase(e, appDir)
+	return files, info, diagnostics
+}
+
+// selectBase preserves provider causes alongside the legacy diagnostics.
+func (s Source) selectBase(e *config.Extends, appDir string) (fs.FS, project.BaseInfo, []diag.Diagnostic, string, error) {
 	info := project.BaseInfo{Name: e.Name, Repo: e.Repo, Commit: e.Commit}
 	if local := os.Getenv("AIRFRAME_EXTENDS_DIR"); local != "" {
 		abs, err := filepath.Abs(local)
@@ -52,10 +58,10 @@ func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo,
 		}
 		if err != nil {
 			return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-unavailable", Severity: diag.Error,
-				Message: fmt.Sprintf("%s: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Label(), local, err)})}
+				Message: fmt.Sprintf("%s: AIRFRAME_EXTENDS_DIR=%s cannot be read: %v", e.Label(), local, err)})}, "", err
 		}
 		info.Local = abs
-		return os.DirFS(abs), info, []diag.Diagnostic{Local(e, abs)}
+		return os.DirFS(abs), info, []diag.Diagnostic{Local(e, abs)}, abs, nil
 	}
 
 	if e.Repo == ThisRepo {
@@ -63,25 +69,25 @@ func (s Source) Base(e *config.Extends, appDir string) (fs.FS, project.BaseInfo,
 	}
 	loc, err := RepoLocation(e.Repo, appDir)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}, "", err
 	}
 	cache, err := CacheDir(loc)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}, "", err
 	}
 	dir, err := fetch(loc, e.Commit, s.Offline)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}, "", err
 	}
 	repo, err := gitfs.OpenBare(dir)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}, "", err
 	}
 	fsys, err := repo.FS(e.Commit)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, cache, err)}, "", err
 	}
-	return fsys, info, nil
+	return fsys, info, nil, dir, nil
 }
 
 // ThisRepo is the repo that names the git repository the app is in.
@@ -93,29 +99,30 @@ const ThisRepo = "."
 // checkout, or a pin a squash merge left behind), it serves the working
 // tree instead, with an extends-local warning saying why, as
 // AIRFRAME_EXTENDS_DIR would.
-func thisRepo(e *config.Extends, appDir string, info project.BaseInfo) (fs.FS, project.BaseInfo, []diag.Diagnostic) {
+func thisRepo(e *config.Extends, appDir string, info project.BaseInfo) (fs.FS, project.BaseInfo, []diag.Diagnostic, string, error) {
 	if appDir == "" {
-		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", errors.New("repo . is the repository the project is in, and the project root is unknown here"))}
+		err := errors.New("repo . is the repository the project is in, and the project root is unknown here")
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}, "", err
 	}
 	r, root, err := openThis(appDir)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}, "", err
 	}
 	if e.Path == strings.TrimSuffix(r.Prefix, "/") {
-		return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-invalid", Severity: diag.Error,
-			Message: fmt.Sprintf("%s: repo . with path %q is this project; a project cannot extend itself", e.Label(), e.Path)})}
+		err := fmt.Errorf("%s: repo . with path %q is this project; a project cannot extend itself", e.Label(), e.Path)
+		return nil, info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-invalid", Severity: diag.Error, Message: err.Error()})}, "", err
 	}
 	r.Prefix = "" // the base's tree is the repository's, from its root
 	if _, err := r.Resolve(e.Commit); err != nil {
 		info.Local = root
 		return os.DirFS(root), info, []diag.Diagnostic{onExtends(e, diag.Diagnostic{Rule: "extends-local", Severity: diag.Warn,
-			Message: fmt.Sprintf("%s is read from the working tree at %s: this clone of the repository (repo .) does not have the pinned commit %s; fetch it (a full clone, or git fetch origin %s) to read the pin", e.Label(), root, e.Commit, e.Commit)})}
+			Message: fmt.Sprintf("%s is read from the working tree at %s: this clone of the repository (repo .) does not have the pinned commit %s; fetch it (a full clone, or git fetch origin %s) to read the pin", e.Label(), root, e.Commit, e.Commit)})}, root, nil
 	}
 	fsys, err := r.FS(e.Commit)
 	if err != nil {
-		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}
+		return nil, info, []diag.Diagnostic{Unavailable(e, "(none)", err)}, "", err
 	}
-	return fsys, info, nil
+	return fsys, info, nil, root, nil
 }
 
 // openThis opens the git work tree holding appDir, and names its root.
