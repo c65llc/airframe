@@ -136,18 +136,30 @@ export class DesktopHost implements Host {
   }
 
   /**
-   * write writes each file's text. A deletion is refused here of a file the
-   * page never wrote (checkChanges), and in Rust of one it did not create or
+   * write writes each file's text. A deletion is refused here of a file that
+   * is there and the page never wrote (checkChanges), and in Rust of one it did not create or
    * that no longer holds the app's text. Rust keeps the texts of about.kept
    * in History.
    */
   async write(changes: Record<string, string | null>, about: SaveAbout = { label: "Edit", kept: [] }): Promise<void> {
-    checkChanges(changes, (path) => this.own.has(path));
+    const gone = await this.gone(changes);
+    checkChanges(changes, (path) => this.own.has(path) || gone.has(path));
     if (Object.keys(changes).length === 0) return;
     // Counted before the write, so one that lands part way is the app's too.
     for (const path of Object.keys(changes)) this.own.add(path);
     await this.call("write", { changes, about });
     noteSaved();
+  }
+
+  /**
+   * gone is the files changes deletes that this host never wrote and that
+   * are not there: one whose creation failed before its write, which undo
+   * takes back. There is nothing to refuse, and Rust checks again.
+   */
+  private async gone(changes: Record<string, string | null>): Promise<ReadonlySet<string>> {
+    const paths = Object.keys(changes).filter((path) => changes[path] === null && !this.own.has(path));
+    const stamps = await Promise.all(paths.map((path) => this.stat(path)));
+    return new Set(paths.filter((_, i) => stamps[i] === null));
   }
 
   /** gitRefs is the branches and tags of the project's repository. */

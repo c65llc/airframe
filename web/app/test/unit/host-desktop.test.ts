@@ -117,6 +117,12 @@ describe("DesktopHost writes", () => {
     expect(saves.value).toBe(before + 2);
   });
 
+  it("takes back a new file whose creation never got as far as its write", async () => {
+    const desk = new FakeDesktop(project());
+    await host(desk).write({ "ds/new.json": null });
+    expect(desk.called("write").at(-1)).toMatchObject({ changes: { "ds/new.json": null } });
+  });
+
   it("passes Rust's refusal on by name", async () => {
     const desk = new FakeDesktop(project());
     desk.refuseWrite = { name: "OutsideRootError", message: "x leads outside the project" };
