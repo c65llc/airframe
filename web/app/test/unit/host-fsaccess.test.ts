@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026 C65 LLC
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DeletionRefusedError, NoProjectError } from "../../src/host/host.ts";
 import type { ScopeFn } from "../../src/host/host.ts";
@@ -15,7 +15,7 @@ import {
   restoreRecent,
   summaryRecorder,
 } from "../../src/host/fsaccess.ts";
-import { folder } from "./fake-fs.ts";
+import { FakeDir, folder } from "./fake-fs.ts";
 import { fakeScope } from "./fake-scope.ts";
 
 // The host tests' core.scope stands in for the real one (host.test.ts's
@@ -319,6 +319,17 @@ describe("the fsaccess host", () => {
     await expect(host.write({ "ds/made/new.json": null })).rejects.toBeInstanceOf(DeletionRefusedError);
     expect(dir.read("ds/a.tokens.json")).toBe("{}\n");
     expect(dir.read("out/tokens.css")).toBe(":root {}\n");
+  });
+
+  it("still knows a file it made as its own when deleting it failed", async () => {
+    const { host } = await opened();
+    const made = "ds/made/new.json";
+    await host.write({ [made]: "x\n" });
+    const refused = vi.spyOn(FakeDir.prototype, "removeEntry").mockRejectedValueOnce(new DOMException("access was refused", "NotAllowedError"));
+    await expect(host.write({ [made]: null })).rejects.toThrow("access was refused");
+    refused.mockRestore();
+    await host.write({ [made]: null });
+    expect(await host.stat(made)).toBeNull();
   });
 
   it("refuses paths outside the project", async () => {

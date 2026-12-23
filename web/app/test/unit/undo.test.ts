@@ -25,6 +25,8 @@ vi.mock("../../src/core.ts", () => ({ getCore: () => core }));
 import { colourDraftKey, draftField, draftOf, draftsUndone, editDraftKey, forgetDrafts, hasDrafts, isUnsaved, keepDraft } from "../../src/drafts.ts";
 import { MemoryHost } from "../../src/host/memory.ts";
 import { subtitleFor } from "../../src/shell-adapter.ts";
+import { createState } from "../../src/state.ts";
+import type { StateOptions } from "../../src/state.ts";
 import { app } from "../../src/store.ts";
 import { navigate, route } from "../../src/router.ts";
 import { saveAs } from "../../src/undo-steps.ts";
@@ -108,6 +110,26 @@ it("takes back an edit that made a file, deleting it only while it holds what th
   await app.reload();
   expect(await undo()).toBe("saved");
   expect(app.files.value["a.json"]).toBe("1");
+});
+
+it("builds the outputs from the sources as they are now, not as they were when the step was made", async () => {
+  const options: StateOptions = {
+    outputs: async () => ["out.css"],
+    rebuild: async (files) => ({ "out.css": `${files["a.json"]}${files["b.json"]}` }),
+  };
+  const state = createState(core as unknown as Parameters<typeof createState>[0], options);
+  const host = new MemoryHost({ "airframe.yaml": "", "a.json": "1", "b.json": "1", "out.css": "11" }, { name: "Example" });
+  await state.open(host);
+  await state.applyChanges({ "a.json": "2", "out.css": "21" });
+  // Another program changes b.json, and builds nothing.
+  host.put("b.json", "9");
+  await state.reload();
+  expect(await state.undo()).toBe("saved");
+  expect(state.files.value["out.css"]).toBe("19");
+  // A build alone is taken back as it was.
+  await state.applyChanges({ "out.css": "built" });
+  expect(await state.undo()).toBe("saved");
+  expect(state.files.value["out.css"]).toBe("19");
 });
 
 it("keeps its steps when another program changes other files, and never writes over what it changed", async () => {

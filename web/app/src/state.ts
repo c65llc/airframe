@@ -161,9 +161,9 @@ export function createState(core: StateCore, options: StateOptions = {}) {
    * step takes the newest step back (undo) or makes it again (redo); null
    * when there is none, or when a file it touches changed since, which the
    * notice says: that step is forgotten, the ones under it stay, and
-   * nothing is written. An output is not held to that: when one differs (a
-   * program built meanwhile), the outputs are built from the sources as the
-   * step leaves them. Which step is newest is asked in the edit's own turn,
+   * nothing is written. An output is not held to that: the outputs are built
+   * from the sources as the step leaves them, since one it does not touch
+   * may have changed meanwhile. Which step is newest is asked in the edit's own turn,
    * so that two presses in a row take back two edits. onStep hears the step
    * once it has happened.
    */
@@ -182,8 +182,11 @@ export function createState(core: StateCore, options: StateOptions = {}) {
         }
         taking = next;
         const { from, to } = sides(dir, next);
-        if (Object.keys(to).every((p) => textIn(f, p) === from[p])) return { ...to };
-        return withOutputs(f, Object.fromEntries(Object.entries(to).filter(([p]) => !outputs.value.has(p))));
+        const written = Object.entries(to).filter(([p]) => !outputs.value.has(p));
+        const isAsLeft = Object.keys(to).every((p) => textIn(f, p) === from[p]);
+        // A step of outputs alone is taken back as it was, since building again would undo nothing; one that touched none leaves them be.
+        if (isAsLeft && (written.length === 0 || written.length === Object.keys(to).length)) return { ...to };
+        return withOutputs(f, isAsLeft ? to : Object.fromEntries(written));
       },
       () => ({}),
       (_host, _before, _changes, landed) => {
