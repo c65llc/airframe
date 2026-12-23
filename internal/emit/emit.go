@@ -149,6 +149,17 @@ func Build(p *project.Project, filter []string) (map[string][]byte, []diag.Diagn
 			}
 		}
 	}
+	if len(filter) == 0 || slices.Contains(filter, FigmaConnectFormat) {
+		files, findings := FigmaConnect(p)
+		ds = append(ds, findings...)
+		for _, file := range slices.Sorted(maps.Keys(files)) {
+			if _, source := p.Sources[file]; source || written[file] != "" {
+				ds = append(ds, diag.Diagnostic{Rule: "emit-failed", Severity: diag.Error, File: file, Message: "Code Connect output conflicts with another output or source; move the conflicting file", Docs: diag.DocsURL("emit-failed")})
+				continue
+			}
+			out[file] = files[file]
+		}
+	}
 	if lock := Lock(p); lock != nil && len(filter) == 0 {
 		if prev, dup := written[LockFile]; dup {
 			ds = append(ds, diag.Diagnostic{

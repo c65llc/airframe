@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, checkMenuCommand, checkMenuOpen, CLI_COMMANDS, COMMANDS, GIT_ACCESS_COMMANDS, inDesktop, MAX_SCOPE, MENU_COMMANDS, STUDIO_COMMANDS } from "../../src/host/desktop-messages.ts";
+import { checkArgs, checkFilesChanged, checkRefusal, checkResult, AGENT_COMMANDS, checkMenuCommand, checkMenuOpen, CLI_COMMANDS, COMMANDS, GIT_ACCESS_COMMANDS, HISTORY_COMMANDS, inDesktop, MAX_SCOPE, MENU_COMMANDS, STUDIO_COMMANDS } from "../../src/host/desktop-messages.ts";
 import type { Command } from "../../src/host/desktop-messages.ts";
 
 describe("inDesktop", () => {
@@ -31,7 +31,7 @@ describe("checkArgs (page → Rust)", () => {
       ["walk", { rootId: 0, dir: "design-system" }],
       ["read_text", { rootId: 1, path: "airframe.yaml" }],
       ["stat", { rootId: 1, path: "a/b.json" }],
-      ["write", { rootId: 0, changes: { "a.json": "{}" } }],
+      ["write", { rootId: 0, changes: { "a.json": "{}", "made.json": null }, about: { label: "Rename Token", kept: ["a.json"] } }],
       ["refresh", { rootId: 0 }],
       ["set_scope", { rootId: 0, dirs: [".", "ds"], files: ["airframe.yaml"] }],
       ["git_refs", { rootId: 0 }],
@@ -43,6 +43,14 @@ describe("checkArgs (page → Rust)", () => {
       ["cli_run", { rootId: 0, action: "extends-update" }],
     ];
     for (const [cmd, args] of good) expect(checkArgs(cmd, args).ok, cmd).toBe(true);
+  });
+
+  it("refuses a write that does not say what it is called, or what History keeps of it", () => {
+    const write = (about: unknown) => checkArgs("write", { rootId: 0, changes: { "a.json": "{}" }, about }).ok;
+    for (const about of [undefined, null, {}, { label: 1, kept: [] }, { label: "Edit" }, { label: "Edit", kept: ["../a.json"] }, { label: "Edit", kept: [], more: 1 }]) {
+      expect(write(about), JSON.stringify(about)).toBe(false);
+    }
+    expect(write({ label: "Edit", kept: [] })).toBe(true);
   });
 
   it("refuses an unknown command, missing or extra arguments, and a bad root id", () => {
@@ -155,7 +163,7 @@ describe("checkResult (Rust → page)", () => {
   });
 
   it("knows every command Rust registers", () => {
-    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS, ...MENU_COMMANDS, ...STUDIO_COMMANDS, ...GIT_ACCESS_COMMANDS].sort();
+    const all = [...COMMANDS, ...AGENT_COMMANDS, ...CLI_COMMANDS, ...MENU_COMMANDS, ...STUDIO_COMMANDS, ...GIT_ACCESS_COMMANDS, ...HISTORY_COMMANDS].sort();
     // build.rs lists the commands, each needing a permission; capabilities/default.json grants them.
     const crate = new URL("../../../desktop/src-tauri/", import.meta.url);
     const build = readFileSync(new URL("build.rs", crate), "utf8");

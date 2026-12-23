@@ -183,7 +183,7 @@ export const DIFF_RENAME: Fields<DiffRename> = { from: true, to: true };
 
 export const DIFF_CHANGED: Fields<DiffChanged> = { name: true, changes: true, propagatedFrom: false };
 
-export const SCOPE: Fields<ScopeResult> = { walk: true, named: true, read: true, present: true, outputs: true };
+export const SCOPE: Fields<ScopeResult> = { content: true, walk: true, named: true, read: true, present: true, outputs: true };
 
 export const VALUES: Fields<ValuesResult> = { axes: true, sheets: true, tokens: true, usageCounts: false, usageError: false };
 

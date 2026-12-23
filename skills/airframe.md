@@ -80,6 +80,10 @@ assume access to the Enterprise Variables REST API. If Figma's own MCP server is
 connected, use its available variable-reading tools to inspect the destination,
 but obtain explicit user authorization before changing that file. Airframe's
 canonical tokens remain the source of truth unless the project says otherwise.
+Export a native snapshot from Figma, save it in the project and use
+`airframe_figma_diff` to compare it against the current projection. Set
+`figma.snapshot` in `airframe.yaml` to make the file available in the app
+agent panel, or supply a project-relative `snapshot` to the MCP server.
 
 ## Rules
 

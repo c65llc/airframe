@@ -131,9 +131,9 @@ test.describe("Tokens", () => {
     const inspector = page.getByRole("complementary", { name: "surface" });
     await expect(inspector).toBeVisible();
     await expect(inspector.getByRole("heading", { name: "surface" })).toBeFocused();
-    const keys = inspector.getByRole("table", { name: /under each mode key/ });
-    await expect(keys.getByRole("row", { name: /appearance:dark/ })).toContainText("surface → gray-900");
-    await expect(keys.getByRole("row", { name: /default/ })).toContainText(shownResolved("consumers", "surface", "default"));
+    const keys = inspector.getByRole("table", { name: /in each mode/ });
+    await expect(keys.getByRole("row", { name: /^Dark/ })).toContainText("surface → gray-900");
+    await expect(keys.getByRole("row", { name: /^Base/ })).toContainText(shownResolved("consumers", "surface", "default"));
     const names = inspector.getByRole("table", { name: /names each platform/ });
     await expect(names).toContainText("--surface");
     await expect(inspector.getByRole("link", { name: "Usages of surface" })).toHaveAttribute("href", "#/usages/surface");

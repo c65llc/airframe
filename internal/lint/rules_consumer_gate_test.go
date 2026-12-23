@@ -102,8 +102,8 @@ func TestEmptyScanFails(t *testing.T) {
 
 	var text bytes.Buffer
 	diag.WriteText(&text, res.Diagnostics, res.Tallies)
-	assert.Contains(t, text.String(), "\nreference-undeclared  1 references and globs\n")
-	assert.NotContains(t, text.String(), "reference-undeclared  n/a")
+	assert.Contains(t, text.String(), "\nreference-undeclared: examined 1 references and globs, findings 1\n")
+	assert.NotContains(t, text.String(), "reference-undeclared: n/a")
 
 	var buf bytes.Buffer
 	require.NoError(t, gate.Write(&buf, res, selftest.Result{OK: true}, len(p.Sources)))

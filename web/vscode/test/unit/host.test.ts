@@ -75,6 +75,7 @@ describe("WorkspaceHost", () => {
     disk.set("/secret.css", encoder.encode("outside"));
     disk.set("/q/x.css", encoder.encode("outside too"));
     const hostile: ScopeResult = {
+      content: "web",
       walk: ["../../..", "..", "/q", "web/../../q", "web/src"],
       named: ["../secret.css", "/q/x.css", "web/./src/app.css"],
       read: ["../secret.css", "/q/x.css", "../q/x.css", "web/src/app.css"],
