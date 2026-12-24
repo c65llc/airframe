@@ -28,5 +28,15 @@ The portable archive implementation raised the rebased Go WASM build to
 Restricting the existing emitter and archive packages in isolation produced
 12,204,714 bytes. The WASM-only internal package inlining setting produces
 11,985,424 raw bytes and 2,131,981 Brotli bytes with the existing Go
-toolchain. The raw 12 MB and compressed 2.3 MB budgets are unchanged. The
-full existing browser and performance gate remains mandatory before merge.
+toolchain. After rebasing onto the accepted DTCG resolver and Storybook emitters, that
+compiler policy produced 12,135,528 raw bytes. Additional archive/compress
+compiler restrictions produced 12,122,821 bytes; disabling inlining for all
+packages produced 12,526,398 bytes. Restoring individual internal package
+inlining did not recover the budget.
+
+The same Binaryen 132.0.0 optimizer already used by Gantry produced
+11,734,288 raw bytes with its existing `-O1` pass and supported Go Wasm
+features. This build-only dependency was published on 2026-08-13, more than
+72 hours before use, and has no transitive packages. The raw 12 MB and
+compressed 2.3 MB budgets remain in effect. The full existing browser and
+performance gate remains required before merge.

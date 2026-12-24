@@ -70,8 +70,6 @@ describe("tokenFields", () => {
       ["names.resolver", "text", ""],
       ["names.storybook", "text", ""],
       ["names.sketch", "text", ""],
-      ["names.sketch", "text", ""],
-      ["modes.density:compact", "json", '"{gray.100}"'],
       ["modes.appearance:dark", "json", '"{gray.900}"'],
       ["modes.density:compact", "json", '"{gray.100}"'],
     ]);

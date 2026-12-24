@@ -74,9 +74,17 @@ WASM_DIST := web/core/dist
 # portable Sketch archive writer increases the linked binary, so use the
 # bounded internal inlining policy for WASM only. The native CLI keeps its
 # normal compiler settings and the web gate enforces size and performance.
-wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
+# Optimize the linked module with the same pinned Binaryen pass used by
+# Gantry. Keep the browser's existing raw-size and execution budgets.
+wasm: web-install ## Build and optimize airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
-	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/...=-l" -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
+	@set -e; \
+	raw="$(WASM_DIST)/airframe.raw.wasm"; \
+	trap 'rm -f "$$raw"' EXIT; \
+	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/...=-l" -ldflags="-s -w" -o "$$raw" ./cmd/airframe-wasm; \
+	(cd web && pnpm exec wasm-opt \
+	  --enable-bulk-memory --enable-nontrapping-float-to-int --enable-mutable-globals --enable-sign-ext \
+	  -O1 ../"$$raw" -o ../$(WASM_DIST)/airframe.wasm)
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
 # These targets run pnpm from inside web/: corepack picks the pnpm version
