@@ -27,3 +27,12 @@ contexts, complete original lower Git causes, whole local Go/native compiler
 lane, Wasm/browser/native-host and platform CI, clean exact-head automated
 review, Starboard closure, or Corten generation/native adoption. Source metadata
 is optimistic read qualification, not an atomic snapshot or binary attestation.
+
+The full Go/native tests and existing wasm-vet classic-JSON tests/link guards
+passed at c159ad30. Its temporary Wasm build failed the existing raw budget:
+12,158,283 bytes against 12,000,000. Preserve that failure. Measured compiler-only
+variants retained all functionality; a targeted request/import/report/bridge
+no-inlining combination produced 11,988,354 bytes. The build now applies those
+flags for Wasm only, preserving normal token-resolution and CLI compilation.
+Raw/Brotli limits and browser performance assertions are unchanged; complete
+exact-commit rebuild and browser/platform qualification remain required.
