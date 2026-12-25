@@ -100,6 +100,11 @@ func sealFigmaImportVersion(plan *FigmaImportPlan, input string, options FigmaIm
 	if err := intent.record(choices); err != nil {
 		return err
 	}
+	if options.Styles != nil && len(options.Styles.Effects)+len(options.Styles.Text) > 0 {
+		if err := intent.record(options.Styles); err != nil {
+			return err
+		}
+	}
 	plan.intentVersion = intent.version()
 	version, err := figmaImportResultVersion(plan)
 	if err != nil {
@@ -124,6 +129,11 @@ func figmaImportResultVersion(plan *FigmaImportPlan) (string, error) {
 	}{plan.FileKey, plan.Edit.Refused, plan.Edit.RecordVersion, plan.Findings, plan.AdditionalFindings, plan.Proof}
 	if err := version.record(report); err != nil {
 		return "", err
+	}
+	if plan.StyleProof != nil {
+		if err := version.record(plan.StyleProof); err != nil {
+			return "", err
+		}
 	}
 	version.frame([]byte(strconv.Itoa(len(plan.Mappings))))
 	for _, mapping := range plan.Mappings {

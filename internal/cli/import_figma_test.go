@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/c65llc/airframe/internal/format"
@@ -250,4 +251,42 @@ func TestFigmaCLIImportsVersionedPluginPullWithFileScopedIdentity(t *testing.T) 
 	identities, err := importer.ReadFigmaIdentities(lock, "selectedFile")
 	require.NoError(t, err)
 	require.NotEmpty(t, identities)
+}
+
+func TestFigmaCLIProvesPluginStylesAndSealsTheirNativeIdentities(t *testing.T) {
+	dir, _ := figmaCLIProject(t)
+	styleFile := filepath.Join(dir, "ds/tokens/styles.tokens.json")
+	authored := `{"shadow":{"$type":"shadow","$value":[{"color":{"colorSpace":"oklch","components":[0,0,0],"alpha":0.12},"offsetX":{"value":0,"unit":"px"},"offsetY":{"value":0.5,"unit":"px"},"blur":{"value":1,"unit":"px"},"spread":{"value":0,"unit":"px"}}],"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}},"heading":{"$type":"typography","$value":{"fontFamily":["Georgia","serif"],"fontWeight":700,"fontSize":{"value":2,"unit":"rem"},"letterSpacing":{"value":0,"unit":"px"},"lineHeight":1.2},"$extensions":{"com.c65llc.airframe":{"tier":"primitive"}}}}`
+	data, err := format.File("styles.tokens.json", []byte(authored))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(styleFile, data, 0644))
+	file := filepath.Join(t.TempDir(), "uijig-figma.json")
+	source := `{"format":"uijig.figma","version":1,"fileKey":"selectedFile","fileName":"Test","collections":[{"id":"c1","name":"Tokens","defaultModeId":"m1","isExtension":false,"modes":[{"id":"m1","name":"Value"}]}],"variables":[{"id":"v1","collectionId":"c1","name":"original","type":"FLOAT","description":"tier: primitive","scopes":[],"codeSyntax":{},"hiddenFromPublishing":true,"valuesByMode":{"m1":1}}],"effectStyles":[{"id":"effect-a","name":"shadow","type":"EFFECT","description":"","boundVariables":{},"effects":[{"type":"DROP_SHADOW","visible":true,"radius":1,"boundVariables":{},"color":{"r":0,"g":0,"b":0,"a":0.119999997},"offset":{"x":0,"y":0.5},"spread":0,"blendMode":"NORMAL","showShadowBehindNode":true}]}],"textStyles":[{"id":"text-a","name":"heading","type":"TEXT","description":"","boundVariables":{},"fontName":{"family":"Georgia","style":"Bold"},"fontSize":32,"letterSpacing":{"unit":"PIXELS","value":0},"lineHeight":{"unit":"PERCENT","value":120}}]}`
+	require.NoError(t, os.WriteFile(file, []byte(source), 0644))
+	code, out, stderr := run("--root", dir, "import", "figma", file, "--dry-run", "--json")
+	require.Equal(t, ExitOK, code, stderr)
+	var report struct {
+		PlanVersion string
+		StyleProof  struct{ Effects, Text, Unobserved int }
+		Sources     map[string]string
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &report))
+	assert.Equal(t, 1, report.StyleProof.Effects)
+	assert.Equal(t, 1, report.StyleProof.Text)
+	assert.Zero(t, report.StyleProof.Unobserved)
+	assert.NotContains(t, report.Sources, "ds/tokens/styles.tokens.json")
+	// Merely changing a native style identity invalidates the previously
+	// approved plan, even if the visual properties have not changed.
+	require.NoError(t, os.WriteFile(file, []byte(strings.Replace(source, "effect-a", "effect-b", 1)), 0644))
+	code, _, stderr = run("--root", dir, "import", "figma", file, "--force", "--plan-version", report.PlanVersion)
+	require.NotEqual(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, "plan version")
+	require.NoError(t, os.WriteFile(file, []byte(strings.Replace(source, `"radius":1`, `"radius":3`, 1)), 0644))
+	code, _, stderr = run("--root", dir, "import", "figma", file, "--dry-run", "--json")
+	require.NotEqual(t, ExitOK, code, stderr)
+	assert.Contains(t, stderr, "shadow")
+	assert.Contains(t, stderr, "radius")
+	stillAuthored, err := os.ReadFile(styleFile)
+	require.NoError(t, err)
+	require.Equal(t, data, stillAuthored)
 }

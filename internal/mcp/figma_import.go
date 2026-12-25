@@ -33,6 +33,8 @@ type FigmaImportOptions struct {
 	// Values.Identities must be empty: the lock supplies the authoritative index.
 	FileKey      string
 	IdentityLock []byte
+	// Styles carries observed style properties from an optional plugin pull.
+	Styles *importer.FigmaStyleSnapshot
 }
 
 // FigmaImportPlan is a read-only canonical source proposal, generated outputs,
@@ -51,6 +53,7 @@ type FigmaImportPlan struct {
 	Findings           []importer.FigmaMetadataFinding
 	AdditionalFindings int
 	Proof              *importer.FigmaValueProof
+	StyleProof         *importer.FigmaStyleProof
 }
 
 // PlanFigmaImport composes bounded native reading, value and metadata planning,
@@ -120,6 +123,11 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 	if err := importer.CheckFigmaMetadata(after, metadata); err != nil {
 		return nil, err
 	}
+	styleProof, err := importer.CheckFigmaStyles(after, options.Styles)
+	if err != nil {
+		return nil, err
+	}
+
 	var report struct {
 		Errors []diag.Diagnostic `json:"errors"`
 	}
@@ -154,7 +162,7 @@ func PlanFigmaImport(fsys, native fs.FS, options FigmaImportOptions, paths ...st
 			combined.Sources[FigmaIdentityFile] = lock
 		}
 	}
-	result := &FigmaImportPlan{FileKey: options.FileKey, Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof}
+	result := &FigmaImportPlan{FileKey: options.FileKey, Edit: combined, Mappings: values.Mappings, Findings: metadata.Findings, AdditionalFindings: metadata.AdditionalFindings, Proof: proof, StyleProof: styleProof}
 	if err := sealFigmaImportVersion(result, values.InputVersion(), options, paths); err != nil {
 		return nil, err
 	}
