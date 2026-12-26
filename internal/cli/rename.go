@@ -19,6 +19,7 @@ import (
 	"github.com/c65llc/airframe/internal/emit"
 	"github.com/c65llc/airframe/internal/project"
 	"github.com/c65llc/airframe/internal/rename"
+	"github.com/c65llc/airframe/internal/rulingref"
 )
 
 // renameCommand is rename's entry in Commands.
@@ -86,6 +87,15 @@ func runRename(inv *invocation) int {
 			strings.Join(pl.OldPath, "."), strings.Join(pl.NewPath, "."))
 	}
 	writePlan(inv.stdout, pl)
+	if dry {
+		places, problems := rulingref.TokenCitations(p.FS, p.Config, old)
+		for _, place := range places {
+			_, _ = fmt.Fprintf(inv.stdout, "%s  not updated by Airframe: amend in Gantry (@token:%s → @token:%s)\n", place, old, new)
+		}
+		for _, problem := range problems {
+			_, _ = fmt.Fprintf(inv.stderr, "Incomplete Gantry citation check: %s. Run gantry lint --strict.\n", problem.Message)
+		}
+	}
 	files := maps.Clone(pl.Files)
 	maps.Copy(files, pl.Consumers)
 	if c := inv.refuseLinks(dir, files); c != ExitOK {

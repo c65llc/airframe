@@ -9,6 +9,8 @@ art:
   alt: "The contrast matrix with ink-muted on surface failing at 2.38:1 in the light appearance."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/contrast)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 Contrast rules are declared in `invariants.yaml`: which text token sits on which background, and the minimum ratio. **Contrast** measures each pair in every context it applies to.
 
 ## Read the matrix

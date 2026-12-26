@@ -9,6 +9,8 @@ art:
   alt: "The Tokens view with leaf-600 selected and its mode keys and emitted names in the Inspector."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/tokens)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 The **Tokens** view is where the app opens. Every token is a row, in sections by tier (primitive, semantic, component) and grouped by the first segment of its path. Each appearance has its own column where they differ, so a token's light and dark values sit side by side.
 
 ## Read the table

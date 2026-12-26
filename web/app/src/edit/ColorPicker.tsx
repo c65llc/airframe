@@ -107,7 +107,7 @@ function Rows({ result }: { result: GamutResult }) {
             <tr key={`${r.platform}.${r.format}`} class={r.clipped ? "picker__row--clipped" : undefined}>
               <th scope="row">{r.platform}</th>
               <td>{r.format}</td>
-              <td>{r.gamut === "" ? "the browser's" : <code>{r.gamut}</code>}</td>
+              <td>{r.gamut === "" ? "Browser display" : <code>{r.gamut}</code>}</td>
               <td>
                 <code>{r.written}</code>
               </td>
@@ -117,7 +117,7 @@ function Rows({ result }: { result: GamutResult }) {
                     <span aria-hidden="true">⚠ </span>Out of gamut: mapped, ΔE {r.deltaE?.toFixed(4)}
                   </span>
                 ) : (
-                  "In gamut"
+                  r.gamut === "" ? "CSS preserved · display dependent" : "In gamut"
                 )}
               </td>
             </tr>

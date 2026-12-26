@@ -9,6 +9,8 @@ art:
   alt: "The Modes view with the appearance axis: values light and dark, chosen while the app runs."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/modes)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 A mode axis is a way a token's value can vary: Greenhouse has **appearance** (light and dark) and **density** (compact, standard, relaxed). Each axis is declared once in `airframe.yaml`; each token then says what it is in each mode.
 
 ## See the axes

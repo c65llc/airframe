@@ -9,6 +9,8 @@ art:
   alt: "The usages of accent: two reads in the web styles, button-bg aliasing it, and its downstream impact."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/usages/accent)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 Before you change or remove a token, see who reads it. **Usages** opens from a token's inspector or at `#/usages/<token>`.
 
 ## List the reads

@@ -114,6 +114,24 @@ func problem(rule, file, at string, line int, format string, a ...any) diag.Diag
 // diagnostic at the record; it is left out of the Index and marked
 // Unreadable. Diagnostics come in file order.
 func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
+	return resolve(fsys, cfg, nil)
+}
+
+// TokenCitations lists the lines a rename will leave for the owner of
+// the ruling. Use Resolve's project boundaries and symlink policy.
+func TokenCitations(fsys fs.FS, cfg *config.Config, token string) (places []string, problems []diag.Diagnostic) {
+	match := regexp.MustCompile(`@token:` + regexp.QuoteMeta(token) + `($|[^\w.-]|\.($|[^\w]))`)
+	_, problems = resolve(fsys, cfg, func(file string, data []byte) {
+		for i, line := range bytes.Split(data, []byte("\n")) {
+			if match.Match(line) {
+				places = append(places, fmt.Sprintf("%s:%d", file, i+1))
+			}
+		}
+	})
+	return places, problems
+}
+
+func resolve(fsys fs.FS, cfg *config.Config, visit func(string, []byte)) (*Index, []diag.Diagnostic) {
 	file := cfg.Gantry
 	// Symlinks are never followed (as in the consumer scan): a link could
 	// lead the resolver out of the repository.
@@ -139,7 +157,7 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 		return nil, []diag.Diagnostic{*bad}
 	}
 	ix := &Index{file: file, rulings: map[string]ruling{}, unreadable: map[string]bool{}}
-	ds, bad := ix.read(fsys, file, path.Join(content, "rulings"))
+	ds, bad := ix.read(fsys, file, path.Join(content, "rulings"), visit)
 	if bad != nil {
 		return nil, []diag.Diagnostic{*bad}
 	}
@@ -154,7 +172,7 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 		}
 		if b, err := fs.ReadFile(fsys, baseFile); err == nil {
 			if baseContent, bad := contentRoot(baseFile, b); bad == nil {
-				if more, bad := ix.read(fsys, baseFile, path.Join(baseContent, "rulings")); bad == nil {
+				if more, bad := ix.read(fsys, baseFile, path.Join(baseContent, "rulings"), visit); bad == nil {
 					ds = append(ds, more...)
 				}
 			}
@@ -166,7 +184,7 @@ func Resolve(fsys fs.FS, cfg *config.Config) (*Index, []diag.Diagnostic) {
 // read adds the ruling records in dir to ix, skipping an id ix already
 // holds. A missing dir adds nothing; a dir that is a symlink or does not
 // list is the one diagnostic returned as bad.
-func (ix *Index) read(fsys fs.FS, file, dir string) (ds []diag.Diagnostic, bad *diag.Diagnostic) {
+func (ix *Index) read(fsys fs.FS, file, dir string, visit func(string, []byte)) (ds []diag.Diagnostic, bad *diag.Diagnostic) {
 	if l, err := symlinkIn(fsys, dir); err != nil || l != "" {
 		d := linkProblem(file, l, err)
 		return nil, &d
@@ -201,6 +219,9 @@ func (ix *Index) read(fsys fs.FS, file, dir string) (ds []diag.Diagnostic, bad *
 			ix.unreadable[id] = true
 			ds = append(ds, problem(RulingRule, rf, "", 0, "ruling cannot be read: %v", err))
 			continue
+		}
+		if visit != nil {
+			visit(rf, b)
 		}
 		r, d := parseRuling(rf, id, b)
 		if d != nil {

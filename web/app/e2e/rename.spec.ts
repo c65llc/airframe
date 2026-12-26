@@ -137,7 +137,8 @@ test("a rename lists where it writes and the Gantry rulings it leaves", async ({
   const dialog = page.getByRole("dialog", { name: "Rename gap" });
   await dialog.getByRole("textbox", { name: "New name" }).fill("spacing");
   await expect(dialog.getByText("Not updated: a Gantry ruling cites gap.")).toBeVisible();
-  await expect(dialog.getByRole("listitem").filter({ hasText: /^card.*, line 5$/ })).toBeVisible();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "docs/design/rulings/card.md:5" })).toBeVisible();
+  await expect(dialog.getByText(/Replace @token:gap with @token:spacing/)).toBeVisible();
   await dialog.getByText("Where it changes").click();
   await expect(dialog.getByRole("listitem").filter({ hasText: "ds/tokens/space.tokens.json" })).toBeVisible();
   await expectNoAxeViolations(page);

@@ -9,7 +9,9 @@ art:
   alt: "The sheet-enter transition in the inspector: 280 ms on a spring by default, 100 ms with reduced motion, and the name each platform writes."
 ---
 
-Motion in Airframe is tokens. Durations and curves are primitives, and a `transition` token bundles a duration, a delay and a curve into one decision, such as "a sheet rises" or "a row reveals Delete". This tutorial uses Lull, a breathing timer with nine transitions and a reduced-motion mode. [Download it from uijig.com](https://uijig.com/lull-example.tar.gz), unpack it, and open the folder from the app's start screen. The [motion guide](../guides/motion.md) explains every field.
+**[Open Lull in Airframe](https://airframe.uijig.com/app/?demo=lull#/tokens)** · Edits stay in this tab. [Download the project](https://uijig.com/lull-example.tar.gz) for local work.
+
+Motion in Airframe is tokens. Durations and curves are primitives, and a `transition` token bundles a duration, a delay and a curve into one decision, such as "a sheet rises" or "a row reveals Delete". This tutorial uses Lull, a breathing timer with nine transitions and a reduced-motion mode. The [motion guide](../guides/motion.md) explains every field.
 
 ## See the motion scale
 

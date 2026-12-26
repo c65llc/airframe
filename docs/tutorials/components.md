@@ -9,6 +9,8 @@ art:
   alt: "The button component: its ruling, owned tokens, owners, implementations and consumers."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/components)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 A component ties tokens to the code that draws them: its noun, the Gantry ruling that governs it, the tokens it owns and the file that implements it on each platform.
 
 ## See every component

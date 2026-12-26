@@ -428,3 +428,19 @@ func TestRenameBaseRestatementRefused(t *testing.T) {
 	assert.Contains(t, stderr, "does not mark it overridable")
 	assert.Equal(t, before, treeHash(t, dir))
 }
+
+func TestRenamePreviewListsExternalCitations(t *testing.T) {
+	dir := usagesProject(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "gantry.yaml"), []byte("version: 1\ncontent: decisions\n"), 0o600))
+	rulings := filepath.Join(dir, "decisions", "rulings")
+	require.NoError(t, os.MkdirAll(rulings, 0o755))
+	body := "---\nid: card\nstatus: ruled\n---\nUse @token:gap.\nAlso @token:gap-lg and @token:gap.top.\n"
+	require.NoError(t, os.WriteFile(filepath.Join(rulings, "card.md"), []byte(body), 0o600))
+	before := treeHash(t, dir)
+	code, stdout, stderr := run("--root", dir, "rename", "gap", "spacing", "--dry-run")
+	require.Equal(t, ExitOK, code, stderr)
+	assert.Contains(t, stdout, "decisions/rulings/card.md:5")
+	assert.Contains(t, stdout, "@token:gap → @token:spacing")
+	assert.NotContains(t, stdout, "card.md:6")
+	assert.Equal(t, before, treeHash(t, dir))
+}

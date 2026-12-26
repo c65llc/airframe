@@ -9,6 +9,8 @@ art:
   alt: "The Problems view with two errors on ink-muted: contrast-below and literal-in-semantic."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/tokens/ink-muted/edit)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 Lint runs on every edit. The count at the right of the toolbar is the project's errors and warnings; select it to open **Problems**, which lists each one with its rule and the token it names.
 
 ## See findings before saving
