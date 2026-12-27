@@ -40,12 +40,12 @@ func runImportFigma(inv *invocation) int {
 		return inv.fail(err)
 	}
 	defer func() { _ = root.Close() }()
-	native, fileKey, closeSource, err := openFigmaImportSource(inv.args[1])
+	native, fileKey, styles, closeSource, err := openFigmaImportSource(inv.args[1])
 	if err != nil {
 		return inv.fail(err)
 	}
 	defer closeSource()
-	options := mcp.FigmaImportOptions{Platform: inv.value("platform"), FileKey: inv.value("file-key")}
+	options := mcp.FigmaImportOptions{Platform: inv.value("platform"), FileKey: inv.value("file-key"), Styles: styles}
 	if fileKey != "" {
 		if options.FileKey != "" && options.FileKey != fileKey {
 			return inv.usageError("--file-key differs from the plugin snapshot's file key; select the matching export")
@@ -91,6 +91,9 @@ func runImportFigma(inv *invocation) int {
 		for _, name := range slices.Sorted(maps.Keys(preview.Edit.Outputs)) {
 			_, _ = fmt.Fprintln(inv.stdout, "would generate", name)
 		}
+		if preview.StyleProof != nil {
+			_, _ = fmt.Fprintf(inv.stdout, "%d effect and %d text styles proved equivalent; %d canonical styles were unobserved\n", preview.StyleProof.Effects, preview.StyleProof.Text, preview.StyleProof.Unobserved)
+		}
 		_, _ = fmt.Fprintf(inv.stdout, "%d mappings; %d metadata findings (%d additional); review --json for mapping choices and proof\n", len(preview.Mappings), len(preview.Findings), preview.AdditionalFindings)
 		return ExitOK
 	}
@@ -132,46 +135,44 @@ func runImportFigma(inv *invocation) int {
 // The plugin supplies an observed file identity and the same mode files
 // used by the existing reviewed import, without writing an intermediate
 // export directory or contacting Figma.
-func openFigmaImportSource(name string) (fs.FS, string, func(), error) {
+func openFigmaImportSource(name string) (fs.FS, string, *importer.FigmaStyleSnapshot, func(), error) {
 	info, err := os.Stat(name)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("cannot open Figma import source; check its path: %w", err)
+		return nil, "", nil, nil, fmt.Errorf("cannot open Figma import source; check its path: %w", err)
 	}
 	if info.IsDir() {
 		native, err := os.OpenRoot(name)
 		if err != nil {
-			return nil, "", nil, fmt.Errorf("cannot open native export directory: %w", err)
+			return nil, "", nil, nil, fmt.Errorf("cannot open native export directory: %w", err)
 		}
-		return native.FS(), "", func() { _ = native.Close() }, nil
+		return native.FS(), "", nil, func() { _ = native.Close() }, nil
 	}
 	if !info.Mode().IsRegular() {
-		return nil, "", nil, fmt.Errorf("Figma plugin input must be a regular JSON file")
+		return nil, "", nil, nil, fmt.Errorf("Figma plugin input must be a regular JSON file")
 	}
 	file, err := os.Open(name)
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("cannot open Figma plugin snapshot: %w", err)
+		return nil, "", nil, nil, fmt.Errorf("cannot open Figma plugin snapshot: %w", err)
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, figmarest.MaxPluginDocumentBytes+1))
 	if err != nil {
-		return nil, "", nil, fmt.Errorf("read Figma plugin snapshot: %w", err)
+		return nil, "", nil, nil, fmt.Errorf("read Figma plugin snapshot: %w", err)
 	}
 	document, err := figmarest.DecodePluginDocument(data)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, "", nil, nil, err
 	}
-	if len(document.EffectStyles) > 0 || len(document.TextStyles) > 0 {
-		return nil, "", nil, fmt.Errorf("plugin snapshot contains %d effect and %d text styles; style import is not supported by the variable importer", len(document.EffectStyles), len(document.TextStyles))
-	}
+
 	snapshot, err := document.Inventory.NativeSnapshot(nil)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, "", nil, nil, err
 	}
 	files := project.MemFS{}
 	for name, data := range snapshot {
 		files[name] = string(data)
 	}
-	return files, document.FileKey, func() {}, nil
+	return files, document.FileKey, &importer.FigmaStyleSnapshot{Effects: document.EffectStyles, Text: document.TextStyles}, func() {}, nil
 }
 
 func (inv *invocation) figmaJSON(value any) int {
@@ -276,6 +277,7 @@ func figmaPreviewReport(plan *mcp.FigmaImportPlan) any {
 		Findings           []importer.FigmaMetadataFinding
 		AdditionalFindings int
 		Proof              *importer.FigmaValueProof
+		StyleProof         *importer.FigmaStyleProof `json:",omitempty"`
 		Lint               json.RawMessage
-	}{plan.PlanVersion, plan.FileKey, sources, slices.Sorted(maps.Keys(plan.Edit.Outputs)), plan.Mappings, plan.Findings, plan.AdditionalFindings, plan.Proof, plan.Edit.Lint}
+	}{plan.PlanVersion, plan.FileKey, sources, slices.Sorted(maps.Keys(plan.Edit.Outputs)), plan.Mappings, plan.Findings, plan.AdditionalFindings, plan.Proof, plan.StyleProof, plan.Edit.Lint}
 }

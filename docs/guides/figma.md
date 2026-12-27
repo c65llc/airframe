@@ -358,11 +358,19 @@ choices. The report flags inferred tiers for review.
 Configure the named axes and values in `airframe.yaml` first. Unknown modes are
 refused with their source location; mapping does not silently invent an axis.
 The mapping file is limited to 1 MiB. The same command also accepts a local
-`uijig.figma` version 1 plugin pull JSON file containing native variables.
-The observed file key populates the identity lock; an explicit conflicting
-`--file-key` is refused. Preview and apply use the same proof and exact plan
-version as a native directory import. A pull containing style records is
-refused by this variable-only import until its style proof is available.
+`uijig.figma` version 1 plugin pull JSON file containing native variables
+and styles. The observed file key populates the identity lock; an explicit
+conflicting `--file-key` is refused. Preview and apply use the same variable
+proof and exact plan version as a native directory import.
+
+The style proof compares each observed effect or text style's represented
+properties with the resolved canonical token, including mode combinations,
+color projection and Figma's geometry precision. Equivalent styles retain
+their authored declarations, aliases and units. The report counts effect,
+text and unobserved canonical styles. An unrecognized or changed native style
+currently requires reviewing the corresponding canonical token before retrying
+the import. Native style identities and observed properties are part of the
+approved plan version.
 
 ## 7. Generate component Code Connect templates
 
