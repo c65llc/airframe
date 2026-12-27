@@ -52,3 +52,12 @@ identity mapping and declared mode capacity. The result identifies existing or
 new collections, modes and variables, carries every value and alias cell, and
 reports retained orphans. Existing ID mappings are refused unless the selected
 file key agrees. No API writes occur in the aggregate planner.
+
+`NativePushSession` owns the native-variable review and apply transaction. Its
+port observes the file, including a revision that changes with current values
+and metadata. A preview returns a detached copy and single-use approval ID.
+Before applying the ID, the session observes the native file again and rejects
+changed state. It allocates all collections, modes and variables before binding
+alias values, reuses existing IDs and the automatic base mode, and reports the
+completed operation prefix plus the first failed operation so a fresh read can
+reconcile a partial write.
