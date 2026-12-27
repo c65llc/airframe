@@ -219,3 +219,14 @@ test.describe("Specimen", () => {
     await expect(sheet.locator("title")).toHaveText(/app=tasks/);
   });
 });
+
+test("mobile view selector clears the token tier filter directly", async ({ page }) => {
+  await openConsumers(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => { location.hash = "#/tokens?in=primitive"; });
+  const view = page.getByRole("combobox", { name: "Project view", exact: true });
+  await expect(view).toHaveValue("");
+  await view.selectOption("Tokens");
+  await expect(page).toHaveURL(/#\/tokens$/);
+  await expect(view).toHaveValue("Tokens");
+});
