@@ -47,8 +47,9 @@ var readTools = []tool{
 		name: "airframe_show", title: "Show a token or a component",
 		description: "One token as airframe show --json prints it (name, tier, component, type, description, and each value per mode key with its alias chain), or, for a component, its noun, description, rulings, tokens, variants, owners, implementations, hosts and consumer files. A name that is both is the token unless component is true. The result adds recordVersion, the version of the record's source, to pass back as baseVersion when editing it.",
 		input: object([]string{"name"}, map[string]any{
-			"name":      str("A token name, with - or the DTCG path's . (accent-bg or accent.bg), or a component ID."),
-			"component": boolean("Show the component of that name, even when a token has it too."),
+			"name":          str("A token name, with - or the DTCG path's . (accent-bg or accent.bg), or a component ID."),
+			"component":     boolean("Show the component of that name, even when a token has it too."),
+			"includeInputs": boolean("Include version-1 actual read inputs from the same owned load. Refuses unavailable, changed or incomplete sources without fetching. Default: false."),
 		}),
 		run: showTool,
 	},
@@ -192,8 +193,10 @@ func findTool(s *server, raw json.RawMessage) (toolResult, error) {
 
 // ShowArgs are airframe_show's arguments.
 type ShowArgs struct {
-	Name      string `json:"name"`
-	Component bool   `json:"component"`
+	// IncludeInputs adds qualified actual reads; omitted/false preserves legacy output.
+	IncludeInputs bool   `json:"includeInputs,omitempty"`
+	Name          string `json:"name"`
+	Component     bool   `json:"component"`
 }
 
 // Shown is airframe_show's result: show --json's token or component
@@ -202,6 +205,8 @@ type Shown struct {
 	Token         *report.Token
 	Component     *report.Component
 	RecordVersion string
+	// ReadInputs is present only after an opted-in owned load validates completely.
+	ReadInputs *ShowReadInputs
 }
 
 // MarshalJSON writes the shown record's keys, then recordVersion. It does
@@ -212,13 +217,15 @@ func (s Shown) MarshalJSON() ([]byte, error) {
 	if s.Token != nil {
 		v = struct {
 			report.Token
-			RecordVersion string `json:"recordVersion"`
-		}{*s.Token, s.RecordVersion}
+			RecordVersion string          `json:"recordVersion"`
+			ReadInputs    *ShowReadInputs `json:"readInputs,omitempty"`
+		}{*s.Token, s.RecordVersion, s.ReadInputs}
 	} else {
 		v = struct {
 			report.Component
-			RecordVersion string `json:"recordVersion"`
-		}{*s.Component, s.RecordVersion}
+			RecordVersion string          `json:"recordVersion"`
+			ReadInputs    *ShowReadInputs `json:"readInputs,omitempty"`
+		}{*s.Component, s.RecordVersion, s.ReadInputs}
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
@@ -239,10 +246,18 @@ func showIn(fsys fs.FS, dir string, a ShowArgs) (Shown, error) {
 	if a.Name == "" {
 		return Shown{}, failf("name is required: a token name or a component ID")
 	}
+	if a.IncludeInputs {
+		return showWithInputs(fsys, dir, a)
+	}
 	p, _, err := loadIn(fsys, dir)
 	if err != nil {
 		return Shown{}, err
 	}
+	return describeShown(p, a)
+}
+
+// describeShown is shared so ordinary and qualified reads produce the same record.
+func describeShown(p *project.Project, a ShowArgs) (Shown, error) {
 	c := p.Components[a.Name]
 	var t *tokens.Token
 	if !a.Component {
@@ -277,7 +292,17 @@ func showTool(s *server, raw json.RawMessage) (toolResult, error) {
 	}
 	shown, err := showIn(s.fsys, dir, a)
 	if err != nil {
+		if a.IncludeInputs {
+			return toolResult{}, err
+		}
 		return toolResult{}, forMCP(err)
+	}
+	if a.IncludeInputs {
+		result, err := qualifiedShowResult(shown)
+		if err != nil {
+			return toolResult{}, &showInputsError{cause: err}
+		}
+		return result, nil
 	}
 	return fencedJSON(encodeJSON(shown)), nil
 }

@@ -323,7 +323,12 @@ func (s *server) callTool(params json.RawMessage) (any, *rpcError) {
 	start := s.now()
 	out, err := t.run(s, p.Arguments)
 	if err != nil {
-		out = toolResult{Content: []content{{Type: "text", Text: public(err, s.opts.Git)}}, IsError: true, audit: out.audit}
+		var qualified *showInputsError
+		if errors.As(err, &qualified) {
+			out = qualified.result()
+		} else {
+			out = toolResult{Content: []content{{Type: "text", Text: public(err, s.opts.Git)}}, IsError: true, audit: out.audit}
+		}
 	}
 	if s.version < structuredSince {
 		out.Structured = nil

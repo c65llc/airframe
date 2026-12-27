@@ -70,15 +70,15 @@ WASM_DIST := web/core/dist
 # wasm_exec.js is the JavaScript half of Go's js/wasm ABI, so it is copied
 # from the very toolchain that builds airframe.wasm, never vendored.
 
-# Keep the large configuration parser's helpers out of duplicated inlined WASM
-# bodies. The CLI keeps its normal compiler settings; browser performance and
-# the existing raw/Brotli budgets are independently enforced by the web gate.
-# Keep the shared emitters out of the Wasm inlining expansion as well as
-# config. All emitter behavior remains linked and the browser's existing
-# size and performance budgets continue to apply.
+# Keep configuration/emission and request/import/report boundaries out of
+# duplicated Wasm inlining expansions. Token-resolution hot paths and the CLI
+# retain normal compiler settings; browser size/performance budgets still apply.
+WASM_NOINLINE_PACKAGES := config emit mcp schema importer report lint component wasmbridge
+WASM_GCFLAGS := $(foreach package,$(WASM_NOINLINE_PACKAGES),-gcflags="github.com/c65llc/airframe/internal/$(package)=-l")
+
 wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
-	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/config=-l" -gcflags="github.com/c65llc/airframe/internal/emit=-l" -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
+	$(WASM_ENV) go build -trimpath $(WASM_GCFLAGS) -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
 # These targets run pnpm from inside web/: corepack picks the pnpm version
