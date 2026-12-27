@@ -1,0 +1,106 @@
+{
+  "ink": {
+    "$type": "color",
+    "$value": {
+      "colorSpace": "srgb",
+      "components": [
+        0.1,
+        0.1,
+        0.1
+      ]
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "text": {
+    "$type": "typography",
+    "$value": {
+      "fontFamily": [
+        "Helvetica"
+      ],
+      "fontSize": {
+        "value": 1,
+        "unit": "rem"
+      },
+      "fontWeight": 600,
+      "letterSpacing": {
+        "value": 1,
+        "unit": "px"
+      },
+      "lineHeight": 1.5
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "outline": {
+    "$type": "border",
+    "$value": {
+      "color": "{ink}",
+      "width": {
+        "value": 2,
+        "unit": "px"
+      },
+      "style": "dashed"
+    },
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  },
+  "lift": {
+    "$type": "shadow",
+    "$value": [
+      {
+        "color": "{ink}",
+        "offsetX": {
+          "value": 1,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 2,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 3,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 4,
+          "unit": "px"
+        }
+      },
+      {
+        "color": "{ink}",
+        "offsetX": {
+          "value": 0,
+          "unit": "px"
+        },
+        "offsetY": {
+          "value": 0,
+          "unit": "px"
+        },
+        "blur": {
+          "value": 1,
+          "unit": "px"
+        },
+        "spread": {
+          "value": 0,
+          "unit": "px"
+        },
+        "inset": true
+      }
+    ],
+    "$extensions": {
+      "com.c65llc.airframe": {
+        "tier": "semantic"
+      }
+    }
+  }
+}

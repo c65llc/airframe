@@ -70,15 +70,21 @@ WASM_DIST := web/core/dist
 # wasm_exec.js is the JavaScript half of Go's js/wasm ABI, so it is copied
 # from the very toolchain that builds airframe.wasm, never vendored.
 
-# Keep the large configuration parser's helpers out of duplicated inlined WASM
-# bodies. The CLI keeps its normal compiler settings; browser performance and
-# the existing raw/Brotli budgets are independently enforced by the web gate.
-# Keep the shared emitters out of the Wasm inlining expansion as well as
-# config. All emitter behavior remains linked and the browser's existing
-# size and performance budgets continue to apply.
-wasm: ## Build web/core/dist/airframe.wasm and copy the matching wasm_exec.js
+# Keep shared internal packages out of duplicated inlined WASM bodies. The
+# portable Sketch archive writer increases the linked binary, so use the
+# bounded internal inlining policy for WASM only. The native CLI keeps its
+# normal compiler settings and the web gate enforces size and performance.
+# Optimize the linked module with the same pinned Binaryen pass used by
+# Gantry. Keep the browser's existing raw-size and execution budgets.
+wasm: web-install ## Build and optimize airframe.wasm and copy the matching wasm_exec.js
 	@mkdir -p $(WASM_DIST)
-	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/config=-l" -gcflags="github.com/c65llc/airframe/internal/emit=-l" -ldflags="-s -w" -o $(WASM_DIST)/airframe.wasm ./cmd/airframe-wasm
+	@set -e; \
+	raw="$(WASM_DIST)/airframe.raw.wasm"; \
+	trap 'rm -f "$$raw"' EXIT; \
+	$(WASM_ENV) go build -trimpath -gcflags="github.com/c65llc/airframe/internal/...=-l" -ldflags="-s -w" -o "$$raw" ./cmd/airframe-wasm; \
+	(cd web && pnpm exec wasm-opt \
+	  --enable-bulk-memory --enable-nontrapping-float-to-int --enable-mutable-globals --enable-sign-ext \
+	  -O1 ../"$$raw" -o ../$(WASM_DIST)/airframe.wasm)
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIST)/wasm_exec.js
 
 # These targets run pnpm from inside web/: corepack picks the pnpm version

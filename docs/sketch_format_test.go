@@ -19,6 +19,10 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/c65llc/airframe/internal/config"
+	"github.com/c65llc/airframe/internal/emit"
+	"github.com/c65llc/airframe/internal/project"
 )
 
 const sketchFixtures = "specs/fixtures/sketch/"
@@ -65,6 +69,11 @@ func sketchArchive(t *testing.T, fixture string) map[string]any {
 	archive, err := zip.OpenReader(sketchFixtures + fixture)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, archive.Close()) }()
+	return sketchArchiveEntries(t, &archive.Reader)
+}
+
+func sketchArchiveEntries(t *testing.T, archive *zip.Reader) map[string]any {
+	t.Helper()
 	entries := map[string]any{}
 	for _, file := range archive.File {
 		if !strings.HasSuffix(file.Name, ".json") {
@@ -127,4 +136,54 @@ func TestSketchModeResourcesRemainStableInNativeMigratedFiles(t *testing.T) {
 	}
 	assert.NotEqual(t, firstIDs["sharedSwatches"], firstIDs["layerStyles"])
 	assert.NotEqual(t, firstIDs["layerStyles"], firstIDs["layerTextStyles"])
+}
+
+func TestSketchGeneratedStyleFixtureValidatesWithPublishedSchema(t *testing.T) {
+	schemas := sketchSchemas(t)
+	p, findings, err := project.Load(os.DirFS("../internal/emit/testdata/sketch-styles"))
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	files, diagnostics := emit.Build(p, nil)
+	require.Empty(t, diagnostics)
+	data := files["ds/generated/sketch/library-base.sketch"]
+	require.NotEmpty(t, data)
+	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	require.NoError(t, err)
+	for name, value := range sketchArchiveEntries(t, archive) {
+		kind := strings.TrimSuffix(name, ".json")
+		if strings.HasPrefix(kind, "pages/") {
+			kind = "page"
+		}
+		require.NoError(t, schemas[kind].Validate(value), name)
+	}
+}
+
+func TestSketchGeneratedAppDesignLibrariesValidateWithPublishedSchema(t *testing.T) {
+	schemas := sketchSchemas(t)
+	p, findings, err := project.Load(os.DirFS("../app-design"))
+	require.NoError(t, err)
+	require.Empty(t, findings)
+	files, err := emit.Sketch(p, config.Platform{Name: "sketch", Options: map[string]any{
+		"sketch": map[string]any{"projectID": "uijig.app-design"},
+	}})
+	require.NoError(t, err)
+	count := 0
+	for filename, data := range files {
+		if !strings.HasSuffix(filename, ".sketch") {
+			continue
+		}
+		archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		require.NoError(t, err)
+		entries := sketchArchiveEntries(t, archive)
+		require.Len(t, entries, 4)
+		for name, value := range entries {
+			kind := strings.TrimSuffix(name, ".json")
+			if strings.HasPrefix(kind, "pages/") {
+				kind = "page"
+			}
+			require.NoError(t, schemas[kind].Validate(value), filename, name)
+		}
+		count++
+	}
+	require.Equal(t, 2, count)
 }
