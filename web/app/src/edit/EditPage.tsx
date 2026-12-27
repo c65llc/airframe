@@ -836,6 +836,12 @@ export function EditPage({ what, fields, source, visibleFields, renderField, sou
               </>
             ) : null}
           </p>
+        {newErrors.length > 0 ? (
+          <details class="edit__findings">
+            <summary>New errors · {[...new Set(newErrors.map(error => error.rule))].join(", ")}</summary>
+            <ul>{newErrors.map((error, i) => <li key={i}>{error.message}</li>)}</ul>
+          </details>
+        ) : null}
         <div class="edit__actions">
           <span>{draftCount === 0 ? "No changes" : `${draftCount} unsaved ${draftCount === 1 ? "change" : "changes"}`}</span>
           {texts !== NOTHING ? <button type="button" class="button" disabled={busy} onClick={discard}>Discard</button> : null}

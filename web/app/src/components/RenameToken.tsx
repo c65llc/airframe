@@ -172,11 +172,14 @@ export function RenameToken({ name: inspected, path: inspectedPath }: { name: st
                 <ul>
                   {citations.map((c) => (
                     <li key={`${c.file}:${c.line}`}>
-                      <RulingLink id={c.ruling}><code>{c.ruling}</code></RulingLink>, line {c.line}
+                      <RulingLink id={c.ruling}><code>{c.ruling}</code></RulingLink> · <code>{c.file}:{c.line}</code>
                     </li>
                   ))}
                 </ul>
+                <p>Replace <code>@token:{old}</code> with <code>@token:{wanted}</code>, then run <code>gantry lint --strict</code>.</p>
               </div>
+            ) : !Object.keys(files).some(file => /(^|\/)gantry\.yaml$/.test(file)) ? (
+              <p>Gantry references unchecked. Open the folder containing both projects to check ruling citations.</p>
             ) : null}
             {manual.length > 0 ? (
               <>

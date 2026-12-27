@@ -53,7 +53,7 @@ test.describe("The colour picker", () => {
     expect(written).toMatch(/^#FF[0-9A-F]{6}$/);
     const cssRow = rows.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "web" }) });
     await expect(cssRow).toContainText("oklch(70% 0.35 30)");
-    await expect(cssRow).toContainText("In gamut");
+    await expect(cssRow).toContainText("CSS preserved · display dependent");
     await expectNoAxeViolations(page);
     await toDarkTheme(page);
     await expectNoAxeViolations(page);

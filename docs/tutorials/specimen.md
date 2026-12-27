@@ -9,6 +9,8 @@ art:
   alt: "The colour specimen: each semantic colour as a swatch in light and dark."
 ---
 
+**[Open Greenhouse in Airframe](https://airframe.uijig.com/app/?demo=greenhouse#/specimen)** · Edits stay in this tab. [Download the project](https://uijig.com/greenhouse-example.tar.gz) for local work.
+
 **Specimen** draws the sheets `airframe specimen` writes: colours, type and spacing. They redraw on every edit, so they are a quick review of a change.
 
 ## Colours
