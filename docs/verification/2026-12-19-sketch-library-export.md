@@ -40,3 +40,12 @@ features. This build-only dependency was published on 2026-08-13, more than
 72 hours before use, and has no transitive packages. The raw 12 MB and
 compressed 2.3 MB budgets remain in effect. The full existing browser and
 performance gate remains required before merge.
+
+After rebasing onto the accepted app-design changes, the light golden and
+manifest reflect the current black-alpha token. Both libraries again migrated
+to format 197 with 98 swatches, nine layer styles, and matching resource IDs.
+The optimized current module measures 11,828,870 raw bytes and 2,171,409
+Brotli bytes using the same Node compression operation as the budget test.
+The affected Go, WASM vet, web typecheck and 33 edit-form tests passed.
+The host suspended during the combined Vitest size case on the rebased
+head. Its other 37 tests passed, and the separate size measurement passed.
