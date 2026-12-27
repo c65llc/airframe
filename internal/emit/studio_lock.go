@@ -33,7 +33,7 @@ type StudioSnapshot struct {
 // SnapshotTokensStudio creates a receipt from the complete emitted DTCG file
 // map for one platform. Duplicate keys and malformed set layouts are refused.
 func SnapshotTokensStudio(files map[string][]byte, out string, single bool) (StudioSnapshot, error) {
-	if !fs.ValidPath(out) || len(files) == 0 || (single && len(files) != 1) {
+	if !validStudioPath(out) || len(files) == 0 || (single && len(files) != 1) {
 		return StudioSnapshot{}, fmt.Errorf("invalid Tokens Studio snapshot layout; build a complete output first")
 	}
 	snapshot := StudioSnapshot{Out: out, SingleFile: single, Files: map[string]string{}, Tokens: map[string]map[string]string{}, Metadata: map[string]string{}}
@@ -83,17 +83,18 @@ func SnapshotTokensStudio(files map[string][]byte, out string, single bool) (Stu
 	return snapshot, nil
 }
 
+func validStudioPath(name string) bool {
+	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, `\:`)
+}
+
 func studioRelativeFile(name, out string, single bool) (string, error) {
-	if !fs.ValidPath(name) || !strings.HasSuffix(name, ".json") {
+	if !validStudioPath(name) || !strings.HasSuffix(name, ".json") {
 		return "", fmt.Errorf("invalid Tokens Studio snapshot file %s; use a project-relative JSON export", name)
 	}
 	if single {
 		if name != out {
 			return "", fmt.Errorf("Tokens Studio single-file path %s does not match %s", name, out)
 		}
-		return name, nil
-	}
-	if out == "." {
 		return name, nil
 	}
 	rel, ok := strings.CutPrefix(name, out+"/")

@@ -139,6 +139,8 @@ func TestStudioBuildDoesNotAdvanceReceiptBeforeOutputWrite(t *testing.T) {
 	require.Contains(t, string(baseline), "tokensStudio")
 	require.NoError(t, os.WriteFile(tokenPath, []byte(strings.Replace(token, `"value":4`, `"value":8`, 1)), 0o600))
 	output := filepath.Join(dir, "ts/tokens.json")
+	originalOutput, err := os.ReadFile(output)
+	require.NoError(t, err)
 	require.NoError(t, os.Remove(output))
 	require.NoError(t, os.Mkdir(output, 0o750))
 	code, _, _ = run("--root", dir, "build")
@@ -147,9 +149,35 @@ func TestStudioBuildDoesNotAdvanceReceiptBeforeOutputWrite(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, baseline, unchanged)
 	require.NoError(t, os.Remove(output))
+	// A missing designer file is a proposed deletion after a receipt exists.
+	// Restore the accepted bytes before retrying the source-only generation.
+	require.NoError(t, os.WriteFile(output, originalOutput, 0o600))
 	code, _, stderr = run("--root", dir, "build")
 	require.Equal(t, ExitOK, code, stderr)
 	updated, err := os.ReadFile(lockPath)
 	require.NoError(t, err)
 	require.NotEqual(t, baseline, updated)
+}
+
+func TestStudioBuildRefusesUnreconciledDesignerEdits(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.CopyFS(dir, os.DirFS("../selftest/fixtures/flag/tokens-studio-unreconciled")))
+	output := filepath.Join(dir, "ts/tokens.json")
+	receipt := filepath.Join(dir, "airframe.lock.json")
+	before, err := os.ReadFile(output)
+	require.NoError(t, err)
+	baseline, err := os.ReadFile(receipt)
+	require.NoError(t, err)
+	for _, flags := range [][]string{{}, {"--check"}, {"--platform", "studio"}} {
+		code, stdout, stderr := run(append([]string{"--root", dir, "build"}, flags...)...)
+		require.Equal(t, ExitFindings, code, stderr)
+		require.Contains(t, stdout+stderr, "tokens-studio-unreconciled")
+		require.Contains(t, stdout+stderr, "gap")
+		actual, err := os.ReadFile(output)
+		require.NoError(t, err)
+		require.Equal(t, before, actual)
+		unchanged, err := os.ReadFile(receipt)
+		require.NoError(t, err)
+		require.Equal(t, baseline, unchanged)
+	}
 }
